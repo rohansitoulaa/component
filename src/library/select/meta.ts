@@ -18,7 +18,7 @@ export default defineComponent({
     "form",
   ],
   whenToUse: [
-    "One choice out of about five to twenty.",
+    "A dropdown in a form, with about five to twenty choices.",
     "Tight layouts, where the choices can't all be on show.",
   ],
   whenNotToUse: [

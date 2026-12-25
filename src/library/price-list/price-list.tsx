@@ -115,7 +115,7 @@ export function PriceList({
                         rowLines &&
                           "not-first:before:absolute not-first:before:inset-x-4 not-first:before:top-0 not-first:before:h-px not-first:before:bg-border",
                         href &&
-                          "transition-colors duration-(--duration) ease-(--ease) motion-reduce:transition-none hover:bg-muted active:bg-muted",
+                          "transition-colors duration-(--duration) ease-(--ease) motion-reduce:duration-150 hover:bg-muted active:bg-muted",
                       )}
                     >
                       <div className="min-w-0">

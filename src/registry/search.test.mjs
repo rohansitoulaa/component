@@ -122,6 +122,7 @@ test("categories keep their order and hold everything", () => {
     "Buttons",
     "Inputs",
     "Cards",
+    "Popups",
     "Sections",
     "Icons",
     "Text",
@@ -183,8 +184,16 @@ test("the name of a category alone lists all of it", () => {
 test("a query that names buttons keeps the buttons", () => {
   const buttons = namesIn("Buttons");
   for (const [query, ...firsts] of [
-    // The button that opens a menu shows three lines, which State Icon draws.
-    ["a menu button", "menu-item-card", "state-icon", "select"],
+    // Menu is that button with its list. One that opens a header shows three
+    // lines, which State Icon draws.
+    [
+      "a menu button",
+      "menu",
+      "command-menu",
+      "menu-item-card",
+      "state-icon",
+      "select",
+    ],
     ["plus button", "number-stepper"],
     ["upload button", "file-upload"],
     ["radio button", "radio-group"],

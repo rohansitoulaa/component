@@ -1,0 +1,82 @@
+import { defineComponent } from "@/registry/define";
+
+export default defineComponent({
+  title: "Toast",
+  description:
+    "Short messages in a stack at the edge of the screen, with Undo, or turning from saving into saved. Swipe one away.",
+  category: "Popups",
+  tags: [
+    "toast",
+    "toaster",
+    "snackbar",
+    "notification",
+    "notification popup",
+    "message",
+    "undo message",
+    "success message",
+    "error message",
+    "saving and saved",
+    "status message",
+    "flash message",
+  ],
+  whenToUse: [
+    "Saying that something was done, where people have already moved on.",
+    "Undo after deleting or archiving, in place of asking first.",
+  ],
+  whenNotToUse: [
+    "An error in a field. Show it at the field.",
+    "Something that must be read. It goes away by itself.",
+    "News that waits to be read. Use Notification Card.",
+  ],
+  notes: [
+    "Put <Toast /> on the page once, such as in the layout. Then call toast() from any file.",
+    "toast(title, { description, action, duration, id }) sends one. toast.success, toast.error and toast.loading take the same, and toast.dismiss(id) sends one away.",
+    "toast.promise(doing, { loading, success, error }) changes in place. A failure is shown even when the message was sent away before.",
+    "The time stops while the mouse or the focus is on them, and while the tab is hidden. F8 goes to them.",
+    "They move into an open dialog, where they can still be pressed and heard.",
+  ],
+  version: "1.0.0",
+  added: "2026-12-26",
+  updated: "2026-12-26",
+  options: {
+    position: {
+      type: "select",
+      label: "Place",
+      values: [
+        "bottom-right",
+        "bottom-center",
+        "bottom-left",
+        "top-right",
+        "top-center",
+        "top-left",
+      ],
+      default: "bottom-right",
+    },
+    duration: {
+      type: "slider",
+      label: "Stays",
+      min: 2000,
+      max: 12000,
+      step: 500,
+      default: 5000,
+      unit: "ms",
+    },
+    limit: {
+      type: "slider",
+      label: "Most at once",
+      min: 1,
+      max: 5,
+      step: 1,
+      default: 3,
+    },
+    speed: {
+      type: "slider",
+      label: "Speed",
+      min: 100,
+      max: 500,
+      step: 10,
+      default: 250,
+      unit: "ms",
+    },
+  },
+});

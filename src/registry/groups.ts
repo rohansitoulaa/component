@@ -7,6 +7,7 @@ const categoryOrder = [
   "Buttons",
   "Inputs",
   "Cards",
+  "Popups",
   "Sections",
   "Fonts",
   "Icons",
@@ -42,6 +43,7 @@ export const featured: Record<string, readonly string[]> = {
   Buttons: ["button", "light-glass-button", "bell-toggle", "status-switch"],
   Inputs: ["text-field", "slider", "password-field", "select"],
   Cards: ["pricing-card", "tilt-card", "profile-card", "product-card"],
+  Popups: ["dialog", "menu", "toast", "drawer"],
   Sections: ["hero-photo", "header-mega", "team-grid", "footer-wordmark"],
   Effects: ["liquid-blobs", "line-draw", "shape-morph", "particles"],
 };

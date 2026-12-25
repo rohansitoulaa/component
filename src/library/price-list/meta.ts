@@ -30,7 +30,7 @@ export default defineComponent({
     "A row with an `href` is one link. A row without one doesn't react to a mouse.",
     "The business and prices are made up.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",
