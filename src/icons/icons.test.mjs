@@ -50,9 +50,14 @@ test("no data file holds an icon that isn't listed", () => {
 test("no excluded icon is served", () => {
   const excluded = readJson("docs/icons/excluded.json");
   assert.ok(excluded.length > 0);
-  for (const { id } of excluded) {
-    assert.ok(!icons.some((icon) => icon.id === id), id);
-    assert.equal(getDrawing(id), undefined);
+  for (const { id, style } of excluded) {
+    // An entry names one icon or a whole style.
+    assert.ok(Boolean(id) !== Boolean(style));
+    const served = icons.filter((icon) =>
+      id ? icon.id === id : icon.style === style,
+    );
+    assert.deepEqual(served, [], id ?? style);
+    if (id) assert.equal(getDrawing(id), undefined);
   }
 });
 

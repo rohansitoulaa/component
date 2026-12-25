@@ -8,7 +8,7 @@ size: large
 owner: lead
 corrections: 0
 re_asks: 0
-findings: 0
+findings: 20
 created: 2026-12-25
 updated: 2026-12-25
 due:
@@ -66,6 +66,10 @@ Said on 2026-12-25 with four counts pasted above it: Lucide Animated 469, Animat
 - 2026-12-25 · licences: Lucide Animated, AnimateIcons and Kubai allowed, Titanic not. Every drawing compared with its original: 7,415 allowed, 68 out (`excluded.json`).
 - 2026-12-25 · design-director: page design in `design.md`. Lead looked at the sketch in dark and light and accepted it.
 - 2026-12-25 · frontend-dev (engine): 463 Lucide Animated icons as data, one player, generated TS and JS, `/r/icons` addresses, 24 tests. Lead read the code; committed as 5c9c1c3. Not checked: real touch, other browsers. Next: the page (one frontend-dev), and AnimateIcons and Kubai prepared but not shipped (the engine's frontend-dev).
+- 2026-12-26 · frontend-dev (page): `/icons/collection` built, committed as bcd3114. Lead looked at it at 1440 in dark with an icon open. e2e-tester, design-critic and react-reviewer are on it.
+- 2026-12-26 · lead: after the checks, merge master into this branch (it has moved to 904b399 or later; `component-grid.tsx` is now `cards.tsx` and `home-search.tsx`, and server code must not glob `src/library/*/*`), then tests and a production build. Never the other way round.
+- 2026-12-26 · checks on bcd3114: react-reviewer blocked it (a pass can hang when a movement is replaced, so the icon never plays again), design-critic said not ready (search misses everyday words, unclear counts), e2e-tester found the open tray covering the picked icon on short screens and long names cut to the same text. Copying, keyboard, history, motion and the agent addresses passed. Fix round 1 is running.
+- 2026-12-26 · lead: the critic's sentence explaining hover and click was not taken, because Project.md rules out helper sentences.
 
 ## Trail
 

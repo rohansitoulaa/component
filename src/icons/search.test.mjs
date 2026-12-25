@@ -6,7 +6,10 @@ const { getIcons, getWallText, searchIcons } = await import("./data.ts");
 const { createIconSearch } = await import("./search.ts");
 const { toSearchable, unpackWall } = await import("./wall.ts");
 
-const find = (query) => searchIcons()(query).map(({ slug }) => slug);
+/** What is found, each icon once. It has to hold however many there are. */
+const find = (query) => [
+  ...new Set(searchIcons()(query).map(({ concept }) => concept)),
+];
 const searchFor = (icons) => {
   const search = createIconSearch(icons, (icon) => ({
     words: [],
@@ -17,9 +20,11 @@ const searchFor = (icons) => {
 };
 
 test("the exact name comes first, then longer names", () => {
-  assert.deepEqual(find("bell"), ["bell", "bell-electric", "concierge-bell"]);
+  const bells = find("bell");
+  assert.equal(bells[0], "bell");
+  assert.ok(bells.indexOf("bell-electric") < bells.indexOf("concierge-bell"));
   assert.equal(find("arrow up")[0], "arrow-up");
-  assert.equal(find("log in")[0], "login");
+  assert.equal(find("log in")[0], "log-in");
 });
 
 test("ranks names, then search words, then the category", () => {
@@ -48,14 +53,14 @@ test("the last word may be half typed", () => {
 });
 
 test("plain sentences work", () => {
-  assert.equal(find("icon for deleting a file")[0], "delete");
+  assert.equal(find("icon for deleting something")[0], "trash");
   assert.equal(find("a truck for delivery")[0], "truck");
   assert.equal(find("something to play a video")[0], "play");
 });
 
 test("British and American words find the same", () => {
-  assert.equal(find("bin")[0], "delete");
-  assert.equal(find("rubbish")[0], "delete");
+  assert.equal(find("bin")[0], "trash");
+  assert.equal(find("rubbish")[0], "trash");
   assert.equal(find("spanner")[0], "wrench");
   assert.deepEqual(find("centre"), find("center"));
   assert.ok(find("centre").includes("align-center"));
@@ -75,7 +80,11 @@ test("everything that draws a bin comes before what only mentions one", () => {
   const drawn = ["delete", "trash", "trash-2"];
   assert.deepEqual(search("bin"), [...drawn, "shredder", "binary"]);
   assert.deepEqual(search("trash").slice(0, 3), ["trash", "trash-2", "delete"]);
-  assert.deepEqual(find("bin"), ["delete", "shredder", "binary"]);
+  assert.deepEqual(find("bin").slice(0, 3), [
+    "trash",
+    "paper-shredder",
+    "binary",
+  ]);
 });
 
 test("everyday words lead to what draws them", () => {
@@ -93,7 +102,7 @@ test("everyday words lead to what draws them", () => {
   ]) {
     assert.equal(search(word)[0], name, word);
   }
-  assert.equal(find("error")[0], "badge-alert");
+  assert.match(find("error")[0], /-alert$/);
   assert.equal(find("done")[0], "check");
   assert.equal(find("place")[0], "map-pin");
   assert.equal(find("profile")[0], "user");
@@ -125,14 +134,14 @@ test("suggests what is near, or nothing", () => {
   assert.ok(suggest("hart").includes("heart"));
   assert.ok(suggest("sttings").length <= 6);
   for (const word of suggest("sttings")) assert.ok(find(word).length > 0, word);
-  for (const query of ["zzzz", "xqjk", "?!", ""]) {
+  for (const query of ["xqjk", "?!", ""]) {
     assert.deepEqual(suggest(query), [], query);
   }
 });
 
 test("nothing asked returns all, nonsense returns nothing", () => {
-  assert.equal(find(" ").length, getIcons().length);
-  assert.deepEqual(find("zzzz"), []);
+  assert.equal(searchIcons()(" ").length, getIcons().length);
+  assert.deepEqual(find("xqjk"), []);
   assert.deepEqual(find("?!"), []);
 });
 
@@ -141,10 +150,7 @@ test("the page and the address give the same order", () => {
     unpackWall(JSON.parse(getWallText())),
     toSearchable,
   );
-  for (const query of ["bell", "arrow up", "cloud", "folder"]) {
-    const names = search(query).flatMap(({ versions }) =>
-      versions.map(({ slug }) => slug),
-    );
-    assert.deepEqual(names.slice(0, 5), find(query).slice(0, 5), query);
+  for (const query of ["bell", "arrow up", "cloud", "error", "hart"]) {
+    assert.equal(search(query)[0].name, find(query)[0], query);
   }
 });

@@ -61,8 +61,8 @@ node scripts/icons/convert.mjs lucide-animated <folder of the cloned library>
 That reads the library without running it and rewrites `src/icons/data/`. Add `--check` to write nothing. Restart the dev server afterwards.
 
 - `scripts/icons/libraries.mjs` lists the libraries. `scripts/icons/by-hand/` holds the icons no script can read.
-- `docs/icons/excluded.json` lists what must not ship, with the reasons. `docs/icons/index.json` gives the names and categories.
-- `src/icons/licences.ts` holds the notices each library's files must carry.
+- `docs/icons/excluded.json` lists what must not ship, icons by `id` and whole styles by `style`, with the reasons. `docs/icons/index.json` gives the names and categories.
+- `src/icons/licences.ts` holds the notices each library's files must carry, and the `prefix` that keeps component names apart: `BellIcon`, `AnimateBellIcon`.
 - `one-pass.ts` is the motion of every icon. Its text goes into every copied file, so keep it to `react` and `motion/react`.
 
 ## Install from another project

@@ -4,14 +4,14 @@ Researched 2026-12-25 from shallow clones and the official licence pages that co
 
 ## Verdict
 
-| Library | Copy, change, show, pass on? | Usable entries |
-|---|---|---:|
-| Lucide Animated | **Clearly allowed** (MIT over Lucide ISC and Feather MIT), except 6 drawings that are not Lucide's and carry no stated origin | 463 of 469 |
-| AnimateIcons | **Clearly allowed** (MIT over Lucide ISC, Feather MIT, Hugeicons MIT), except `twitter` in the Lucide set | 1,499 of 1,500 |
-| Titanic | **Unclear, so no** | 0 of 61 |
-| Kubai | **Clearly allowed** (MIT) for all icon definitions, badges and the slash; not for the skill, `packages/style` or the website | 5,453 |
+| Library | Copy, change, show, pass on? | Allowed | In the collection |
+|---|---|---:|---:|
+| Lucide Animated | **Clearly allowed** (MIT over Lucide ISC and Feather MIT), except 6 drawings that are not Lucide's and carry no stated origin | 463 of 469 | 463 |
+| AnimateIcons | **Clearly allowed** (MIT over Lucide ISC, Feather MIT, Hugeicons MIT), except `twitter` in the Lucide set | 1,499 of 1,500 | 1,494 |
+| Titanic | **Unclear, so no** | 0 of 61 | 0 |
+| Kubai | **Clearly allowed** (MIT) for all icon definitions, badges and the slash; not for the skill, `packages/style` or the website | 5,453 | 2,285 |
 
-Total: 7,415 of 7,483. The 68 left out are in `excluded.json`, and the texts to carry are in `THIRD_PARTY_NOTICES.md`. Usable counts include brand logos. The copyright licence covers the drawing, not the trademark.
+Total: the licences allow 7,415 of 7,483, and 4,242 are in the collection. `excluded.json` lists what is left out: 68 icons because of their licence, 5 from AnimateIcons because of how they look or move, and the whole layered style of Kubai. Its licence allows it, but on a dark background its icons turn into white shapes without their inner lines, and they need about 18 MB of data. The texts to carry are in `THIRD_PARTY_NOTICES.md`. The counts include brand logos. The copyright licence covers the drawing, not the trademark.
 
 ## Clones
 
@@ -217,14 +217,14 @@ Plain CSS would lose the springs and the path drawing, so the shared runtime sho
 
 - **Two-tone.** Moves are x, y, turn, scale, opacity and stroke drawing around a point. Timing is fixed: 480 ms in, plus 110 ms per extra keyframe, and 360 ms back. It holds its hover pose. Masks and cut-outs also need rendering. Median file 1,071 bytes.
 - **Line.** 13 effects are in use: keys (795 icons), draw (296), rotate (154), wiggle (111), variable (85), bounce (52), from (31), orbit (26), beat (24), shake (23), scan (10), turn (4), leaf (1). The JSON names the effect and its settings, but the spring curves live in code, so we write or copy (MIT) those formulas. Keeping only the regular stroke and the outline look cuts the median from 3,524 to 583 bytes.
-- **Layered.** 394 bases rewrite path shapes as they move, and 230 use sine or cosine. Most import shared helpers. The realistic route is to bundle the MIT core with each icon, or sample `draw()` into keyframes. It also uses gradients, filters and its own colour derivation, so "colour from the theme" needs extra work. Do this style last.
+- **Layered.** 394 bases rewrite path shapes as they move, and 230 use sine or cosine. Most import shared helpers. The realistic route is to bundle the MIT core with each icon, or sample `draw()` into keyframes. It also uses gradients, filters and its own colour derivation, so "colour from the theme" needs extra work. Tried on 2026-12-26 by sampling `draw()` into keyframes, and left out: see the verdict.
 
 ## What this changes in the plan
 
 1. Titanic's 61 stay in the index but get no copy button unless Icons8 confirms in writing.
 2. The pilot is 460 icons by script, plus 3 by hand, with 6 left out: 463.
 3. Magpie has to add the Lucide and Feather notices itself. Lucide Animated doesn't ship them.
-4. One record format covers Lucide Animated and AnimateIcons: 1,966 icons fit, 1,959 of them allowed. Kubai two-tone and line need a second, small player. Kubai layered needs its own approach.
+4. One record format covers Lucide Animated and AnimateIcons: 1,966 icons fit, 1,959 of them allowed. Kubai two-tone and line need a second, small player. Kubai layered is left out.
 
 ## Not checked
 

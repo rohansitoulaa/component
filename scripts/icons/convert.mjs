@@ -59,30 +59,30 @@ function readCommit(folder) {
   return packed.find((line) => line.endsWith(` ${ref}`))?.split(" ")[0];
 }
 
-/** The ids that must not ship, because their drawing has no known owner. */
-function readExcluded(ids) {
-  const excluded = new Set(
-    readJson(root, "docs", "icons", "excluded.json").map(({ id }) => id),
-  );
-  const unknown = [...excluded].filter((id) => !ids.has(id));
+/** Tells which icons must not ship: some by id, others by their style. */
+function readExcluded(index) {
+  const excluded = readJson(root, "docs", "icons", "excluded.json");
+  const ids = new Set(excluded.flatMap(({ id }) => id ?? []));
+  const styles = new Set(excluded.flatMap(({ style }) => style ?? []));
+  const unknown = [
+    ...ids.difference(new Set(index.map(({ id }) => id))),
+    ...styles.difference(new Set(index.map(({ style }) => style))),
+  ];
   if (unknown.length > 0) {
-    stop(`excluded.json names unknown icons: ${unknown.join(", ")}`);
+    stop(`excluded.json names unknown icons or styles: ${unknown.join(", ")}`);
   }
-  return excluded;
+  return ({ id, style }) => ids.has(id) || styles.has(style);
 }
 
-const { commit, folders, styles, toFile, read } = libraries[library];
+const { commit, folders, toFile, read } = libraries[library];
 const foundCommit = readCommit(clone);
 if (foundCommit !== commit) {
   stop(`${library} is at ${foundCommit}, but ${commit} was checked`);
 }
 
 const index = readJson(root, "docs", "icons", "index.json");
-const excluded = readExcluded(new Set(index.map(({ id }) => id)));
-const entries = index.filter(
-  (entry) =>
-    entry.library === library && (!styles || styles.includes(entry.style)),
-);
+const isExcluded = readExcluded(index);
+const entries = index.filter((entry) => entry.library === library);
 
 const handFile = path.join(import.meta.dirname, "by-hand", `${library}.json`);
 const byHand = existsSync(handFile) ? readJson(handFile) : {};
@@ -102,7 +102,7 @@ for (const folder of folders) {
 const records = [];
 let handCount = 0;
 for (const entry of entries) {
-  if (excluded.has(entry.id)) continue;
+  if (isExcluded(entry)) continue;
   if (byHand[entry.slug]) {
     records.push({ id: entry.id, ...byHand[entry.slug] });
     handCount++;
@@ -149,7 +149,7 @@ const shown = Object.keys(libraries).flatMap((name) =>
     (entry) => entry.library === name && isDrawn.get(name)?.has(entry.id),
   ),
 );
-const served = shown.filter(({ id }) => excluded.has(id));
+const served = shown.filter(isExcluded);
 if (served.length > 0) {
   stop(
     `Convert these libraries again, they hold excluded icons: ${served.map(({ id }) => id).join(", ")}`,

@@ -7,7 +7,7 @@ import ts from "typescript";
 import { toRunnable } from "./testing.mjs";
 
 const { getIconCode, getIconCodeFile } = await import("./code.ts");
-const { getDrawing } = await import("./data.ts");
+const { getDrawing, getIcons } = await import("./data.ts");
 const { toComponentName } = await import("./generate.ts");
 const { scaleStrokes } = await import("./stroke.ts");
 const { getNotices, getNoticeText, libraries, licenceTexts } =
@@ -216,7 +216,28 @@ test("a label makes the icon an image, without one it is hidden", async () => {
   assert.match(renderToString(createElement(Icon)), /aria-hidden="true"/);
 });
 
-test("names that start with a digit still make a component", () => {
-  assert.equal(toComponentName("bell-ring"), "BellRingIcon");
-  assert.equal(toComponentName("3d-cube"), "Icon3dCube");
+test("a component is named after its icon and library", () => {
+  for (const [library, style, name] of [
+    ["lucide-animated", "lucide-line", "BellIcon"],
+    ["animateicons", "lucide-line", "AnimateBellIcon"],
+    ["animateicons", "hugeicons-line", "AnimateHugeBellIcon"],
+    ["kubai", "kubai-line", "KubaiLineBellIcon"],
+    ["kubai", "kubai-two-tone", "KubaiTwoToneBellIcon"],
+  ]) {
+    assert.equal(toComponentName({ slug: "bell", library, style }), name);
+  }
+  // A name can't start with a digit.
+  const cube = { slug: "3d-cube", library: "lucide-animated" };
+  assert.equal(
+    toComponentName({ ...cube, style: "lucide-line" }),
+    "Icon3dCube",
+  );
+});
+
+test("no two icons share a component name", () => {
+  const byName = Map.groupBy(getIcons(), toComponentName);
+  for (const [name, icons] of byName) {
+    assert.equal(icons.length, 1, `${name}: ${icons.map(({ id }) => id)}`);
+    assert.match(name, /^[A-Z][A-Za-z0-9]*$/);
+  }
 });

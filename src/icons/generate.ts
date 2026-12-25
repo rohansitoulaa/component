@@ -26,12 +26,17 @@ function getMotionCode() {
   return motionCode;
 }
 
-/** The component's name: "bell-ring" is BellRingIcon. */
-export function toComponentName(slug: string) {
-  const name = slug
+/** The component's name, such as BellRingIcon. No two icons share one. */
+export function toComponentName({
+  slug,
+  library,
+  style,
+}: Pick<IconEntry, "slug" | "library" | "style">) {
+  const words = slug
     .split("-")
     .map((word) => word[0].toUpperCase() + word.slice(1))
     .join("");
+  const name = libraries[library].styles[style].prefix + words;
   // A name can't start with a digit.
   return /^\d/.test(name) ? `Icon${name}` : `${name}Icon`;
 }
@@ -95,7 +100,7 @@ function writeTypeScript(
   { svg, overflow, steps, children }: Drawing,
 ) {
   const { jsx, variants, usesId } = writeParts(children);
-  const name = toComponentName(entry.slug);
+  const name = toComponentName(entry);
   const { library, style } = entry;
   const hooks = [
     "useCallback",
@@ -201,7 +206,7 @@ export async function generateIcon(
 ) {
   const source = await writeTypeScript(entry, drawing);
   return {
-    component: toComponentName(entry.slug),
+    component: toComponentName(entry),
     own: language === "js" ? await writeJavaScript(source) : source,
     ending: await getEnding(entry.library, entry.style, language),
     packages: getPackages(source),

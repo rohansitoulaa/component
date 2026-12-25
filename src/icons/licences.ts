@@ -82,10 +82,20 @@ const kubaiNotices: Notice[] = [
   hugeicons,
 ];
 
+type Style = {
+  name: string;
+  /**
+   * What the names of its components start with, so that the same icon from
+   * two libraries can be in one project: BellIcon and AnimateBellIcon.
+   */
+  prefix: string;
+  notices: Notice[];
+};
+
 export type Library = {
   name: string;
   url: string;
-  styles: Record<string, { name: string; notices: Notice[] }>;
+  styles: Record<string, Style>;
 };
 
 /** The libraries, in the order their versions of an icon are shown. */
@@ -96,6 +106,7 @@ export const libraries: Record<string, Library> = {
     styles: {
       "lucide-line": {
         name: "Lucide",
+        prefix: "",
         notices: [
           {
             work: "Lucide Animated",
@@ -115,10 +126,12 @@ export const libraries: Record<string, Library> = {
     styles: {
       "lucide-line": {
         name: "Lucide",
+        prefix: "Animate",
         notices: [animateIcons, lucide, feather],
       },
       "hugeicons-line": {
         name: "Hugeicons",
+        prefix: "AnimateHuge",
         notices: [animateIcons, hugeicons],
       },
     },
@@ -127,9 +140,16 @@ export const libraries: Record<string, Library> = {
     name: "Kubai",
     url: "https://github.com/kubai087/kubai-icons",
     styles: {
-      "kubai-line": { name: "Line", notices: kubaiNotices },
-      "kubai-layered": { name: "Layered", notices: kubaiNotices },
-      "kubai-two-tone": { name: "Two-tone", notices: kubaiNotices },
+      "kubai-line": {
+        name: "Line",
+        prefix: "KubaiLine",
+        notices: kubaiNotices,
+      },
+      "kubai-two-tone": {
+        name: "Two-tone",
+        prefix: "KubaiTwoTone",
+        notices: kubaiNotices,
+      },
     },
   },
 };

@@ -10,7 +10,6 @@ import { readTwoTone } from "./readers/two-tone.mjs";
 /** @type {Record<string, {
  *   commit: string,
  *   folders: string[],
- *   styles?: string[],
  *   toFile: (entry: { slug: string, source: string }) => string,
  *   toSlug: (slug: string) => string,
  *   read: (source: string, fileName: string) => object,
@@ -34,9 +33,6 @@ export const libraries = {
   kubai: {
     commit: "269a5d1e70007228256cb1f5bad71e8080bc4ef3",
     folders: ["icons-duotone", "icons-line"],
-    // Not the layered style. Its files are long, built on filters and masks,
-    // and turn into plain blobs when the text colour is light.
-    styles: ["kubai-line", "kubai-two-tone"],
     toFile: ({ source }) => source.split("/blob/master/")[1],
     toSlug: (slug) => slug,
     read: (source, fileName) =>

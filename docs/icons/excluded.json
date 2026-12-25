@@ -28,6 +28,30 @@
     "reason": "Font Awesome's X logo (CC BY 4.0), used by the library without credit"
   },
   {
+    "id": "animateicons-hu-panel-left-close",
+    "reason": "The library drew the arrow the wrong way round: open and close are swapped compared with every other set"
+  },
+  {
+    "id": "animateicons-hu-panel-left-open",
+    "reason": "The library drew the arrow the wrong way round: open and close are swapped compared with every other set"
+  },
+  {
+    "id": "animateicons-hu-volume-mute-0-1",
+    "reason": "Called mute, but nothing in the drawing says the sound is off"
+  },
+  {
+    "id": "animateicons-lu-thumbs-down",
+    "reason": "The cuff comes loose from the hand while it moves"
+  },
+  {
+    "id": "animateicons-lu-thumbs-up",
+    "reason": "The cuff comes loose from the hand while it moves"
+  },
+  {
+    "style": "kubai-layered",
+    "reason": "The licence allows it, the result was the problem: on a dark background the icons turn into white shapes without their inner lines, and the 3,168 of them need about 18 MB of data"
+  },
+  {
     "id": "titanic-broken-link",
     "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
   },
