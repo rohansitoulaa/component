@@ -1,4 +1,5 @@
 import { countNights, isDay } from "./dates";
+import type { RequestAnswer } from "@/templates/shared/lib/post-form";
 import type { Hotel } from "./hotel-type";
 
 /** The most nights an address can ask for. */
@@ -11,6 +12,16 @@ export type Stay = {
   guests?: number;
   /** The slug of a room. */
   room?: string;
+};
+
+/** Too few nights, a night when the house is shut, or a day that has ended. */
+export const nightProblems = ["too-short", "closed", "over"] as const;
+export type NightProblem = (typeof nightProblems)[number];
+
+export type BookAnswer = RequestAnswer & {
+  why?: NightProblem;
+  /** At the hotel, when it is "over". The page may be from yesterday. */
+  today?: string;
 };
 
 /** Whether somebody could stay for these nights, as far as a calendar knows. */

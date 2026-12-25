@@ -37,7 +37,7 @@ export default defineTemplate({
     "Read the answers about cancelling, dogs and stairs aloud to the owner. They are promises, and no test can check them.",
     "The hotel, its people, rooms, prices and tides are made up. The photos are samples from Unsplash.",
   ],
-  version: "1.1.0",
+  version: "1.2.0",
   added: "2026-12-26",
   updated: "2026-12-26",
   demos: [

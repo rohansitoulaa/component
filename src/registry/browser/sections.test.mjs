@@ -36,6 +36,13 @@ const code = bundle(`
     document.querySelector("[name=leave]").value = leave;
     root = hydrateRoot(document.body.firstChild, <Late />);
   };
+  window.ask = (props, answer) => {
+    window.asked = [];
+    root?.unmount();
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    root.render(<ContactBooking title="Stay" today="2027-03-01" defaultRoom="a" rooms={rooms}
+      onRequest={async (request) => { asked.push(request); return answer; }} {...props} />);
+  };
   let root;
   window.show = (name) => {
     root?.unmount();
@@ -146,4 +153,49 @@ test("nights typed before the scripts came are kept, or it says why not", async 
     assert.match(found.line, line, `${arrive} ${leave}`);
     assert.deepEqual(found.picked, picked, `${arrive} ${leave}`);
   }
+});
+
+test("too few nights from an address aren't sent, and it says how many", async () => {
+  await run(
+    `ask({ minNights: 2, defaultStay: { arrive: "2027-03-10", leave: "2027-03-11" } }); rest()`,
+  );
+  const line = `document.querySelector("[role=status]").textContent`;
+  assert.match(await run(line), /2 nights at least/);
+  await run(`type("name", "Nell"); type("email", "n@post.example"); rest()`);
+  await run(`(${click})("[type=submit]"); rest()`);
+  assert.equal(await run(`asked.length`), 0);
+  assert.match(await run(line), /2 nights at least/);
+  assert.equal(await run(`document.activeElement.dataset.day`), "2027-03-10");
+
+  // Another day to leave is all it takes.
+  await run(`press("2027-03-12"); rest()`);
+  await run(`(${click})("[type=submit]"); rest()`);
+  assert.equal(await run(`asked[0].nights`), 2);
+});
+
+test("a day that ended while the page was open is said to be over", async () => {
+  await run(
+    `ask({ defaultStay: { arrive: "2027-03-01", leave: "2027-03-03" } }, { today: "2027-03-02" }); rest()`,
+  );
+  await run(`type("name", "Nell"); type("email", "n@post.example"); rest()`);
+  await run(`(${click})("[type=submit]"); rest()`);
+  assert.match(
+    await run(`document.querySelector("[role=status]").textContent`),
+    /That day is over\. Pick the day you arrive\./,
+  );
+  assert.equal(await run(`document.activeElement.dataset.day`), "2027-03-02");
+  assert.equal(
+    await run(`document.querySelector('[data-day="2027-03-01"]').ariaDisabled`),
+    "true",
+  );
+  assert.equal(
+    await run(`document.querySelector("[name=name]").value`),
+    "Nell",
+  );
+
+  // New nights go out.
+  await run(`press("2027-03-02"); rest()`);
+  await run(`press("2027-03-04"); rest()`);
+  await run(`(${click})("[type=submit]"); rest()`);
+  assert.equal(await run(`asked[1].arrive`), "2027-03-02");
 });

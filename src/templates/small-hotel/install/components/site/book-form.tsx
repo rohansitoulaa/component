@@ -6,11 +6,10 @@ import {
   type ContactBookingRoom,
 } from "@/library/contact-booking/contact-booking";
 import { cn } from "@/lib/utils";
-import type { RequestAnswer } from "@/templates/shared/lib/post-form";
 import { trapField } from "@/templates/shared/lib/trap";
 import { getRingBack, type Clock } from "@/templates/shared/lib/site";
 import type { Copy, Hotel } from "../../lib/hotel-type";
-import type { Stay } from "../../lib/stay";
+import type { BookAnswer, Stay } from "../../lib/stay";
 
 /**
  * The calendar of the section, with every word replaced that would claim to
@@ -51,7 +50,7 @@ export function BookForm({
   maxGuests: number;
   rooms: (ContactBookingRoom & { inSentence?: string })[];
   privacyHref?: string;
-  onSend: (form: FormData) => Promise<RequestAnswer>;
+  onSend: (form: FormData) => Promise<BookAnswer>;
   action?: string;
 }) {
   /** From the moment it was sent, because the hour goes on. */
@@ -143,7 +142,8 @@ export function BookForm({
             form.set(key, String(request[key]));
           }
           if (request.trapped) form.set(trapField, request.trapped);
-          const { sent } = await onSend(form);
+          const { sent, today } = await onSend(form);
+          if (today) return { today };
           if (!sent) throw new Error("Not sent");
           setAnswer({
             day: new Intl.DateTimeFormat(clock.locale, {
@@ -166,6 +166,8 @@ export function BookForm({
           across: words.closedBetween,
           taken: words.closed,
           noRoom: words.closed,
+          tooShort: (nights) => words.tooShort.replace("{nights}", `${nights}`),
+          past: words.over,
           justTaken: () => words.closed,
           noRoomForGuests: words.tooMany.replace("{phone}", phone.label),
           change: words.change,

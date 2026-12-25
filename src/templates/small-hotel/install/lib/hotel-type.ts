@@ -237,6 +237,10 @@ export type Copy = {
     /** On a page of its own, where scripts are off. True at any hour. */
     sentPage: string;
     notSentPage: string;
+    /** The same when the nights are the reason. {nights} is `minNights`. */
+    tooShortPage: string;
+    closedPage: string;
+    overPage: string;
     /** On the button. {room} is the name of the room. */
     ask: string;
     askNoRoom: string;
@@ -246,6 +250,10 @@ export type Copy = {
     closedBetween: string;
     /** For nights that have one of those days in them. */
     closed: string;
+    /** For fewer nights than `minNights`, which is {nights}. */
+    tooShort: string;
+    /** For a day that ended while the page was open. */
+    over: string;
     /** On a button to other nights. {from} and {to} are days. */
     otherNights: string;
     /** For more guests than two rooms take. {phone} is the number. */

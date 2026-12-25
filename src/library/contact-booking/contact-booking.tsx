@@ -55,6 +55,8 @@ export type ContactBookingRequest = ContactBookingStay & {
   trapped?: string;
 };
 
+export type ContactBookingAnswer = void | "taken" | { today: string };
+
 const english = {
   previous: "Month before",
   next: "Next month",
@@ -64,7 +66,7 @@ const english = {
   full: "full",
   leaveOnly: "full, you can leave on this day",
   pickArrive: "Pick the day you arrive.",
-  /** For a day before today, typed where scripts were late. */
+  /** For a day before today, such as one that ended while the page was open. */
   past: "That day is over. Pick the day you arrive.",
   pickLeave: (day: string) => `From ${day} until when?`,
   stay: (from: string, to: string) => `${from} to ${to}`,
@@ -141,10 +143,10 @@ export interface ContactBookingProps extends Omit<
   onlyDefaultRoom?: boolean;
   /** How many guests it starts with. */
   defaultGuests?: number;
-  /** Asks for the room. Return "taken" when somebody was faster. If the promise fails, everything stays and the button works again. */
+  /** Asks for the room. Return "taken" when somebody was faster, and `{ today }` when the day of arrival is over by now where the rooms are. If the promise fails, everything stays and the button works again. */
   onRequest: (
     request: ContactBookingRequest,
-  ) => Promise<void | "taken"> | void | "taken";
+  ) => Promise<ContactBookingAnswer> | ContactBookingAnswer;
   /** The address the form posts to. A server action can't be passed here. It gets `arrive`, `leave`, `guests`, `room`, `name` and `email`, so the form also works without scripts. Check the nights again there. Without it, the button waits for the scripts. */
   action?: string;
   /** The name of a hidden field for bots, which fill in everything, such as "subject". Pick one that no browser or password manager knows, so not "website" or "company". The `action` gets it too. */
@@ -186,7 +188,7 @@ export function ContactBooking({
   title,
   headingLevel = 2,
   description,
-  today,
+  today: firstToday,
   month: firstMonth,
   unavailable = [],
   rooms,
@@ -227,8 +229,11 @@ export function ContactBooking({
     () => false,
   );
 
-  const [arrive, setArrive] = useState(defaultStay?.arrive);
-  const [leave, setLeave] = useState(defaultStay?.leave);
+  /** The day `onRequest` said it is, when that is later. */
+  const [newToday, setNewToday] = useState("");
+  const today = newToday > firstToday ? newToday : firstToday;
+  const [pickedArrive, setArrive] = useState(defaultStay?.arrive);
+  const [pickedLeave, setLeave] = useState(defaultStay?.leave);
   const [month, setMonth] = useState(
     firstMonth ?? (defaultStay?.arrive ?? today).slice(0, 7),
   );
@@ -300,6 +305,16 @@ export function ContactBooking({
     countNights(stay) >= getLeast(stay.arrive) &&
     rooms.some((room) => isFree(room, stay));
 
+  // The nights can come from an address, and a day can end meanwhile.
+  const isOver = !!pickedArrive && pickedArrive < today;
+  const arrive = isOver ? undefined : pickedArrive;
+  const tooFew =
+    arrive &&
+    pickedLeave &&
+    countNights({ arrive, leave: pickedLeave }) < getLeast(arrive)
+      ? words.tooShort(getLeast(arrive), showWeekday(arrive))
+      : "";
+  const leave = arrive && !tooFew ? pickedLeave : undefined;
   const stay = arrive && leave ? { arrive, leave } : undefined;
   const nights = stay ? countNights(stay) : 0;
   const people = guests ?? 1;
@@ -412,6 +427,15 @@ export function ContactBooking({
     }
   }, [sent]);
 
+  // Only now can the calendar be used again, and so take the focus.
+  useEffect(() => {
+    if (!newToday) return;
+    root.current
+      ?.querySelector<HTMLElement>(`[data-day="${newToday}"]`)
+      ?.focus({ preventScroll: true });
+    line.current?.scrollIntoView({ block: "nearest" });
+  }, [newToday]);
+
   function take(next: ContactBookingStay) {
     setArrive(next.arrive);
     setLeave(next.leave);
@@ -498,8 +522,13 @@ export function ContactBooking({
               ? "[name=email]"
               : "";
     if (!stay) {
-      setHint("");
-      setMissing(arrive ? words.needsLeave : words.needsDates);
+      setMissing(
+        arrive
+          ? hint || tooFew || words.needsLeave
+          : isOver
+            ? words.past
+            : words.needsDates,
+      );
     }
     if (wrong || !stay || !room) {
       const field = root.current?.querySelector<HTMLElement>(wrong);
@@ -541,6 +570,11 @@ export function ContactBooking({
         ]);
         setChecked(false);
         requestAnimationFrame(() => message.current?.focus());
+      } else if (answer) {
+        setNewToday(answer.today);
+        setMissing(words.past);
+        setCursor(answer.today);
+        setMonth(answer.today.slice(0, 7));
       } else {
         setSent({
           ...request,
@@ -588,13 +622,14 @@ export function ContactBooking({
     (entry) => entry.arrive === arrive && entry.leave === leave,
   );
   const monthTitle = show(first, { month: "long", year: "numeric" });
-  const progress = hint
-    ? hint
-    : stay
+  const progress =
+    hint ||
+    (isOver ? words.past : tooFew) ||
+    (stay
       ? words.stay(showShort(stay.arrive), showShort(stay.leave))
       : arrive
         ? words.pickLeave(showShort(arrive))
-        : words.pickArrive;
+        : words.pickArrive);
 
   return (
     <section
@@ -930,7 +965,10 @@ export function ContactBooking({
                       type="button"
                       variant="secondary"
                       data-other
-                      className="mt-3 max-w-full px-4"
+                      className={cn(
+                        "mt-3 max-w-full px-4",
+                        action && "noscript:hidden",
+                      )}
                       onClick={() => {
                         take(other);
                         // The button leaves with the problem.
@@ -954,7 +992,11 @@ export function ContactBooking({
                           className={cn(
                             "group -mx-2 grid scroll-mb-32 grid-cols-[6rem_minmax(0,1fr)_auto] items-center gap-4 rounded-xl p-2 transition-colors duration-(--duration) ease-(--ease) has-focus-visible:outline-2 has-focus-visible:outline-ring motion-reduce:duration-150",
                             isGone || small
-                              ? "cursor-not-allowed text-muted-foreground"
+                              ? cn(
+                                  "cursor-not-allowed text-muted-foreground",
+                                  action &&
+                                    "noscript:cursor-pointer noscript:text-foreground",
+                                )
                               : "cursor-pointer hover:bg-muted has-checked:bg-secondary",
                             onlyRoom &&
                               entry !== room &&
@@ -965,6 +1007,7 @@ export function ContactBooking({
                             className={cn(
                               "relative aspect-square overflow-hidden rounded-lg bg-muted [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover",
                               (isGone || small) && "opacity-50",
+                              action && "noscript:opacity-100",
                             )}
                           >
                             {entry.image}
@@ -979,11 +1022,24 @@ export function ContactBooking({
                               </span>
                             )}
                             <span className="mt-1 block text-sm text-muted-foreground tabular-nums">
-                              {isGone
-                                ? words.taken
-                                : small
-                                  ? words.sleeps(entry.sleeps ?? 1)
-                                  : showNightly(entry)}
+                              {isGone || small ? (
+                                <>
+                                  <span
+                                    className={cn(action && "noscript:hidden")}
+                                  >
+                                    {isGone
+                                      ? words.taken
+                                      : words.sleeps(entry.sleeps ?? 1)}
+                                  </span>
+                                  {action && !ready && (
+                                    <span className="hidden noscript:inline">
+                                      {showNightly(entry)}
+                                    </span>
+                                  )}
+                                </>
+                              ) : (
+                                showNightly(entry)
+                              )}
                             </span>
                           </span>
                           <input
@@ -992,8 +1048,12 @@ export function ContactBooking({
                             name="room"
                             required={!ready}
                             value={entry.id}
-                            checked={room === entry}
-                            disabled={isGone || small}
+                            // Without scripts it can't follow other nights or
+                            // guests, so every room stays open to them.
+                            checked={
+                              (ready || !action ? room : picked) === entry
+                            }
+                            disabled={(ready || !action) && (isGone || small)}
                             onChange={() => {
                               setRoomId(entry.id);
                               setStatus("open");

@@ -9,6 +9,7 @@ const folder = "../templates/small-hotel";
 const install = `${folder}/install`;
 const { hotel } = await import(`${install}/lib/hotel.ts`);
 const { getTides } = await import(`${install}/lib/tides.ts`);
+const { nightProblems, readStay } = await import(`${install}/lib/stay.ts`);
 const { trapField } = await import("../templates/shared/lib/trap.ts");
 
 const { NODE_ENV } = process.env;
@@ -99,6 +100,12 @@ function renderAll(hotel, more = {}) {
     }),
     "/book/sent": pages.AnswerPage({ ...all, about: "book", sent: true }),
     "/book/not-sent": pages.AnswerPage({ ...all, about: "book", sent: false }),
+    ...Object.fromEntries(
+      nightProblems.map((why) => [
+        `/book/not-sent-${why}`,
+        pages.AnswerPage({ ...all, about: "book", sent: false, why }),
+      ]),
+    ),
     "/letter/sent": pages.AnswerPage({ ...all, about: "letter", sent: true }),
     "/letter/not-sent": pages.AnswerPage({
       ...all,
@@ -197,7 +204,6 @@ test("no file for the browser reads the whole hotel or its tides", () => {
 
 /* The nights in an address. */
 
-const { readStay } = await import(`${install}/lib/stay.ts`);
 const { getBookingAddress } = await import(`${install}/lib/booking.ts`);
 const { getClosedNights, getToday, isDay } = await import(
   `${install}/lib/dates.ts`
@@ -393,7 +399,6 @@ test("what can't be right isn't sent", async () => {
   process.env.REQUEST_URL = "https://forms.example/hotel";
   const fetched = mock.method(globalThis, "fetch", async () => ({ ok: true }));
   for (const wrong of [
-    { arrive: later(-3) },
     { leave: later(20) },
     { arrive: "" },
     { guests: "9" },
@@ -407,6 +412,73 @@ test("what can't be right isn't sent", async () => {
     assert.deepEqual(await sendRequest(fill(wrong)), { sent: false });
   }
   assert.equal(fetched.mock.callCount(), 0);
+});
+
+test("nights the house can't take aren't sent, and the answer says why", async (t) => {
+  process.env.REQUEST_URL = "https://forms.example/hotel";
+  const fetched = mock.method(globalThis, "fetch", async () => ({ ok: true }));
+  const closed = [{ from: later(30), until: later(31) }];
+  Object.assign(hotel, { minNights: 2, closed });
+  t.after(() => {
+    delete hotel.minNights;
+    delete hotel.closed;
+  });
+  const ask = (arrive, leave) => sendRequest(fill({ arrive, leave }));
+
+  assert.deepEqual(await ask(later(20), later(21)), {
+    sent: false,
+    why: "too-short",
+  });
+  for (const [arrive, leave] of [
+    [29, 31],
+    [31, 33],
+    [28, 40],
+  ]) {
+    assert.deepEqual(await ask(later(arrive), later(leave)), {
+      sent: false,
+      why: "closed",
+    });
+  }
+  assert.deepEqual(await ask(later(-3), later(4)), {
+    sent: false,
+    why: "over",
+    today: getToday(hotel),
+  });
+  assert.equal(fetched.mock.callCount(), 0);
+
+  // The day after the last night before it, and the first one after it.
+  assert.deepEqual(await ask(later(28), later(30)), { sent: true });
+  assert.deepEqual(await ask(later(32), later(34)), { sent: true });
+});
+
+test("without scripts the page it leads to says why, with nothing about who asked", async () => {
+  const { POST } = await import(`${install}/app/book/send/route.ts`);
+  const { headers } = await POST(
+    new Request("https://hotel.example/book/send", {
+      method: "POST",
+      body: fill({ arrive: later(-3) }),
+    }),
+  );
+  assert.equal(headers.get("location"), "/book/not-sent-over");
+
+  const all = renderAll({ ...hotel, minNights: 2 });
+  for (const [why, line] of [
+    ["too-short", /2 nights or more, so go back and pick a later day to leave/],
+    ["closed", /closed for some of those nights, so go back and pick others/],
+    ["over", /is over, so go back and pick a later one/],
+  ]) {
+    assert.match(toText(all[`/book/not-sent-${why}`]), line);
+  }
+});
+
+test("too few nights in the address are said on the page, in the hotel's words", () => {
+  const html = pages.BookPage({
+    hotel: { ...hotel, minNights: 2 },
+    today,
+    stay: { arrive: today, leave: "2027-06-12" },
+    onSend,
+  });
+  assert.match(html, /for 2 nights or more\. Pick a later day to leave\./);
 });
 
 test("somebody can ask without picking a room, and it is sent as that", async () => {

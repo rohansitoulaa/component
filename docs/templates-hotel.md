@@ -118,6 +118,7 @@ booking: {
 | `leaveOnly`       | "full, you can leave on this day"                     | "closed, you can leave on this day"                                                                         |
 | `across`          | "Somebody has a night in between."                    | "We're closed for a night in between. Pick an earlier day to leave."                                        |
 | `noRoom`          | "Nothing is free for all of those nights."            | "We're closed for some of those nights."                                                                    |
+| `tooShort`        | "Fridays are 2 nights at least."                      | "We make up a room for 2 nights or more. Pick a later day to leave."                                        |
 | `noRoomForGuests` | "No free room is big enough."                         | "That's too many for two rooms. Ring 01632 960117."                                                         |
 | `failed`          | "That didn't reach us."                               | "That didn't send. Everything is still here, or ring 01632 960117."                                         |
 
@@ -427,7 +428,7 @@ Everything in section 5 of templates.md, and this:
 - **Tides are treated like reviews.** People walk out onto the mud by them, so a made-up table is dangerous and not only wrong. `getTides` drops `"made-up"` in production, and there is no setting for that. It never works out a time itself. For a day that isn't in the table the tile says "Ask at the desk about today's water.", and the line in the menu says when the desk is there.
 - **More for the list of leftovers:** "Tidewaiter", "Saltreath", "Maud", "Customs House". Tide times that end within 30 days. An `engine` address with `<id>` in it. These cause `noindex` like the others, except the tides, which are only printed.
 - **Said once at the first build:** "Read the answers about cancelling, dogs and stairs aloud to the owner." They are promises, and no test can check them.
-- `/book` is in the sitemap when a person answers, and not when it leads on. The pages `/book/sent` and `/book/not-sent` are `noindex`.
+- `/book` is in the sitemap when a person answers, and not when it leads on. The pages `/book/sent`, `/book/not-sent` and the ones that say what is wrong with the nights are `noindex`.
 - `REQUEST_URL` gets nights, room, guests, name and email. No card number is ever asked for.
 
 ## 11. Built on 2026-12-26
@@ -438,7 +439,7 @@ Batches 2 and 3, and the handing over from batch 4, are in `src/templates/small-
 - Magpie's preview passes the made-up tides and letter in from outside, as `demo`. No file under `install/app` knows that prop. The preview's clock stands at `now` in `meta.ts`, so menu, tides and letter are of one week.
 - Pages with tides are built again once a day. The table is cut to the days around today before it goes to the browser.
 - The letter goes to `/letter/send`, and from there to `NEWSLETTER_URL`. Without that setting the footer is the simple one.
-- A question for a closed night or too many guests is still sent when it comes from outside the calendar. The person at the desk answers it.
+- Too few nights, a closed night and a day that is over aren't sent, by the calendar or by `sendRequest`. Without scripts they lead to `/book/not-sent-too-short`, `-closed` and `-over`, which say what to change. An address carries no more than that. Too many guests for a room is still a question, and the person at the desk answers it.
 - `/book` has "Any room" as its first choice, picked from the start, with the lowest and the highest price and no total. It doesn't say "Any room that's free", because no page may use that word about a room. From four guests "Two rooms" comes up. Both reach the desk under those names.
 - Coming from the page of a room, only that room shows, with "Change room" for the others. Without scripts all of them show.
 - Six rooms had a number instead of a photo. Now only Room 3 has. In a real hotel every room gets its own.

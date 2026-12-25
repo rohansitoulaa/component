@@ -548,6 +548,12 @@ export const hotel: Hotel = {
         "Maud has your question. Nothing is booked yet. Her answer comes by email.",
       notSentPage:
         "That didn’t send. Go back and look at the nights again, or ring this number.",
+      tooShortPage:
+        "That didn’t send. We make up a room for {nights} nights or more, so go back and pick a later day to leave.",
+      closedPage:
+        "That didn’t send. We’re closed for some of those nights, so go back and pick others.",
+      overPage:
+        "That didn’t send. The day you were to arrive is over, so go back and pick a later one.",
       ask: "Ask Maud for {room}",
       askNoRoom: "Ask Maud",
       closedDay: "closed",
@@ -556,6 +562,9 @@ export const hotel: Hotel = {
         "We’re closed for a night in between. Pick an earlier day to leave.",
       otherNights: "Ask about {from} to {to}",
       closed: "We’re closed for some of those nights.",
+      tooShort:
+        "We make up a room for {nights} nights or more. Pick a later day to leave.",
+      over: "That day is over. Pick the day you arrive.",
       tooMany: "That’s too many for two rooms. Ring {phone}.",
       questionsTitle: "Then what happens?",
       questions: [

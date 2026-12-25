@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AnswerPage } from "../../../components/site/answer-page";
 import { hotel } from "../../../lib/hotel";
+import { nightProblems } from "../../../lib/stay";
 
 export const metadata: Metadata = {
   title: `${hotel.copy.nav.book} | ${hotel.name}`,
@@ -10,7 +11,16 @@ export const metadata: Metadata = {
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return [{ answer: "sent" }, { answer: "not-sent" }];
+  const possible = nightProblems.filter(
+    (why) =>
+      (why !== "too-short" || hotel.minNights) &&
+      (why !== "closed" || hotel.closed?.length),
+  );
+  return [
+    { answer: "sent" },
+    { answer: "not-sent" },
+    ...possible.map((why) => ({ answer: `not-sent-${why}` })),
+  ];
 }
 
 export default async function Page({
@@ -19,5 +29,12 @@ export default async function Page({
   params: Promise<{ answer: string }>;
 }) {
   const { answer } = await params;
-  return <AnswerPage hotel={hotel} about="book" sent={answer === "sent"} />;
+  return (
+    <AnswerPage
+      hotel={hotel}
+      about="book"
+      sent={answer === "sent"}
+      why={nightProblems.find((why) => answer === `not-sent-${why}`)}
+    />
+  );
 }

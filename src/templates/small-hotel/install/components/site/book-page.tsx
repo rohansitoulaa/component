@@ -1,11 +1,10 @@
 import { Questions } from "@/library/questions/questions";
 import { SitePhoto } from "@/templates/shared/components/site/site-photo";
-import type { RequestAnswer } from "@/templates/shared/lib/post-form";
 import { getClock } from "@/templates/shared/lib/site";
 import { getClosedNights } from "../../lib/dates";
 import type { Hotel } from "../../lib/hotel-type";
 import { getOtherChoices } from "../../lib/rooms";
-import type { Stay } from "../../lib/stay";
+import type { BookAnswer, Stay } from "../../lib/stay";
 import { getLowWaters, getTides } from "../../lib/tides";
 import { BookForm } from "./book-form";
 import { SiteFrame, type Demo } from "./site-frame";
@@ -24,7 +23,7 @@ export function BookPage({
   /** From the address, checked. */
   stay: Stay;
   /** Sends the question, and says whether somebody will read it. */
-  onSend: (form: FormData) => Promise<RequestAnswer>;
+  onSend: (form: FormData) => Promise<BookAnswer>;
   /** Takes the form where scripts are off, or not there yet. */
   action?: string;
   demo?: Demo;

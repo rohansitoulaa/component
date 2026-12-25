@@ -1,11 +1,11 @@
 "use server";
 
-import { postForm, type RequestAnswer } from "@/templates/shared/lib/post-form";
+import { postForm } from "@/templates/shared/lib/post-form";
 import { isTrapped } from "@/templates/shared/lib/trap";
-import { countNights, getToday } from "./dates";
+import { countNights, getClosedNights, getToday, isDay } from "./dates";
 import { hotel } from "./hotel";
 import { getOtherChoices } from "./rooms";
-import { isStay, readGuests } from "./stay";
+import { isStay, readGuests, type BookAnswer } from "./stay";
 
 /** The most nights the calendar lets somebody pick. */
 const mostNights = 366;
@@ -19,6 +19,21 @@ function readRoom(id: string, guests: number) {
   }
   if (id === "two") return two;
   return hotel.rooms.find(({ slug }) => slug === id);
+}
+
+/** What is wrong with the nights, when the guest can do something about it. */
+function checkNights(form: FormData): Omit<BookAnswer, "sent"> | undefined {
+  const [arrive, leave] = [form.get("arrive"), form.get("leave")].map(String);
+  if (!isDay(arrive) || !isDay(leave) || leave <= arrive) return;
+  const today = getToday(hotel);
+  if (arrive < today) return { why: "over", today };
+  if (countNights(arrive, leave) < (hotel.minNights ?? 1)) {
+    return { why: "too-short" };
+  }
+  const isClosed = getClosedNights(hotel).some(
+    (night) => night >= arrive && night < leave,
+  );
+  return isClosed ? { why: "closed" } : undefined;
 }
 
 /** What was sent, or undefined when something in it can't be right. */
@@ -51,14 +66,16 @@ function readRequest(form: FormData) {
 }
 
 /** Checks the question again, because anybody can send one, and posts it. */
-export async function sendRequest(form: FormData): Promise<RequestAnswer> {
+export async function sendRequest(form: FormData): Promise<BookAnswer> {
   if (isTrapped(form)) {
     console.info(
       "A request wasn't sent. The hidden field was filled in, probably by a bot.",
     );
     return { sent: false };
   }
-  const request =
-    hotel.booking.kind === "request" ? readRequest(form) : undefined;
+  if (hotel.booking.kind !== "request") return { sent: false };
+  const wrong = checkNights(form);
+  if (wrong) return { sent: false, ...wrong };
+  const request = readRequest(form);
   return request ? postForm(request) : { sent: false };
 }

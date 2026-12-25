@@ -100,6 +100,22 @@ test("booking: a room, guests and a note can be there from the start", () => {
   assert.ok(submit(page).includes(`aria-describedby="${id}"`));
 });
 
+test("booking: without scripts every room can be picked, whatever the first nights were", () => {
+  const props = {
+    defaultStay: { arrive: "2027-03-10", leave: "2027-03-12" },
+    unavailable: ["2027-03-10"],
+    defaultRoom: "a",
+  };
+  const radio = (more) =>
+    html
+      .booking({ ...props, ...more })
+      .match(/<input[^>]*name="room"[^>]*>/)[0];
+  assert.doesNotMatch(radio({ action: "/api/ask" }), / disabled=""/);
+  assert.match(radio({ action: "/api/ask" }), / checked=""/);
+  // Without an address to post to, only the scripts can send it.
+  assert.match(radio({}), / disabled=""/);
+});
+
 test("map: a note stands by the button and describes it", () => {
   const page = html.map({ note: "Josie reads it herself." });
   const [, id] = page.match(/<p id="([^"]+)"[^>]*>Josie reads it herself\./);
