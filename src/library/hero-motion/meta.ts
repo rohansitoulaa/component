@@ -31,7 +31,7 @@ export default defineComponent({
     "The morning is light on a dark page too. If your project sets the mode with a dark class, repeat your light colors under a light class.",
     "The business and people are made up.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",

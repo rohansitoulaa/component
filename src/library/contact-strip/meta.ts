@@ -29,7 +29,7 @@ export default defineComponent({
     "Pass now from the server and a new one every minute or so.",
     "The business, people and number are made up.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",

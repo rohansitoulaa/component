@@ -2,8 +2,10 @@
 
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentProps,
   type ElementType,
   type FormEvent,
@@ -25,10 +27,23 @@ export interface FooterNewsletterProps extends Omit<
   headingLevel?: 2 | 3;
   /** The last letter, as it was sent. */
   letter?: ReactNode;
-  /** The day it was sent. */
+  /** The day it was sent. It stands over the letter. */
   letterDate?: ReactNode;
+  /** Who sends it, at the other end of that line. */
+  letterFrom?: ReactNode;
+  /** A few short facts before the text, such as this week's tides. */
+  letterFacts?: {
+    label: ReactNode;
+    items: readonly { label: ReactNode; value: ReactNode }[];
+  };
+  /** Who wrote it. */
+  letterSign?: ReactNode;
   /** Called with an address that looks right. Return a promise and the button waits. Return "already" for someone who is on the list. */
   onSubscribe?: (email: string) => void | "already" | Promise<void | "already">;
+  /** A URL that takes the form as a POST with `email`, so it also works before the scripts load or without them. Without `onSubscribe` it always goes there. Without `action`, the button waits for the scripts. */
+  action?: string;
+  /** Where scripts are off and there is no `action`: how else to get on the list, such as an address to write to. */
+  noScript?: ReactNode;
   emailLabel?: string;
   subscribeLabel?: string;
   /** Takes the place of the field once it is sent. */
@@ -57,12 +72,19 @@ export interface FooterNewsletterProps extends Omit<
   linkComponent?: ElementType;
 }
 
+const subscribeToNothing = () => () => {};
+
 export function FooterNewsletter({
   title,
   headingLevel = 2,
   letter,
   letterDate,
+  letterFrom,
+  letterFacts,
+  letterSign,
   onSubscribe,
+  action,
+  noScript,
   emailLabel = "Your email",
   subscribeLabel = "Send me the next one",
   sentText = "You’re on the list.",
@@ -89,6 +111,18 @@ export function FooterNewsletter({
   const field = useRef<HTMLInputElement>(null);
   const answer = useRef<HTMLParagraphElement>(null);
 
+  /** False in the server's HTML, and until the scripts have taken over. */
+  const ready = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
+
+  // What someone typed before the scripts were there still counts.
+  useLayoutEffect(() => {
+    if (field.current?.value) setEmail(field.current.value);
+  }, []);
+
   // If the form had focus, that is gone with it, and the answer takes it.
   useEffect(() => {
     if (sent && document.activeElement === document.body) {
@@ -97,8 +131,10 @@ export function FooterNewsletter({
   }, [sent]);
 
   async function subscribe(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (sending) return;
+    if (sending) {
+      event.preventDefault();
+      return;
+    }
     const address = email.trim();
     const [name, domain = ""] = address.split(/@(?=[^@]*$)/);
     const problem = !address
@@ -109,6 +145,9 @@ export function FooterNewsletter({
           ? endingError
           : undefined;
     setError(problem);
+    // Nobody here takes it, so the browser sends it to `action`.
+    if (!problem && action && !onSubscribe) return;
+    event.preventDefault();
     if (problem) {
       field.current?.focus();
       return;
@@ -145,12 +184,37 @@ export function FooterNewsletter({
             {title}
           </Heading>
           {letter && (
-            <blockquote className="mt-6 text-xl leading-relaxed text-pretty wrap-anywhere md:mt-8 xl:text-2xl xl:leading-relaxed">
-              {letter}
+            <blockquote className="mt-8 md:mt-10">
+              {(letterDate || letterFrom) && (
+                <p className="flex flex-wrap items-baseline justify-between gap-x-6 border-b border-border pb-3 text-base">
+                  <span>{letterDate}</span>
+                  {letterFrom && (
+                    <span className="text-xl font-bold tracking-[-0.02em] xl:text-2xl">
+                      {letterFrom}
+                    </span>
+                  )}
+                </p>
+              )}
+              {letterFacts && (
+                <div className="mt-6 flex flex-wrap items-baseline gap-x-8 gap-y-1 text-base">
+                  <p className="text-muted-foreground max-sm:w-full">
+                    {letterFacts.label}
+                  </p>
+                  <dl className="contents">
+                    {letterFacts.items.map(({ label, value }, index) => (
+                      <div key={index} className="flex items-baseline gap-2">
+                        <dt>{label}</dt>
+                        <dd className="font-semibold tabular-nums">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              )}
+              <div className="mt-6 text-xl leading-relaxed text-pretty wrap-anywhere xl:text-2xl xl:leading-relaxed">
+                {letter}
+              </div>
+              {letterSign && <p className="mt-6 text-base">{letterSign}</p>}
             </blockquote>
-          )}
-          {letter && letterDate && (
-            <p className="mt-3 text-base text-muted-foreground">{letterDate}</p>
           )}
         </div>
 
@@ -167,7 +231,10 @@ export function FooterNewsletter({
             </p>
           ) : (
             <form
-              noValidate
+              action={action}
+              method="post"
+              // The browser checks it until the scripts can.
+              noValidate={ready}
               onSubmit={subscribe}
               className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_auto]"
             >
@@ -191,11 +258,19 @@ export function FooterNewsletter({
                 type="submit"
                 size="lg"
                 loading={sending}
+                // Without an `action` a press would only reload the page, so it
+                // waits for the scripts. That is short, and it doesn't show.
+                disabled={!ready && !action}
                 // Level with the field, which has a label above it.
-                className="px-5 sm:mt-6.5 sm:h-11"
+                className="px-5 disabled:cursor-pointer disabled:opacity-100 sm:mt-6.5 sm:h-11"
               >
                 {subscribeLabel}
               </Button>
+              {!action && noScript && (
+                <noscript>
+                  <div className="text-base text-pretty">{noScript}</div>
+                </noscript>
+              )}
             </form>
           )}
           {(links.length > 0 || address || legal) && (

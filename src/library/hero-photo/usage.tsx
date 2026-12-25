@@ -26,8 +26,9 @@ export function HotelHero({ today }: { today: string }) {
     >
       <HeroBookingBar
         minDate={today}
+        action="/rooms"
         onSearch={({ arrive, leave, guests }) =>
-          router.push(`/rooms?from=${arrive}&to=${leave}&guests=${guests}`)
+          router.push(`/rooms?arrive=${arrive}&leave=${leave}&guests=${guests}`)
         }
       />
     </HeroPhoto>

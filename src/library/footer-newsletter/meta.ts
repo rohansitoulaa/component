@@ -25,14 +25,15 @@ export default defineComponent({
     "Many pages to link. Use a footer with columns.",
   ],
   notes: [
+    "Give it an action, a URL that takes a POST, and the form also works without scripts.",
     "Show the real last letter and change it when the next one goes out.",
     "The address stays in the field when sending fails. The answer takes the field's place when it works.",
     "This checks the address for typing slips only. Send a message to confirm it before adding anyone to a list.",
     "The business, people and letter are made up.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   preview: "page",
   options: {
     letter: { type: "switch", label: "Last letter", default: true },

@@ -30,9 +30,10 @@ export function WhereWeGo() {
         email: "josie@thackle.example",
         hours: "Monday to Friday, 7 to 5",
       }}
-      onSend={async ({ town, phone, photo }) => {
+      onSend={async ({ town, name, phone, photo }) => {
         const body = new FormData();
         body.set("town", town ?? "somewhere else");
+        body.set("name", name);
         body.set("phone", phone);
         if (photo) body.set("photo", photo);
         const response = await fetch("/api/call-me", { method: "POST", body });

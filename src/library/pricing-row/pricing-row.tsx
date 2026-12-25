@@ -272,7 +272,7 @@ export function PricingRow({
         <Announcer text={spoken} />
 
         {showTable && (
-          <ul className="mt-10 grid overflow-hidden rounded-xl border border-border bg-card text-card-foreground max-lg:divide-y max-lg:divide-border lg:mt-12 lg:auto-cols-fr lg:grid-flow-col lg:divide-x lg:divide-border">
+          <ul className="mt-10 grid overflow-hidden rounded-xl border border-border text-card-foreground max-lg:divide-y max-lg:divide-border lg:mt-12 lg:auto-cols-fr lg:grid-flow-col lg:divide-x lg:divide-border">
             {plans.map((plan) => {
               const { name, price, per = "all", detail } = plan;
               const fits = plan === quote?.plan;
@@ -281,7 +281,10 @@ export function PricingRow({
                   key={name}
                   className={cn(
                     "min-w-0 p-4 transition-colors duration-(--duration) ease-(--ease) motion-reduce:transition-none md:max-lg:grid md:max-lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] md:max-lg:gap-x-6 md:p-6 xl:p-8",
-                    fits && "bg-secondary text-secondary-foreground",
+                    // The plan that fits is the brightest of them, in both modes.
+                    fits
+                      ? "bg-[light-dark(var(--card),var(--secondary))]"
+                      : "bg-[light-dark(var(--muted),var(--card))]",
                   )}
                 >
                   <div className="max-md:flex max-md:flex-wrap max-md:items-baseline max-md:justify-between max-md:gap-x-4">

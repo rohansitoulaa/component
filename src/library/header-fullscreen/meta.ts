@@ -30,7 +30,7 @@ export default defineComponent({
     "tone is the ground of the menu. barTone is for the words over your picture.",
     "The business is made up.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",

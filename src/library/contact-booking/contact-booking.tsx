@@ -3,8 +3,10 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentProps,
   type FormEvent,
   type KeyboardEvent,
@@ -72,6 +74,10 @@ const english = {
   name: "Your name",
   email: "Email",
   needsDates: "Pick your nights first.",
+  needsLeave: "Pick the day you leave.",
+  /** The labels of two plain date fields, where scripts are off. */
+  arriveField: "Arrive",
+  leaveField: "Leave",
   needsRoom: "Pick a room.",
   needsName: "Who is it for?",
   needsEmail: "We need an email address to write back.",
@@ -116,6 +122,10 @@ export interface ContactBookingProps extends Omit<
   onRequest: (
     request: ContactBookingRequest,
   ) => Promise<void | "taken"> | void | "taken";
+  /** A URL that takes the form as a POST with `arrive`, `leave`, `guests`, `room`, `name` and `email`, so it also works without scripts. Check the nights again there. Without it, the button waits for the scripts. */
+  action?: string;
+  /** Where scripts are off and there is no `action`: how else to book, such as a number to ring. */
+  noScript?: ReactNode;
   /** The language days and prices are written in. */
   locale?: string;
   /** Such as `GBP`. */
@@ -126,6 +136,7 @@ export interface ContactBookingProps extends Omit<
 }
 
 const dayLength = 86_400_000;
+const subscribeToNothing = () => () => {};
 const toTime = (day: string) => Date.parse(`${day}T00:00Z`);
 const addDays = (day: string, count: number) =>
   new Date(toTime(day) + count * dayLength).toISOString().slice(0, 10);
@@ -156,6 +167,8 @@ export function ContactBooking({
   maxGuests = 4,
   defaultStay,
   onRequest,
+  action,
+  noScript,
   locale = "en-GB",
   currency = "GBP",
   weekStart = "monday",
@@ -170,7 +183,14 @@ export function ContactBooking({
   const message = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const confirmation = useRef<HTMLParagraphElement>(null);
+  const line = useRef<HTMLParagraphElement>(null);
   const isSending = useRef(false);
+  /** False in the server's HTML, and until the scripts have taken over. */
+  const ready = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
 
   const [arrive, setArrive] = useState(defaultStay?.arrive);
   const [leave, setLeave] = useState(defaultStay?.leave);
@@ -188,8 +208,14 @@ export function ContactBooking({
   const [gone, setGone] = useState<{ room: string; nights: string[] }[]>([]);
   const [hint, setHint] = useState("");
   const [checked, setChecked] = useState(false);
+  /** Which day was missing when they pressed the button. */
+  const [missing, setMissing] = useState("");
   const [status, setStatus] = useState<"open" | "sending" | "failed">("open");
-  const [sent, setSent] = useState<ContactBookingRequest>();
+  /** Everything the confirmation shows, whatever happens to `rooms` after. */
+  const [sent, setSent] = useState<
+    ContactBookingRequest &
+      Pick<ContactBookingRoom, "image"> & { roomName: string }
+  >();
 
   const show = (day: string, options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(
@@ -250,7 +276,7 @@ export function ContactBooking({
 
   const locked = status === "sending" || !!sent;
   const errors = {
-    dates: checked && !arrive ? words.needsDates : "",
+    dates: missing,
     room: checked && stay && free.length > 0 && !room ? words.needsRoom : "",
     name: checked && !name.trim() ? words.needsName : "",
     email: checked && !isEmail(email.trim()) ? words.needsEmail : "",
@@ -265,6 +291,19 @@ export function ContactBooking({
         : fitting.length === 0
           ? words.noRoomForGuests
           : "";
+
+  // What someone did before the scripts were there still counts.
+  useLayoutEffect(() => {
+    const get = (field: string) =>
+      root.current?.querySelector<HTMLInputElement>(field)?.value;
+    const [typedName, typedEmail] = [get("[name=name]"), get("[name=email]")];
+    if (typedName) setName(typedName);
+    if (typedEmail) setEmail(typedEmail);
+    const count = get("[name=guests]");
+    if (count) setGuests(Number(count));
+    const chosen = get("[name=room]:checked");
+    if (chosen) setRoomId(chosen);
+  }, []);
 
   useEffect(() => {
     if (sent) confirmation.current?.focus({ preventScroll: true });
@@ -281,6 +320,7 @@ export function ContactBooking({
     setMonth(next.arrive.slice(0, 7));
     setCursor(next.arrive);
     setHint("");
+    setMissing("");
     setPointed(undefined);
     setStatus("open");
     // A room lost on the old nights isn't news on the new ones.
@@ -302,6 +342,7 @@ export function ContactBooking({
     if (locked) return;
     setCursor(day);
     setPointed(undefined);
+    setMissing("");
     setStatus("open");
     if (arrive && !leave && day > arrive) {
       const obstacle = getObstacle(day);
@@ -369,8 +410,18 @@ export function ContactBooking({
             : !isEmail(email.trim())
               ? "[name=email]"
               : "";
+    if (!stay) {
+      setHint("");
+      setMissing(arrive ? words.needsLeave : words.needsDates);
+    }
     if (wrong || !stay || !room) {
       const field = root.current?.querySelector<HTMLElement>(wrong);
+      if (!stay) {
+        // What is missing is said over the month, so that has to be in view.
+        field?.focus({ preventScroll: true });
+        line.current?.scrollIntoView({ block: "nearest" });
+        return;
+      }
       (field ?? message.current)?.focus();
       return;
     }
@@ -399,7 +450,7 @@ export function ContactBooking({
         setChecked(false);
         requestAnimationFrame(() => message.current?.focus());
       } else {
-        setSent(request);
+        setSent({ ...request, roomName: room.name, image: room.image });
       }
     } catch {
       setStatus("failed");
@@ -438,14 +489,13 @@ export function ContactBooking({
     (entry) => entry.arrive === arrive && entry.leave === leave,
   );
   const monthTitle = show(first, { month: "long", year: "numeric" });
-  const line = hint
+  const progress = hint
     ? hint
     : stay
       ? words.stay(showShort(stay.arrive), showShort(stay.leave))
       : arrive
         ? words.pickLeave(showShort(arrive))
         : words.pickArrive;
-  const sentRoom = rooms.find((entry) => entry.id === sent?.room);
 
   return (
     <section
@@ -457,7 +507,14 @@ export function ContactBooking({
         className,
       )}
     >
-      <form noValidate onSubmit={send} className="mx-auto w-full max-w-7xl">
+      <form
+        action={action}
+        method="post"
+        // The browser checks it until the scripts can.
+        noValidate={ready}
+        onSubmit={send}
+        className="mx-auto w-full max-w-7xl"
+      >
         <Heading
           id={`${id}-title`}
           className="text-3xl font-semibold tracking-[-0.02em] text-balance wrap-anywhere md:text-4xl xl:text-5xl"
@@ -466,7 +523,32 @@ export function ContactBooking({
         </Heading>
 
         <div className="mt-8 grid items-start gap-x-6 gap-y-10 md:mt-10 lg:grid-cols-12 xl:mt-12 xl:gap-x-8">
-          <div inert={locked} className="min-w-0 lg:col-span-7">
+          {action && !ready && (
+            // Plain fields in place of the calendar where scripts are off.
+            // Hidden, they carry the nights that were picked at the start.
+            <div className="hidden min-w-0 gap-4 sm:grid-cols-2 lg:col-span-7 noscript:grid">
+              <TextField
+                type="date"
+                name="arrive"
+                label={words.arriveField}
+                min={today}
+                defaultValue={defaultStay?.arrive}
+                required
+              />
+              <TextField
+                type="date"
+                name="leave"
+                label={words.leaveField}
+                min={addDays(today, 1)}
+                defaultValue={defaultStay?.leave}
+                required
+              />
+            </div>
+          )}
+          <div
+            inert={locked}
+            className={cn("min-w-0 lg:col-span-7", action && "noscript:hidden")}
+          >
             {open.length > 0 && (
               <ChoiceChips
                 aria-labelledby={`${id}-title`}
@@ -521,13 +603,14 @@ export function ContactBooking({
               </div>
             </div>
             <p
+              ref={line}
               role="status"
               className={cn(
-                "mt-1 min-h-12 text-base text-pretty md:min-h-6",
+                "mt-1 min-h-12 scroll-mt-24 scroll-mb-32 text-base text-pretty md:min-h-6",
                 errors.dates && "text-destructive",
               )}
             >
-              {errors.dates || line}
+              {errors.dates || progress}
             </p>
 
             {/* Room for six weeks, so nothing below moves with the month. */}
@@ -664,11 +747,11 @@ export function ContactBooking({
             </div>
           </div>
 
-          {sent && sentRoom ? (
+          {sent ? (
             <div className="min-w-0 pb-12 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none md:pb-0 lg:col-span-4 lg:col-start-9 starting:opacity-0">
-              {sentRoom.image && (
+              {sent.image && (
                 <div className="relative aspect-4/3 overflow-hidden rounded-xl bg-muted [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover">
-                  {sentRoom.image}
+                  {sent.image}
                 </div>
               )}
               <p
@@ -676,7 +759,7 @@ export function ContactBooking({
                 tabIndex={-1}
                 className="mt-6 text-2xl font-semibold text-balance wrap-anywhere outline-none"
               >
-                {words.sent(sentRoom.name, showWeekday(sent.arrive))}
+                {words.sent(sent.roomName, showWeekday(sent.arrive))}
               </p>
               <p className="mt-3 text-base text-pretty tabular-nums">
                 {words.stay(showShort(sent.arrive), showShort(sent.leave))}
@@ -703,6 +786,7 @@ export function ContactBooking({
             <div className="min-w-0 lg:col-span-5">
               <div inert={locked} className="flex flex-col gap-8">
                 <NumberStepper
+                  name="guests"
                   label={words.guests}
                   min={1}
                   max={maxGuests}
@@ -784,7 +868,8 @@ export function ContactBooking({
                           <input
                             type="radio"
                             data-room
-                            name={`${id}-room`}
+                            name="room"
+                            required={!ready}
                             value={entry.id}
                             checked={room === entry}
                             disabled={isGone || small}
@@ -842,7 +927,12 @@ export function ContactBooking({
                         </span>
                       </>
                     ) : (
-                      <span className="block text-base text-pretty text-muted-foreground">
+                      <span
+                        className={cn(
+                          "block text-base text-pretty text-muted-foreground",
+                          action && "noscript:hidden",
+                        )}
+                      >
                         {stay
                           ? words.nights(nights)
                           : arrive
@@ -857,11 +947,19 @@ export function ContactBooking({
                     size="lg"
                     loading={status === "sending"}
                     loadingLabel={words.sending}
-                    className="shrink-0 px-4 md:px-6"
+                    // Without an `action` a press would only reload the page, so
+                    // it waits for the scripts. That is short, and it doesn't show.
+                    disabled={!ready && !action}
+                    className="shrink-0 px-4 disabled:cursor-pointer disabled:opacity-100 md:px-6"
                   >
                     {words.ask(room?.name)}
                   </Button>
                 </div>
+                {!action && noScript && (
+                  <noscript>
+                    <div className="mt-3 text-base text-pretty">{noScript}</div>
+                  </noscript>
+                )}
               </div>
             </div>
           )}

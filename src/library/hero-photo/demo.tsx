@@ -17,7 +17,9 @@ export default function Demo({ bookingBar, ...props }: DemoProps<typeof meta>) {
           You don’t have&nbsp;to.
         </>
       }
-      description="Nine rooms in the old customs house at Saltreath."
+      description={
+        <>Nine rooms in the old customs house&nbsp;at&nbsp;Saltreath.</>
+      }
       actions={bookingBar ? [] : [{ label: "See free rooms", href: "/rooms" }]}
       focus="50% 100%"
       narrowFocus="30% 100%"
@@ -40,7 +42,10 @@ export default function Demo({ bookingBar, ...props }: DemoProps<typeof meta>) {
           onSearch={async ({ arrive }) => {
             await new Promise((resolve) => setTimeout(resolve, 900));
             return arrive === "2027-06-11"
-              ? "Three rooms are free, from £145 a night with breakfast."
+              ? {
+                  text: "Three rooms are free, from £145 a night with breakfast.",
+                  action: { label: "Choose a room", href: "/book" },
+                }
               : "Nothing is free then. Room 5 is, on the 18th.";
           }}
         />

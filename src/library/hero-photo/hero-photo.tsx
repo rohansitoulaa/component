@@ -2,8 +2,10 @@
 
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentProps,
   type CSSProperties,
   type ElementType,
@@ -267,12 +269,27 @@ export type HeroBooking = {
   guests: number;
 };
 
+/** What a search found. */
+export type HeroBookingAnswer = {
+  text: string;
+  /** Takes the button's place, such as "Choose a room", until the dates change. */
+  action?: { label: string; href: string };
+};
+
 export interface HeroBookingBarProps extends Omit<
   ComponentProps<"form">,
-  "onSubmit" | "defaultValue" | "children"
+  "action" | "onSubmit" | "defaultValue" | "children"
 > {
-  /** Called with dates that make sense. Return a promise and the button waits. Return text, such as when nothing is free, and it shows in the bar. */
-  onSearch?: (booking: HeroBooking) => void | string | Promise<void | string>;
+  /** Called with dates that make sense. Return a promise and the button waits. Return text, such as when nothing is free, and it shows in the bar. Return an `action` with it, and there is somewhere to go next. */
+  onSearch?: (
+    booking: HeroBooking,
+  ) =>
+    | void
+    | string
+    | HeroBookingAnswer
+    | Promise<void | string | HeroBookingAnswer>;
+  /** The page with the results. It gets `arrive`, `leave` and `guests` in its address, so the bar also works before the scripts load or without them. Without `onSearch` it always goes there. Without `action`, the button waits for the scripts. */
+  action?: string;
   /** What is filled in at the start. */
   defaultValue?: Partial<HeroBooking>;
   /** The first day someone can arrive, as YYYY-MM-DD. */
@@ -286,16 +303,23 @@ export interface HeroBookingBarProps extends Omit<
   arriveError?: string;
   /** Shown when no leaving day is chosen. */
   leaveError?: string;
+  /** Shown when someone arrives before `minDate`. Gets that day. */
+  pastError?: (minDate: string) => string;
   /** Shown when someone leaves too early. Gets the day they arrive. */
   orderError?: (arrive: string) => string;
   /** Shown when the promise fails. */
   errorLabel?: string;
-  /** The language the day in `orderError` is written in. */
+  /** The language days are written in, also in the fields. A browser alone may turn day and month round. */
   locale?: string;
+  /** The link element, such as Next's `Link`. */
+  linkComponent?: ElementType;
 }
+
+const subscribeToNothing = () => () => {};
 
 export function HeroBookingBar({
   onSearch,
+  action,
   defaultValue = {},
   minDate,
   maxGuests = 6,
@@ -305,9 +329,11 @@ export function HeroBookingBar({
   searchLabel = "See free rooms",
   arriveError = "Pick the day you arrive.",
   leaveError = "Pick the day you leave.",
+  pastError = (minDate) => `Arrive on ${minDate} or later.`,
   orderError = (arrive) => `Leave after ${arrive}.`,
   errorLabel = "We couldn’t look that up. Try again.",
   locale = "en-GB",
+  linkComponent: Link = "a",
   className,
   ...props
 }: HeroBookingBarProps) {
@@ -319,30 +345,72 @@ export function HeroBookingBar({
   });
   const [errors, setErrors] = useState<{ arrive?: string; leave?: string }>({});
   const [message, setMessage] = useState("");
+  /** The next step, as wide as the button was, so the fields stay. */
+  const [next, setNext] = useState<{
+    label: string;
+    href: string;
+    width: number;
+  }>();
   const [searching, setSearching] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  /** False in the server's HTML, and until the scripts have taken over. */
+  const ready = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
   /** Counts changes, so an answer about other dates isn't shown. */
   const edition = useRef(0);
 
-  function change(next: Partial<HeroBooking>) {
+  // What someone filled in before the scripts were there still counts.
+  useLayoutEffect(() => {
+    const get = (name: string) =>
+      form.current?.querySelector<HTMLInputElement>(`[name=${name}]`)?.value;
+    setBooking((last) => ({
+      arrive: get("arrive") || last.arrive,
+      leave: get("leave") || last.leave,
+      guests: Number(get("guests")) || last.guests,
+    }));
+  }, []);
+
+  // The button is gone, and the link is where it was.
+  useEffect(() => {
+    if (next && document.activeElement === document.body) {
+      form.current
+        ?.querySelector<HTMLElement>("[data-next]")
+        ?.focus({ preventScroll: true });
+    }
+  }, [next]);
+
+  function change(changes: Partial<HeroBooking>) {
     edition.current++;
-    setBooking((last) => ({ ...last, ...next }));
+    setBooking((last) => ({ ...last, ...changes }));
+    setNext(undefined);
     setMessage("");
     setErrors({});
   }
 
   async function search(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (searching) return;
-    const { arrive, leave } = booking;
-    const next: typeof errors = {};
-    if (!arrive) next.arrive = arriveError;
-    if (!leave) next.leave = leaveError;
-    else if (arrive && leave <= arrive) {
-      next.leave = orderError(formatDay(arrive, locale));
+    if (searching) {
+      event.preventDefault();
+      return;
     }
-    setErrors(next);
+    const { arrive, leave } = booking;
+    const found: typeof errors = {};
+    if (!arrive) found.arrive = arriveError;
+    else if (minDate && arrive < minDate) {
+      found.arrive = pastError(formatDay(minDate, locale));
+    }
+    if (!leave) found.leave = leaveError;
+    else if (arrive && leave <= arrive) {
+      found.leave = orderError(formatDay(arrive, locale));
+    }
+    setErrors(found);
     setMessage("");
-    const wrong = next.arrive ? "arrive" : next.leave ? "leave" : undefined;
+    const wrong = found.arrive ? "arrive" : found.leave ? "leave" : undefined;
+    // Nobody here takes it, so the browser opens the page with the results.
+    if (!wrong && action && !onSearch) return;
+    event.preventDefault();
     if (wrong) {
       event.currentTarget
         .querySelector<HTMLElement>(`[name=${wrong}]`)
@@ -354,7 +422,18 @@ export function HeroBookingBar({
     setSearching(true);
     try {
       const answer = await onSearch?.(booking);
-      if (answer && asked === edition.current) setMessage(answer);
+      if (!answer || asked !== edition.current) return;
+      if (typeof answer === "string") {
+        setMessage(answer);
+        return;
+      }
+      setMessage(answer.text);
+      if (answer.action) {
+        const width =
+          form.current?.querySelector<HTMLElement>("[type=submit]")
+            ?.offsetWidth ?? 0;
+        setNext({ ...answer.action, width });
+      }
     } catch {
       setMessage(errorLabel);
     } finally {
@@ -365,7 +444,10 @@ export function HeroBookingBar({
   return (
     <form
       {...props}
-      noValidate
+      ref={form}
+      action={action}
+      // The browser checks it until the scripts can.
+      noValidate={ready}
       onSubmit={search}
       className={cn(
         "grid grid-cols-[repeat(2,minmax(0,1fr))] items-start gap-x-3 gap-y-4 rounded-xl border border-border bg-card p-4 text-card-foreground md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] md:gap-x-4 lg:p-6",
@@ -373,23 +455,23 @@ export function HeroBookingBar({
         className,
       )}
     >
-      <TextField
-        type="date"
+      <DateField
         name="arrive"
         label={arriveLabel}
         min={minDate}
         value={booking.arrive}
         error={errors.arrive}
         onChange={(event) => change({ arrive: event.target.value })}
+        locale={locale}
       />
-      <TextField
-        type="date"
+      <DateField
         name="leave"
         label={leaveLabel}
         min={booking.arrive || minDate}
         value={booking.leave}
         error={errors.leave}
         onChange={(event) => change({ leave: event.target.value })}
+        locale={locale}
       />
       <NumberStepper
         name="guests"
@@ -400,15 +482,32 @@ export function HeroBookingBar({
         onValueChange={(guests) => change({ guests: guests ?? 1 })}
         className="max-md:col-span-2 max-md:w-full max-md:[&>div]:w-full"
       />
-      <Button
-        type="submit"
-        size="lg"
-        loading={searching}
-        // Level with the fields, which have a label above them.
-        className="max-md:col-span-2 md:mt-6.5 md:h-11"
-      >
-        {searchLabel}
-      </Button>
+      {next ? (
+        <Link
+          data-next
+          href={next.href}
+          style={{ minWidth: next.width }}
+          className={getButtonClass({
+            size: "lg",
+            className: "max-md:col-span-2 md:mt-6.5 md:h-11",
+          })}
+        >
+          {next.label}
+        </Link>
+      ) : (
+        <Button
+          type="submit"
+          size="lg"
+          loading={searching}
+          // A press before the scripts run would only reload the page, so
+          // without an `action` the button waits. It doesn't show.
+          disabled={!ready && !action}
+          // Level with the fields, which have a label above them.
+          className="disabled:cursor-pointer disabled:opacity-100 max-md:col-span-2 md:mt-6.5 md:h-11"
+        >
+          {searchLabel}
+        </Button>
+      )}
       <p
         role="status"
         // The bar grows away from the button, so the button stays put.
@@ -417,6 +516,36 @@ export function HeroBookingBar({
         {message}
       </p>
     </form>
+  );
+}
+
+/** A date field that says "Fri 11 Jun" until someone is in it. */
+function DateField({
+  value,
+  locale,
+  ...props
+}: ComponentProps<typeof TextField> & { value: string; locale: string }) {
+  return (
+    <div className="group relative min-w-0 max-[22rem]:col-span-2">
+      <TextField
+        {...props}
+        type="date"
+        value={value}
+        className={
+          value &&
+          "[&_input:not(:focus)::-webkit-datetime-edit]:opacity-0 noscript:[&_input:not(:focus)::-webkit-datetime-edit]:opacity-100"
+        }
+      />
+      {value && (
+        <span
+          aria-hidden
+          // Over the text of the field, which has a label above it.
+          className="pointer-events-none absolute top-6.5 left-3.25 flex h-11 items-center text-base tabular-nums group-has-[input:focus]:hidden noscript:hidden"
+        >
+          {formatDay(value, locale)}
+        </span>
+      )}
+    </div>
   );
 }
 

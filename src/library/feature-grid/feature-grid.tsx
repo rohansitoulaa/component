@@ -100,7 +100,7 @@ export function FeatureGrid({
                   // The link's own box covers the whole item.
                   <Link
                     href={href}
-                    className="decoration-2 underline-offset-4 outline-none after:absolute after:-inset-x-2 after:inset-y-2 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:outline-ring lg:after:-inset-2 group-hover:underline"
+                    className="underline decoration-muted-foreground/50 decoration-1 underline-offset-4 outline-none after:absolute after:-inset-x-2 after:inset-y-2 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:outline-ring lg:after:-inset-2 group-hover:decoration-foreground group-hover:decoration-2"
                   >
                     {name}
                   </Link>

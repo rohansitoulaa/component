@@ -92,17 +92,18 @@ function Drawing() {
         <path d="M400 86C378 70 350 50 318 46S268 22 264 0" />
         <path d="M400 58C382 46 356 30 330 28S298 14 294 0" />
       </g>
-      <path
-        d="M400 142C352 150 330 184 288 188S232 196 206 214S168 250 128 246S48 226 0 238"
-        className="stroke-primary/35"
-        strokeWidth="9"
-      />
-      <path
-        d="M196 0C206 22 246 60 240 92S262 146 268 188"
-        className="stroke-primary/35"
-        strokeWidth="4"
-      />
-      <g className="stroke-muted-foreground/45" strokeWidth="5">
+      {/* Solid, so nothing is darker where two lines meet. */}
+      <g className="stroke-[color-mix(in_oklab,var(--primary)_35%,var(--muted))]">
+        <path
+          d="M400 142C352 150 330 184 288 188S232 196 206 214S168 250 128 246S48 226 0 238"
+          strokeWidth="9"
+        />
+        <path d="M196 0C206 22 246 60 240 92S262 146 268 188" strokeWidth="4" />
+      </g>
+      <g
+        className="stroke-[color-mix(in_oklab,var(--muted-foreground)_45%,var(--muted))]"
+        strokeWidth="5"
+      >
         {places.map(({ name, road }) => (
           <path key={name} d={road} />
         ))}
@@ -110,7 +111,10 @@ function Drawing() {
         <path d="M60 102C44 96 20 104 0 98" />
         <path d="M308 114C336 110 366 122 400 118" />
       </g>
-      <g className="stroke-muted-foreground/70" strokeWidth="1.5">
+      <g
+        className="stroke-[color-mix(in_oklab,var(--muted-foreground)_70%,var(--muted))]"
+        strokeWidth="1.5"
+      >
         {trees.map(([x, y]) => (
           <path key={`${x} ${y}`} d={`M${x} ${y}v5m-5-2 5-12 5 12Z`} />
         ))}

@@ -3,8 +3,10 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentProps,
   type FormEvent,
   type ReactNode,
@@ -30,6 +32,7 @@ export type ContactMapPlace = {
 export type ContactMapMessage = {
   /** Nothing when the town isn't on the list. */
   town: string | null;
+  name: string;
   phone: string;
   photo?: File;
 };
@@ -41,13 +44,18 @@ const english = {
   elsewhereLine: "Ring us anyway. We’ve driven further for less." as ReactNode,
   noTown: "Pick it here or on the map." as ReactNode,
   needsTown: "Tell us which town.",
+  name: "Your name",
+  needsName: "Who should Josie ask for?",
   phone: "Your number",
   needsPhone: "Josie needs a number to ring.",
   photo: "A photo of the ceiling, if you have one",
   send: "Ask Josie to call",
   sending: "Sending",
+  /** Where scripts are off and there is no `action`. */
+  noScript: (phone: string) =>
+    `This form can’t send without JavaScript. Ring ${phone} instead.`,
   sent: (phone: string) => `Josie will ring ${phone} before 5.`,
-  failed: "That didn’t send. Your number is still here, so try again.",
+  failed: "That didn’t send. Everything is still here, so try again.",
   again: "Send another",
   copy: "Copy the number",
 };
@@ -76,6 +84,8 @@ export interface ContactMapProps extends Omit<
   };
   /** Sends it. If the promise fails, everything stays and the button works again. */
   onSend: (message: ContactMapMessage) => Promise<void> | void;
+  /** A URL that takes the form as a POST with `town`, `name`, `phone` and `photo`, so it also works before the scripts load or without them. A town that isn't on the list is `elsewhere`. Without it, the button waits for the scripts. */
+  action?: string;
   /** Which side the map is on, on wide screens. */
   mapSide?: "end" | "start";
   /** Draws the road when a town is picked. Otherwise it is just there. */
@@ -88,6 +98,8 @@ export interface ContactMapProps extends Omit<
 
 const elsewhere = "elsewhere";
 
+const subscribeToNothing = () => () => {};
+
 export function ContactMap({
   title,
   headingLevel = 2,
@@ -97,6 +109,7 @@ export function ContactMap({
   defaultTown,
   details,
   onSend,
+  action,
   mapSide = "end",
   drawRoad = true,
   maxPhotoSize = 10_000_000,
@@ -110,7 +123,16 @@ export function ContactMap({
   const form = useRef<HTMLFormElement>(null);
   const thanks = useRef<HTMLParagraphElement>(null);
   const isSending = useRef(false);
+  /** The plain list had the focus when the real one took its place. */
+  const hadFocus = useRef(false);
+  /** False in the server's HTML, and until the scripts have taken over. */
+  const ready = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
   const [town, setTown] = useState<string | null>(defaultTown ?? null);
+  const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [photo, setPhoto] = useState<File>();
   const [checked, setChecked] = useState(false);
@@ -126,6 +148,30 @@ export function ContactMap({
   // Seven digits, however they are written.
   const hasPhone = phone.replace(/\D/g, "").length >= 7;
 
+  // What someone did before the scripts were there still counts.
+  useLayoutEffect(() => {
+    const get = (field: string) =>
+      form.current?.querySelector<HTMLInputElement>(`[name=${field}]`)?.value;
+    const [typedName, typedPhone] = [get("name"), get("phone")];
+    if (typedName) setName(typedName);
+    if (typedPhone) setPhone(typedPhone);
+    const list = form.current?.querySelector("select");
+    if (!list) return;
+    if (list.value) setTown(list.value);
+    hadFocus.current = list === document.activeElement;
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    if (hadFocus.current) {
+      hadFocus.current = false;
+      form.current?.querySelector<HTMLElement>("[role=combobox]")?.focus();
+    }
+    const file = form.current?.querySelector<HTMLInputElement>("[type=file]");
+    if (file?.files?.length) {
+      file.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }, [ready]);
+
   useEffect(() => {
     if (sent) thanks.current?.focus();
   }, [sent]);
@@ -139,21 +185,31 @@ export function ContactMap({
     event.preventDefault();
     if (isSending.current) return;
     setChecked(true);
-    if (!town || !hasPhone) {
-      const field = town ? "[name=phone]" : "[role=combobox]";
+    if (!town || !name.trim() || !hasPhone) {
+      const field = !town
+        ? "[role=combobox]"
+        : name.trim()
+          ? "[name=phone]"
+          : "[name=name]";
       form.current?.querySelector<HTMLElement>(field)?.focus();
       return;
     }
     isSending.current = true;
     setStatus("sending");
     try {
-      await onSend({ town: place?.name ?? null, phone: phone.trim(), photo });
+      await onSend({
+        town: place?.name ?? null,
+        name: name.trim(),
+        phone: phone.trim(),
+        photo,
+      });
       setSent({
         phone: phone.trim(),
         height:
           form.current?.querySelector<HTMLElement>("[data-fields]")
             ?.offsetHeight ?? 0,
       });
+      setName("");
       setPhone("");
       setPhoto(undefined);
       setChecked(false);
@@ -165,6 +221,10 @@ export function ContactMap({
     }
   }
 
+  const towns = [
+    ...places.map(({ name }) => ({ value: name, label: name })),
+    { value: elsewhere, label: words.elsewhere },
+  ];
   const left = mapSide === "start";
   const fields = cn("min-w-0 lg:col-span-4", left && "lg:col-start-9");
 
@@ -179,9 +239,13 @@ export function ContactMap({
     >
       <form
         ref={form}
-        noValidate
+        action={action}
+        method="post"
+        encType="multipart/form-data"
+        // The browser checks it until the scripts can.
+        noValidate={ready}
         onSubmit={send}
-        className="mx-auto grid w-full max-w-7xl gap-x-6 gap-y-6 lg:grid-cols-12 lg:grid-rows-[auto_1fr] xl:gap-x-8"
+        className="mx-auto grid w-full max-w-7xl gap-x-6 gap-y-6 lg:grid-cols-12 lg:grid-rows-[auto_1fr_auto] xl:gap-x-8"
       >
         <div className={fields}>
           <Heading
@@ -190,20 +254,61 @@ export function ContactMap({
           >
             {title}
           </Heading>
-          <Select
-            label={words.town}
-            placeholder={words.townPlaceholder}
-            options={[
-              ...places.map(({ name }) => ({ value: name, label: name })),
-              { value: elsewhere, label: words.elsewhere },
-            ]}
-            value={town}
-            onValueChange={pick}
-            error={checked && !town ? words.needsTown : undefined}
-            className="mt-8 md:mt-10"
-          />
+          {ready ? (
+            <Select
+              label={words.town}
+              placeholder={words.townPlaceholder}
+              options={towns}
+              value={town}
+              onValueChange={pick}
+              error={checked && !town ? words.needsTown : undefined}
+              className="mt-8 md:mt-10"
+            />
+          ) : (
+            // The same list, but one that works without scripts.
+            <label className="mt-8 block md:mt-10">
+              <span className="mb-1.5 block text-sm font-medium">
+                {words.town}
+              </span>
+              <span className="relative block">
+                <select
+                  name="town"
+                  required
+                  defaultValue={town ?? ""}
+                  className="block h-11 w-full cursor-pointer appearance-none truncate rounded-lg border border-input bg-card pr-9 pl-3 text-base text-card-foreground has-[option[value='']:checked]:text-muted-foreground focus:border-foreground focus:outline-hidden"
+                >
+                  <option value="">{words.townPlaceholder}</option>
+                  {towns.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <svg
+                  aria-hidden
+                  viewBox="0 0 16 16"
+                  className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
+                >
+                  <path
+                    d="m4 6 4 4 4-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
+            </label>
+          )}
           {/* Room for two lines, so the map stays where it is. */}
-          <p role="status" className="mt-3 min-h-14 text-lg text-pretty">
+          <p
+            role="status"
+            className={cn(
+              "mt-3 min-h-14 text-lg text-pretty",
+              !town && "noscript:invisible",
+            )}
+          >
             {line}
           </p>
         </div>
@@ -284,7 +389,7 @@ export function ContactMap({
                       "mb-0.5 rounded-md px-1.5 transition-colors duration-(--duration) ease-(--ease) motion-reduce:transition-none",
                       on
                         ? "bg-primary text-primary-foreground"
-                        : "bg-card/85 text-card-foreground group-hover:text-primary",
+                        : "bg-card text-card-foreground group-hover:text-primary",
                     )}
                   >
                     {name}
@@ -295,7 +400,7 @@ export function ContactMap({
           </div>
         </div>
 
-        <div className={fields}>
+        <div className={cn(fields, "lg:row-span-2 lg:row-start-2")}>
           {sent ? (
             <div
               style={{ minHeight: sent.height }}
@@ -321,7 +426,7 @@ export function ContactMap({
                   setSent(undefined);
                   requestAnimationFrame(() =>
                     form.current
-                      ?.querySelector<HTMLElement>("[name=phone]")
+                      ?.querySelector<HTMLElement>("[name=name]")
                       ?.focus(),
                   );
                 }}
@@ -332,23 +437,36 @@ export function ContactMap({
           ) : (
             <div data-fields className="flex flex-col gap-6">
               <TextField
+                name="name"
+                label={words.name}
+                autoComplete="name"
+                value={name}
+                readOnly={status === "sending"}
+                onChange={(event) => setName(event.target.value)}
+                error={checked && !name.trim() ? words.needsName : undefined}
+              />
+              <TextField
                 name="phone"
                 type="tel"
                 label={words.phone}
                 autoComplete="tel"
                 value={phone}
+                readOnly={status === "sending"}
                 onChange={(event) => setPhone(event.target.value)}
                 error={checked && !hasPhone ? words.needsPhone : undefined}
               />
-              <FileUpload
-                label={words.photo}
-                multiple={false}
-                accept="image/*"
-                maxSize={maxPhotoSize}
-                onFilesChange={([first]) => setPhoto(first?.file)}
-                // Like the other fields, only the border says it has focus.
-                className="[&>div]:has-[input:focus-visible]:border-solid [&>div]:has-[input:focus-visible]:border-foreground [&>div]:has-[input:focus-visible]:outline-hidden"
-              />
+              <div inert={status === "sending"}>
+                <FileUpload
+                  name="photo"
+                  label={words.photo}
+                  multiple={false}
+                  accept="image/*"
+                  maxSize={maxPhotoSize}
+                  onFilesChange={([first]) => setPhoto(first?.file)}
+                  // Like the other fields, only the border says it has focus.
+                  className="[&>div]:has-[input:focus-visible]:border-solid [&>div]:has-[input:focus-visible]:border-foreground [&>div]:has-[input:focus-visible]:outline-hidden"
+                />
+              </div>
               <div>
                 <p
                   role="alert"
@@ -361,10 +479,20 @@ export function ContactMap({
                   size="lg"
                   loading={status === "sending"}
                   loadingLabel={words.sending}
-                  className="w-full px-4 md:w-auto md:px-6"
+                  // Without an `action` a press would only reload the page, so it
+                  // waits for the scripts. That is short, and it doesn't show.
+                  disabled={!ready && !action}
+                  className="w-full px-4 disabled:cursor-pointer disabled:opacity-100 md:w-auto md:px-6"
                 >
                   {words.send}
                 </Button>
+                {!action && (
+                  <noscript>
+                    <p className="mt-4 text-base text-pretty">
+                      {words.noScript(details.phone.label)}
+                    </p>
+                  </noscript>
+                )}
               </div>
             </div>
           )}
@@ -372,7 +500,7 @@ export function ContactMap({
 
         <address
           className={cn(
-            "grid gap-6 pt-2 text-base not-italic sm:grid-cols-3 lg:col-span-7",
+            "grid gap-6 pt-2 text-base not-italic sm:grid-cols-3 lg:col-span-7 lg:row-start-3",
             left ? "lg:col-start-1" : "lg:col-start-6",
           )}
         >

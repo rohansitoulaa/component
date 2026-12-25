@@ -38,11 +38,15 @@ export interface HeroProductProps extends Omit<
   /** The first note, without its title. */
   note: HeroProductNote;
   /** The other notes in the list, newest first. */
-  notes?: readonly (HeroProductNote & { title: ReactNode })[];
+  notes?: readonly (HeroProductNote & {
+    /** Never changes, so "Seen" stays with its note when others arrive. */
+    id: string;
+    title: ReactNode;
+  })[];
   /** Which note is open at the start. 0 is the headline. */
   defaultOpen?: number;
-  /** Called with the number of the note someone opens. */
-  onOpenChange?: (index: number) => void;
+  /** Called with the number of the note someone opens, and its id. The headline has none. */
+  onOpenChange?: (index: number, id?: string) => void;
   /** Shows the list beside the note, from a tablet up. */
   showList?: boolean;
   /** What screen readers call the list. */
@@ -53,8 +57,8 @@ export interface HeroProductProps extends Omit<
   seenLabel?: string;
   /** What screen readers hear once it is ticked. */
   seenText?: (seenBy: { name: string; time: string }) => string;
-  /** Called when a note is ticked or unticked. */
-  onSeenChange?: (index: number, seen: boolean) => void;
+  /** Called when a note is ticked or unticked. The headline has no id. */
+  onSeenChange?: (index: number, seen: boolean, id?: string) => void;
   /** What it is, in one sentence, under the notes. */
   description?: ReactNode;
   /** One or two links that look like buttons. */
@@ -86,12 +90,22 @@ export function HeroProduct({
   const Heading = `h${headingLevel}` as const;
   const NoteHeading = `h${headingLevel + 1}` as "h2" | "h3" | "h4";
   const id = useId();
-  const all = [{ ...note, title }, ...notes];
-  const [picked, setPicked] = useState(defaultOpen);
-  const [seen, setSeen] = useState(() => all.map((item) => !!item.seen));
-  const open = all[picked] ? picked : 0;
+  const all: (HeroProductNote & { id?: string; title: ReactNode })[] = [
+    { ...note, title },
+    ...notes,
+  ];
+  /** The id of the open note. The headline has none. */
+  const [picked, setPicked] = useState(all[defaultOpen]?.id);
+  /** What was ticked here, by id. The rest is as the notes say. */
+  const [ticked, setTicked] = useState(new Map<string | undefined, boolean>());
+  const open = Math.max(
+    all.findIndex((item) => item.id === picked),
+    0,
+  );
   const current = all[open];
-  const isSeen = !!seen[open];
+  const getSeen = (item: (typeof all)[number]) =>
+    ticked.get(item.id) ?? !!item.seen;
+  const isSeen = getSeen(current);
   const hasList = showList && notes.length > 0;
   const headline =
     "text-4xl leading-[1.05] font-bold tracking-[-0.03em] text-balance wrap-anywhere md:text-5xl md:leading-[1.05] xl:text-6xl xl:leading-[1.05]";
@@ -105,8 +119,8 @@ export function HeroProduct({
     "md:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]";
 
   function changeSeen(next: boolean) {
-    setSeen((last) => all.map((_, i) => (i === open ? next : !!last[i])));
-    onSeenChange?.(open, next);
+    setTicked((last) => new Map(last).set(current.id, next));
+    onSeenChange?.(open, next, current.id);
   }
 
   return (
@@ -133,14 +147,14 @@ export function HeroProduct({
                 className="hidden p-2 md:block xl:p-6 xl:pr-2"
               >
                 {all.map((item, index) => (
-                  <li key={index}>
+                  <li key={item.id ?? "headline"}>
                     <button
                       type="button"
                       aria-current={index === open ? "true" : undefined}
                       aria-controls={`${id}-note`}
                       onClick={() => {
-                        setPicked(index);
-                        onOpenChange?.(index);
+                        setPicked(item.id);
+                        onOpenChange?.(index, item.id);
                       }}
                       className={cn(
                         "grid w-full cursor-pointer grid-cols-[3.25rem_minmax(0,1fr)] rounded-lg p-3 text-left text-base leading-snug transition-colors duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none xl:p-4",
@@ -154,7 +168,7 @@ export function HeroProduct({
                       </span>
                       <span className="min-w-0 text-pretty wrap-anywhere">
                         {item.title}
-                        {seen[index] && (
+                        {getSeen(item) && (
                           <span className="mt-0.5 block text-sm text-muted-foreground">
                             {seenLabel}
                           </span>
@@ -201,10 +215,10 @@ export function HeroProduct({
             </article>
           </div>
 
-          {/* The morning, lighter than the night in both modes. */}
+          {/* The morning, light in both modes. */}
           <div
             className={cn(
-              "grid min-h-18 bg-popover text-popover-foreground grid-cols-[auto_minmax(0,1fr)] items-center gap-x-6 xl:min-h-22",
+              "light grid min-h-18 bg-popover text-popover-foreground [color-scheme:light] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-6 xl:min-h-22",
               hasList && cn("md:gap-x-0", columns),
             )}
           >
@@ -220,7 +234,7 @@ export function HeroProduct({
                 <>
                   <span className="sr-only">{seenText(seenBy)}</span>
                   <span
-                    key={open}
+                    key={current.id}
                     aria-hidden
                     className={cn(
                       line,

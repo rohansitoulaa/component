@@ -8,9 +8,11 @@ export function LeftnoteHero() {
         author: "Odile",
         time: "23:40",
         body: "It’s at 26°F and climbing. Moved the dough to one.",
+        seen: true,
       }}
       notes={[
         {
+          id: "boxes",
           title: "Out of small boxes.",
           author: "Odile",
           time: "22:30",

@@ -56,7 +56,9 @@ export default function Demo({ pictures, ...props }: DemoProps<typeof meta>) {
             You don’t have&nbsp;to.
           </>
         }
-        description="Nine rooms in the old customs house at Saltreath."
+        description={
+          <>Nine rooms in the old customs house&nbsp;at&nbsp;Saltreath.</>
+        }
         focus="50% 100%"
         narrowFocus="30% 100%"
         media={

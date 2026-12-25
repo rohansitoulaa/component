@@ -28,9 +28,9 @@ export default defineComponent({
     "With a link, the whole item can be clicked and the title is what screen readers hear.",
     "The business, people and prices are made up.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   preview: "page",
   options: {
     columns: {

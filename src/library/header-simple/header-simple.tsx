@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentProps,
   type ElementType,
   type ReactNode,
@@ -59,6 +60,8 @@ export interface HeaderSimpleProps extends ComponentProps<"header"> {
 /** The width of the menu button and the gap beside it on a wide screen. */
 const menuButtonRoom = 48;
 
+const subscribeToNothing = () => () => {};
+
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
@@ -89,6 +92,12 @@ export function HeaderSimple({
   const panel = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const menuId = useId();
+  /** False in the server's HTML, and until the scripts have taken over. */
+  const ready = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
 
   useEffect(() => {
     if (!top.current) return;
@@ -123,17 +132,22 @@ export function HeaderSimple({
     const { signal } = controller;
     const close = (instant: boolean) => setMenu({ open: false, instant });
 
+    function leave() {
+      if (bar.current?.contains(document.activeElement)) {
+        button.current?.focus();
+      }
+      close(true);
+    }
+
     document.addEventListener(
       "keydown",
       (event) => {
-        if (event.key !== "Escape") return;
-        if (bar.current?.contains(document.activeElement)) {
-          button.current?.focus();
-        }
-        close(true);
+        if (event.key === "Escape") leave();
       },
       { signal },
     );
+    // The browser's Back changes the page under it.
+    addEventListener("popstate", leave, { signal });
     document.addEventListener(
       "pointerdown",
       (event) => {
@@ -178,7 +192,8 @@ export function HeaderSimple({
         }}
         className={cn(
           "z-40 w-full border-b border-transparent bg-background px-4 text-foreground transition-[border-color] duration-(--duration) ease-(--ease) motion-reduce:transition-none md:px-8 xl:px-20",
-          sticky ? "sticky top-0" : "relative",
+          // Without scripts the links are always out, which is a lot to keep.
+          sticky ? "sticky top-0 noscript:relative" : "relative",
           (stuck && sticky) || menu.open ? "border-border" : "",
           className,
         )}
@@ -205,11 +220,12 @@ export function HeaderSimple({
                 "-m-1 hidden min-w-0 grow overflow-clip p-1 lg:flex",
                 linksAlign === "end" && "justify-end",
                 !wide && "invisible h-0 p-0",
+                "noscript:overflow-visible",
               )}
             >
               <ul
                 ref={list}
-                className="flex w-max shrink-0 gap-1 lg:-ml-2 xl:-ml-3 xl:gap-2"
+                className="flex w-max shrink-0 gap-1 noscript:shrink noscript:flex-wrap lg:-ml-2 xl:-ml-3 xl:gap-2"
               >
                 {links.map(({ label, href, current }) => (
                   <li key={href}>
@@ -268,7 +284,10 @@ export function HeaderSimple({
                 onClick={(event) =>
                   setMenu({ open: !menu.open, instant: event.detail === 0 })
                 }
-                className={cn("size-11 lg:size-10", wide && "lg:hidden")}
+                className={cn(
+                  "size-11 lg:size-10 noscript:hidden",
+                  wide && "lg:hidden",
+                )}
               >
                 <svg
                   aria-hidden
@@ -296,10 +315,11 @@ export function HeaderSimple({
         <div
           ref={panel}
           id={menuId}
-          inert={!menu.open}
+          inert={ready && !menu.open}
           className={cn(
             "absolute inset-x-0 top-full max-h-[calc(100svh-4rem)] overflow-y-auto overscroll-contain border-b border-border bg-background px-4 pb-4 transition-[opacity,translate,visibility] ease-(--ease) motion-reduce:translate-y-0 md:px-8 xl:px-20",
             wide && "lg:hidden",
+            "noscript:visible noscript:static noscript:max-h-none noscript:translate-y-0 noscript:border-b-0 noscript:px-0 noscript:opacity-100",
             menu.open
               ? "duration-200"
               : "invisible -translate-y-2 opacity-0 duration-150",

@@ -95,6 +95,7 @@ export default function Demo({
       ]}
       minNights={(arrive) => Math.max(minNights, isSaturday(arrive) ? 2 : 1)}
       maxGuests={3}
+      noScript="The calendar needs JavaScript. Ring 01632 960117 and we’ll look for you."
       onRequest={async () => {
         await new Promise((done) => setTimeout(done, 1200));
         asked.current += 1;

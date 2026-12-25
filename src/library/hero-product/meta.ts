@@ -25,12 +25,13 @@ export default defineComponent({
     "A thing or a place. Show a photo of it.",
   ],
   notes: [
+    "Every note in the list needs an id that stays the same, or a tick could move to another note.",
     "The headline stays in the page as the main heading while another note is open.",
     "Nothing is saved. Use onSeenChange if the demo should remember.",
     "On a phone only the open note shows, without the list.",
     "The business, people and notes are made up.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",
@@ -44,6 +45,6 @@ export default defineComponent({
       step: 1,
       default: 1,
     },
-    seen: { type: "switch", label: "Seen", default: false },
+    seen: { type: "switch", label: "Seen", default: true },
   },
 });

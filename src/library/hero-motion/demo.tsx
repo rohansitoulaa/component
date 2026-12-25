@@ -36,7 +36,7 @@ export default function Demo({ autoPlay, ...props }: DemoProps<typeof meta>) {
             <>
               {note}
               <p className="mt-6 xl:mt-8">
-                Reyes came at four. Dough’s back in two.
+                Read it on the bus. Reyes comes at seven.
               </p>
               <p className="mt-1 text-muted-foreground">Marcus</p>
             </>

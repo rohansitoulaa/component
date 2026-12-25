@@ -10,7 +10,7 @@ const parts = [
     label: "The night",
     notes: [
       ["23:40", "Freezer two is acting up again."],
-      ["01:15", "Moved the dough to one."],
+      ["01:15", "Still climbing. Taped the door shut."],
       ["03:30", "Rye’s in. Smells right this time."],
     ],
   },
@@ -18,7 +18,7 @@ const parts = [
     id: "morning",
     label: "The morning",
     notes: [
-      ["05:55", "Read it on the bus. Reyes is on his way."],
+      ["05:55", "Read it on the bus. Reyes comes at seven."],
       ["07:20", "It was the fan. New one’s in."],
       ["08:05", "Freezer two is back at 0°F."],
     ],

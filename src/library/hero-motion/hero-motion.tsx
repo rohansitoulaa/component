@@ -67,19 +67,25 @@ const styles = `
 }
 .hero-motion-sun[data-up="true"] { clip-path: var(--sun-up); }
 .hero-motion-sun[data-up="false"] { transition-duration: calc(var(--rise) * 0.7); }
+.hero-motion-stage:has(.hero-motion-switch :focus-visible) .hero-motion-copy label:has(:checked) {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
 @media (prefers-reduced-motion: reduce) {
   .hero-motion-sun { clip-path: var(--sun-up); transition: opacity 150ms; }
   .hero-motion-sun[data-up="false"] { opacity: 0; transition-duration: 150ms; }
 }
 @media print {
   .hero-motion-sun { clip-path: var(--sun-up); }
-  .hero-motion-switch { display: none; }
+  .hero-motion-switch, .hero-motion-copy { display: none; }
 }
 @media (scripting: none) {
   .hero-motion-sun { clip-path: var(--sun-up); }
-  .hero-motion-switch { visibility: hidden; }
+  .hero-motion-switch, .hero-motion-copy { visibility: hidden; }
 }
 `;
+
+const subscribeToNothing = () => () => {};
 
 /** How long it is seen before the sun comes up, in milliseconds. */
 const wait = 1200;
@@ -112,6 +118,12 @@ export function HeroMotion({
   const reducedMotion = useSyncExternalStore(
     onMotionChange,
     () => matchMedia(lessMotion).matches,
+    () => false,
+  );
+  /** False in the server's HTML, and until the scripts have taken over. */
+  const ready = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
     () => false,
   );
   const isUp = chosen ? chosen === "morning" : reducedMotion;
@@ -149,12 +161,28 @@ export function HeroMotion({
     };
   }, [waits]);
 
+  /** Someone is using it, so nothing changes by itself any more. */
   function takeOver() {
     setChosen((now) => now ?? (isUp ? "morning" : "night"));
   }
 
+  const options = [
+    { value: "night", label: night.label },
+    { value: "morning", label: morning.label },
+  ];
+  const place = "absolute bottom-8 left-4 md:left-8 lg:bottom-16 lg:left-40";
+  /** What the switch looks like by night or by day. The sun cuts it with the rest. */
+  const copy = (
+    <div inert aria-hidden className={cn("hero-motion-copy", place)}>
+      <SegmentedControl
+        label={switchLabel}
+        value={isUp ? "morning" : "night"}
+        options={options}
+      />
+    </div>
+  );
   const scene =
-    "col-start-1 row-start-1 px-4 pt-20 pb-28 md:px-8 md:pt-28 lg:pt-32 lg:pr-[max(2rem,calc(50vw-40rem))] lg:pb-32 lg:pl-40 xl:pr-[max(5rem,calc(50vw-40rem))]";
+    "relative col-start-1 row-start-1 px-4 pt-20 pb-28 md:px-8 md:pt-28 lg:pt-32 lg:pr-[max(2rem,calc(50vw-40rem))] lg:pb-32 lg:pl-40 xl:pr-[max(5rem,calc(50vw-40rem))]";
 
   return (
     <section
@@ -171,7 +199,7 @@ export function HeroMotion({
       </style>
       <div className="px-4 pt-12 pb-8 md:px-8 md:pt-16 md:pb-12 lg:pointer-events-none lg:relative lg:z-10 lg:flex lg:grow lg:pt-32 lg:pb-16 xl:px-20">
         <div className="mx-auto w-full max-w-7xl">
-          <div className="flex h-full flex-col items-start gap-6 lg:pointer-events-auto lg:w-1/3 xl:w-5/12">
+          <div className="flex flex-col items-start gap-6 lg:pointer-events-auto lg:w-1/3 xl:w-5/12">
             <Heading className="text-4xl leading-[1.05] font-bold tracking-[-0.03em] text-balance wrap-anywhere md:text-6xl md:leading-none lg:text-4xl lg:leading-[1.05] xl:text-6xl xl:leading-none">
               {title}
             </Heading>
@@ -181,7 +209,7 @@ export function HeroMotion({
               </p>
             )}
             {actions.length > 0 && (
-              <div className="flex w-full flex-wrap gap-3 lg:mt-auto">
+              <div className="flex w-full flex-wrap gap-3 lg:mt-2">
                 {actions.map(({ label, href }, index) => (
                   <Link
                     key={href}
@@ -203,14 +231,23 @@ export function HeroMotion({
 
       <div
         ref={stage}
-        className="[container-type:inline-size] relative overflow-clip lg:absolute lg:inset-y-0 lg:right-0 lg:left-[calc(50%-9rem)]"
+        onFocus={takeOver}
+        className="hero-motion-stage [container-type:inline-size] relative overflow-clip lg:absolute lg:inset-y-0 lg:right-0 lg:left-[calc(50%-9rem)]"
       >
         <div className="grid h-full">
-          <Scene {...night} hidden={isUp} className={scene} />
+          <Scene
+            {...night}
+            inert={ready && isUp}
+            // Without scripts it lies under the morning.
+            className={cn(scene, "noscript:invisible")}
+            copy={copy}
+          />
           <Scene
             {...morning}
-            hidden={!isUp}
+            // Until the scripts run, the morning may be all there is.
+            inert={ready && !isUp}
             data-up={chosen || reducedMotion ? isUp : undefined}
+            copy={copy}
             className={cn(
               scene,
               "hero-motion-sun light bg-background text-foreground [color-scheme:light]",
@@ -218,10 +255,9 @@ export function HeroMotion({
           />
         </div>
         <div
-          // Touching the switch at all means the reader has taken over.
           onPointerDown={takeOver}
-          onFocus={takeOver}
-          className="hero-motion-switch absolute bottom-8 left-4 md:left-8 lg:bottom-16 lg:left-40"
+          // The one that works lies unseen over the two that show.
+          className={cn("hero-motion-switch opacity-0", place)}
         >
           <SegmentedControl
             label={switchLabel}
@@ -229,13 +265,7 @@ export function HeroMotion({
             onValueChange={(next) =>
               setChosen(next === "morning" ? "morning" : "night")
             }
-            options={[
-              { value: "night", label: night.label },
-              { value: "morning", label: morning.label },
-            ]}
-            className={
-              isUp ? "light [color-scheme:light]" : "dark [color-scheme:dark]"
-            }
+            options={options}
           />
         </div>
       </div>
@@ -247,24 +277,19 @@ function Scene({
   label,
   time,
   content,
-  hidden,
+  copy,
   className,
   ...props
-}: HeroMotionScene & { hidden: boolean; className: string }) {
+}: HeroMotionScene & { inert: boolean; copy: ReactNode; className: string }) {
   return (
-    <div
-      {...props}
-      role="group"
-      aria-label={label}
-      aria-hidden={hidden}
-      className={className}
-    >
+    <div {...props} role="group" aria-label={label} className={className}>
       <p className="text-8xl leading-none font-bold tracking-[-0.03em] tabular-nums xl:text-9xl xl:leading-none">
         {time}
       </p>
       <div className="mt-6 max-w-lg text-xl text-pretty wrap-anywhere xl:mt-10 xl:text-2xl">
         {content}
       </div>
+      {copy}
     </div>
   );
 }

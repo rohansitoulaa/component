@@ -16,7 +16,7 @@ export function LeftnoteHero() {
           content: (
             <>
               {note}
-              <p className="mt-6">Reyes came at four. Dough’s back in two.</p>
+              <p className="mt-6">Read it on the bus. Reyes comes at seven.</p>
             </>
           ),
         },

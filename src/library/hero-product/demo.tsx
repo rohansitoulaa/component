@@ -6,18 +6,21 @@ import type meta from "./meta";
 
 const notes = [
   {
+    id: "rye",
     title: "The rye is slow tonight.",
     author: "Odile",
     time: "23:05",
     body: "Kitchen’s at 61°F. Give it till six before it goes in.",
   },
   {
+    id: "boxes",
     title: "Out of small boxes.",
     author: "Odile",
     time: "22:30",
     body: "Used the big ones with paper in them. Marcus, can you order?",
   },
   {
+    id: "van",
     title: "Somebody left the van unlocked.",
     author: "Odile",
     time: "21:50",
@@ -26,6 +29,7 @@ const notes = [
     seen: true,
   },
   {
+    id: "school",
     title: "The school wants 40 rolls, not 30.",
     author: "Odile",
     time: "21:15",
@@ -48,7 +52,7 @@ export default function Demo({
       note={{
         author: "Odile",
         time: "23:40",
-        body: "It’s at 26°F and climbing. Moved the dough to one. Reyes is coming at 7.",
+        body: "It’s at 26°F and climbing. Moved the dough to one. Reyes is coming at seven.",
         replies: [
           { author: "Reyes", time: "23:52", body: "Keep it shut till then." },
         ],

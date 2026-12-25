@@ -14,7 +14,11 @@ export function SiteFooter() {
         { label: "Pricing", href: "/pricing" },
         { label: "Help", href: "/help" },
       ]}
-      line="Last one out, turn off the light."
+      line={
+        dark
+          ? "First one in, get the light."
+          : "Last one out, turn off the light."
+      }
       themeToggle={
         <ThemeToggle
           dark={dark}

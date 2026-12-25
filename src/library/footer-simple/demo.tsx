@@ -35,7 +35,11 @@ export default function Demo({
         { label: "Privacy", href: "/privacy" },
         { label: "Terms", href: "/terms" },
       ]}
-      line="Last one out, turn off the light."
+      line={
+        dark
+          ? "First one in, get the light."
+          : "Last one out, turn off the light."
+      }
       themeToggle={
         hasSwitch && (
           <ThemeToggle

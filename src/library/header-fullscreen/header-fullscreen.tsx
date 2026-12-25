@@ -2,6 +2,7 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import {
+  useEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -84,6 +85,14 @@ export function HeaderFullscreen({
   const [center, setCenter] = useState({ x: 0, y: 0 });
   const [pointed, setPointed] = useState<number>();
 
+  // The browser's Back changes the page under it.
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    addEventListener("popstate", close);
+    return () => removeEventListener("popstate", close);
+  }, [open]);
+
   const start = Math.max(
     links.findIndex(({ current }) => current),
     0,
@@ -139,6 +148,8 @@ export function HeaderFullscreen({
         {...props}
         className={cn(
           "absolute inset-x-0 top-0 z-30 px-4 text-foreground md:px-8 xl:px-20",
+          // Without scripts the links are out, and nothing lies under them.
+          "noscript:relative noscript:bg-background",
           tones[barTone],
           className,
         )}
@@ -147,20 +158,51 @@ export function HeaderFullscreen({
           {name}
           <div className="flex shrink-0 items-center gap-2">
             {book}
-            <Dialog.Trigger ref={trigger} className={toggle}>
+            <button
+              ref={trigger}
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={open}
+              // It turns the menu round, so a quick second press counts too.
+              onClick={() => change(!open)}
+              className={cn(toggle, "noscript:hidden")}
+            >
               <span>{openLabel}</span>
               <span aria-hidden className="invisible">
                 {closeLabel}
               </span>
-            </Dialog.Trigger>
+            </button>
           </div>
         </div>
+        <noscript>
+          {/* The menu opens with a script, so here are its links. */}
+          <nav aria-label={navLabel} className="mx-auto max-w-7xl pb-4">
+            <ul className="flex flex-wrap gap-x-6">
+              {links.map(({ label, href, current }) => (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    aria-current={current ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-11 items-center rounded-sm text-lg font-semibold wrap-anywhere decoration-primary decoration-2 underline-offset-4 hover:underline",
+                      current && "underline",
+                      focusRing,
+                    )}
+                  >
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </noscript>
       </header>
 
       <Dialog.Portal>
         <Dialog.Popup
           aria-label={navLabel}
           // The links come first, not the bar that was there already.
+          finalFocus={trigger}
           initialFocus={() => first.current?.querySelector("a")}
           style={
             {
@@ -170,6 +212,8 @@ export function HeaderFullscreen({
           }
           className={cn(
             "group fixed inset-0 z-50 h-dvh overflow-y-auto overscroll-contain bg-background text-foreground outline-none [clip-path:circle(hypot(100vw,115vh)_at_var(--x)_var(--y))] [scrollbar-gutter:auto]",
+            // On its way out, presses go to the button in the page.
+            "data-closed:pointer-events-none",
             "transition-[clip-path,opacity] duration-400 ease-[cubic-bezier(0.4,0,0.2,1)] data-starting-style:[clip-path:circle(0px_at_var(--x)_var(--y))] data-ending-style:duration-250 data-ending-style:[clip-path:circle(0px_at_var(--x)_var(--y))]",
             "motion-reduce:[clip-path:none]! motion-reduce:duration-150 motion-reduce:data-starting-style:opacity-0 motion-reduce:data-ending-style:opacity-0",
             tones[tone],
@@ -201,7 +245,9 @@ export function HeaderFullscreen({
                 {name}
                 <div className="flex shrink-0 items-center gap-2">
                   {book}
-                  <Dialog.Close
+                  <button
+                    type="button"
+                    onClick={() => change(false)}
                     className={cn(
                       toggle,
                       hasImages &&
@@ -212,7 +258,7 @@ export function HeaderFullscreen({
                     <span aria-hidden className="invisible">
                       {openLabel}
                     </span>
-                  </Dialog.Close>
+                  </button>
                 </div>
               </div>
             </div>

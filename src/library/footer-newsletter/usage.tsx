@@ -6,8 +6,18 @@ export function SiteFooter() {
   return (
     <FooterNewsletter
       title="Next week’s tides, every Sunday"
-      letter="Low water is at four on Friday, so the boat goes early. Tom has too many courgettes. Room 5 is free on the 18th."
+      letter="The boat goes early on Friday. Tom has too many courgettes. Room 5 is free on the 18th."
       letterDate="Sunday 6 June 2027"
+      letterFrom="Tidewaiter"
+      letterFacts={{
+        label: "Low water",
+        items: [
+          { label: "Fri", value: "16:17" },
+          { label: "Sat", value: "17:06" },
+          { label: "Sun", value: "17:55" },
+        ],
+      }}
+      letterSign="Maud, at the desk"
       subscribeLabel="Send me Sunday’s"
       sentText="The next one leaves on Sunday at nine."
       onSubscribe={async (email) => {

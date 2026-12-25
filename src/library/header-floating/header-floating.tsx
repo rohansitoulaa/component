@@ -98,7 +98,9 @@ export function HeaderFloating({
   const trigger = useRef<HTMLButtonElement>(null);
   const name = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLSpanElement>(null);
-  const open = useRef(false);
+  const [open, setOpen] = useState(false);
+  /** The same, for the scrolling. */
+  const isOpen = useRef(false);
   const refresh = useRef<() => void>(undefined);
 
   const [compact, setCompact] = useState(false);
@@ -141,7 +143,7 @@ export function HeaderFloating({
 
       // It waits while someone is using it, so nothing moves under a finger or
       // takes the focus away.
-      if (pressed || open.current || bar.querySelector(":focus-visible")) {
+      if (pressed || isOpen.current || bar.querySelector(":focus-visible")) {
         return;
       }
       if (y <= shrinkAfter || parts.length === 0) {
@@ -225,6 +227,20 @@ export function HeaderFloating({
     }
     return () => observer.disconnect();
   }, [compact, crowded, sections]);
+
+  function change(next: boolean) {
+    setOpen(next);
+    isOpen.current = next;
+    if (!next) refresh.current?.();
+  }
+
+  // The browser's Back changes the page under it.
+  useEffect(() => {
+    if (!open) return;
+    const close = () => change(false);
+    addEventListener("popstate", close);
+    return () => removeEventListener("popstate", close);
+  }, [open]);
 
   const reading = sections.find(({ id }) => id === current)?.label;
   const shown = reading ?? menuLabel;
@@ -358,13 +374,7 @@ export function HeaderFloating({
                   : undefined,
               }}
             >
-              <Menu.Root
-                modal={false}
-                onOpenChange={(next) => {
-                  open.current = next;
-                  if (!next) refresh.current?.();
-                }}
-              >
+              <Menu.Root modal={false} open={open} onOpenChange={change}>
                 <Menu.Trigger
                   ref={trigger}
                   aria-label={reading ? `${menuLabel}, ${reading}` : menuLabel}
@@ -372,6 +382,7 @@ export function HeaderFloating({
                     "group flex h-11 min-w-11 cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-lg px-3 text-base font-semibold transition-[background-color,opacity] duration-(--duration) ease-(--ease) select-none hover:bg-accent hover:text-accent-foreground data-popup-open:bg-accent data-popup-open:text-accent-foreground motion-reduce:transition-none starting:opacity-0",
                     focusRing,
                     !compact && !crowded && "lg:hidden",
+                    "noscript:hidden",
                   )}
                 >
                   {/* Every label takes part, so the bar keeps one width. */}
@@ -468,6 +479,34 @@ export function HeaderFloating({
           </div>
         </div>
       </header>
+      <noscript>
+        {/* The list opens with a script, so here are its links. */}
+        <nav
+          aria-label={navLabel}
+          className="flex flex-wrap items-center gap-x-6 bg-background px-4 pb-4 text-foreground md:px-8 lg:hidden"
+        >
+          {sections.map(({ id, label }) => (
+            <a
+              key={id}
+              href={`#${id}`}
+              className={cn(
+                "flex min-h-11 items-center rounded-sm text-base wrap-anywhere underline-offset-4 hover:underline",
+                focusRing,
+              )}
+            >
+              {label}
+            </a>
+          ))}
+          {action && (
+            <Link
+              href={action.href}
+              className={getButtonClass({ className: "h-11 md:hidden" })}
+            >
+              {action.label}
+            </Link>
+          )}
+        </nav>
+      </noscript>
     </>
   );
 }

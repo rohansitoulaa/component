@@ -66,13 +66,15 @@ export function ContactStrip({
   ...props
 }: ContactStripProps) {
   const Heading = `h${headingLevel}` as const;
+  /** A long number gets smaller, because a button never wraps. */
+  const isLong = phone.label.length > 16;
   const shift = shifts.find((shift) => isOn(shift, now));
 
   return (
     <section
       {...props}
       className={cn(
-        "flex flex-col justify-end px-4 py-12 text-foreground md:px-8 md:py-16 lg:min-h-80 xl:px-20",
+        "flex flex-col justify-center px-4 py-12 text-foreground md:px-8 md:py-16 lg:min-h-80 xl:px-20",
         // The class is for projects that set the mode with one.
         tone === "dark" ? "dark bg-background [color-scheme:dark]" : "bg-muted",
         className,
@@ -84,7 +86,7 @@ export function ContactStrip({
             {image}
           </div>
         )}
-        <div className="grid items-end gap-x-6 gap-y-8 lg:grid-cols-12 xl:gap-x-8">
+        <div className="grid items-center gap-x-6 gap-y-8 lg:grid-cols-12 xl:gap-x-8">
           <Heading className="min-w-0 text-3xl leading-tight font-semibold tracking-[-0.02em] text-balance wrap-anywhere md:text-4xl lg:col-span-7 xl:text-5xl">
             {shift ? shift.line : fallback}
           </Heading>
@@ -93,8 +95,12 @@ export function ContactStrip({
               href={phone.href}
               className={getButtonClass({
                 size: "lg",
-                className:
-                  "w-full px-4 tabular-nums sm:w-auto sm:px-6 lg:w-full",
+                className: cn(
+                  "h-auto min-h-14 w-full px-4 py-2.5 leading-tight tracking-[-0.02em] tabular-nums sm:w-auto sm:px-6",
+                  isLong
+                    ? "text-base tracking-normal lg:text-lg"
+                    : "text-2xl md:text-3xl xl:text-4xl",
+                ),
               })}
             >
               {phone.label}

@@ -27,14 +27,15 @@ export default defineComponent({
     "A product or a tool. Show the thing itself.",
   ],
   notes: [
+    "Give the bar an action, the page with the results, and it also works without scripts.",
     "The section is always dark, so the words stay readable in both modes. Measure the contrast again for every new photo.",
     "Leave autoPlay off a video. The section starts it without sound, stops it off screen and leaves the poster for people who ask for less motion.",
     "HeroBookingBar is in the same file. Give it to children, or leave it out and use actions.",
     "The business, people and prices are made up.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   preview: "page",
   height: "screen",
   options: {
