@@ -32,7 +32,9 @@ function NavLink({
   const current = usePathname() === href;
 
   useEffect(() => {
-    if (current) link.current?.scrollIntoView({ block: "nearest" });
+    // A row that was just clicked is in view, and must not move.
+    if (!current || link.current?.matches(":hover, :focus")) return;
+    link.current?.scrollIntoView({ block: "nearest" });
   }, [current]);
 
   return (
@@ -46,8 +48,8 @@ function NavLink({
         rowClass,
         focusRing,
         current
-          ? "font-semibold text-foreground"
-          : "text-muted-foreground hover:text-foreground focus-visible:text-foreground data-wave:text-foreground",
+          ? "text-foreground"
+          : "text-muted-foreground hover:text-foreground focus-visible:text-foreground data-picked:text-foreground",
       )}
     >
       {children}

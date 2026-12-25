@@ -111,8 +111,8 @@
 
 /*
  * A sidebar row. ::before is the highlight of the open page: the sheen as a
- * tint, so the text stays clear. ::after is a faint light under the pointer,
- * at --light-x and --light-y.
+ * tint, so the text stays clear. ::after is the fainter background on hover,
+ * which stays through a click.
  */
 @utility nav-row {
   position: relative;
@@ -131,19 +131,12 @@
 
   &::before {
     background: var(--sheen);
-    transition: opacity 400ms var(--ease);
+    transition: opacity 250ms ease;
   }
 
   &::after {
-    --light: light-dark(rgb(15 127 147 / 0.75), #6fd6cb);
-    background: radial-gradient(
-      9rem circle at var(--light-x, 50%) var(--light-y, 50%),
-      color-mix(in srgb, var(--light) 7%, transparent),
-      color-mix(in srgb, var(--light) 4.5%, transparent) 35%,
-      color-mix(in srgb, var(--light) 1.5%, transparent) 70%,
-      transparent
-    );
-    transition: opacity 260ms var(--ease);
+    background: color-mix(in srgb, var(--primary) 7%, transparent);
+    transition: opacity 150ms ease;
   }
 
   @media (hover: hover) {
@@ -156,25 +149,17 @@
     opacity: var(--sheen-tint);
   }
 
-  /* Another row was clicked, and its page is on the way. */
-  &[data-left]::before {
+  /*
+   * A clicked row is highlighted before its page is open, and row-effects.ts
+   * uncovers the highlight. The row of the page that is still open gives way.
+   */
+  [data-picking] &::before {
     opacity: 0;
   }
 
-  /* A wave stands in for the highlight until it has covered the row. */
-  &[data-wave]::before {
-    opacity: 0;
-    transition: none;
-  }
-
-  &[data-wave="settled"]::before {
+  &[data-picked]::before {
     opacity: var(--sheen-tint);
-  }
-
-  /* The highlight takes over from the light. */
-  &[aria-current]::after,
-  &[data-wave]::after {
-    opacity: 0;
+    transition: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -183,73 +168,6 @@
       transition: none;
     }
   }
-}
-
-/* Added on a click by row-effects.ts, and kept inside the row. */
-.nav-row-wave {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  border-radius: inherit;
-  pointer-events: none;
-}
-
-/* One tint for both sides, so where they overlap it doesn't double. */
-.nav-row-wave-tint {
-  position: absolute;
-  inset: 0;
-  opacity: var(--sheen-tint);
-}
-
-.nav-row-wave-side {
-  position: absolute;
-  inset-block: 0;
-  overflow: hidden;
-}
-
-/* The leading 90px are a soft, curved edge. */
-.nav-row-wave-front {
-  position: absolute;
-  inset-block: 0;
-  --edge:
-    #000 42%, rgb(0 0 0 / 0.75) 58%, rgb(0 0 0 / 0.3) 76%, transparent 100%;
-  mask:
-    linear-gradient(#000 0 0) left / calc(100% - 89px) 100% no-repeat,
-    radial-gradient(circle 90px at 0 var(--wave-y), var(--edge)) right / 90px
-      100% no-repeat;
-
-  &[data-side="left"] {
-    mask:
-      linear-gradient(#000 0 0) right / calc(100% - 89px) 100% no-repeat,
-      radial-gradient(circle 90px at 100% var(--wave-y), var(--edge)) left /
-        90px 100% no-repeat;
-  }
-}
-
-.nav-row-wave-sheen {
-  position: absolute;
-  inset-block: 0;
-  background: var(--sheen);
-}
-
-/* A crest where the edge is, and two fainter ones behind it. */
-.nav-row-wave-ripples {
-  --ripple: light-dark(#0f7f93, #6fd6cb);
-  position: absolute;
-  width: 200px;
-  height: 200px;
-  margin: -100px;
-  background: radial-gradient(
-    circle closest-side,
-    transparent 22%,
-    color-mix(in srgb, var(--ripple) 9%, transparent) 32%,
-    transparent 42%,
-    color-mix(in srgb, var(--ripple) 16%, transparent) 53%,
-    transparent 64%,
-    color-mix(in srgb, var(--ripple) 28%, transparent) 79%,
-    transparent 97%
-  );
 }
 
 @media (prefers-reduced-motion: reduce) {
