@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "@/lib/utils";
+import { getButtonClass } from "@/library/button/button";
 import { CopyButton } from "@/library/copy-button/copy-button";
 import { IconButton } from "@/library/icon-button/icon-button";
 
@@ -60,9 +61,6 @@ const menuButtonRoom = 48;
 
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-
-const callButton =
-  "inline-flex h-11 shrink-0 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold whitespace-nowrap text-primary-foreground tabular-nums transition-[background-color,scale] duration-(--duration) ease-(--ease) select-none active:scale-[0.97] motion-reduce:transition-none lg:h-10 hover:bg-primary/85";
 
 export function HeaderSimple({
   logo,
@@ -238,7 +236,12 @@ export function HeaderSimple({
             )}
 
             <div className="flex shrink-0 items-center gap-2">
-              <a href={phone.href} className={cn(callButton, focusRing)}>
+              <a
+                href={phone.href}
+                className={getButtonClass({
+                  className: "h-11 shrink-0 tabular-nums lg:h-10",
+                })}
+              >
                 <span className="md:hidden">
                   {callLabel}
                   <span className="sr-only"> {phone.label}</span>

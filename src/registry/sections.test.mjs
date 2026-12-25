@@ -56,7 +56,11 @@ test("a demo with hooks can't break the server", () => {
 test("copy has no em dashes and nothing is italic", () => {
   for (const { name } of sections) {
     for (const file of [`${name}.tsx`, "demo.tsx", "usage.tsx", "meta.ts"]) {
-      assert.doesNotMatch(read(name, file), /—|\bitalic\b/, `${name}/${file}`);
+      assert.doesNotMatch(
+        read(name, file),
+        /—|(?<!not-)\bitalic\b/,
+        `${name}/${file}`,
+      );
     }
   }
 });
@@ -70,7 +74,7 @@ test("photos are the ones listed in docs/photos.md", () => {
     new URL("../lib/photos.ts", import.meta.url),
     "utf8",
   );
-  for (const [, name, id] of ids.matchAll(/"([\w-]+)": "(\d+-[0-9a-f]+)"/g)) {
+  for (const [, name, id] of ids.matchAll(/"?([\w-]+)"?: "(\d+-[0-9a-f]+)"/g)) {
     const row = credits
       .split("\n")
       .find((line) => line.includes(`\`${name}\``));
@@ -84,6 +88,12 @@ const first = {
   "big headline hero": "hero-headline",
   "services section": "feature-grid",
   "footer with a giant name": "footer-wordmark",
+  "hotel hero with photo": "hero-photo",
+  "background video hero": "hero-photo",
+  "meet the team": "team-grid",
+  "bento grid": "bento-grid",
+  "tide times": "bento-grid",
+  "newsletter footer": "footer-newsletter",
 };
 for (const [query, name] of Object.entries(first)) {
   test(`"${query}" finds ${name} first`, () => {

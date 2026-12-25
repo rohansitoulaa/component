@@ -1,5 +1,8 @@
+"use client";
+
 import type { ComponentProps, ElementType, ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { getButtonClass } from "@/library/button/button";
 
 export type HeroHeadlineAction = { label: ReactNode; href: string };
 
@@ -33,14 +36,6 @@ const sizes = [
 ];
 
 const shapes = { "21:9": "md:aspect-21/9", "16:9": "md:aspect-video" };
-
-const button =
-  "inline-flex h-12 grow items-center justify-center rounded-lg px-4 text-base font-semibold whitespace-nowrap tabular-nums transition-[background-color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.97] motion-reduce:transition-none sm:grow-0 sm:px-6";
-
-const looks = {
-  main: "bg-primary text-primary-foreground hover:bg-primary/85",
-  other: "bg-secondary text-secondary-foreground hover:bg-secondary/70",
-};
 
 export function HeroHeadline({
   title,
@@ -91,10 +86,11 @@ export function HeroHeadline({
                   <Link
                     key={href}
                     href={href}
-                    className={cn(
-                      button,
-                      index === 0 ? looks.main : looks.other,
-                    )}
+                    className={getButtonClass({
+                      variant: index === 0 ? "primary" : "secondary",
+                      size: "lg",
+                      className: "grow px-4 tabular-nums sm:grow-0 sm:px-6",
+                    })}
                   >
                     {label}
                   </Link>

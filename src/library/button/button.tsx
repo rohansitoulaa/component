@@ -35,6 +35,20 @@ export interface ButtonProps extends ComponentProps<"button"> {
   loadingLabel?: string;
 }
 
+/** The look on its own, for a link: `<a href="/" className={getButtonClass()}>`. */
+export function getButtonClass({
+  variant = "primary",
+  size = "md",
+  className,
+}: Pick<ButtonProps, "variant" | "size" | "className"> = {}) {
+  return cn(
+    "relative inline-flex cursor-pointer items-center justify-center rounded-lg font-semibold whitespace-nowrap transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring not-aria-disabled:active:scale-[0.98] aria-busy:cursor-progress disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+    variants[variant],
+    sizes[size],
+    className,
+  );
+}
+
 export function Button({
   variant = "primary",
   size = "md",
@@ -59,12 +73,7 @@ export function Button({
           if (loading) event.preventDefault();
           else onClick?.(event);
         }}
-        className={cn(
-          "relative inline-flex cursor-pointer items-center justify-center rounded-lg font-semibold whitespace-nowrap transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring not-aria-disabled:active:scale-[0.98] aria-busy:cursor-progress disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
-          variants[variant],
-          sizes[size],
-          className,
-        )}
+        className={getButtonClass({ variant, size, className })}
       >
         <span
           className={cn(

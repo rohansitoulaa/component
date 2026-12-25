@@ -29,7 +29,7 @@ export default defineComponent({
     "Move the crop with object-position on the image.",
     "The business, people and prices are made up.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   preview: "page",

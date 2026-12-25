@@ -14,6 +14,7 @@ test("a section brings along the components it uses", async () => {
   const item = await getRegistryItem(get("header-simple"));
   assert.equal(item.type, "registry:block");
   assert.deepEqual(item.registryDependencies, [
+    "http://localhost:3100/r/button.json",
     "http://localhost:3100/r/copy-button.json",
     "http://localhost:3100/r/icon-button.json",
   ]);
@@ -85,6 +86,9 @@ test("the usage of a section imports from its own folder", async () => {
 test("the page for agents says where it goes and what comes along", async () => {
   const page = await getMarkdown(get("header-simple"));
   assert.match(page, /Adds `components\/sections\/header-simple\.tsx`/);
-  assert.match(page, /Also installs \[copy-button\].*\[icon-button\]/);
+  assert.match(
+    page,
+    /Also installs \[button\].*\[copy-button\].*\[icon-button\]/,
+  );
   assert.doesNotMatch(await getMarkdown(get("button")), /Also installs/);
 });
