@@ -273,6 +273,12 @@ function GroupForm({
     () => false,
   );
 
+  // Gone for good, or it would count again when the old value comes back.
+  const old = group.fields.find(
+    ({ name, value }) => kept[name] && kept[name].over !== value,
+  );
+  if (old) setKept(without(kept, old.name));
+
   const getSaved = ({ name, value }: SettingsField) =>
     kept[name]?.over === value ? kept[name].value : value;
   const getValue = (field: SettingsField) =>
@@ -558,8 +564,8 @@ function getProblem(
   }
 }
 
-function without(errors: SettingsErrors, name: string) {
+function without<Value>(all: Record<string, Value>, name: string) {
   return Object.fromEntries(
-    Object.entries(errors).filter(([each]) => each !== name),
+    Object.entries(all).filter(([each]) => each !== name),
   );
 }

@@ -36,9 +36,10 @@ export default defineComponent({
     "Loading again keeps the rows and dims them. Only the first time shows grey ones.",
     "chosenActions puts buttons into the header row while rows are chosen. Two short ones fit on a phone, and it scrolls sideways with more.",
     "Hold Shift to choose everything between two rows.",
+    "A chosen row that leaves `rows` stays chosen, because it may be on another page. If it can be gone for good, take its id out of `selected`, as the example does.",
     "It has the name of shadcn's own table and takes its place when installed.",
   ],
-  version: "1.1.0",
+  version: "1.2.0",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

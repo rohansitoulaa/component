@@ -94,6 +94,7 @@ export function Tabs({
     value ??
     (tabs.some((tab) => tab.value === own) ? own : usable[0]?.value) ??
     "";
+  const order = tabs.map((tab) => tab.value).join("\n");
   const isKnown = tabs.some((tab) => tab.value === chosen);
   const linked = usable.every((tab) => tab.href !== undefined);
 
@@ -128,23 +129,25 @@ export function Tabs({
   });
 
   useLayoutEffect(() => place(!byKey), [chosen, byKey]);
-  useLayoutEffect(() => place(false), [look, tabs.length]);
+  useLayoutEffect(() => place(false), [look, order]);
   useEffect(() => {
     const row = strip.current;
     if (!row) return;
     // Its first call comes by itself, and would stop a marker on its way.
-    let sizes = "";
-    const observer = new ResizeObserver(() => {
-      const next = [row, ...row.querySelectorAll<HTMLElement>("[role=tab]")]
+    const measure = () =>
+      [row, ...row.querySelectorAll<HTMLElement>("[role=tab]")]
         .map((each) => each.offsetWidth)
         .join();
-      if (sizes && sizes !== next) place(false);
+    let sizes = measure();
+    const observer = new ResizeObserver(() => {
+      const next = measure();
+      if (sizes !== next) place(false);
       sizes = next;
     });
     observer.observe(row);
     for (const tab of row.querySelectorAll("[role=tab]")) observer.observe(tab);
     return () => observer.disconnect();
-  }, [tabs.length]);
+  }, [order]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {

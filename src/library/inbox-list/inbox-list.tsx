@@ -83,13 +83,20 @@ export function InboxList({
   className,
   ...props
 }: InboxListProps) {
-  /** The rows somebody pressed the button of, and how that went. */
-  const [pressed, setPressed] = useState<Record<string, "read" | "failed">>({});
+  /** The rows somebody pressed the button of, and how that went. Once the
+      parent has it as read, only the parent counts. */
+  const [pressed, setPressed] = useState<
+    Record<string, "read" | "failed" | "known">
+  >({});
+  const known = items.find(
+    ({ id, isRead }) => isRead && pressed[id] && pressed[id] !== "known",
+  );
+  if (known) setPressed({ ...pressed, [known.id]: "known" });
   const Heading = `h${headingLevel}` as const;
   const lead = items.find((item) => item.isLead);
   const rows = lead ? [lead, ...items.filter((item) => item !== lead)] : items;
   const isRead = ({ id, isRead = false }: InboxItem) =>
-    pressed[id] ? pressed[id] === "read" : isRead;
+    isRead || pressed[id] === "read";
   const isLoading = state === "loading" && items.length === 0;
 
   async function read(id: string) {

@@ -1,5 +1,8 @@
+"use client";
+
 import {
   useId,
+  useState,
   type ComponentProps,
   type CSSProperties,
   type ReactNode,
@@ -45,8 +48,12 @@ export function Accordion({
 }: AccordionProps) {
   const group = useId();
   const Title = headingLevel ? (`h${headingLevel}` as const) : "span";
-  const opened = items.filter(({ value }) => defaultOpen.includes(value));
-  const open = multiple ? opened : opened.slice(0, 1);
+  // Only the first ones count. Others later would close what is being read.
+  const [open] = useState(() => {
+    const values = items.map(({ value }) => value);
+    const opened = values.filter((value) => defaultOpen.includes(value));
+    return multiple ? opened : opened.slice(0, 1);
+  });
 
   return (
     <div
@@ -64,7 +71,7 @@ export function Accordion({
           key={item.value}
           // The browser closes the others of the same name.
           name={multiple ? undefined : group}
-          open={open.includes(item)}
+          open={open.includes(item.value)}
           // Where the browser can't grow to an unknown height, it is there at once.
           className="group/row details-content:h-0 details-content:overflow-clip details-content:opacity-0 details-content:transition-[height,opacity,content-visibility] details-content:transition-discrete details-content:duration-(--accordion) details-content:ease-(--ease) open:details-content:h-auto open:details-content:opacity-100 motion-reduce:details-content:h-auto motion-reduce:details-content:transition-[opacity,content-visibility] motion-reduce:details-content:duration-150"
         >

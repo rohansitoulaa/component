@@ -2,8 +2,10 @@
 
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentProps,
   type KeyboardEvent,
   type ReactNode,
@@ -71,6 +73,8 @@ export interface HistoryProps extends Omit<
   retryLabel?: string;
 }
 
+const subscribeToNothing = () => () => {};
+
 export function History({
   label,
   headingLevel = 2,
@@ -98,6 +102,12 @@ export function History({
   const field = useRef<HTMLTextAreaElement>(null);
   const lastKey = useRef(0);
   const [typed, setTyped] = useState("");
+  /** False in the server's HTML, and until the scripts have taken over. */
+  const ready = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
   const [added, setAdded] = useState<readonly Added[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   /** Where the newest ones began. A new entry doesn't push another one away. */
@@ -105,6 +115,11 @@ export function History({
   if (foldEnd === undefined && entries.length > 0) {
     setFoldEnd(entries.length - showLast);
   }
+
+  // What was typed before the scripts came is in the field, but not here.
+  useLayoutEffect(() => {
+    if (field.current?.value) setTyped(field.current.value);
+  }, []);
 
   const known = new Set(entries.map(({ id }) => id));
   const own = added.filter(({ entry }) => !entry || !known.has(entry.id));
@@ -287,6 +302,8 @@ export function History({
               />
               <Button
                 type="submit"
+                // Before that it would post to this page, and the words be lost.
+                disabled={!ready && !action}
                 className={cn(
                   "pointer-coarse:h-11",
                   !action && "noscript:hidden",

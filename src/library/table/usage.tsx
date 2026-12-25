@@ -19,7 +19,11 @@ export function Invoices({
   invoices?: Invoice[];
   onRemind: (ids: string[]) => void;
 }) {
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
+  // One that was paid in the meantime gets no reminder.
+  const chosen = picked.filter((id) =>
+    invoices?.some((each) => each.id === id),
+  );
 
   return (
     <Table
@@ -42,14 +46,14 @@ export function Invoices({
       getRowLabel={({ customer }) => customer}
       defaultSort={{ key: "due", direction: "ascending" }}
       selected={chosen}
-      onSelectedChange={setChosen}
+      onSelectedChange={setPicked}
       chosenActions={(ids) => (
         <Button
           size="sm"
           variant="ghost"
           onClick={() => {
             onRemind(ids);
-            setChosen([]);
+            setPicked([]);
           }}
         >
           Send a reminder

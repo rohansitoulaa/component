@@ -31,7 +31,7 @@ export default defineComponent({
     "Without an href, and with scripts off, all panels show under each other with their names.",
     "Every panel stays on the page, so typed text is still there on the way back.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

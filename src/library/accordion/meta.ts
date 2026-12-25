@@ -31,7 +31,7 @@ export default defineComponent({
     "A link to an id inside a closed row opens it too, in the same browsers.",
     "It grows smoothly in Chrome and Edge. In Safari and Firefox it is there at once.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

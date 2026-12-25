@@ -93,6 +93,7 @@ export interface TableProps<Row> extends Omit<
 const words = {
   selectAll: "Choose all rows",
   selectRow: (name: string) => `Choose ${name}`,
+  selectNone: "Choose none",
   chosen: (count: number) => `${count} chosen`,
   actions: "Actions",
   loading: "Loading",
@@ -278,9 +279,29 @@ export function Table<Row>({
             }}
             className="flex h-11 items-center gap-1 overflow-x-auto border-b border-border bg-muted ps-12 pe-2 text-sm whitespace-nowrap [scrollbar-width:none]"
           >
-            <span aria-hidden className="pe-2 font-semibold tabular-nums">
+            <span aria-hidden className="font-semibold tabular-nums">
               {text.chosen(chosen.size)}
             </span>
+            {/* The only way to let go of one that has no row here any more. */}
+            <button
+              type="button"
+              aria-label={text.selectNone}
+              title={text.selectNone}
+              onClick={() => changeSelected(new Set())}
+              className="inline-flex size-8 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-lg text-muted-foreground transition-colors duration-(--duration) ease-(--ease) select-none [-webkit-tap-highlight-color:transparent] hover:bg-foreground/10 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring active:bg-foreground/10 motion-reduce:duration-150 pointer-coarse:h-11 pointer-coarse:w-9"
+            >
+              <svg
+                aria-hidden
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                className="size-4"
+              >
+                <path d="m5 5 10 10M15 5 5 15" />
+              </svg>
+            </button>
             {chosenActions([...chosen])}
           </div>
         </div>

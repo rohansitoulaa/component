@@ -96,16 +96,17 @@ export function Pagination({
     const isOff = target < 1 || target > last;
     return (
       <Link
-        // It stays there at the ends, without an address, so the focus stays too.
+        // It stays the same element at the ends, so the focus stays too. It leads
+        // to the open page then, because Next's Link can't be without an address.
         {...(isOff
-          ? { role: "link", "aria-disabled": true, tabIndex: -1 }
+          ? { ...getLink(open), "aria-disabled": true, tabIndex: -1 }
           : { ...getLink(target), rel: isPrevious ? "prev" : "next" })}
         className={cn(
           box,
           "w-10 shrink-0 gap-1.5 pointer-coarse:w-11",
           room.step,
           isOff
-            ? "cursor-not-allowed text-muted-foreground opacity-50 outline-none"
+            ? "pointer-events-none text-muted-foreground opacity-50 outline-none"
             : pressable,
         )}
       >

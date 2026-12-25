@@ -117,7 +117,9 @@ export function FilterBar({
     setLetters(0);
     if (onChange) {
       const key = getKey(next);
-      if (key !== givenKey) setSent((all) => [...all, key].slice(-20));
+      // Back to what the props say: an answer to what went out before may never
+      // come, and must not be mistaken for one later.
+      setSent((all) => (key === givenKey ? [] : [...all, key].slice(-20)));
       onChange(next, { isTyping });
     } else if (!isTyping) form.current?.requestSubmit();
   }

@@ -30,7 +30,7 @@ export default defineComponent({
     "Check everything again on the server, and who is asking, most of all for the danger part.",
     "The people and places are made up.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",
