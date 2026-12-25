@@ -1,31 +1,44 @@
 /**
  * Turns the icons of one library into data for the site.
  *
- *   node scripts/icons/convert.mjs <library> <folder of its clone> [--check]
+ *   node scripts/icons/convert.mjs <library> <folder of its clone>
  *
  * The clone is read and never run. The same clone, index and list of excluded
  * icons give the same bytes. An icon that can't be represented stops the
  * script before anything is written, unless `by-hand/<library>.json` has a
- * record for it. With --check nothing is written at all.
+ * record for it. With --check nothing is written at all. With --out <folder>
+ * the data goes there, and the site keeps what it has.
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
-import { writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
+import { parseArgs } from "node:util";
 import { libraries } from "./libraries.mjs";
 
 const root = path.join(import.meta.dirname, "..", "..");
-const dataFolder = path.join(root, "src", "icons", "data");
-const [library, clone, flag] = process.argv.slice(2);
+const { values: options, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { check: { type: "boolean" }, out: { type: "string" } },
+});
+const [library, clone] = positionals;
+const dataFolder = options.out
+  ? path.resolve(options.out)
+  : path.join(root, "src", "icons", "data");
 
 function stop(...lines) {
   console.error(lines.join("\n"));
   process.exit(1);
 }
 
-if (!libraries[library] || !clone || (flag && flag !== "--check")) {
+if (!libraries[library] || !clone) {
   stop(
-    "Usage: node scripts/icons/convert.mjs <library> <clone> [--check]",
+    "Usage: node scripts/icons/convert.mjs <library> <clone> [--check] [--out <folder>]",
     `Libraries: ${Object.keys(libraries).join(", ")}`,
   );
 }
@@ -58,7 +71,7 @@ function readExcluded(ids) {
   return excluded;
 }
 
-const { commit, folders, toFile, read } = libraries[library];
+const { commit, folders, styles, toFile, read } = libraries[library];
 const foundCommit = readCommit(clone);
 if (foundCommit !== commit) {
   stop(`${library} is at ${foundCommit}, but ${commit} was checked`);
@@ -66,7 +79,10 @@ if (foundCommit !== commit) {
 
 const index = readJson(root, "docs", "icons", "index.json");
 const excluded = readExcluded(new Set(index.map(({ id }) => id)));
-const entries = index.filter((entry) => entry.library === library);
+const entries = index.filter(
+  (entry) =>
+    entry.library === library && (!styles || styles.includes(entry.style)),
+);
 
 const handFile = path.join(import.meta.dirname, "by-hand", `${library}.json`);
 const byHand = existsSync(handFile) ? readJson(handFile) : {};
@@ -166,7 +182,7 @@ files.set(
   `${JSON.stringify({ version: hash.digest("hex").slice(0, 12) })}\n`,
 );
 
-if (!flag) {
+if (!options.check) {
   mkdirSync(dataFolder, { recursive: true });
   for (const [name, text] of files) {
     writeFileSync(path.join(dataFolder, name), text);
@@ -181,5 +197,5 @@ process.stdout.write(
   `${library}: ${records.length} of ${entries.length} icons, ${handCount} by hand, ${left} left out, ${size} KB\n`,
 );
 process.stdout.write(
-  `All libraries: ${shown.length} icons${flag ? ", not written" : ""}\n`,
+  `All libraries: ${shown.length} icons${options.check ? ", not written" : ""}\n`,
 );

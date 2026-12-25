@@ -6,9 +6,10 @@ import test from "node:test";
 import ts from "typescript";
 import { toRunnable } from "./testing.mjs";
 
-const { getIconCode } = await import("./code.ts");
+const { getIconCode, getIconCodeFile } = await import("./code.ts");
 const { getDrawing } = await import("./data.ts");
 const { toComponentName } = await import("./generate.ts");
+const { scaleStrokes } = await import("./stroke.ts");
 const { getNotices, getNoticeText, libraries, licenceTexts } =
   await import("./licences.ts");
 const { IconPlayer } = await import("./icon-player.tsx");
@@ -33,6 +34,39 @@ function getErrors(code, name) {
     },
   });
   return diagnostics.map(({ messageText }) => messageText);
+}
+
+/** Checks a file written in the root of the project, with others beside it. */
+function check(files) {
+  const root = process.cwd().replaceAll("\\", "/");
+  const texts = new Map(
+    Object.entries(files).map(([name, text]) => [`${root}/${name}`, text]),
+  );
+  const options = {
+    allowJs: true,
+    jsx: ts.JsxEmit.ReactJSX,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    noEmit: true,
+    skipLibCheck: true,
+    strict: true,
+    target: ts.ScriptTarget.ES2022,
+    types: [],
+  };
+  const host = ts.createCompilerHost(options);
+  const { fileExists, readFile, getSourceFile } = host;
+  host.fileExists = (name) => texts.has(name) || fileExists(name);
+  host.readFile = (name) => texts.get(name) ?? readFile(name);
+  host.getSourceFile = (name, target, ...rest) =>
+    texts.has(name)
+      ? ts.createSourceFile(name, texts.get(name), target)
+      : getSourceFile(name, target, ...rest);
+  const program = ts.createProgram([...texts.keys()], options, host);
+  return ts
+    .getPreEmitDiagnostics(program)
+    .map(({ messageText }) =>
+      ts.flattenDiagnosticMessageText(messageText, " "),
+    );
 }
 
 /** Runs a copied file. Its imports are looked up from here. */
@@ -111,10 +145,66 @@ test("the licences are the ones in the collection's notices", () => {
   assert.equal(kubai.split("Permission is hereby granted").length, 2);
 });
 
+test("a TypeScript project can use either file", async () => {
+  const { code: icon, component } = await getIconCode(samples[0], "js");
+  const { code: typed } = await getIconCode(samples[0], "ts");
+  const use = (props) => `
+    import { ${component} as A } from "./js-icon";
+    import { ${component} as B } from "./ts-icon";
+    export const both = [<A ${props} />, <B ${props} />];
+  `;
+  const files = { "js-icon.jsx": icon, "ts-icon.tsx": typed };
+  const errors = check({
+    ...files,
+    "use.tsx": use(""),
+    "use-all.tsx": use('size={20} label="Alerts" className="a" ref={() => {}}'),
+    "use-wrong.tsx": use("label={1}"),
+  });
+  // Only the wrong label, once for each file.
+  assert.equal(errors.length, 2, errors.join("\n"));
+  for (const error of errors) assert.match(error, /number.*string/);
+});
+
 test("a line width changes the file", async () => {
   const { code, stroke } = await getIconCode(samples[0], "ts", 1.25);
   assert.match(code, /strokeWidth="1.25"/);
   assert.equal(stroke, 2);
+});
+
+test("a line width reaches every part, also in the coloured code", () => {
+  const code =
+    '<b strokeWidth="2" x="&2" />;\nconst a = { strokeWidth: [2, 1.5], x: 2 };';
+  const html =
+    '<i a="2">&#x3C;b</i> strokeWidth=<i>"2"</i> x="&#x26;2" />;\nconst a = { strokeWidth: [<i>2</i>, <i>1.5</i>], x: <i>2</i> };';
+  const thin = scaleStrokes({ code, html }, 0.5);
+  assert.equal(
+    thin.code,
+    '<b strokeWidth="1" x="&2" />;\nconst a = { strokeWidth: [1, 0.75], x: 2 };',
+  );
+  assert.equal(
+    thin.html,
+    '<i a="2">&#x3C;b</i> strokeWidth=<i>"1"</i> x="&#x26;2" />;\nconst a = { strokeWidth: [<i>1</i>, <i>0.75</i>], x: <i>2</i> };',
+  );
+});
+
+test("the coloured code says the same as the code", async () => {
+  for (const language of ["ts", "js"]) {
+    const { code, html } = await getIconCodeFile(samples[2], language, 1.25);
+    const text = html
+      .replace(/<[^>]*>/g, "")
+      .replace(/&#x([0-9A-F]+);/gi, (_, hex) =>
+        String.fromCodePoint(Number.parseInt(hex, 16)),
+      );
+    assert.equal(text, code.trimEnd());
+  }
+});
+
+test("people get the page of an icon, and its licences as words", async () => {
+  const { code } = await getIconCode(samples[0]);
+  assert.match(
+    code,
+    /from Lucide Animated \(MIT and ISC\): https:\/\/lucide-animated\.com\/icons\/bell\n/,
+  );
 });
 
 test("a label makes the icon an image, without one it is hidden", async () => {

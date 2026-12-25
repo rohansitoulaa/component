@@ -61,6 +61,10 @@ export function getStroke({ svg }: Drawing) {
   return Number(svg.strokeWidth);
 }
 
+export function scaleStroke(width: number | string, ratio: number) {
+  return Number((Number(width) * ratio).toFixed(3));
+}
+
 /**
  * The same drawing with another line width. Parts drawn thinner or thicker
  * than the rest keep that difference.
@@ -72,7 +76,7 @@ export function withStroke(drawing: Drawing, width?: number): Drawing {
 
   function scale(value: unknown): unknown {
     if (Array.isArray(value)) return value.map(scale);
-    return Number((Number(value) * ratio).toFixed(3));
+    return scaleStroke(value as Value, ratio);
   }
   function scaleIn<T extends object>(values: T): T {
     if (!("strokeWidth" in values)) return values;

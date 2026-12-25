@@ -140,10 +140,12 @@ export function getNotices(library: string, style: string) {
   return notices;
 }
 
-/** Such as "MIT, ISC". */
+const list = new Intl.ListFormat("en-GB");
+
+/** To read, such as "MIT and ISC". */
 export function getLicenceNames(library: string, style: string) {
   const names = getNotices(library, style).map(({ licence }) => licence);
-  return [...new Set(names)].join(", ");
+  return list.format(new Set(names));
 }
 
 /** Every notice, with each licence text once. */

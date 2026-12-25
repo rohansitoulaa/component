@@ -17,6 +17,29 @@ type Steps = readonly (string | readonly [pose: string, seconds: number])[];
 const oneStep: Steps = ["animate"];
 
 /**
+ * Motion never reports the end of a pose when the next one took over a value
+ * that still moved. So only the last pose is waited for. "normal" takes over
+ * whatever is left of the others.
+ */
+export async function playSteps(
+  controls: Pick<ReturnType<typeof useAnimation>, "start">,
+  steps: Steps,
+  isPlaying: () => boolean,
+) {
+  let move: Promise<unknown> | undefined;
+  for (const step of steps) {
+    const [pose, seconds] = typeof step === "string" ? [step] : step;
+    move = controls.start(pose);
+    await (seconds === undefined
+      ? move
+      : new Promise((resolve) => setTimeout(resolve, seconds * 1000)));
+    if (!isPlaying()) return;
+  }
+  await move;
+  if (isPlaying()) await controls.start("normal");
+}
+
+/**
  * Goes through the poses once and comes to rest in "normal". It can't start
  * again before that, so it never jumps.
  */
@@ -29,19 +52,7 @@ export function useOnePass(steps = oneStep) {
     if (playing.current || matchMedia(reducedMotion).matches) return;
     const pass = {};
     playing.current = pass;
-    const moves = [];
-    for (const step of steps) {
-      const [pose, seconds] = typeof step === "string" ? [step] : step;
-      const move = controls.start(pose);
-      moves.push(move);
-      await (seconds === undefined
-        ? move
-        : new Promise((resolve) => setTimeout(resolve, seconds * 1000)));
-      if (playing.current !== pass) return;
-    }
-    await Promise.all(moves);
-    if (playing.current !== pass) return;
-    await controls.start("normal");
+    await playSteps(controls, steps, () => playing.current === pass);
     if (playing.current === pass) playing.current = null;
   }, [controls, steps]);
 

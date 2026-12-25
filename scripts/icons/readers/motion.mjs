@@ -1,7 +1,7 @@
 /**
  * Turns an icon component written with Motion into a record: the drawing, the
  * poses its parts move through and the order they are played in. See
- * `src/icons/record.ts` for the format.
+ * `src/icons/drawing.ts` for the format.
  *
  * A record plays once and comes to rest, whatever the source does. So motion
  * that repeats for ever is cut to one round here.
@@ -369,8 +369,23 @@ export function readMotionIcon(source, fileName) {
       }
       resting[key] = value;
     }
+    /* What the first pose sets and no other one touches stays that way. Often
+       it is a part the author forgot to show. */
+    const always = {};
+    for (const [key, value] of Object.entries(drawn)) {
+      if (keys.has(key) || originKeys.includes(key)) continue;
+      const plain =
+        node.attrs[key] ??
+        svg.attrs[key] ??
+        untouched[key] ??
+        (key.startsWith("scale") ? 1 : 0);
+      if (String(toNumber(value)) === String(toNumber(plain))) continue;
+      if (!attributes.includes(key)) fail(`${key} is always ${value}`);
+      always[key] = value;
+    }
     moving.set(node, {
       origin,
+      always,
       resting,
       restingTransition: split(back).transition,
       moved: moved.map((pose, index) => (poses[index] ? pose : undefined)),
@@ -468,7 +483,7 @@ export function readMotionIcon(source, fileName) {
     const isStill = Object.values(variants).every((variant) =>
       Object.keys(variant).every((key) => key.startsWith("transition")),
     );
-    found.still = still;
+    found.still = { ...found.always, ...still };
     return isStill && !hasStagger ? undefined : variants;
   }
 
@@ -498,9 +513,9 @@ export function readMotionIcon(source, fileName) {
           isAnimated,
           inherited,
         );
-    const children = node.children.map((child) =>
-      write(child, { ...inherited, ...attrs }),
-    );
+    const children = node.children
+      .filter((child) => moving.get(child)?.always.opacity !== 0)
+      .map((child) => write(child, { ...inherited, ...attrs }));
 
     return {
       tag: isRoot ? "g" : node.tag,

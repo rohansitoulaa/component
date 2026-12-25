@@ -7,6 +7,7 @@ const { getDrawing, getIcons, getWallText } = await import("./data.ts");
 const { libraries } = await import("./licences.ts");
 const { unpackWall } = await import("./wall.ts");
 const { withStroke } = await import("./drawing.ts");
+const { playSteps } = await import("./one-pass.ts");
 
 const root = new URL("../../", import.meta.url);
 const readJson = (path) => JSON.parse(readFileSync(new URL(path, root)));
@@ -99,4 +100,56 @@ test("another line width keeps thinner parts thinner", () => {
   assert.equal(svg.strokeWidth, "3");
   assert.equal(children[1].attrs.strokeWidth, 1.5);
   assert.equal(drawing.children[1].attrs.strokeWidth, "1");
+});
+
+/** Like Motion's controls: a pose that another one takes over never ends. */
+function createControls(seconds) {
+  const started = [];
+  let isTaken = false;
+  let current;
+  return {
+    started,
+    start(pose) {
+      if (current) current.isReplaced = true;
+      const move = (current = { isReplaced: false });
+      started.push(pose);
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          if (move.isReplaced) isTaken = true;
+          else {
+            current = undefined;
+            resolve();
+          }
+        }, seconds * 1000);
+      });
+    },
+    wasTakenOver: () => isTaken,
+  };
+}
+
+test("a step that takes over the one before it still comes to rest", async () => {
+  const controls = createControls(0.03);
+  const steps = ["first", ["second", 0.01], "third", ["last", 0.01]];
+  for (let round = 1; round <= 2; round++) {
+    const pass = playSteps(controls, steps, () => true).then(() => "rested");
+    const tooLate = new Promise((resolve) => setTimeout(resolve, 2000));
+    assert.equal(await Promise.race([pass, tooLate]), "rested");
+    assert.equal(controls.started.length, round * 5);
+    assert.equal(controls.started.at(-1), "normal");
+  }
+  assert.ok(controls.wasTakenOver());
+});
+
+test("a pass that is called off starts nothing more", async () => {
+  const controls = createControls(0.01);
+  await playSteps(controls, ["first", "second"], () => false);
+  assert.deepEqual(controls.started, ["first"]);
+});
+
+test("the volume icon rests with its sound on", () => {
+  const { children } = getDrawing("lucide-animated-volume");
+  assert.equal(children.length, 3);
+  for (const { variants } of children.slice(1)) {
+    assert.deepEqual(variants.normal, { opacity: 1, pathLength: 1 });
+  }
 });

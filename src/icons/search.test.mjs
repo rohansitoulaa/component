@@ -64,6 +64,72 @@ test("British and American words find the same", () => {
   assert.deepEqual(search("tyre"), ["gray-tire"]);
 });
 
+test("everything that draws a bin comes before what only mentions one", () => {
+  const search = searchFor([
+    { names: ["binary"] },
+    { names: ["shredder", "paper-shredder"], words: ["trash", "bin"] },
+    { names: ["trash-2", "trash"], words: ["bin"] },
+    { names: ["delete", "trash"], words: ["bin"] },
+    { names: ["trash", "trash"], words: ["bin"] },
+  ]);
+  const drawn = ["delete", "trash", "trash-2"];
+  assert.deepEqual(search("bin"), [...drawn, "shredder", "binary"]);
+  assert.deepEqual(search("trash").slice(0, 3), ["trash", "trash-2", "delete"]);
+  assert.deepEqual(find("bin"), ["delete", "shredder", "binary"]);
+});
+
+test("everyday words lead to what draws them", () => {
+  const search = searchFor(
+    ["closed-caption", "x", "triangle-alert", "circle-check", "plus"].map(
+      (name) => ({ names: [name] }),
+    ),
+  );
+  for (const [word, name] of [
+    ["error", "triangle-alert"],
+    ["warning", "triangle-alert"],
+    ["success", "circle-check"],
+    ["close", "x"],
+    ["add", "plus"],
+  ]) {
+    assert.equal(search(word)[0], name, word);
+  }
+  assert.equal(find("error")[0], "badge-alert");
+  assert.equal(find("done")[0], "check");
+  assert.equal(find("place")[0], "map-pin");
+  assert.equal(find("profile")[0], "user");
+});
+
+test("a misspelt word finds the nearest one", () => {
+  for (const [typed, meant] of [
+    ["calender", "calendar"],
+    ["hart", "heart"],
+    ["serach", "search"],
+    ["erorr", "error"],
+    ["setings icon", "settings"],
+  ]) {
+    assert.deepEqual(find(typed), find(meant), typed);
+    assert.ok(find(typed).length > 0, typed);
+  }
+});
+
+test("a guess never joins what was really found", () => {
+  const search = searchFor([{ names: ["hart"] }, { names: ["heart"] }]);
+  assert.deepEqual(search("hart"), ["hart"]);
+  // A word that is spelt well isn't bent into another one.
+  assert.deepEqual(searchFor([{ names: ["chart"] }])("cart"), []);
+});
+
+test("suggests what is near, or nothing", () => {
+  const { suggest } = searchIcons();
+  assert.equal(suggest("notfication")[0], "notification");
+  assert.ok(suggest("hart").includes("heart"));
+  assert.ok(suggest("sttings").length <= 6);
+  for (const word of suggest("sttings")) assert.ok(find(word).length > 0, word);
+  for (const query of ["zzzz", "xqjk", "?!", ""]) {
+    assert.deepEqual(suggest(query), [], query);
+  }
+});
+
 test("nothing asked returns all, nonsense returns nothing", () => {
   assert.equal(find(" ").length, getIcons().length);
   assert.deepEqual(find("zzzz"), []);

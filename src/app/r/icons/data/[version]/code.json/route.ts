@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { getIconCode, getIconCodeFile, isStroke } from "@/icons/code";
+import { getSourcePage } from "@/icons/data";
 import { strokeRange } from "@/icons/drawing";
 import { getLicenceNames, libraries } from "@/icons/licences";
 import { badRequest, notFound, untilDeploy } from "@/icons/request";
@@ -35,11 +36,12 @@ export async function GET(request: NextRequest) {
     {
       file,
       component: made.component,
+      packages: made.packages,
       stroke: made.stroke,
       library: libraries[entry.library].name,
       style: libraries[entry.library].styles[entry.style].name,
       licence: getLicenceNames(entry.library, entry.style),
-      source: entry.source,
+      source: getSourcePage(entry),
     },
     // The code can change while the drawing doesn't, so not for good.
     { headers: untilDeploy },

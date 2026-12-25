@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { format } from "prettier";
 import { getPackages, toJavaScript } from "@/registry/source";
-import type { IconEntry } from "./data";
-import { withStroke, type Drawing, type DrawingPart } from "./drawing";
+import { getSourcePage, type IconEntry } from "./data";
+import type { Drawing, DrawingPart } from "./drawing";
 import { getLicenceNames, getNoticeText, libraries } from "./licences";
 
 /* Writes the file people copy: the drawing as JSX, then the same motion code
@@ -89,12 +89,11 @@ function writeParts(parts: Drawing["children"]) {
   return { jsx, variants, usesId };
 }
 
-async function writeTypeScript(
+/** The part of the file that is this icon's alone. */
+function writeTypeScript(
   entry: IconEntry,
-  original: Drawing,
-  strokeWidth?: number,
+  { svg, overflow, steps, children }: Drawing,
 ) {
-  const { svg, overflow, steps, children } = withStroke(original, strokeWidth);
   const { jsx, variants, usesId } = writeParts(children);
   const name = toComponentName(entry.slug);
   const { library, style } = entry;
@@ -112,7 +111,7 @@ async function writeTypeScript(
 
   const code = `"use client";
 
-// ${entry.name} from ${libraries[library].name} (${getLicenceNames(library, style)}): ${entry.source}
+// ${entry.name} from ${libraries[library].name} (${getLicenceNames(library, style)}): ${getSourcePage(entry)}
 import { motion, useAnimation, type Variants } from "motion/react";
 import { ${hooks.join(", ")}, type ComponentProps, type RefObject } from "react";
 
@@ -146,25 +145,65 @@ export function ${name}({ size = 24, label, ref, ...props }: ${name}Props) {
     </svg>
   );
 }
-
-${getMotionCode()}
-/*
-${getNoticeText(library, style)}
-*/
 `;
   return format(code, { parser: "typescript" });
 }
 
-/** One self-contained file that draws and plays the icon. */
+/**
+ * What the types say, for a JavaScript file. Without it, a TypeScript project
+ * that imports the file would have to give every prop.
+ */
+const propTypes = `/**
+ * @param {import("react").ComponentProps<"svg"> & {
+ *   size?: number | string,
+ *   label?: string,
+ * }} props
+ * \`size\` is the width and height, though classes such as size-5 win over
+ * it. \`label\` says what the icon means. Without it, screen readers skip
+ * the icon.
+ */
+`;
+
+async function writeJavaScript(typescript: string) {
+  const code = await toJavaScript(typescript);
+  return code.replace(/^export function /m, `${propTypes}$&`);
+}
+
+const endings = new Map<string, Promise<string>>();
+
+/** The motion code and the licences, the same in every file of a style. */
+function getEnding(library: string, style: string, language: Language) {
+  const key = `${library} ${style} ${language}`;
+  let ending = endings.get(key);
+  if (!ending) {
+    const code = `${getMotionCode()}
+/*
+${getNoticeText(library, style)}
+*/
+`;
+    ending =
+      language === "js"
+        ? toJavaScript(code)
+        : format(code, { parser: "typescript" });
+    endings.set(key, ending);
+  }
+  return ending;
+}
+
+/**
+ * One self-contained file that draws and plays the icon, in two parts that
+ * belong under each other: its own and the one it shares with its style.
+ */
 export async function generateIcon(
   entry: IconEntry,
   drawing: Drawing,
-  { language = "ts", stroke }: { language?: Language; stroke?: number } = {},
+  language: Language,
 ) {
-  const source = await writeTypeScript(entry, drawing, stroke);
+  const source = await writeTypeScript(entry, drawing);
   return {
     component: toComponentName(entry.slug),
-    code: language === "js" ? await toJavaScript(source) : source,
+    own: language === "js" ? await writeJavaScript(source) : source,
+    ending: await getEnding(entry.library, entry.style, language),
     packages: getPackages(source),
   };
 }

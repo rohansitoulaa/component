@@ -258,7 +258,6 @@
       "strokeLinecap": "round",
       "strokeLinejoin": "round"
     },
-    "steps": ["unmute", ["sound", 1], "mute", "cross"],
     "children": [
       {
         "tag": "path",
@@ -270,43 +269,32 @@
         "tag": "path",
         "attrs": { "d": "M16 9a5 5 0 0 1 0 6" },
         "variants": {
-          "normal": { "opacity": 0 },
-          "sound": { "opacity": 1, "transition": { "delay": 0.1 } },
-          "mute": { "opacity": 0 }
+          "normal": { "opacity": 1, "pathLength": 1 },
+          "animate": {
+            "opacity": [1, 0, 0, 1],
+            "pathLength": [1, 0, 0, 1],
+            "transition": {
+              "delay": 0.15,
+              "duration": 0.6,
+              "times": [0, 0.4, 0.6, 1],
+              "ease": "easeInOut"
+            }
+          }
         }
       },
       {
         "tag": "path",
         "attrs": { "d": "M19.364 18.364a9 9 0 0 0 0-12.728" },
         "variants": {
-          "normal": { "opacity": 0 },
-          "sound": { "opacity": 1, "transition": { "delay": 0.2 } },
-          "mute": { "opacity": 0 }
-        }
-      },
-      {
-        "tag": "line",
-        "attrs": { "x1": "22", "y1": "9", "x2": "16", "y2": "15" },
-        "variants": {
           "normal": { "opacity": 1, "pathLength": 1 },
-          "unmute": { "opacity": 0 },
-          "cross": {
-            "opacity": [0, 1],
-            "pathLength": [0, 1],
-            "transition": { "delay": 0.1 }
-          }
-        }
-      },
-      {
-        "tag": "line",
-        "attrs": { "x1": "16", "y1": "9", "x2": "22", "y2": "15" },
-        "variants": {
-          "normal": { "opacity": 1, "pathLength": 1 },
-          "unmute": { "opacity": 0 },
-          "cross": {
-            "opacity": [0, 1],
-            "pathLength": [0, 1],
-            "transition": { "delay": 0.2 }
+          "animate": {
+            "opacity": [1, 0, 0, 1],
+            "pathLength": [1, 0, 0, 1],
+            "transition": {
+              "duration": 0.9,
+              "times": [0, 0.25, 0.75, 1],
+              "ease": "easeInOut"
+            }
           }
         }
       }

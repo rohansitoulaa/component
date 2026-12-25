@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Drawing } from "./drawing";
 import { createIconSearch } from "./search";
-import { packWall, type IconConcept, type PackedWall } from "./wall";
+import { packWall, type IconConcept } from "./wall";
 
 /* Everything here is read from disk the first time it is asked for and kept.
    Importing the data instead would put all of it in a bundle. */
@@ -22,9 +22,14 @@ export type IconEntry = {
   keywords: string[];
   /** What moves, in words. */
   motion: string;
-  /** Where the library shows this icon. */
+  /** Where the library shows this icon, written for agents if it can be. */
   source: string;
 };
+
+/** The same place for people: a page instead of its Markdown. */
+export function getSourcePage({ source }: IconEntry) {
+  return source.replace(/\.md$/, "");
+}
 
 function once<T>(load: () => T) {
   let value: { loaded: T } | undefined;
@@ -77,8 +82,9 @@ export function getDrawing(id: string) {
 /** Finds icons for agents, one result for each version. */
 export const searchIcons = once(() =>
   createIconSearch(getIcons(), ({ slug, concept, keywords, category }) => ({
-    names: [slug],
-    words: [concept, ...keywords],
+    // A bin called "delete" is as much a bin as one called "trash".
+    names: [slug, concept],
+    words: keywords,
     category,
   })),
 );
@@ -130,16 +136,4 @@ export const getDataVersion = once(() =>
 /** Where the page loads its data from. It may be cached for good. */
 export function getDataUrl() {
   return `/r/icons/data/${getDataVersion()}`;
-}
-
-/** The categories with how many icons each has, by name. */
-export const getCategoryCounts = once(() =>
-  [...Map.groupBy(getConcepts(), ({ category }) => category)]
-    .map(([name, icons]) => ({ name, count: icons.length }))
-    .sort((a, b) => (a.name < b.name ? -1 : 1)),
-);
-
-/** The list for one category only, for the first render on the server. */
-export function getWallOf(category: string): PackedWall {
-  return packWall(getConcepts().filter((icon) => icon.category === category));
 }
