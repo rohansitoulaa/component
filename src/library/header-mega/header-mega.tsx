@@ -365,7 +365,7 @@ export function HeaderMega({
             <Drawer.Viewport className="fixed inset-0 z-50 overflow-clip">
               <Drawer.Popup
                 className={cn(
-                  "ml-auto flex h-full w-[calc(100%-3rem)] max-w-md translate-x-(--drawer-swipe-movement-x) flex-col bg-background text-foreground outline-none transition-[translate,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] data-ending-style:translate-x-full data-ending-style:duration-200 data-starting-style:translate-x-full data-swiping:transition-none data-swiping:select-none motion-reduce:duration-150 motion-reduce:data-ending-style:translate-x-0 motion-reduce:data-ending-style:opacity-0 motion-reduce:data-starting-style:translate-x-0 motion-reduce:data-starting-style:opacity-0",
+                  "ml-auto flex h-full w-[calc(100%-3rem)] max-w-md [transform:translateX(var(--drawer-swipe-movement-x))] flex-col bg-background text-foreground outline-none transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] data-ending-style:[transform:translateX(100%)] data-ending-style:duration-200 data-starting-style:[transform:translateX(100%)] data-swiping:transition-none data-swiping:select-none motion-reduce:duration-150 motion-reduce:data-ending-style:[transform:none] motion-reduce:data-ending-style:opacity-0 motion-reduce:data-starting-style:[transform:none] motion-reduce:data-starting-style:opacity-0",
                   instant && "transition-none",
                 )}
               >

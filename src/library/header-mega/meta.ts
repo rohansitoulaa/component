@@ -33,9 +33,9 @@ export default defineComponent({
     "On a touch screen the panel shows the first picture, and a tap goes straight to the pot.",
     "The pots in the demo are by Tom Crew, on Unsplash. The business and the prices are made up.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   preview: "page",
   height: "screen",
   options: {
