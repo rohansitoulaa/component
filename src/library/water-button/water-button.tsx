@@ -73,7 +73,7 @@ export interface WaterButtonProps extends ComponentProps<"button"> {
 export function WaterButton({
   level = 0.46,
   force = 1,
-  damping = 1.6,
+  damping = 2.4,
   type = "button",
   className,
   children,
@@ -181,7 +181,7 @@ export function WaterButton({
         if (landed) push(drop.x, 7, () => -26);
         return !landed;
       });
-      const moving = liveliest > 2 || drops.length > 0;
+      const moving = liveliest > 4 || drops.length > 0;
       if (!moving) {
         rise.fill(0);
         speed.fill(0);

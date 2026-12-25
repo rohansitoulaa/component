@@ -28,11 +28,11 @@ export default defineComponent({
     "A brand with one strict colour.",
   ],
   notes: [
+    "The ring follows the corners of the button up to a radius of 44px, so a pill can be 88px tall.",
     "Leave about twice the glow free on every side, 20 pixels at the default.",
     "The arc stops while the button is off screen. Touch screens and reduced motion show it standing still, and a tap closes the ring for a moment.",
-    "The ring is drawn with one corner radius, taken from the button's top left corner.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

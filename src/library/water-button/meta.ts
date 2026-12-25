@@ -60,7 +60,7 @@ export default defineComponent({
       min: 0.5,
       max: 6,
       step: 0.1,
-      default: 1.6,
+      default: 2.4,
     },
   },
 });

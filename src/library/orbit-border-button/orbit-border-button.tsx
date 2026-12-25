@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-  type ComponentProps,
-  type CSSProperties,
-} from "react";
+import type { ComponentProps, CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
 /* Every length here is a share of the way around the border, so the trail
@@ -26,6 +19,18 @@ const styles = `
 
 /** Trails of falling length share one head, which makes the tail fade out. */
 const fade = [1, 0.85, 0.7, 0.55, 0.4, 0.25];
+
+/** The path the light follows. Its stroke is far wider than the ring, which is
+    cut out around it in CSS. That way the ring has the button's own corners
+    from the first paint, whatever sets them. */
+const path = {
+  width: "100%",
+  height: "100%",
+  rx: 12,
+  strokeWidth: 28,
+};
+const ring =
+  "pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] bg-border [mask:linear-gradient(#000_0_0)_content-box_exclude,linear-gradient(#000_0_0)]";
 
 export interface OrbitBorderButtonProps extends ComponentProps<"button"> {
   /** Any CSS colour. */
@@ -49,44 +54,18 @@ export function OrbitBorderButton({
   type = "button",
   className,
   children,
-  ref,
   ...props
 }: OrbitBorderButtonProps) {
-  const button = useRef<HTMLButtonElement>(null);
-  const [radius, setRadius] = useState(0);
-
-  useImperativeHandle(ref, () => button.current as HTMLButtonElement);
-
-  // The drawn border follows the button's own corners, whatever sets them.
-  useEffect(() => {
-    if (!button.current) return;
-    const element = button.current;
-    const observer = new ResizeObserver(() =>
-      setRadius(parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0),
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [className]);
-
-  const outline = {
-    x: thickness / 2,
-    y: thickness / 2,
-    width: `calc(100% - ${thickness}px)`,
-    height: `calc(100% - ${thickness}px)`,
-    rx: Math.max(radius - thickness / 2, 0),
-  } as CSSProperties;
-
   const orbit = fade.map((share) => (
     <rect
       key={share}
       pathLength={1}
       stroke={color}
-      strokeWidth={thickness}
+      {...path}
       strokeOpacity={0.4}
       className="animate-[orbit-border_linear_infinite] [stroke-dasharray:calc(var(--orbit-length)*1px)_calc((1-var(--orbit-length))*1px)] transition-[--orbit-length] duration-[calc(var(--duration)*3)] ease-(--ease) [--orbit-length:var(--orbit-rest)] group-enabled:group-hover:[--orbit-length:1] motion-reduce:animate-none motion-reduce:transition-none motion-reduce:[--orbit-length:1] pointer-coarse:animate-none pointer-coarse:[--orbit-length:1]"
       style={
         {
-          ...outline,
           animationDuration: `${speed}s`,
           "--orbit-rest": (trail / 100) * share,
         } as CSSProperties
@@ -101,40 +80,36 @@ export function OrbitBorderButton({
       </style>
       <button
         {...props}
-        ref={button}
         type={type}
         className={cn(
           "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-card px-6 text-base font-semibold whitespace-nowrap text-card-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
           className,
         )}
       >
+        {/* The light around the ring: the same trail, blurred. The face covers
+            its middle. */}
         {glow > 0 && (
-          <svg
+          <span
             aria-hidden
-            fill="none"
-            className="absolute inset-0 -z-10 size-full overflow-visible"
+            className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit]"
             style={{ filter: `blur(${glow}px)` }}
           >
-            {/* Thicker than the border, because the blur thins it out. */}
-            <g style={{ strokeWidth: thickness + glow / 2 }}>{orbit}</g>
-          </svg>
+            <span className="absolute inset-0 overflow-hidden rounded-[inherit]">
+              <svg fill="none" className="absolute inset-0 size-full">
+                {orbit}
+              </svg>
+            </span>
+          </span>
         )}
         <span
           aria-hidden
-          className="absolute inset-0 -z-10 rounded-[inherit] bg-inherit"
+          className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-inherit"
         />
-        <svg
-          aria-hidden
-          fill="none"
-          className="pointer-events-none absolute inset-0 size-full overflow-visible"
-        >
-          <rect
-            strokeWidth={thickness}
-            className="stroke-border"
-            style={outline}
-          />
-          {orbit}
-        </svg>
+        <span aria-hidden className={ring} style={{ padding: thickness }}>
+          <svg fill="none" className="absolute inset-0 size-full">
+            {orbit}
+          </svg>
+        </span>
         {children}
       </button>
     </>

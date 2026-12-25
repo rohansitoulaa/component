@@ -26,10 +26,10 @@ export default defineComponent({
     "Pages people read for a long time.",
   ],
   notes: [
+    "The ring follows the corners of the button up to a radius of 44px, so a pill can be 88px tall.",
     "Touch screens and reduced motion show the full ring, without movement.",
-    "The ring is drawn with one corner radius, taken from the button's top left corner.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

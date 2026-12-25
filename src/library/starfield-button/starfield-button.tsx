@@ -4,7 +4,6 @@ import {
   useEffect,
   useImperativeHandle,
   useRef,
-  useState,
   type ComponentProps,
   type CSSProperties,
 } from "react";
@@ -20,7 +19,6 @@ const styles = `
 const heads = [0.25, 0.75];
 /** Tails of falling length share one head, which makes each light fade out. */
 const tails = [0.02, 0.04, 0.06, 0.08, 0.1, 0.125, 0.15];
-const thickness = 1.5;
 
 /** How long the stars stay after a tap, in seconds. */
 const tapTime = 1;
@@ -85,6 +83,18 @@ function createLoop(element: Element, step: (seconds: number) => boolean) {
   };
 }
 
+/** The path the light follows. Its stroke is far wider than the ring, which is
+    cut out around it in CSS. That way the ring has the button's own corners
+    from the first paint, whatever sets them. */
+const path = {
+  width: "100%",
+  height: "100%",
+  rx: 12,
+  strokeWidth: 28,
+};
+const ring =
+  "pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] bg-border p-[1.5px] [mask:linear-gradient(#000_0_0)_content-box_exclude,linear-gradient(#000_0_0)]";
+
 export interface StarfieldButtonProps extends ComponentProps<"button"> {
   /** The colour of the lights and most of the stars. */
   color?: string;
@@ -112,35 +122,22 @@ export function StarfieldButton({
   const button = useRef<HTMLButtonElement>(null);
   const label = useRef<HTMLSpanElement>(null);
   const sky = useRef<HTMLCanvasElement>(null);
-  const [radius, setRadius] = useState(0);
 
   useImperativeHandle(ref, () => button.current as HTMLButtonElement);
 
-  // The drawn border follows the button's own corners, whatever sets them, and
-  // its light rests while the button is off screen.
+  // The light rests while the button is off screen.
   useEffect(() => {
     if (!button.current) return;
     const element = button.current;
-    const resize = new ResizeObserver(() => {
-      const corner = parseFloat(getComputedStyle(element).borderTopLeftRadius);
-      // More than half the height would draw an ellipse.
-      setRadius(
-        Math.min(corner, element.offsetHeight / 2, element.offsetWidth / 2),
-      );
-    });
     const view = new IntersectionObserver((entries) =>
       element.toggleAttribute(
         "data-away",
         !entries[entries.length - 1].isIntersecting,
       ),
     );
-    resize.observe(element);
     view.observe(element);
-    return () => {
-      resize.disconnect();
-      view.disconnect();
-    };
-  }, [className]);
+    return () => view.disconnect();
+  }, []);
 
   useEffect(() => {
     const element = button.current;
@@ -285,14 +282,6 @@ export function StarfieldButton({
     };
   }, [density, twinkle, disabled]);
 
-  const outline = {
-    x: thickness / 2,
-    y: thickness / 2,
-    width: `calc(100% - ${thickness}px)`,
-    height: `calc(100% - ${thickness}px)`,
-    rx: Math.max(radius - thickness / 2, 0),
-  } as CSSProperties;
-
   return (
     <>
       <style href="starfield-button" precedence="component">
@@ -317,31 +306,23 @@ export function StarfieldButton({
           aria-hidden
           className="pointer-events-none absolute inset-0 -z-10 size-full rounded-[inherit] fill-card-foreground text-(--star) motion-reduce:opacity-0 motion-reduce:group-focus-visible:opacity-100 motion-reduce:group-enabled:group-hover:opacity-100"
         />
-        <svg
-          aria-hidden
-          fill="none"
-          className="pointer-events-none absolute inset-0 -z-10 size-full overflow-visible"
-        >
-          <rect
-            strokeWidth={thickness}
-            className="stroke-border"
-            style={outline}
-          />
-          <g className="animate-[starfield-travel_var(--lap)_linear_infinite] stroke-(--star) group-data-away:[animation-play-state:paused] motion-reduce:animate-none pointer-coarse:animate-none">
-            {heads.flatMap((head) =>
-              tails.map((tail) => (
-                <rect
-                  key={`${head} ${tail}`}
-                  pathLength={1}
-                  strokeWidth={thickness + 0.5}
-                  strokeOpacity={0.3}
-                  strokeDasharray={`0 ${head - tail} ${tail} ${1 - head}`}
-                  style={outline}
-                />
-              )),
-            )}
-          </g>
-        </svg>
+        <span aria-hidden className={ring}>
+          <svg fill="none" className="absolute inset-0 size-full">
+            <g className="animate-[starfield-travel_var(--lap)_linear_infinite] stroke-(--star) group-data-away:[animation-play-state:paused] motion-reduce:animate-none pointer-coarse:animate-none">
+              {heads.flatMap((head) =>
+                tails.map((tail) => (
+                  <rect
+                    key={`${head} ${tail}`}
+                    pathLength={1}
+                    {...path}
+                    strokeOpacity={0.3}
+                    strokeDasharray={`0 ${head - tail} ${tail} ${1 - head}`}
+                  />
+                )),
+              )}
+            </g>
+          </svg>
+        </span>
         <span ref={label} className="inline-flex items-center gap-2">
           {children}
         </span>
