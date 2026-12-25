@@ -844,11 +844,16 @@ function writeExcluded() {
         ? [{ id, reason: TITANIC }]
         : [],
   );
-  fs.writeFileSync(
-    path.join(docs, "excluded.json"),
-    `${JSON.stringify(list, null, 2)}\n`,
+  // Others leave icons out too, for how they look. Those entries stay.
+  const file = path.join(docs, "excluded.json");
+  const own = new Set([...Object.values(EXCLUDED), TITANIC]);
+  const kept = JSON.parse(fs.readFileSync(file, "utf8")).filter(
+    ({ reason }) => !own.has(reason),
   );
-  console.log(`excluded.json: ${list.length}`);
+  fs.writeFileSync(file, `${JSON.stringify([...list, ...kept], null, 2)}\n`);
+  process.stdout.write(
+    `excluded.json: ${list.length} written, ${kept.length} kept\n`,
+  );
 }
 
 function main([sources, refs, report, only]) {

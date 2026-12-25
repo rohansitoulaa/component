@@ -87,6 +87,14 @@ const entries = index.filter((entry) => entry.library === library);
 const handFile = path.join(import.meta.dirname, "by-hand", `${library}.json`);
 const byHand = existsSync(handFile) ? readJson(handFile) : {};
 
+/* Icons whose library cuts them at the edge of their box, although a part only
+   swings or grows past it, by 0.2 to 4 units of 24. That was measured in the
+   browser on the pixels of a whole pass, line width included. Not in the list
+   is what goes further, because it leaves or enters through the edge. */
+const cut = new Set(
+  readJson(import.meta.dirname, "overflow.json")[library] ?? [],
+);
+
 const problems = [];
 const expected = new Set(entries.map(toFile));
 for (const folder of folders) {
@@ -103,22 +111,30 @@ const records = [];
 let handCount = 0;
 for (const entry of entries) {
   if (isExcluded(entry)) continue;
+  const start = {
+    id: entry.id,
+    ...(cut.has(entry.slug) && { overflow: true }),
+  };
   if (byHand[entry.slug]) {
-    records.push({ id: entry.id, ...byHand[entry.slug] });
+    records.push({ ...start, ...byHand[entry.slug] });
     handCount++;
     continue;
   }
   const file = toFile(entry);
   try {
     const record = read(readText(clone, file), file);
-    records.push({ id: entry.id, ...record });
+    records.push({ ...start, ...record });
   } catch (error) {
     problems.push(`${entry.id}: ${error.message}`);
   }
 }
-for (const slug of Object.keys(byHand)) {
-  if (!entries.some((entry) => entry.slug === slug)) {
-    problems.push(`by-hand/${library}.json: ${slug} is not in the index`);
+const slugs = new Set(entries.map(({ slug }) => slug));
+for (const [file, names] of [
+  [`by-hand/${library}.json`, Object.keys(byHand)],
+  ["overflow.json", cut],
+]) {
+  for (const slug of names) {
+    if (!slugs.has(slug)) problems.push(`${file}: ${slug} is not in the index`);
   }
 }
 if (problems.length > 0) {
