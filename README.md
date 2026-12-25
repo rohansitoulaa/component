@@ -41,7 +41,7 @@ A section is a whole part of a page, such as a header or a footer. What is diffe
 
 - `preview: "page"` in `meta.ts` shows it on a page of its own, `/preview/<name>`, where its breakpoints follow the window. Add `height: "screen"` when it needs a real window height, as sticky headers and heroes do.
 - It can import other components, as `@/library/<name>/<name>`. They are installed with it, and it goes to `components/sections/`.
-- Its tile shows a still picture. Run `npm run previews` after adding or changing a section, and commit what it writes: the pictures in `public/previews/` and `src/registry/pictures.json`, which also holds how tall each section is, so its page doesn't move while the preview loads. It makes only what is missing or changed. Until then the tile shows the title.
+- Its tile shows a still picture. Run `npm run previews` after adding or changing a section, and commit what it writes: the pictures in `public/previews/` and `src/registry/pictures.json`, which also holds how tall each section is, so its page doesn't move while the preview loads. It makes only what is missing or changed. When a section is best shown opened, or halfway through its movement, say so in `clicks` or `moments` in `scripts/previews.mjs`. Until then the tile shows the title.
 - Photos come from `src/lib/photos.ts` and are credited in `docs/photos.md`. They stay in the demo and are never installed.
 
 While `npm run dev` is running, the first request for a new component's `/r/` address can answer 404. The next one works.

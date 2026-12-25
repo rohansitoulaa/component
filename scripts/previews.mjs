@@ -48,6 +48,12 @@ const frames = {
 /** What is opened first, where the closed state doesn't show what it is. */
 const clicks = { "header-mega": "button[aria-expanded]" };
 
+/**
+ * What is caught while it moves, where the end doesn't show what it is: the
+ * part that moves by itself, and when, as a share of its time.
+ */
+const moments = { "hero-motion": { part: ".hero-motion-sun", at: 0.4 } };
+
 const wait = (time) => new Promise((resolve) => setTimeout(resolve, time));
 
 async function read(file) {
@@ -110,6 +116,7 @@ async function getState(name) {
     html.slice(start, html.indexOf("<script", start)),
     theme,
     ...(await getCode(name)),
+    ...(moments[name] ? [JSON.stringify(moments[name])] : []),
   ]);
 }
 
@@ -211,6 +218,22 @@ async function settle() {
   return Math.ceil(box.getBoundingClientRect().height);
 }
 
+/** Runs in the page: waits until a part moves, and holds it at that moment. */
+async function hold({ part, at }) {
+  const end = performance.now() + 10_000;
+  for (;;) {
+    const [move] =
+      document.querySelector(`[data-section] ${part}`)?.getAnimations() ?? [];
+    if (move) {
+      move.pause();
+      move.currentTime = move.effect.getComputedTiming().endTime * at;
+      return;
+    }
+    if (performance.now() > end) throw new Error(`${part} doesn't move`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+
 async function openPage({ send }) {
   const { targetId } = await send("Target.createTarget", {
     url: "about:blank",
@@ -221,10 +244,13 @@ async function openPage({ send }) {
   });
   const call = (method, params) => send(method, params, sessionId);
   await call("Page.enable");
-  // Lines are drawn and nothing is halfway.
-  await call("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
-  });
+
+  async function allowMotion(allowed) {
+    const value = allowed ? "no-preference" : "reduce";
+    await call("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value }],
+    });
+  }
 
   async function show([width, height], touch) {
     await call("Emulation.setTouchEmulationEnabled", { enabled: touch });
@@ -236,9 +262,9 @@ async function openPage({ send }) {
     });
   }
 
-  async function run(work) {
+  async function run(work, given) {
     const { result, exceptionDetails } = await call("Runtime.evaluate", {
-      expression: `(${work})()`,
+      expression: `(${work})(${JSON.stringify(given) ?? ""})`,
       awaitPromise: true,
       returnByValue: true,
     });
@@ -259,7 +285,7 @@ async function openPage({ send }) {
     }
   }
 
-  return { call, show, run, open };
+  return { call, allowMotion, show, run, open };
 }
 
 /** At each size, with a mouse and with a finger, whose targets are larger. */
@@ -276,18 +302,25 @@ async function measure(page, name) {
 }
 
 async function make(page, { name, fillsScreen }) {
+  // Lines are drawn and nothing is halfway.
+  await page.allowMotion(false);
   const heights = fillsScreen ? undefined : await measure(page, name);
+  const moment = moments[name];
+  await page.allowMotion(Boolean(moment));
 
   const { width, height, scale, quality } = picture;
   await page.show([width, height], false);
   const files = {};
   for (const mode of modes) {
     await page.open(`${site}/preview/${name}?mode=${mode}`);
+    if (moment) await page.run(hold, moment);
     const tall = await page.run(settle);
     const shown = tall < nearlyFull ? tall : height;
     if (clicks[name]) {
-      const target = JSON.stringify(`[data-section] ${clicks[name]}`);
-      await page.run(`() => document.querySelector(${target}).click()`);
+      await page.run(
+        (target) => document.querySelector(target).click(),
+        `[data-section] ${clicks[name]}`,
+      );
       await page.run(settle);
     }
     // The button of the dev server.

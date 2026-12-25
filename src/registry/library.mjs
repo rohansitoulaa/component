@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { registerHooks } from "node:module";
 
 // The site's own imports: "@/", no file extension, JSON, and the mark of a
@@ -24,12 +24,26 @@ registerHooks({
 const { search } = await import("./search.ts");
 const library = new URL("../library/", import.meta.url);
 
-/** Every component's metadata, for the tests. */
+/** Every folder, and which of its four files are missing. */
+export const folders = readdirSync(library, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map(({ name }) => ({
+    name,
+    missing: [`${name}.tsx`, "meta.ts", "demo.tsx", "usage.tsx"].filter(
+      (file) => !existsSync(new URL(`${name}/${file}`, library)),
+    ),
+  }));
+
+/** Every component's metadata, for the tests. Like the site, it leaves out a
+    folder without a meta.ts. */
 export const entries = await Promise.all(
-  readdirSync(library).map(async (name) => {
-    const { default: meta } = await import(new URL(`${name}/meta.ts`, library));
-    return { name, ...meta };
-  }),
+  folders
+    .filter(({ missing }) => !missing.includes("meta.ts"))
+    .map(async ({ name }) => {
+      const file = new URL(`${name}/meta.ts`, library);
+      const { default: meta } = await import(file);
+      return { name, ...meta };
+    }),
 );
 
 /** The names a search finds, best first. */

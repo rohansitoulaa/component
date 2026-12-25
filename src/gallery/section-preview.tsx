@@ -37,7 +37,8 @@ const sizes = [
   { value: "desktop", label: "Desktop" },
 ] satisfies { value: FrameSize; label: string }[];
 
-const small = "(width < 40rem)";
+/** Desktop would be scaled down too far to read here. */
+const small = "(width < 64rem)";
 
 function subscribe(onChange: () => void) {
   const query = matchMedia(small);
@@ -189,12 +190,13 @@ export function SectionPreview({
       </div>
       <div className="@container overflow-hidden rounded-xl border border-border bg-muted">
         <style>{getFrameCss(id, heights)}</style>
+        {/* The outline shows beside a narrow frame. On a full one it is cut off. */}
         <div
           ref={stage}
           id={id}
           data-size={size ?? undefined}
           style={height ? ({ "--height": height } as CSSProperties) : undefined}
-          className="relative mx-auto h-[min(var(--height)*1px,var(--height)*100cqw/var(--width))] w-[min(100%,var(--width)*1px)] overflow-hidden"
+          className="relative mx-auto h-[min(var(--height)*1px,var(--height)*100cqw/var(--width))] w-[min(100%,var(--width)*1px)] overflow-hidden outline outline-border"
         >
           {/* tan(atan2()) turns two lengths into the number that scale takes. */}
           <iframe
