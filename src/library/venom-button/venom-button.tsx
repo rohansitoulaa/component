@@ -192,6 +192,23 @@ function drawThread(
   );
 }
 
+/** Calls `stop` when a fieldset around the button turns it off. The button's
+    own `disabled` prop doesn't change then. */
+function watchFieldsets(button: Element, stop: () => void) {
+  const observer = new MutationObserver(() => {
+    if (button.matches(":disabled")) stop();
+  });
+  let fieldset = button.closest("fieldset");
+  while (fieldset) {
+    observer.observe(fieldset, {
+      attributes: true,
+      attributeFilter: ["disabled"],
+    });
+    fieldset = fieldset.parentElement?.closest("fieldset") ?? null;
+  }
+  return observer;
+}
+
 export interface VenomButtonProps extends ComponentProps<"button"> {
   /** How far the threads stretch before they let go, in pixels. */
   reach?: number;
@@ -214,7 +231,7 @@ export function VenomButton({
   const button = useRef<HTMLButtonElement>(null);
   const liquid = useRef<SVGPathElement>(null);
 
-  useImperativeHandle(ref, () => button.current as HTMLButtonElement);
+  useImperativeHandle(ref, () => button.current as HTMLButtonElement, []);
 
   useEffect(() => {
     const element = button.current;
@@ -382,7 +399,7 @@ export function VenomButton({
       pointer = null;
     }
     function lashOut() {
-      if (reducedMotion.matches) return;
+      if (reducedMotion.matches || element?.matches(":disabled")) return;
       burst = burstTime;
       loop.start();
     }
@@ -393,6 +410,10 @@ export function VenomButton({
       if (element?.matches(":focus-visible")) lashOut();
     }
 
+    const fieldsets = watchFieldsets(element, () => {
+      pointer = null;
+      burst = 0;
+    });
     const resize = new ResizeObserver(measure);
     resize.observe(element);
     window.addEventListener("pointermove", track, { passive: true });
@@ -402,6 +423,7 @@ export function VenomButton({
     element.addEventListener("focus", focus);
     return () => {
       loop.destroy();
+      fieldsets.disconnect();
       resize.disconnect();
       window.removeEventListener("pointermove", track);
       window.removeEventListener("blur", lose);

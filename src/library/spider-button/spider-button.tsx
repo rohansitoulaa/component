@@ -142,6 +142,23 @@ function drawSplat({ x, y }: Point, size: number) {
   return rays;
 }
 
+/** Calls `stop` when a fieldset around the button turns it off. The button's
+    own `disabled` prop doesn't change then. */
+function watchFieldsets(button: Element, stop: () => void) {
+  const observer = new MutationObserver(() => {
+    if (button.matches(":disabled")) stop();
+  });
+  let fieldset = button.closest("fieldset");
+  while (fieldset) {
+    observer.observe(fieldset, {
+      attributes: true,
+      attributeFilter: ["disabled"],
+    });
+    fieldset = fieldset.parentElement?.closest("fieldset") ?? null;
+  }
+  return observer;
+}
+
 export interface SpiderButtonProps extends ComponentProps<"button"> {
   /** How close the pointer must come before it is caught, in pixels. */
   reach?: number;
@@ -162,7 +179,7 @@ export function SpiderButton({
   const button = useRef<HTMLButtonElement>(null);
   const web = useRef<SVGSVGElement>(null);
 
-  useImperativeHandle(ref, () => button.current as HTMLButtonElement);
+  useImperativeHandle(ref, () => button.current as HTMLButtonElement, []);
 
   useEffect(() => {
     const element = button.current;
@@ -182,6 +199,8 @@ export function SpiderButton({
       tip: { x: 0, y: 0 },
       /** Where it is aimed when there is no pointer to catch. */
       mark: null as Point | null,
+      /** Where its foot steps to when the pointer runs along the edge. */
+      next: null as Point | null,
       shake: 0,
     }));
     /** The pointer in the window, while it is close enough to matter. */
@@ -209,6 +228,26 @@ export function SpiderButton({
       );
     }
 
+    /** Where a strand can start to reach the pointer in a straight line. Around
+        a tight corner that is closer to the pointer than its usual place. */
+    function findRoot(
+      near: ReturnType<typeof findEdge>,
+      from: Point,
+      line: (typeof spots)[number],
+    ) {
+      return [1, 0.6, 0.3, 0.1]
+        .map((share) =>
+          findEdge(
+            {
+              x: near.x + near.out.x * 14 - near.out.y * line.offset * share,
+              y: near.y + near.out.y * 14 + near.out.x * line.offset * share,
+            },
+            box,
+          ),
+        )
+        .find((spot) => canHold(spot, from, line));
+    }
+
     function step(seconds: number) {
       if (!element) return false;
       burst = Math.max(burst - seconds, 0);
@@ -230,30 +269,29 @@ export function SpiderButton({
           if (!from || !near || near.gap <= 5 || near.gap > reach) return;
           moving = true;
           if (line.time < 0) return;
-          // Around a tight corner a strand starts closer to the pointer, where
-          // it can still reach it in a straight line.
-          const start = [1, 0.6, 0.3, 0.1]
-            .map((share) =>
-              findEdge(
-                {
-                  x:
-                    near.x + near.out.x * 14 - near.out.y * line.offset * share,
-                  y:
-                    near.y + near.out.y * 14 + near.out.x * line.offset * share,
-                },
-                box,
-              ),
-            )
-            .find((spot) => canHold(spot, from, line));
+          const start = findRoot(near, from, line);
           if (!start) return;
           line.root = line.tip = { x: start.x, y: start.y };
           line.out = start.out;
-          line.mark = null;
+          line.mark = line.next = null;
           line.state = "flying";
           line.time = -0.03 * index;
           return;
         }
 
+        if (line.next) {
+          moving = true;
+          line.root = between(
+            line.root,
+            line.next,
+            1 - Math.exp(-seconds * 34),
+          );
+          const { x, y } = line.next;
+          if (Math.hypot(x - line.root.x, y - line.root.y) < 0.5) {
+            line.root = line.next;
+            line.next = null;
+          }
+        }
         const { root, out } = line;
         const goal = line.mark ?? from;
         if (line.state === "flying") {
@@ -274,7 +312,15 @@ export function SpiderButton({
           const held = line.mark
             ? burst > 0
             : near && near.gap > 5 && near.gap <= reach * line.give;
-          if (held && (line.mark || canHold({ ...root, out }, next, line))) {
+          const foot = line.next ?? root;
+          const holds = line.mark || canHold({ ...foot, out }, next, line);
+          const start =
+            held && !holds && near ? findRoot(near, next, line) : null;
+          if (start) {
+            line.next = { x: start.x, y: start.y };
+            line.out = start.out;
+          }
+          if (held && (holds || start)) {
             line.tip = next;
           } else {
             line.state = "loose";
@@ -369,7 +415,7 @@ export function SpiderButton({
     }
     /** Casts in every direction, with no pointer to catch. */
     function cast() {
-      if (reducedMotion.matches) return;
+      if (reducedMotion.matches || element?.matches(":disabled")) return;
       burst = burstTime;
       lines.forEach((line, index) => {
         const turn = (index / lines.length) * Math.PI * 2 - 1.1;
@@ -387,6 +433,7 @@ export function SpiderButton({
           x: start.x + start.out.x * far,
           y: start.y + start.out.y * far,
         };
+        line.next = null;
         line.state = "flying";
         line.time = -0.02 * index;
       });
@@ -399,6 +446,11 @@ export function SpiderButton({
       if (element?.matches(":focus-visible")) cast();
     }
 
+    const fieldsets = watchFieldsets(element, () => {
+      burst = 0;
+      pointer = null;
+      loop.start();
+    });
     const resize = new ResizeObserver(measure);
     resize.observe(element);
     window.addEventListener("pointermove", track, { passive: true });
@@ -408,6 +460,7 @@ export function SpiderButton({
     element.addEventListener("focus", focus);
     return () => {
       loop.destroy();
+      fieldsets.disconnect();
       resize.disconnect();
       window.removeEventListener("pointermove", track);
       window.removeEventListener("blur", lose);

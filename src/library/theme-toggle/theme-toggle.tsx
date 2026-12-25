@@ -42,7 +42,7 @@ export function ThemeToggle({
   const button = useRef<HTMLButtonElement>(null);
   const maskId = useId();
 
-  useImperativeHandle(ref, () => button.current as HTMLButtonElement);
+  useImperativeHandle(ref, () => button.current as HTMLButtonElement, []);
 
   function toggle() {
     const root = document.documentElement;

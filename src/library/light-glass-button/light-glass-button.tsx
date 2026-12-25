@@ -38,6 +38,23 @@ const styles = `
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }`;
 
+/** Calls `stop` when a fieldset around the button turns it off. The button's
+    own `disabled` prop doesn't change then. */
+function watchFieldsets(button: Element, stop: () => void) {
+  const observer = new MutationObserver(() => {
+    if (button.matches(":disabled")) stop();
+  });
+  let fieldset = button.closest("fieldset");
+  while (fieldset) {
+    observer.observe(fieldset, {
+      attributes: true,
+      attributeFilter: ["disabled"],
+    });
+    fieldset = fieldset.parentElement?.closest("fieldset") ?? null;
+  }
+  return observer;
+}
+
 export interface LightGlassButtonProps extends ComponentProps<"button"> {
   /** The colour of the light. Any CSS colour. */
   color?: string;
@@ -64,7 +81,7 @@ export function LightGlassButton({
 }: LightGlassButtonProps) {
   const button = useRef<HTMLButtonElement>(null);
 
-  useImperativeHandle(ref, () => button.current as HTMLButtonElement);
+  useImperativeHandle(ref, () => button.current as HTMLButtonElement, []);
 
   useEffect(() => {
     const element = button.current;
@@ -124,8 +141,10 @@ export function LightGlassButton({
       }
     });
     view.observe(element);
+    const fieldsets = watchFieldsets(element, dim);
     return () => {
       view.disconnect();
+      fieldsets.disconnect();
       stop?.abort();
       dim();
     };
@@ -144,13 +163,13 @@ export function LightGlassButton({
         style={
           {
             "--glass-tint": color,
-            backdropFilter: `blur(${blur}px) saturate(1.4)`,
-            backgroundColor: `color-mix(in oklab, var(--card) ${frost}%, transparent)`,
+            "--glass-blur": `${blur}px`,
+            "--glass-frost": `${frost}%`,
             ...style,
           } as CSSProperties
         }
         className={cn(
-          "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full px-7 text-base font-semibold whitespace-nowrap text-card-foreground shadow-base transition-[scale,--glass-x,--glass-y,--glass-near] duration-300 ease-out select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-[color-mix(in_oklab,var(--card)_var(--glass-frost),transparent)] px-7 text-base font-semibold whitespace-nowrap text-card-foreground shadow-base transition-[scale,--glass-x,--glass-y,--glass-near] duration-300 ease-out select-none [backdrop-filter:blur(var(--glass-blur))_saturate(1.4)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
           className,
         )}
       >

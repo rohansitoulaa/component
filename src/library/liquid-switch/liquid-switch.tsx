@@ -48,7 +48,7 @@ export function LiquidSwitch({
   const [initial] = useState(on);
   const button = useRef<HTMLButtonElement>(null);
 
-  useImperativeHandle(ref, () => button.current as HTMLButtonElement);
+  useImperativeHandle(ref, () => button.current as HTMLButtonElement, []);
 
   function change(next: boolean) {
     setOwnChecked(next);

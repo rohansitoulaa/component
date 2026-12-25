@@ -8,28 +8,27 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 
-/* The water level and the wave's position are lengths, so both can animate.
-   The wave only travels while the level changes, which leaves nothing running
-   once the button is full or empty. */
+/* --slide-fill-rest is 1 with the water below the button and 0 with it above,
+   so one number moves both the level and the wave. The wave only travels while
+   the level changes, which leaves nothing running once it is full or empty.
+   The mask is a strip of wave with solid water under it. */
 const styles = `
-@property --slide-fill-y {
-  syntax: "<length>";
+@property --slide-fill-rest {
+  syntax: "<number>";
   inherits: false;
-  initial-value: 100px;
-}
-@property --slide-fill-x {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
+  initial-value: 1;
 }
 .slide-fill-water {
-  --top: calc(var(--slide-fill-y) - var(--lead, 0px));
+  --travel: calc(var(--slide-fill-wave) + 26px);
+  --lift: calc(-20px - var(--lead, 0px));
   mask:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5C10 0 20 0 30 5S50 10 60 5V10H0Z'/%3E%3C/svg%3E")
-      calc(var(--slide-fill-x) + var(--lead, 0px) * 5) var(--top) / 60px
+      calc((1 - var(--slide-fill-rest)) * 170px + var(--lead, 0px) * 5)
+      calc(var(--slide-fill-rest) * (100% + var(--travel)) + var(--lift)) / 60px
       var(--slide-fill-wave) repeat-x,
     linear-gradient(#000 0 0) 0
-      calc(var(--top) + var(--slide-fill-wave) - 0.5px) / 100% 200% no-repeat;
+      calc(var(--slide-fill-rest) * (26px - 100%) + var(--lift) + var(--slide-fill-wave) - 0.5px) /
+      100% 200% no-repeat;
 }`;
 
 const fills = {
@@ -38,9 +37,9 @@ const fills = {
   destructive: "bg-destructive text-destructive-foreground",
 };
 
-/** The level, from below the button to above it. `cqh` is the button's height. */
-const level =
-  "slide-fill-water absolute inset-0 [--slide-fill-x:0px] [--slide-fill-y:calc(100cqh+6px)] transition-[--slide-fill-x,--slide-fill-y] duration-(--slide-fill-time) ease-[cubic-bezier(0.45,0.05,0.35,1)] group-focus-visible:[--slide-fill-x:170px] group-focus-visible:[--slide-fill-y:-20px] group-enabled:group-hover:[--slide-fill-x:170px] group-enabled:group-hover:[--slide-fill-y:-20px] group-data-tapped:[--slide-fill-x:170px] group-data-tapped:[--slide-fill-y:-20px] motion-reduce:transition-none";
+/** Laid out exactly like the button, so both labels fall on the same spot. */
+const water =
+  "slide-fill-water pointer-events-none absolute inset-0 inline-grid p-[inherit] transition-[--slide-fill-rest] duration-(--slide-fill-time) ease-[cubic-bezier(0.45,0.05,0.35,1)] [--slide-fill-rest:1] group-focus-visible:[--slide-fill-rest:0] group-enabled:group-hover:[--slide-fill-rest:0] group-data-tapped:[--slide-fill-rest:0] motion-reduce:transition-none";
 
 export interface SlideFillButtonProps extends ComponentProps<"button"> {
   /** The colour of the water. The label changes to match. */
@@ -63,14 +62,15 @@ export function SlideFillButton({
   onPointerCancel,
   ...props
 }: SlideFillButtonProps) {
-  const [tapped, setTapped] = useState(false);
+  // Counts taps, so a second one starts the time again.
+  const [taps, setTaps] = useState(0);
 
   // Touch has no hover, so a tap fills the button for a moment.
   useEffect(() => {
-    if (!tapped) return;
-    const timer = setTimeout(() => setTapped(false), 1200);
+    if (taps === 0) return;
+    const timer = setTimeout(() => setTaps(0), 1200);
     return () => clearTimeout(timer);
-  }, [tapped]);
+  }, [taps]);
 
   return (
     <>
@@ -80,13 +80,14 @@ export function SlideFillButton({
       <button
         {...props}
         type={type}
-        data-tapped={tapped || undefined}
+        data-tapped={taps > 0 || undefined}
         onPointerDown={(event) => {
-          if (event.pointerType !== "mouse") setTapped(true);
+          const off = event.currentTarget.matches(":disabled");
+          if (event.pointerType !== "mouse" && !off) setTaps(taps + 1);
           onPointerDown?.(event);
         }}
         onPointerCancel={(event) => {
-          setTapped(false);
+          setTaps(0);
           onPointerCancel?.(event);
         }}
         style={
@@ -104,23 +105,16 @@ export function SlideFillButton({
         {/* A paler wave runs just ahead, under the label. */}
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-0 @container-[size]"
-        >
-          <span className={cn(level, fills[fill], "opacity-24 [--lead:5px]")} />
-        </span>
+          className={cn(water, fills[fill], "opacity-20 [--lead:5px]")}
+        />
         <span className="relative inline-flex items-center justify-center gap-2">
           {children}
         </span>
         {/* The filled button lies on top and is uncovered, so the label changes
             colour exactly where the water passes. */}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 @container-[size]"
-        >
-          <span className={cn(level, fills[fill], "grid place-items-center")}>
-            <span className="inline-flex items-center justify-center gap-2">
-              {children}
-            </span>
+        <span aria-hidden className={cn(water, fills[fill])}>
+          <span className="inline-flex items-center justify-center gap-2">
+            {children}
           </span>
         </span>
       </button>

@@ -76,7 +76,8 @@ export function RippleButton({
         {...props}
         type={type}
         onPointerDown={(event) => {
-          if (event.button === 0) spread(event.currentTarget, event);
+          const off = event.currentTarget.matches(":disabled");
+          if (event.button === 0 && !off) spread(event.currentTarget, event);
           onPointerDown?.(event);
         }}
         onClick={(event) => {

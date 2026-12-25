@@ -17,7 +17,7 @@ export default defineComponent({
     "A tap plays the fill for about a second, and the click fires at once.",
     "Keyboard focus only straightens the arrow, so the label stays readable.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
 });

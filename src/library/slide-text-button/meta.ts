@@ -18,7 +18,7 @@ export default defineComponent({
     "Screen readers hear only the first label.",
     "A tap shows the second label for about a second, and the click fires at once.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
 });

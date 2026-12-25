@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
@@ -27,6 +28,7 @@ function Icon({ d }: { d: string }) {
 /** The sidebar on small screens. The native dialog handles focus and Escape. */
 export function MobileNav(props: NavProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const pathname = usePathname();
   const close = () => dialog.current?.close();
 
   function open() {
@@ -35,6 +37,9 @@ export function MobileNav(props: NavProps) {
       ?.querySelector("[aria-current=page]")
       ?.scrollIntoView({ block: "nearest" });
   }
+
+  // The browser's Back button changes the page without a click in here.
+  useEffect(() => dialog.current?.close(), [pathname]);
 
   // From this width the sidebar is on the page and the menu button is gone,
   // so focus goes to the content.

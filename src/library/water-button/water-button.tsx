@@ -84,7 +84,7 @@ export function WaterButton({
   const pool = useRef<SVGSVGElement>(null);
   const surfaceLine = useRef<SVGPathElement>(null);
 
-  useImperativeHandle(ref, () => button.current as HTMLButtonElement);
+  useImperativeHandle(ref, () => button.current as HTMLButtonElement, []);
 
   useEffect(() => {
     const element = button.current;
@@ -104,7 +104,8 @@ export function WaterButton({
 
     /** Water at rest isn't a ruled line. */
     const rest = (x: number) =>
-      height * (1 - level) + Math.sin((x / width) * Math.PI * 2.6 + 0.6) * 1.4;
+      height * (1 - level) +
+      Math.sin((x / (width || 1)) * Math.PI * 2.6 + 0.6) * 1.4;
 
     function draw() {
       const count = rise.length;

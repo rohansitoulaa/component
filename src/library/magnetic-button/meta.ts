@@ -31,7 +31,7 @@ export default defineComponent({
     "The clickable area never moves, so the button can't slip away from the pointer.",
     "Touch screens and reduced motion get the colour change without the pull.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

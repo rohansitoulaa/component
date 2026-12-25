@@ -30,7 +30,7 @@ export default defineComponent({
     "Focus moves to the cancel button and returns when the question closes. Escape closes the question and leaves a dialog around it open.",
     "The time stops while the pointer or keyboard focus is on the question. Reduced motion shows the seconds left in place of the line.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
 });

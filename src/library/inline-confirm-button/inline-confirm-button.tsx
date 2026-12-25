@@ -56,7 +56,7 @@ export function InlineConfirmButton({
   const width = useRef(0);
   const moveFocus = useRef(false);
 
-  useImperativeHandle(ref, () => box.current as HTMLDivElement);
+  useImperativeHandle(ref, () => box.current as HTMLDivElement, []);
 
   // The box is as wide as what it holds. This plays the change in between.
   useLayoutEffect(() => {

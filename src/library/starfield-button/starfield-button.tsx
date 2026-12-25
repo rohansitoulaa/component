@@ -95,6 +95,23 @@ const path = {
 const ring =
   "pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] bg-border p-[1.5px] [mask:linear-gradient(#000_0_0)_content-box_exclude,linear-gradient(#000_0_0)]";
 
+/** Calls `stop` when a fieldset around the button turns it off. The button's
+    own `disabled` prop doesn't change then. */
+function watchFieldsets(button: Element, stop: () => void) {
+  const observer = new MutationObserver(() => {
+    if (button.matches(":disabled")) stop();
+  });
+  let fieldset = button.closest("fieldset");
+  while (fieldset) {
+    observer.observe(fieldset, {
+      attributes: true,
+      attributeFilter: ["disabled"],
+    });
+    fieldset = fieldset.parentElement?.closest("fieldset") ?? null;
+  }
+  return observer;
+}
+
 export interface StarfieldButtonProps extends ComponentProps<"button"> {
   /** The colour of the lights and most of the stars. */
   color?: string;
@@ -123,7 +140,7 @@ export function StarfieldButton({
   const label = useRef<HTMLSpanElement>(null);
   const sky = useRef<HTMLCanvasElement>(null);
 
-  useImperativeHandle(ref, () => button.current as HTMLButtonElement);
+  useImperativeHandle(ref, () => button.current as HTMLButtonElement, []);
 
   // The light rests while the button is off screen.
   useEffect(() => {
@@ -251,6 +268,7 @@ export function StarfieldButton({
     }
     function tap(event: PointerEvent) {
       if (event.pointerType !== "touch") return;
+      if (element?.matches(":disabled")) return;
       left = tapTime;
       light();
     }
@@ -265,6 +283,12 @@ export function StarfieldButton({
 
     const resize = new ResizeObserver(scatter);
     resize.observe(element);
+    // A new label moves the faint area, even when the button keeps its size.
+    resize.observe(words);
+    const fieldsets = watchFieldsets(element, () => {
+      hovered = focused = false;
+      left = 0;
+    });
     element.addEventListener("pointerenter", enter);
     element.addEventListener("pointerleave", leave);
     element.addEventListener("pointerdown", tap);
@@ -273,6 +297,7 @@ export function StarfieldButton({
     return () => {
       loop.destroy();
       resize.disconnect();
+      fieldsets.disconnect();
       element.removeEventListener("pointerenter", enter);
       element.removeEventListener("pointerleave", leave);
       element.removeEventListener("pointerdown", tap);
@@ -308,7 +333,7 @@ export function StarfieldButton({
         />
         <span aria-hidden className={ring}>
           <svg fill="none" className="absolute inset-0 size-full">
-            <g className="animate-[starfield-travel_var(--lap)_linear_infinite] stroke-(--star) group-data-away:[animation-play-state:paused] motion-reduce:animate-none pointer-coarse:animate-none">
+            <g className="animate-[starfield-travel_var(--lap)_linear_infinite] stroke-(--star) group-disabled:[animation-play-state:paused] group-data-away:[animation-play-state:paused] motion-reduce:animate-none pointer-coarse:animate-none">
               {heads.flatMap((head) =>
                 tails.map((tail) => (
                   <rect

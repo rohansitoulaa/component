@@ -50,16 +50,18 @@ export function NeonGlowButton({
   onPointerCancel,
   ...props
 }: NeonGlowButtonProps) {
-  const [tapped, setTapped] = useState(false);
+  // Counts taps, so a second one starts the time again.
+  const [taps, setTaps] = useState(0);
 
   // Touch has no hover, so a tap lights the button for a moment.
   useEffect(() => {
-    if (!tapped) return;
-    const timer = setTimeout(() => setTapped(false), 1200);
+    if (taps === 0) return;
+    const timer = setTimeout(() => setTaps(0), 1200);
     return () => clearTimeout(timer);
-  }, [tapped]);
+  }, [taps]);
 
   // Kept bright and saturated enough to glow on a light page and a dark one.
+  // Firefox before 128 can't do this and shows the plain colour instead.
   const hue = (shift: number) =>
     `oklch(from ${color} clamp(0.62, l, 0.78) max(c, 0.17) calc(h + ${shift}))`;
 
@@ -71,13 +73,14 @@ export function NeonGlowButton({
       <button
         {...props}
         type={type}
-        data-tapped={tapped || undefined}
+        data-tapped={taps > 0 || undefined}
         onPointerDown={(event) => {
-          if (event.pointerType !== "mouse") setTapped(true);
+          const off = event.currentTarget.matches(":disabled");
+          if (event.pointerType !== "mouse" && !off) setTaps(taps + 1);
           onPointerDown?.(event);
         }}
         onPointerCancel={(event) => {
-          setTapped(false);
+          setTaps(0);
           onPointerCancel?.(event);
         }}
         style={

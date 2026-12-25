@@ -1,6 +1,12 @@
 "use client";
 
-import type { ComponentProps, CSSProperties } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  type ComponentProps,
+  type CSSProperties,
+} from "react";
 import { cn } from "@/lib/utils";
 
 /* Every length here is a share of the way around the border, so the trail
@@ -54,8 +60,27 @@ export function OrbitBorderButton({
   type = "button",
   className,
   children,
+  ref,
   ...props
 }: OrbitBorderButtonProps) {
+  const button = useRef<HTMLButtonElement>(null);
+
+  useImperativeHandle(ref, () => button.current as HTMLButtonElement, []);
+
+  // The light rests while the button is off screen.
+  useEffect(() => {
+    if (!button.current) return;
+    const element = button.current;
+    const view = new IntersectionObserver((entries) =>
+      element.toggleAttribute(
+        "data-away",
+        !entries[entries.length - 1].isIntersecting,
+      ),
+    );
+    view.observe(element);
+    return () => view.disconnect();
+  }, []);
+
   const orbit = fade.map((share) => (
     <rect
       key={share}
@@ -63,7 +88,7 @@ export function OrbitBorderButton({
       stroke={color}
       {...path}
       strokeOpacity={0.4}
-      className="animate-[orbit-border_linear_infinite] [stroke-dasharray:calc(var(--orbit-length)*1px)_calc((1-var(--orbit-length))*1px)] transition-[--orbit-length] duration-[calc(var(--duration)*3)] ease-(--ease) [--orbit-length:var(--orbit-rest)] group-enabled:group-hover:[--orbit-length:1] motion-reduce:animate-none motion-reduce:transition-none motion-reduce:[--orbit-length:1] pointer-coarse:animate-none pointer-coarse:[--orbit-length:1]"
+      className="animate-[orbit-border_linear_infinite] group-disabled:[animation-play-state:paused] group-data-away:[animation-play-state:paused] [stroke-dasharray:calc(var(--orbit-length)*1px)_calc((1-var(--orbit-length))*1px)] transition-[--orbit-length] duration-[calc(var(--duration)*3)] ease-(--ease) [--orbit-length:var(--orbit-rest)] group-enabled:group-hover:[--orbit-length:1] motion-reduce:animate-none motion-reduce:transition-none motion-reduce:[--orbit-length:1] pointer-coarse:animate-none pointer-coarse:[--orbit-length:1]"
       style={
         {
           animationDuration: `${speed}s`,
@@ -80,6 +105,7 @@ export function OrbitBorderButton({
       </style>
       <button
         {...props}
+        ref={button}
         type={type}
         className={cn(
           "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-card px-6 text-base font-semibold whitespace-nowrap text-card-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",

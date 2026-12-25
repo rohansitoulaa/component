@@ -78,12 +78,15 @@ export function HoldButton({
   const [status, setStatus] = useState<Status>("idle");
   /** When the button was last pressed or released by hand. */
   const touched = useRef(-Infinity);
+  const pressed = useRef<HTMLButtonElement>(null);
   const holding = status === "holding";
 
   // A button disabled during a hold must not finish it.
   if (disabled && status !== "idle" && status !== "done") setStatus("idle");
 
   function finish() {
+    // A fieldset can turn the button off without changing its props.
+    if (pressed.current?.matches(":disabled")) return setStatus("idle");
     setStatus("done");
     onHold?.();
   }
@@ -100,7 +103,9 @@ export function HoldButton({
     return () => clearTimeout(timer);
   }, [status, duration, resetAfter]);
 
-  function press() {
+  function press(button: HTMLButtonElement) {
+    if (button.matches(":disabled")) return;
+    pressed.current = button;
     touched.current = performance.now();
     if (status !== "done") setStatus("holding");
   }
@@ -151,7 +156,7 @@ export function HoldButton({
           if (target.hasPointerCapture(event.pointerId)) {
             target.releasePointerCapture(event.pointerId);
           }
-          press();
+          press(event.currentTarget);
         }}
         onPointerUp={(event) => {
           onPointerUp?.(event);
@@ -177,7 +182,7 @@ export function HoldButton({
           onKeyDown?.(event);
           if (event.defaultPrevented || !isKey(event.key)) return;
           event.preventDefault();
-          if (!event.repeat) press();
+          if (!event.repeat) press(event.currentTarget);
         }}
         onKeyUp={(event) => {
           onKeyUp?.(event);
@@ -187,13 +192,13 @@ export function HoldButton({
         }}
         onClick={click}
         className={cn(
-          "relative inline-flex h-12 cursor-pointer touch-manipulation items-center justify-center overflow-hidden rounded-lg bg-secondary text-base font-semibold whitespace-nowrap text-secondary-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "relative inline-flex h-12 cursor-pointer touch-manipulation items-center justify-center overflow-hidden rounded-lg bg-secondary px-6 text-base font-semibold whitespace-nowrap text-secondary-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
           holding && "scale-[0.98]",
           className,
         )}
       >
         {/* The labels share one cell, so the button is as wide as the longest. */}
-        <span className="inline-grid justify-items-center px-6 *:col-start-1 *:row-start-1">
+        <span className="inline-grid justify-items-center text-center *:col-start-1 *:row-start-1">
           <span
             className={cn(
               "inline-flex items-center gap-2",
@@ -214,7 +219,7 @@ export function HoldButton({
         <span
           aria-hidden
           className={cn(
-            "absolute inset-0 grid place-items-center transition-[clip-path]",
+            "absolute inset-0 grid place-items-center p-[inherit] text-center transition-[clip-path]",
             tones[tone],
           )}
           style={{

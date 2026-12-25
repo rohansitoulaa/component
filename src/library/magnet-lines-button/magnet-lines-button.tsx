@@ -57,6 +57,23 @@ function createLoop(element: Element, step: (seconds: number) => boolean) {
   };
 }
 
+/** Calls `stop` when a fieldset around the button turns it off. The button's
+    own `disabled` prop doesn't change then. */
+function watchFieldsets(button: Element, stop: () => void) {
+  const observer = new MutationObserver(() => {
+    if (button.matches(":disabled")) stop();
+  });
+  let fieldset = button.closest("fieldset");
+  while (fieldset) {
+    observer.observe(fieldset, {
+      attributes: true,
+      attributeFilter: ["disabled"],
+    });
+    fieldset = fieldset.parentElement?.closest("fieldset") ?? null;
+  }
+  return observer;
+}
+
 export interface MagnetLinesButtonProps extends ComponentProps<"button"> {
   /** Distance between the lines, in pixels. */
   spacing?: number;
@@ -83,8 +100,10 @@ export function MagnetLinesButton({
   const button = useRef<HTMLButtonElement>(null);
   const field = useRef<SVGSVGElement>(null);
   const label = useRef<HTMLSpanElement>(null);
+  // Any closer and there would be more lines than a browser can draw.
+  const pitch = Math.max(spacing || 0, 4);
 
-  useImperativeHandle(ref, () => button.current as HTMLButtonElement);
+  useImperativeHandle(ref, () => button.current as HTMLButtonElement, []);
 
   useEffect(() => {
     const element = button.current;
@@ -175,14 +194,14 @@ export function MagnetLinesButton({
       height = svg.clientHeight;
       const from = words.offsetLeft - 7;
       const to = words.offsetLeft + words.offsetWidth + 7;
-      const columns = Math.max(Math.floor((width - 8) / spacing), 1);
-      const rows = Math.max(Math.floor((height - 6) / spacing), 1);
+      const columns = Math.max(Math.floor((width - 8) / pitch), 1);
+      const rows = Math.max(Math.floor((height - 6) / pitch), 1);
       lines = [];
       for (let column = 0; column < columns; column++) {
-        const x = width / 2 + (column - (columns - 1) / 2) * spacing;
+        const x = width / 2 + (column - (columns - 1) / 2) * pitch;
         if (x > from && x < to) continue;
         for (let row = 0; row < rows; row++) {
-          const y = height / 2 + (row - (rows - 1) / 2) * spacing;
+          const y = height / 2 + (row - (rows - 1) / 2) * pitch;
           const path = document.createElementNS(
             "http://www.w3.org/2000/svg",
             "path",
@@ -208,6 +227,12 @@ export function MagnetLinesButton({
       goal.charge = 0;
       loop.start();
     }
+    /** What the lines do without a pointer: keyboard focus still pulls them. */
+    function rest() {
+      if (!element?.matches(":focus-visible") || isStill()) return release();
+      // Twice the pull, because the lines all stand at a distance.
+      if (goal.charge !== 2) aim(width / 2, height / 2, 2);
+    }
     function track(event: PointerEvent) {
       if (event.pointerType === "touch") return;
       if (!element || isStill()) return release();
@@ -218,7 +243,7 @@ export function MagnetLinesButton({
         Math.max(-x, x - box.width, 0),
         Math.max(-y, y - box.height, 0),
       );
-      if (gap > reach) release();
+      if (gap > reach) rest();
       else aim(x, y, 1 - (gap / Math.max(reach, 1)) * 0.8);
     }
     function press(event: PointerEvent) {
@@ -232,32 +257,28 @@ export function MagnetLinesButton({
       speed.charge += 14;
       loop.start();
     }
-    function focus() {
-      if (!element?.matches(":focus-visible") || isStill()) return;
-      // Twice the pull, because the lines all stand at a distance.
-      aim(width / 2, height / 2, 2);
-    }
-
+    const fieldsets = watchFieldsets(element, release);
     const resize = new ResizeObserver(build);
     resize.observe(element);
     resize.observe(words);
     window.addEventListener("pointermove", track, { passive: true });
     window.addEventListener("blur", release);
-    document.documentElement.addEventListener("pointerleave", release);
+    document.documentElement.addEventListener("pointerleave", rest);
     element.addEventListener("pointerdown", press);
-    element.addEventListener("focus", focus);
+    element.addEventListener("focus", rest);
     element.addEventListener("blur", release);
     return () => {
       loop.destroy();
+      fieldsets.disconnect();
       resize.disconnect();
       window.removeEventListener("pointermove", track);
       window.removeEventListener("blur", release);
-      document.documentElement.removeEventListener("pointerleave", release);
+      document.documentElement.removeEventListener("pointerleave", rest);
       element.removeEventListener("pointerdown", press);
-      element.removeEventListener("focus", focus);
+      element.removeEventListener("focus", rest);
       element.removeEventListener("blur", release);
     };
-  }, [spacing, length, reach, strength, disabled]);
+  }, [pitch, length, reach, strength, disabled]);
 
   return (
     <button

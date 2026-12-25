@@ -35,14 +35,15 @@ export function RadialRevealButton({
   onFocus,
   ...props
 }: RadialRevealButtonProps) {
-  const [tapped, setTapped] = useState(false);
+  // Counts taps, so a second one starts the time again.
+  const [taps, setTaps] = useState(0);
 
   // Touch has no hover, so a tap plays the effect for a moment.
   useEffect(() => {
-    if (!tapped) return;
-    const timer = setTimeout(() => setTapped(false), 1200);
+    if (taps === 0) return;
+    const timer = setTimeout(() => setTaps(0), 1200);
     return () => clearTimeout(timer);
-  }, [tapped]);
+  }, [taps]);
 
   function placeAtPointer(event: React.PointerEvent<HTMLButtonElement>) {
     const { style } = event.currentTarget;
@@ -59,7 +60,7 @@ export function RadialRevealButton({
       <button
         {...props}
         type={type}
-        data-tapped={tapped || undefined}
+        data-tapped={taps > 0 || undefined}
         onPointerEnter={(event) => {
           placeAtPointer(event);
           onPointerEnter?.(event);
@@ -69,14 +70,15 @@ export function RadialRevealButton({
           onPointerLeave?.(event);
         }}
         onPointerDown={(event) => {
-          if (event.pointerType !== "mouse") {
+          const off = event.currentTarget.matches(":disabled");
+          if (event.pointerType !== "mouse" && !off) {
             placeAtPointer(event);
-            setTapped(true);
+            setTaps(taps + 1);
           }
           onPointerDown?.(event);
         }}
         onPointerCancel={(event) => {
-          setTapped(false);
+          setTaps(0);
           onPointerCancel?.(event);
         }}
         onFocus={(event) => {
@@ -100,7 +102,7 @@ export function RadialRevealButton({
         <span
           aria-hidden
           className={cn(
-            "absolute inset-0 inline-grid px-[inherit] [clip-path:circle(var(--radial-size)_at_var(--radial-x,50%)_var(--radial-y,50%))] transition-[--radial-size] duration-[calc(var(--duration)*2)] ease-(--ease) group-focus-visible:[--radial-size:150%] group-enabled:group-hover:[--radial-size:150%] group-data-tapped:[--radial-size:150%] motion-reduce:transition-none",
+            "absolute inset-0 inline-grid p-[inherit] [clip-path:circle(var(--radial-size)_at_var(--radial-x,50%)_var(--radial-y,50%))] transition-[--radial-size] duration-[calc(var(--duration)*2)] ease-(--ease) group-focus-visible:[--radial-size:150%] group-enabled:group-hover:[--radial-size:150%] group-data-tapped:[--radial-size:150%] motion-reduce:transition-none",
             fills[fill],
           )}
         >

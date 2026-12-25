@@ -16,7 +16,7 @@ export default defineComponent({
     "Give it a label: a label element pointing at its id, or aria-label.",
     "With a name set, a form receives on, or nothing when it is off, like a checkbox. It follows the form attribute and form reset too.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
 });

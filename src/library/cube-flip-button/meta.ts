@@ -17,7 +17,7 @@ export default defineComponent({
     "A tap shows the second face for about a second, and the click fires at once.",
     "The depth follows the height, so any height works.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
 });

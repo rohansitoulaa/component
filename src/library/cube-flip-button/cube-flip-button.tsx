@@ -29,29 +29,31 @@ export function CubeFlipButton({
   onPointerCancel,
   ...props
 }: CubeFlipButtonProps) {
-  const [tapped, setTapped] = useState(false);
+  // Counts taps, so a second one starts the time again.
+  const [taps, setTaps] = useState(0);
   const turn = direction === "up" ? 90 : -90;
   const face =
     "col-start-1 row-start-1 inline-flex items-center justify-center gap-2 rounded-[min(var(--radius),0.5rem)] px-6 backface-hidden";
 
   // Touch has no hover, so a tap shows the second face for a moment.
   useEffect(() => {
-    if (!tapped) return;
-    const timer = setTimeout(() => setTapped(false), 1200);
+    if (taps === 0) return;
+    const timer = setTimeout(() => setTaps(0), 1200);
     return () => clearTimeout(timer);
-  }, [tapped]);
+  }, [taps]);
 
   return (
     <button
       {...props}
       type={type}
-      data-tapped={tapped || undefined}
+      data-tapped={taps > 0 || undefined}
       onPointerDown={(event) => {
-        if (event.pointerType !== "mouse") setTapped(true);
+        const off = event.currentTarget.matches(":disabled");
+        if (event.pointerType !== "mouse" && !off) setTaps(taps + 1);
         onPointerDown?.(event);
       }}
       onPointerCancel={(event) => {
-        setTapped(false);
+        setTaps(0);
         onPointerCancel?.(event);
       }}
       style={

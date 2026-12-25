@@ -106,6 +106,23 @@ function drawDrop(
   );
 }
 
+/** Calls `stop` when a fieldset around the button turns it off. The button's
+    own `disabled` prop doesn't change then. */
+function watchFieldsets(button: Element, stop: () => void) {
+  const observer = new MutationObserver(() => {
+    if (button.matches(":disabled")) stop();
+  });
+  let fieldset = button.closest("fieldset");
+  while (fieldset) {
+    observer.observe(fieldset, {
+      attributes: true,
+      attributeFilter: ["disabled"],
+    });
+    fieldset = fieldset.parentElement?.closest("fieldset") ?? null;
+  }
+  return observer;
+}
+
 export interface LiquidCarveButtonProps extends ComponentProps<"button"> {
   /** The colour that gets carved. */
   fill?: "primary" | "foreground" | "destructive";
@@ -132,7 +149,7 @@ export function LiquidCarveButton({
   const button = useRef<HTMLButtonElement>(null);
   const face = useRef<HTMLSpanElement>(null);
 
-  useImperativeHandle(ref, () => button.current as HTMLButtonElement);
+  useImperativeHandle(ref, () => button.current as HTMLButtonElement, []);
 
   useEffect(() => {
     const element = button.current;
@@ -233,10 +250,14 @@ export function LiquidCarveButton({
       aim(event);
       carve(0);
     }
-    function leave(event: PointerEvent) {
-      if (event.pointerType === "touch" || !open) return;
+    function close() {
+      if (!open) return;
       open = false;
+      left = 0;
       loop.start();
+    }
+    function leave(event: PointerEvent) {
+      if (event.pointerType !== "touch") close();
     }
     function tap(event: PointerEvent) {
       if (event.pointerType !== "touch" || isStill()) return;
@@ -251,12 +272,14 @@ export function LiquidCarveButton({
       sweeping = true;
     }
 
+    const fieldsets = watchFieldsets(element, close);
     element.addEventListener("pointermove", move, { passive: true });
     element.addEventListener("pointerleave", leave);
     element.addEventListener("pointerdown", tap);
     element.addEventListener("focus", focus);
     return () => {
       loop.destroy();
+      fieldsets.disconnect();
       element.removeEventListener("pointermove", move);
       element.removeEventListener("pointerleave", leave);
       element.removeEventListener("pointerdown", tap);
@@ -291,7 +314,7 @@ export function LiquidCarveButton({
         ref={face}
         aria-hidden
         className={cn(
-          "pointer-events-none absolute inset-0 inline-grid rounded-[inherit] px-[inherit]",
+          "pointer-events-none absolute inset-0 inline-grid rounded-[inherit] p-[inherit]",
           fills[fill],
         )}
       >

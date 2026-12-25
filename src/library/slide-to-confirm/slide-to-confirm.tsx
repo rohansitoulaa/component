@@ -103,6 +103,8 @@ export function SlideToConfirm({
 
   async function confirm() {
     if (settled || disabled) return;
+    // A fieldset can turn the handle off without changing its props.
+    if (handle.current?.matches(":disabled")) return moveTo(0);
     setStatus("pending");
     // The handle travels while the work runs. Neither waits for the other.
     moveTo(getEnd());
@@ -189,7 +191,7 @@ export function SlideToConfirm({
               animate(x, [0, 20, 0], { duration: 0.4 });
             }
           }}
-          className="relative flex h-full w-11 cursor-grab items-center justify-center rounded-md bg-primary text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring active:cursor-grabbing disabled:cursor-not-allowed aria-disabled:cursor-default"
+          className="relative flex h-full w-11 cursor-grab items-center justify-center rounded-md bg-primary text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring active:cursor-grabbing disabled:pointer-events-none aria-disabled:cursor-default"
         >
           <svg
             aria-hidden

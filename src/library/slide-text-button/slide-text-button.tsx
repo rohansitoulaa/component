@@ -22,29 +22,31 @@ export function SlideTextButton({
   onPointerCancel,
   ...props
 }: SlideTextButtonProps) {
-  const [tapped, setTapped] = useState(false);
+  // Counts taps, so a second one starts the time again.
+  const [taps, setTaps] = useState(0);
   const up = direction === "up";
   const slide =
     "col-start-1 row-start-1 inline-flex h-full items-center justify-center gap-2 transition-[translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none";
 
   // Touch has no hover, so a tap shows the second label for a moment.
   useEffect(() => {
-    if (!tapped) return;
-    const timer = setTimeout(() => setTapped(false), 1200);
+    if (taps === 0) return;
+    const timer = setTimeout(() => setTaps(0), 1200);
     return () => clearTimeout(timer);
-  }, [tapped]);
+  }, [taps]);
 
   return (
     <button
       {...props}
       type={type}
-      data-tapped={tapped || undefined}
+      data-tapped={taps > 0 || undefined}
       onPointerDown={(event) => {
-        if (event.pointerType !== "mouse") setTapped(true);
+        const off = event.currentTarget.matches(":disabled");
+        if (event.pointerType !== "mouse" && !off) setTaps(taps + 1);
         onPointerDown?.(event);
       }}
       onPointerCancel={(event) => {
-        setTapped(false);
+        setTaps(0);
         onPointerCancel?.(event);
       }}
       className={cn(

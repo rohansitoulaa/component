@@ -1,12 +1,16 @@
 "use client";
 
 import {
+  Children,
   useEffect,
   useImperativeHandle,
   useRef,
   type ComponentProps,
 } from "react";
 import { cn } from "@/lib/utils";
+
+// Splits by what people see as one letter, so accents and emoji stay whole.
+const segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
 
 /** Seconds a scrambled character stays before the next one. */
 const flicker = 0.05;
@@ -68,8 +72,8 @@ function createLoop(element: Element, step: (seconds: number) => boolean) {
 }
 
 export interface EncryptButtonProps extends ComponentProps<"button"> {
-  /** The label. Plain text, because it is taken apart letter by letter. */
-  children: string;
+  /** The label. Text only, because it is taken apart letter by letter. */
+  children: string | number | readonly (string | number)[];
   /** How long it takes to resolve the whole label, in milliseconds. */
   duration?: number;
   /** The characters to scramble with. */
@@ -86,12 +90,13 @@ export function EncryptButton({
   ref,
   ...props
 }: EncryptButtonProps) {
+  const words = Children.toArray(children).join("");
   const button = useRef<HTMLButtonElement>(null);
   const label = useRef<HTMLSpanElement>(null);
   const code = useRef<HTMLSpanElement>(null);
   const band = useRef<HTMLSpanElement>(null);
 
-  useImperativeHandle(ref, () => button.current as HTMLButtonElement);
+  useImperativeHandle(ref, () => button.current as HTMLButtonElement, []);
 
   useEffect(() => {
     const element = button.current;
@@ -109,21 +114,21 @@ export function EncryptButton({
     function takeApart() {
       const text = real?.firstChild;
       const pen = document.createElement("canvas").getContext("2d");
-      if (!element || !real || !text || !pen) return [];
+      if (!element || !real || !cover || !text || !pen) return [];
       pen.font = getComputedStyle(real).font;
       const pool = [...characters].map((character) => ({
         character,
         width: pen.measureText(character).width,
       }));
       const outer = element.getBoundingClientRect();
-      const inner = real.getBoundingClientRect();
+      const inner = cover.getBoundingClientRect();
       // A press shrinks the button for a moment, and the letters with it.
       const zoom = element.offsetWidth / outer.width;
       const range = document.createRange();
       const found: Cell[] = [];
       let from = 0;
 
-      for (const letter of children) {
+      for (const { segment: letter } of segmenter.segment(words)) {
         range.setStart(text, from);
         from += letter.length;
         range.setEnd(text, from);
@@ -135,8 +140,9 @@ export function EncryptButton({
           (choice) => Math.abs(choice.width - width) < Math.max(width * 0.3, 2),
         );
         const node = document.createElement("span");
-        node.className = "absolute top-0 -translate-x-1/2";
+        node.className = "absolute -translate-1/2 whitespace-pre";
         node.style.left = `${(middle - inner.left) * zoom}px`;
+        node.style.top = `${(place.top + place.height / 2 - inner.top) * zoom}px`;
         found.push({
           node,
           letter,
@@ -220,7 +226,7 @@ export function EncryptButton({
       element.removeEventListener("focus", focus);
       finish();
     };
-  }, [children, characters, duration, disabled]);
+  }, [words, characters, duration, disabled]);
 
   return (
     <button
@@ -241,7 +247,7 @@ export function EncryptButton({
       {/* The label stays in place while the code covers it, so the width never
           changes and screen readers only ever find the real one. */}
       <span className="relative">
-        <span ref={label}>{children}</span>
+        <span ref={label}>{words}</span>
         <span
           ref={code}
           aria-hidden

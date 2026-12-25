@@ -56,7 +56,7 @@ export function TiltButton({
   const light = useMotionTemplate`radial-gradient(circle at ${glareX}% ${glareY}%, white, transparent 65%)`;
 
   function tilt(event: PointerEvent<HTMLButtonElement>) {
-    if (disabled || reducedMotion) return;
+    if (reducedMotion || event.currentTarget.matches(":disabled")) return;
     if (event.pointerType !== "mouse" || event.buttons) return;
     const box = event.currentTarget.getBoundingClientRect();
     const x = (event.clientX - box.left) / box.width;
@@ -95,7 +95,7 @@ export function TiltButton({
         onPointerLeave?.(event);
       }}
       onPointerDown={(event) => {
-        if (!disabled) settle(0.96);
+        if (!event.currentTarget.matches(":disabled")) settle(0.96);
         onPointerDown?.(event);
       }}
       onPointerUp={(event) => {

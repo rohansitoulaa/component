@@ -14,6 +14,23 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 
+/** Calls `stop` when a fieldset around the button turns it off. The button's
+    own `disabled` prop doesn't change then. */
+function watchFieldsets(button: Element, stop: () => void) {
+  const observer = new MutationObserver(() => {
+    if (button.matches(":disabled")) stop();
+  });
+  let fieldset = button.closest("fieldset");
+  while (fieldset) {
+    observer.observe(fieldset, {
+      attributes: true,
+      attributeFilter: ["disabled"],
+    });
+    fieldset = fieldset.parentElement?.closest("fieldset") ?? null;
+  }
+  return observer;
+}
+
 export interface MagneticButtonProps extends ComponentProps<"button"> {
   /** How far the button follows the pointer. 0 stays put, 1 sticks to it. */
   strength?: number;
@@ -42,7 +59,7 @@ export function MagneticButton({
   const button = useRef<HTMLButtonElement>(null);
   const reducedMotion = useReducedMotion();
 
-  useImperativeHandle(ref, () => button.current as HTMLButtonElement);
+  useImperativeHandle(ref, () => button.current as HTMLButtonElement, []);
 
   const x = useMotionValue(0);
   const y = useMotionValue(0);
@@ -74,6 +91,7 @@ export function MagneticButton({
 
     function follow(event: PointerEvent) {
       if (event.pointerType !== "mouse" || !button.current) return;
+      if (button.current.matches(":disabled")) return release();
       const box = button.current.getBoundingClientRect();
       const fromX = event.clientX - (box.left + box.width / 2);
       const fromY = event.clientY - (box.top + box.height / 2);
@@ -88,9 +106,11 @@ export function MagneticButton({
       moveTo(fromX * pull, fromY * pull);
     }
 
+    const fieldsets = button.current && watchFieldsets(button.current, release);
     window.addEventListener("pointermove", follow);
     document.documentElement.addEventListener("pointerleave", release);
     return () => {
+      fieldsets?.disconnect();
       window.removeEventListener("pointermove", follow);
       document.documentElement.removeEventListener("pointerleave", release);
       release();

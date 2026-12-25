@@ -61,9 +61,10 @@ export function PrismRingButton({
   ...props
 }: PrismRingButtonProps) {
   const button = useRef<HTMLButtonElement>(null);
-  const [tapped, setTapped] = useState(false);
+  // Counts taps, so a second one starts the time again.
+  const [taps, setTaps] = useState(0);
 
-  useImperativeHandle(ref, () => button.current as HTMLButtonElement);
+  useImperativeHandle(ref, () => button.current as HTMLButtonElement, []);
 
   // The light rests while the button is off screen.
   useEffect(() => {
@@ -81,10 +82,10 @@ export function PrismRingButton({
 
   // Touch has no hover, so a tap closes the ring for a moment.
   useEffect(() => {
-    if (!tapped) return;
-    const timer = setTimeout(() => setTapped(false), 1200);
+    if (taps === 0) return;
+    const timer = setTimeout(() => setTaps(0), 1200);
     return () => clearTimeout(timer);
-  }, [tapped]);
+  }, [taps]);
 
   const lit = (pieces * arc) / 100;
   const rainbow = Array.from({ length: pieces }, (_, index) => {
@@ -102,6 +103,7 @@ export function PrismRingButton({
         style={
           {
             "--rest": rest,
+            // Firefox before 128 can't do this and draws the plain colour.
             stroke: `oklch(from var(--prism) clamp(0.62, l, 0.78) max(c, 0.17) calc(h + ${(index * 360) / pieces}))`,
             // The gap fills from the head of the arc around to its tail.
             transitionDelay: `${Math.max(index - lit, 0) * 14}ms`,
@@ -111,7 +113,7 @@ export function PrismRingButton({
     );
   });
   const travel =
-    "animate-[prism-ring-travel_var(--lap)_linear_infinite] stroke-(--prism) group-data-away:[animation-play-state:paused] motion-reduce:animate-none pointer-coarse:animate-none";
+    "animate-[prism-ring-travel_var(--lap)_linear_infinite] stroke-(--prism) group-disabled:[animation-play-state:paused] group-data-away:[animation-play-state:paused] motion-reduce:animate-none pointer-coarse:animate-none";
 
   return (
     <>
@@ -122,13 +124,14 @@ export function PrismRingButton({
         {...props}
         ref={button}
         type={type}
-        data-tapped={tapped || undefined}
+        data-tapped={taps > 0 || undefined}
         onPointerDown={(event) => {
-          if (event.pointerType !== "mouse") setTapped(true);
+          const off = event.currentTarget.matches(":disabled");
+          if (event.pointerType !== "mouse" && !off) setTaps(taps + 1);
           onPointerDown?.(event);
         }}
         onPointerCancel={(event) => {
-          setTapped(false);
+          setTaps(0);
           onPointerCancel?.(event);
         }}
         style={
