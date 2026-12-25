@@ -94,6 +94,9 @@ export function RadioGroup({
   const reset = useEffectEvent(() => {
     if (chosen !== initial) change(initial);
   });
+  const leaveOut = useEffectEvent((data: FormData) => {
+    if (!name) data.delete(id);
+  });
   useEffect(() => {
     const owner = group.current?.form;
     let timer: ReturnType<typeof setTimeout>;
@@ -103,9 +106,14 @@ export function RadioGroup({
         if (!event.defaultPrevented) reset();
       });
     }
+    // Radios need a shared name to work as a group. One made up here has no
+    // place in what the form sends.
+    const onFormData = (event: FormDataEvent) => leaveOut(event.formData);
     owner?.addEventListener("reset", onReset);
+    owner?.addEventListener("formdata", onFormData);
     return () => {
       clearTimeout(timer);
+      owner?.removeEventListener("formdata", onFormData);
       owner?.removeEventListener("reset", onReset);
     };
   }, [form]);

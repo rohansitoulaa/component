@@ -30,6 +30,8 @@ Make a folder in `src/library/`. Its name is the component's name everywhere: th
 
 The sidebar, home grid, search, component page and installer all read these folders, so there is no list to update. The categories are Buttons, Inputs and Cards. Only Buttons has sub-categories: Animated, Toggle and Switch. Everything that isn't a toggle or a switch goes in Animated, and tags such as glow or liquid make it findable. `src/registry/groups.ts` holds the order: Button and Icon Button first, the rest by title.
 
+The home page shows one row of each category. `featured` in `groups.ts` picks what is in it, and a category without picks shows its first four. The rest is on the category's own page, such as `/buttons`. A new category gets both by itself.
+
 Search tests go in `src/registry/`, one file per category, named `*.test.mjs`. `library.mjs` there gives them the entries and a `find` function.
 
 While `npm run dev` is running, the first request for a new component's `/r/` address can answer 404. The next one works.
