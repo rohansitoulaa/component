@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -11,13 +12,23 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 
-/** How far a mouse drags before the picture changes, in pixels. */
+/** How far a mouse moves before a press becomes a drag, in pixels. */
+const dragStart = 5;
+/** How far it drags before the picture changes. */
 const dragDistance = 40;
+
+/** Scroll positions count down from 0 in right-to-left pages. */
+function getSide(element: HTMLElement) {
+  return getComputedStyle(element).direction === "rtl" ? -1 : 1;
+}
 
 /** Pictures side by side in a strip that scrolls and snaps. */
 function Pictures({ images, label }: { images: ReactNode[]; label: string }) {
   const strip = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x: number; index: number } | null>(null);
+  const drag = useRef<{ x: number; index: number; moving: boolean } | null>(
+    null,
+  );
+  const dragged = useRef(false);
   const snapAgain = useRef<number>(undefined);
   const [index, setIndex] = useState(0);
   const several = images.length > 1;
@@ -30,7 +41,10 @@ function Pictures({ images, label }: { images: ReactNode[]; label: string }) {
     const last = images.length - 1;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     element.scrollTo({
-      left: Math.min(Math.max(next, 0), last) * element.clientWidth,
+      left:
+        Math.min(Math.max(next, 0), last) *
+        element.clientWidth *
+        getSide(element),
       behavior: still ? "auto" : "smooth",
     });
   }
@@ -38,27 +52,41 @@ function Pictures({ images, label }: { images: ReactNode[]; label: string }) {
   // Touch and trackpads scroll the strip by themselves. A mouse needs help.
   function startDrag(event: PointerEvent<HTMLDivElement>) {
     if (!several || event.pointerType !== "mouse" || event.button !== 0) return;
-    window.clearTimeout(snapAgain.current);
-    event.currentTarget.setPointerCapture(event.pointerId);
-    event.currentTarget.style.scrollSnapType = "none";
-    drag.current = { x: event.clientX, index };
+    drag.current = { x: event.clientX, index, moving: false };
   }
 
   function moveDrag(event: PointerEvent<HTMLDivElement>) {
-    if (!drag.current) return;
+    const current = drag.current;
+    if (!current) return;
     const element = event.currentTarget;
+    const moved = current.x - event.clientX;
+    if (!current.moving) {
+      if (event.buttons === 0) {
+        // Let go outside the strip, before it was a drag.
+        drag.current = null;
+        return;
+      }
+      if (Math.abs(moved) < dragStart) return;
+      // Capturing sooner would take a plain click away from a link.
+      element.setPointerCapture(event.pointerId);
+      element.style.scrollSnapType = "none";
+      window.clearTimeout(snapAgain.current);
+      current.moving = true;
+      dragged.current = true;
+    }
     element.scrollLeft =
-      drag.current.index * element.clientWidth + drag.current.x - event.clientX;
+      current.index * element.clientWidth * getSide(element) + moved;
   }
 
   function endDrag(event: PointerEvent<HTMLDivElement>) {
     if (!drag.current) return;
-    const { x, index: from } = drag.current;
-    const moved = x - event.clientX;
+    const { x, index: from, moving } = drag.current;
     drag.current = null;
+    if (!moving) return;
+    const element = event.currentTarget;
+    const moved = (x - event.clientX) * getSide(element);
     goTo(Math.abs(moved) > dragDistance ? from + Math.sign(moved) : from);
     // Snapping stops a smooth scroll, so it waits until that is over.
-    const element = event.currentTarget;
     snapAgain.current = window.setTimeout(() => {
       element.style.scrollSnapType = "";
     }, 600);
@@ -73,8 +101,20 @@ function Pictures({ images, label }: { images: ReactNode[]; label: string }) {
         tabIndex={several ? 0 : undefined}
         onScroll={(event) => {
           const { scrollLeft, clientWidth } = event.currentTarget;
-          setIndex(Math.round(scrollLeft / clientWidth));
+          setIndex(Math.round(Math.abs(scrollLeft) / clientWidth));
         }}
+        onPointerDownCapture={() => {
+          dragged.current = false;
+        }}
+        onClickCapture={(event) => {
+          // Letting go over a link is the end of a drag, not a press. Presses
+          // from the keyboard have no detail.
+          if (!dragged.current || event.detail === 0) return;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+        // Keeps the browser from picking up a link or picture instead.
+        onDragStart={(event) => event.preventDefault()}
         onPointerDown={startDrag}
         onPointerMove={moveDrag}
         onPointerUp={endDrag}
@@ -143,7 +183,7 @@ export interface ProductCardProps extends Omit<
   defaultQuantity?: number;
   /** Called with the new number. 0 means it was taken out. */
   onQuantityChange?: (quantity: number) => void;
-  /** The most someone can add. */
+  /** The most someone can add. 0 shows the button as unavailable. */
   max?: number;
   /** The button before anything is added. */
   addLabel?: string;
@@ -170,12 +210,15 @@ export function ProductCard({
   const Heading = `h${headingLevel}` as const;
   const reducedMotion = useReducedMotion();
   const [ownQuantity, setOwnQuantity] = useState(defaultQuantity);
-  const [up, setUp] = useState(true);
   const count = quantity ?? ownQuantity;
   const added = count > 0;
+  // Which way the number last went, whoever changed it.
+  const [last, setLast] = useState({ count, up: true });
+  if (last.count !== count) setLast({ count, up: count > last.count });
+  const { up } = last;
   const addButton = useRef<HTMLButtonElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
-  const moveFocus = useRef(false);
+  const actions = useRef<HTMLDivElement>(null);
   const money = new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
@@ -183,17 +226,19 @@ export function ProductCard({
   });
 
   function change(next: number) {
-    if (next < 0 || next > max) return;
-    // The pressed button is about to go, so focus moves to its replacement.
-    moveFocus.current = next > 0 !== added;
-    setUp(next > count);
-    setOwnQuantity(next);
-    onQuantityChange?.(next);
+    if (next > count && next > max) return;
+    // Going down from above the limit lands on the limit.
+    const allowed = Math.max(Math.min(next, max), 0);
+    setOwnQuantity(allowed);
+    onQuantityChange?.(allowed);
   }
 
-  useEffect(() => {
-    if (!moveFocus.current) return;
-    moveFocus.current = false;
+  // The focused button may have just gone, so focus moves to its replacement.
+  useLayoutEffect(() => {
+    const focused = document.activeElement;
+    if (!actions.current?.contains(focused) || !focused?.closest("[inert]")) {
+      return;
+    }
     const button = added ? moreButton : addButton;
     button.current?.focus({ preventScroll: true });
   }, [added]);
@@ -245,7 +290,7 @@ export function ProductCard({
           )}
         </div>
 
-        <div className="relative mt-auto h-11">
+        <div ref={actions} className="relative mt-auto h-11">
           <span
             aria-hidden
             className={cn(
@@ -259,17 +304,21 @@ export function ProductCard({
             className={cn(
               "absolute inset-0 bg-primary transition-[clip-path] duration-[calc(var(--duration)*2)] ease-(--ease)",
               added
-                ? "[clip-path:inset(0_0_0_calc(100%-2.75rem)_round_var(--radius))]"
-                : "[clip-path:inset(0_0_0_0%_round_var(--radius))]",
+                ? "[clip-path:inset(0_0_0_calc(100%-2.75rem)_round_var(--radius))] rtl:[clip-path:inset(0_calc(100%-2.75rem)_0_0%_round_var(--radius))]"
+                : cn(
+                    "[clip-path:inset(0_0_0_0%_round_var(--radius))] rtl:[clip-path:inset(0_0%_0_0%_round_var(--radius))]",
+                    max <= 0 && "opacity-50",
+                  ),
             )}
           />
           <button
             ref={addButton}
             type="button"
             inert={added}
+            aria-disabled={max <= 0 || undefined}
             onClick={() => change(1)}
             className={cn(
-              "absolute inset-0 cursor-pointer truncate rounded-lg px-4 text-base font-semibold text-primary-foreground transition-[opacity,background-color] duration-(--duration) ease-(--ease) hover:bg-primary-foreground/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              "absolute inset-0 cursor-pointer truncate rounded-lg px-4 text-base font-semibold text-primary-foreground transition-[opacity,background-color] duration-(--duration) ease-(--ease) not-aria-disabled:hover:bg-primary-foreground/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-not-allowed",
               added && "opacity-0",
             )}
           >
@@ -341,8 +390,10 @@ export function ProductCard({
               </svg>
             </button>
           </div>
-          <span role="status" className="sr-only">
-            {added && `${count} in the basket`}
+          <span role="status" className="sr-only select-none">
+            {added
+              ? `${count} in the basket`
+              : !up && "Taken out of the basket"}
           </span>
         </div>
       </div>

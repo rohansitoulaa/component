@@ -14,7 +14,7 @@ function Rating({ value, label }: { value: number; label: string }) {
       className="h-5 w-27 shrink-0"
     >
       <clipPath id={clip}>
-        <rect width={(Math.min(Math.max(value, 0), 5) / 5) * 108} height="20" />
+        <rect width={(value / 5) * 108} height="20" />
       </clipPath>
       {["fill-none stroke-input", "fill-primary stroke-primary"].map(
         (paint, layer) => (
@@ -51,9 +51,9 @@ export interface TestimonialCardProps extends Omit<
   detail?: ReactNode;
   /** Their picture, such as an `<img>`. */
   photo?: ReactNode;
-  /** Stars out of five. Parts of a star work too. */
+  /** Stars out of five, rounded to a tenth. */
   rating?: number;
-  /** What screen readers hear for the stars. */
+  /** What screen readers hear for the stars. Without it, such as "4.5 out of 5 stars". */
   ratingLabel?: string;
 }
 
@@ -63,10 +63,15 @@ export function TestimonialCard({
   detail,
   photo,
   rating,
-  ratingLabel = `${rating} out of 5 stars`,
+  ratingLabel,
   className,
   ...props
 }: TestimonialCardProps) {
+  const stars =
+    rating === undefined || Number.isNaN(rating)
+      ? undefined
+      : Math.round(Math.min(Math.max(rating, 0), 5) * 10) / 10;
+
   return (
     <figure
       {...props}
@@ -76,7 +81,12 @@ export function TestimonialCard({
       )}
     >
       <div className="flex h-full flex-col gap-5 p-6 @md:p-8">
-        {rating !== undefined && <Rating value={rating} label={ratingLabel} />}
+        {stars !== undefined && (
+          <Rating
+            value={stars}
+            label={ratingLabel ?? `${stars} out of 5 stars`}
+          />
+        )}
         <blockquote
           className={cn(
             "-indent-[0.42em] font-medium text-pretty wrap-anywhere",

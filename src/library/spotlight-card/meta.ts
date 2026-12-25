@@ -41,7 +41,7 @@ export default defineComponent({
       type: "slider",
       label: "Strength",
       min: 0,
-      max: 40,
+      max: 20,
       step: 2,
       default: 16,
       unit: "%",

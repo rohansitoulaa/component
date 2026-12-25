@@ -2,7 +2,8 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import {
-  useEffect,
+  useLayoutEffect,
+  useImperativeHandle,
   useRef,
   useState,
   type ComponentProps,
@@ -11,10 +12,11 @@ import {
 import { cn } from "@/lib/utils";
 
 const face =
-  "col-start-1 row-start-1 flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-base backface-hidden";
+  "col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-base backface-hidden";
 
 /** Presses on these do their own job and don't turn the card. */
-const interactive = "a, button, input, select, textarea, label, summary";
+const interactive =
+  "a, button, input, select, textarea, label, summary, audio, video, iframe, [role=button], [role=link], [tabindex], [contenteditable]:not([contenteditable=false])";
 
 export interface FlipCardProps extends Omit<ComponentProps<"div">, "title"> {
   /** A picture for the front, such as an `<img>`. It is cropped to fit. */
@@ -53,6 +55,7 @@ export function FlipCard({
   className,
   style,
   onClick,
+  ref,
   ...props
 }: FlipCardProps) {
   const Heading = `h${headingLevel}` as const;
@@ -61,7 +64,9 @@ export function FlipCard({
   const turned = flipped ?? ownFlipped;
   const frontButton = useRef<HTMLButtonElement>(null);
   const backButton = useRef<HTMLButtonElement>(null);
-  const moveFocus = useRef(false);
+  const root = useRef<HTMLDivElement>(null);
+
+  useImperativeHandle(ref, () => root.current as HTMLDivElement);
 
   function flip() {
     setOwnFlipped(!turned);
@@ -69,9 +74,10 @@ export function FlipCard({
   }
 
   // The side facing away can't be reached, so focus goes round with the card.
-  useEffect(() => {
-    if (!moveFocus.current) return;
-    moveFocus.current = false;
+  useLayoutEffect(() => {
+    const focused = document.activeElement;
+    if (!root.current?.contains(focused) || !focused?.closest("[inert]"))
+      return;
     const button = turned ? backButton : frontButton;
     button.current?.focus({ preventScroll: true });
   }, [turned]);
@@ -80,11 +86,8 @@ export function FlipCard({
     <button
       ref={side === "front" ? frontButton : backButton}
       type="button"
-      onClick={() => {
-        moveFocus.current = true;
-        flip();
-      }}
-      className="mt-auto -mb-2 -ml-3 inline-flex min-h-10 cursor-pointer items-center gap-2 self-start rounded-lg px-3 py-2 text-left text-sm font-semibold wrap-anywhere transition-colors duration-(--duration) ease-(--ease) hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+      onClick={flip}
+      className="mt-auto shrink-0 -mb-2 -ml-3 inline-flex min-h-10 cursor-pointer items-center gap-2 self-start rounded-lg px-3 py-2 text-left text-sm font-semibold wrap-anywhere transition-colors duration-(--duration) ease-(--ease) hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
     >
       {side === "front" ? flipLabel : returnLabel}
       <svg
@@ -106,11 +109,19 @@ export function FlipCard({
   return (
     <div
       {...props}
+      ref={root}
       style={{ perspective: 1200, ...style }}
       onClick={(event) => {
         onClick?.(event);
         const pressed = event.target as Element;
-        if (event.defaultPrevented || pressed.closest(interactive)) return;
+        const control = pressed.closest(interactive);
+        if (event.defaultPrevented) return;
+        if (
+          control &&
+          control !== root.current &&
+          root.current?.contains(control)
+        )
+          return;
         // Selecting text isn't a press.
         if (window.getSelection()?.toString()) return;
         flip();
@@ -125,7 +136,7 @@ export function FlipCard({
             ? { duration: 0 }
             : { type: "spring", stiffness: 130, damping: 16 }
         }
-        className="grid h-full transform-3d"
+        className="grid h-full grid-rows-[minmax(0,1fr)] transform-3d"
       >
         <div inert={turned} className={face}>
           {image && (
@@ -148,8 +159,11 @@ export function FlipCard({
           </div>
         </div>
         <div inert={!turned} className={cn(face, "rotate-y-180")}>
-          <div className="flex grow flex-col gap-4 p-5 @md:p-6">
-            <div className="text-sm text-pretty wrap-anywhere">{back}</div>
+          <div className="flex min-h-0 grow flex-col gap-4 p-5 @md:p-6">
+            {/* The margin and padding cancel out, and leave room for focus outlines. */}
+            <div className="-m-1 min-h-0 overflow-y-auto p-1 text-sm text-pretty wrap-anywhere">
+              {back}
+            </div>
             {turnButton("back")}
           </div>
         </div>

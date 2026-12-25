@@ -12,7 +12,7 @@ function RollingCount({ text, up }: { text: string; up: boolean }) {
   const characters = [...text];
 
   return (
-    <span className="inline-flex tabular-nums">
+    <span className="inline-flex select-none tabular-nums">
       {characters.map((character, index) => (
         <span
           // Counted from the end, so the ones stay the ones.
@@ -158,8 +158,11 @@ export function ProfileCard({
                   <dt className="text-sm text-muted-foreground">
                     {followersLabel}
                   </dt>
-                  <dd className="text-lg font-semibold">
-                    <span className="sr-only">{total}</span>
+                  <dd className="relative text-lg font-semibold">
+                    {/* The real count, for reading and copying. */}
+                    <span className="absolute inset-0 z-10 whitespace-nowrap text-transparent tabular-nums forced-colors:opacity-0">
+                      {total}
+                    </span>
                     <span aria-hidden>
                       <RollingCount text={total} up={on} />
                     </span>
@@ -179,6 +182,7 @@ export function ProfileCard({
 
           <button
             type="button"
+            aria-pressed={on}
             onClick={() => {
               setOwnFollowing(!on);
               onFollowingChange?.(!on);
@@ -191,7 +195,7 @@ export function ProfileCard({
             )}
           >
             <span className="sr-only">
-              {on ? followingLabel : followLabel} {name}
+              {followLabel} {name}
             </span>
             <span aria-hidden className="inline-flex items-center">
               <Fold open={on}>

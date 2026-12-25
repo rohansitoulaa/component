@@ -34,7 +34,10 @@ function RollingPrice({ parts }: { parts: Intl.NumberFormatPart[] }) {
   const instant = { duration: 0 };
 
   return (
-    <span aria-hidden className="inline-flex whitespace-pre tabular-nums">
+    <span
+      aria-hidden
+      className="inline-flex whitespace-pre select-none tabular-nums"
+    >
       <AnimatePresence initial={false}>
         {toCharacters(parts).map(({ key, text, place }) => (
           <motion.span
@@ -175,12 +178,9 @@ export function PricingCard({
 
         <div className="flex flex-col gap-1">
           <p className="flex flex-wrap items-baseline gap-x-2">
-            <span className="sr-only">
-              {format.format(price[billing])} {period}
-            </span>
             <span
               className={cn(
-                "font-semibold tracking-tight",
+                "relative font-semibold tracking-tight",
                 longest > 12
                   ? "text-2xl"
                   : longest > 7
@@ -188,11 +188,13 @@ export function PricingCard({
                     : "text-5xl",
               )}
             >
+              {/* The real price, for reading and copying. */}
+              <span className="absolute inset-0 z-10 whitespace-nowrap text-transparent forced-colors:opacity-0">
+                {format.format(price[billing])}
+              </span>
               <RollingPrice parts={format.formatToParts(price[billing])} />
             </span>
-            <span aria-hidden className={cn("text-sm", quiet)}>
-              {period}
-            </span>
+            <span className={cn("text-sm", quiet)}>{period}</span>
           </p>
           {billingNote && (
             <p className={cn("text-sm", quiet)}>{billingNote[billing]}</p>

@@ -57,7 +57,8 @@ export function AccordionCards({
   const Heading = `h${headingLevel}` as const;
   const id = useId();
   const [ownIndex, setOwnIndex] = useState(defaultOpenIndex);
-  const current = openIndex ?? ownIndex;
+  // Stays on a panel when there are fewer than before.
+  const current = Math.min(openIndex ?? ownIndex, items.length - 1);
 
   return (
     <div className="@container w-full min-w-0">
@@ -82,29 +83,6 @@ export function AccordionCards({
               <div className="absolute inset-0 overflow-hidden rounded-2xl border border-border bg-secondary shadow-base">
                 <div className="absolute top-1/2 left-1/2 h-60 w-full -translate-1/2 @lg:h-full @lg:w-(--open) [&_img]:size-full [&_img]:object-cover">
                   {image}
-                </div>
-                {/* The text sits on a solid plate, so any picture works. */}
-                <div
-                  id={`${id}-${index}`}
-                  className={cn(
-                    "absolute bottom-2 left-2 z-20 flex max-h-[calc(100%-1rem)] w-[calc(100%-1rem)] flex-col gap-1 overflow-y-auto rounded-lg bg-card p-4 text-card-foreground transition-[opacity,visibility,translate] @lg:w-[calc(var(--open)-1rem-2px)] @lg:max-w-md",
-                    pace,
-                    open
-                      ? "delay-(--duration)"
-                      : "invisible translate-y-3 opacity-0 duration-(--duration)",
-                  )}
-                >
-                  <span
-                    aria-hidden
-                    className="text-xl font-semibold text-balance wrap-anywhere"
-                  >
-                    {title}
-                  </span>
-                  {text && (
-                    <div className="text-sm text-pretty wrap-anywhere text-muted-foreground">
-                      {text}
-                    </div>
-                  )}
                 </div>
               </div>
               <Heading className="contents">
@@ -132,6 +110,32 @@ export function AccordionCards({
                   </span>
                 </button>
               </Heading>
+              {/* After the button, so Tab goes from it to the links inside. */}
+              <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-2xl border border-transparent">
+                {/* The text sits on a solid plate, so any picture works. */}
+                <div
+                  id={`${id}-${index}`}
+                  className={cn(
+                    "pointer-events-auto absolute bottom-2 left-2 flex max-h-[calc(100%-1rem)] w-[calc(100%-1rem)] flex-col gap-1 overflow-y-auto rounded-lg bg-card p-4 text-card-foreground transition-[opacity,visibility,translate] @lg:w-[calc(var(--open)-1rem-2px)] @lg:max-w-md",
+                    pace,
+                    open
+                      ? "delay-(--duration)"
+                      : "invisible translate-y-3 opacity-0 duration-(--duration)",
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className="text-xl font-semibold text-balance wrap-anywhere"
+                  >
+                    {title}
+                  </span>
+                  {text && (
+                    <div className="text-sm text-pretty wrap-anywhere text-muted-foreground">
+                      {text}
+                    </div>
+                  )}
+                </div>
+              </div>
             </li>
           );
         })}

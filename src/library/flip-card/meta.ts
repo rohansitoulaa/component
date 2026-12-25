@@ -21,7 +21,7 @@ export default defineComponent({
   ],
   whenNotToUse: ["Anything people must see, because many never turn the card."],
   notes: [
-    "Both sides are as tall as the taller one.",
+    "Both sides are as tall as the taller one. If you set a height, a longer back scrolls.",
     "The side facing away is skipped by the keyboard and screen readers, and focus moves to the button on the new side.",
     "Reduced motion swaps the sides without turning.",
   ],

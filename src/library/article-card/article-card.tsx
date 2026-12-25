@@ -11,11 +11,11 @@ export interface ArticleCardProps extends Omit<
   title: ReactNode;
   /** The headline's level on the page. */
   headingLevel?: 2 | 3 | 4 | 5 | 6;
-  /** A sentence or two about the article. */
+  /** A sentence or two about the article. Leave links out: the card's own link covers them. */
   summary?: ReactNode;
   /** The cover, such as an `<img>`. It is cropped to fit. */
   image?: ReactNode;
-  /** When it came out, as YYYY-MM-DD. */
+  /** When it came out, as YYYY-MM-DD. Left out when it isn't a date. */
   date?: string;
   /** How long it takes to read. */
   readingMinutes?: number;
@@ -42,6 +42,8 @@ export function ArticleCard({
   ...props
 }: ArticleCardProps) {
   const Heading = `h${headingLevel}` as const;
+  const published = date ? new Date(date) : undefined;
+  const dated = published !== undefined && !isNaN(published.getTime());
 
   return (
     <article
@@ -72,14 +74,14 @@ export function ArticleCard({
               {summary}
             </p>
           )}
-          {(date || readingMinutes !== undefined) && (
+          {(dated || readingMinutes !== undefined) && (
             <p className="mt-auto flex flex-wrap gap-x-4 pt-3 text-sm">
-              {date && (
+              {dated && (
                 <time dateTime={date}>
                   {new Intl.DateTimeFormat(locale, {
                     dateStyle: "long",
                     timeZone: "UTC",
-                  }).format(new Date(date))}
+                  }).format(published)}
                 </time>
               )}
               {readingMinutes !== undefined && (

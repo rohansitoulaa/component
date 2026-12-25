@@ -5,6 +5,7 @@ import {
   useEffectEvent,
   useLayoutEffect,
   useRef,
+  useSyncExternalStore,
   type ComponentProps,
   type ReactNode,
 } from "react";
@@ -12,36 +13,84 @@ import { cn } from "@/lib/utils";
 
 const glide = [0.22, 1, 0.36, 1] as const;
 
-/** Counts to the value once seen, and from the old value when it changes. */
+const never = () => () => {};
+
+/** Whether this render takes over HTML from the server, already on screen. */
+function useFromServer() {
+  return useSyncExternalStore(
+    never,
+    () => false,
+    () => true,
+  );
+}
+
+/** How the numbers on the way look: as many decimals as the final one shows. */
+function getCountFormat(
+  value: number,
+  locale: string,
+  format?: Intl.NumberFormatOptions,
+) {
+  const decimals =
+    new Intl.NumberFormat(locale, format)
+      .formatToParts(value)
+      .find(({ type }) => type === "fraction")?.value.length ?? 0;
+  return new Intl.NumberFormat(locale, {
+    // Leaves the minus off a number that shows as zero.
+    signDisplay: "negative",
+    ...format,
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+}
+
+/**
+ * Counts to the value once seen, and from the old value when it changes. A
+ * number the server already put on screen stays as it is, because starting
+ * over from zero would look like a glitch.
+ */
 function CountUp({
   value,
-  write,
+  locale,
+  format,
 }: {
   value: number;
-  write: (value: number) => string;
+  locale: string;
+  format?: Intl.NumberFormatOptions;
 }) {
   const text = useRef<HTMLSpanElement>(null);
   const current = useRef(0);
+  const started = useRef(false);
+  const fromServer = useRef(useFromServer());
   const seen = useInView(text, { once: true });
   const reducedMotion = useReducedMotion();
-  const decimals = String(value).split(".")[1]?.length ?? 0;
+  const final = new Intl.NumberFormat(locale, format).format(value);
 
   const show = useEffectEvent((next: number) => {
     current.current = next;
-    if (text.current) {
-      text.current.textContent = write(Number(next.toFixed(decimals)));
-    }
+    if (!text.current) return;
+    text.current.textContent =
+      next === value
+        ? final
+        : getCountFormat(value, locale, format).format(next);
   });
 
   useLayoutEffect(() => {
-    if (!seen) return;
-    if (reducedMotion) {
+    if (reducedMotion || !Number.isFinite(value)) {
+      started.current = true;
       show(value);
       return;
     }
-    show(current.current);
+    if (!started.current && !seen) {
+      const box = text.current?.getBoundingClientRect();
+      const onScreen = box && box.bottom > 0 && box.top < window.innerHeight;
+      started.current = Boolean(fromServer.current && onScreen);
+      fromServer.current = false;
+      show(started.current ? value : 0);
+      return;
+    }
+    started.current = true;
     const count = animate(current.current, value, {
-      duration: 1.2,
+      duration: current.current === value ? 0 : 1.2,
       ease: glide,
       onUpdate: (next) => show(next),
     });
@@ -50,10 +99,16 @@ function CountUp({
 
   return (
     <span className="relative inline-block tabular-nums">
-      {/* The final number holds the width, so nothing shifts while counting. */}
-      <span className="opacity-0">{write(value)}</span>
-      <span ref={text} aria-hidden className="absolute inset-0">
-        {write(value)}
+      {/* The real number. It holds the width, and is what gets read and copied. */}
+      <span className="text-transparent forced-colors:opacity-0 print:text-inherit">
+        {final}
+      </span>
+      <span
+        ref={text}
+        aria-hidden
+        className="pointer-events-none absolute inset-0 select-none print:hidden"
+      >
+        {final}
       </span>
     </span>
   );
@@ -61,13 +116,20 @@ function CountUp({
 
 function Graph({ data, label }: { data: readonly number[]; label?: string }) {
   const reducedMotion = useReducedMotion();
-  const low = Math.min(...data);
-  const range = Math.max(...data) - low;
-  const points = data.map((value, index) => ({
-    x: (index / (data.length - 1)) * 100,
-    // A flat line runs through the middle.
-    y: range === 0 ? 50 : 100 - ((value - low) / range) * 100,
-  }));
+  const known = data.filter(Number.isFinite);
+  const low = Math.min(...known);
+  const range = Math.max(...known) - low;
+  // The line bridges a missing value, and the others keep their places.
+  const points = data.flatMap((value, index) =>
+    Number.isFinite(value)
+      ? {
+          x: (index / (data.length - 1)) * 100,
+          // A flat line runs through the middle.
+          y: range === 0 ? 50 : 100 - ((value - low) / range) * 100,
+        }
+      : [],
+  );
+  const last = points.at(-1)!;
   // Watches the box, because the line itself starts fully hidden.
   const box = useRef<HTMLDivElement>(null);
   const seen = useInView(box, { once: true, amount: 0.5 });
@@ -84,7 +146,7 @@ function Graph({ data, label }: { data: readonly number[]; label?: string }) {
         <motion.svg
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
-          className="absolute inset-0 size-full overflow-visible"
+          className="absolute inset-0 size-full overflow-visible print:[clip-path:none]! [@media(scripting:none)]:[clip-path:none]!"
           initial={{ clipPath: "inset(-10% 104% -10% -2%)" }}
           animate={seen ? { clipPath: "inset(-10% -2% -10% -2%)" } : undefined}
           transition={
@@ -102,8 +164,8 @@ function Graph({ data, label }: { data: readonly number[]; label?: string }) {
           />
         </motion.svg>
         <motion.span
-          className="absolute right-0 size-2 translate-x-1/2 -translate-y-1/2 rounded-full bg-primary ring-2 ring-card"
-          style={{ top: `${points.at(-1)!.y}%` }}
+          className="absolute size-2 -translate-1/2 rounded-full bg-primary ring-2 ring-card"
+          style={{ left: `${last.x}%`, top: `${last.y}%` }}
           initial={{ opacity: 0 }}
           animate={seen ? { opacity: 1 } : undefined}
           transition={
@@ -135,7 +197,7 @@ export interface StatCardProps extends Omit<
   changeLabel?: string;
   /** Which direction is good news. It decides the arrow's colour. */
   goodWhen?: "up" | "down";
-  /** Values for the line, oldest first. It needs at least two. */
+  /** Values for the line, oldest first. It needs at least two, and bridges any that are NaN. */
   data?: readonly number[];
   /** Says what the line shows, for screen readers. Without it they skip the line. */
   dataLabel?: string;
@@ -156,14 +218,18 @@ export function StatCard({
   ...props
 }: StatCardProps) {
   const Heading = `h${headingLevel}` as const;
-  const number = new Intl.NumberFormat(locale, format);
   const percent = new Intl.NumberFormat(locale, {
     style: "percent",
     maximumFractionDigits: 1,
     signDisplay: "exceptZero",
   });
-  const length = number.format(value).length;
-  const good = change !== undefined && change > 0 === (goodWhen === "up");
+  const length = new Intl.NumberFormat(locale, format).format(value).length;
+  // As it is shown, so a change that reads 0% gets no arrow.
+  const shown =
+    change === undefined || !Number.isFinite(change)
+      ? undefined
+      : Math.round(change * 10) / 10;
+  const good = shown !== undefined && shown > 0 === (goodWhen === "up");
 
   return (
     <article
@@ -188,11 +254,11 @@ export function StatCard({
                   : "text-4xl @sm:text-5xl",
             )}
           >
-            <CountUp value={value} write={number.format} />
+            <CountUp value={value} locale={locale} format={format} />
           </p>
-          {change !== undefined && (
+          {shown !== undefined && (
             <p className="flex flex-wrap items-center gap-x-1.5 text-sm">
-              {change !== 0 && (
+              {shown !== 0 && (
                 <svg
                   aria-hidden
                   viewBox="0 0 16 16"
@@ -200,7 +266,7 @@ export function StatCard({
                   className={cn(
                     "size-4",
                     good ? "text-primary" : "text-destructive",
-                    change < 0 && "rotate-180",
+                    shown < 0 && "rotate-180",
                   )}
                 >
                   <path
@@ -213,7 +279,7 @@ export function StatCard({
                 </svg>
               )}
               <span className="font-semibold tabular-nums">
-                {percent.format(change / 100)}
+                {percent.format(shown / 100)}
               </span>
               {changeLabel && (
                 <span className="text-muted-foreground">{changeLabel}</span>
@@ -221,7 +287,7 @@ export function StatCard({
             </p>
           )}
         </div>
-        {data.length > 1 && (
+        {data.filter(Number.isFinite).length > 1 && (
           <div className="min-w-0 grow">
             <Graph data={data} label={dataLabel} />
           </div>
