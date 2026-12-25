@@ -46,8 +46,8 @@ function NavLink({
         rowClass,
         focusRing,
         current
-          ? "sheen-fill font-semibold text-foreground"
-          : "text-muted-foreground hover:text-foreground focus-visible:text-foreground",
+          ? "font-semibold text-foreground"
+          : "text-muted-foreground hover:text-foreground focus-visible:text-foreground data-wave:text-foreground",
       )}
     >
       {children}

@@ -31,7 +31,14 @@ export function MobileNav(props: NavProps) {
   const pathname = usePathname();
   const close = () => dialog.current?.close();
 
+  /** Closes slowly enough to show the wave in the row that was tapped. */
+  function leave() {
+    if (dialog.current) dialog.current.dataset.leaving = "";
+    close();
+  }
+
   function open() {
+    delete dialog.current?.dataset.leaving;
     dialog.current?.showModal();
     dialog.current
       ?.querySelector("[aria-current=page]")
@@ -71,11 +78,11 @@ export function MobileNav(props: NavProps) {
         onClick={(event) => {
           if (event.target === event.currentTarget) close();
         }}
-        className="h-dvh max-h-none w-80 max-w-[85vw] scroll-py-24 overflow-y-auto overscroll-contain border-r border-border bg-sidebar text-foreground opacity-0 transition-[opacity,display,overlay] transition-discrete duration-350 ease-in [scrollbar-width:thin] not-open:pointer-events-none open:opacity-100 open:duration-0 motion-reduce:transition-none backdrop:bg-background/80"
+        className="h-dvh max-h-none w-80 max-w-[85vw] scroll-py-24 overflow-y-auto overscroll-contain border-r border-border bg-sidebar text-foreground opacity-0 transition-[opacity,display,overlay] transition-discrete duration-150 ease-in data-leaving:duration-500 data-leaving:ease-[cubic-bezier(0.7,0,0.84,0)] [scrollbar-width:thin] not-open:pointer-events-none open:opacity-100 open:duration-0 motion-reduce:transition-none backdrop:bg-background/80"
       >
         <div className="flex flex-col p-4 pt-0">
           <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-sidebar pt-6 pb-4">
-            <Logo onNavigate={close} />
+            <Logo onNavigate={leave} />
             <button
               type="button"
               aria-label="Close menu"
@@ -85,7 +92,7 @@ export function MobileNav(props: NavProps) {
               <Icon d="m5 5 10 10M15 5 5 15" />
             </button>
           </div>
-          <Sidebar {...props} onNavigate={close} />
+          <Sidebar {...props} onNavigate={leave} />
         </div>
       </dialog>
     </>
