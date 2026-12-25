@@ -116,9 +116,17 @@ test("a plural finds what the singular finds", () => {
   }
 });
 
-test("categories are Buttons, Inputs, Cards and Icons, and hold everything", () => {
+test("categories keep their order and hold everything", () => {
   const categories = groupByCategory(entries);
-  const order = ["Buttons", "Inputs", "Cards", "Icons"];
+  const order = [
+    "Buttons",
+    "Inputs",
+    "Cards",
+    "Icons",
+    "Text",
+    "Transitions",
+    "Effects",
+  ];
   const names = categories.map(({ name }) => name);
   assert.deepEqual(
     names,

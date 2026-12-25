@@ -2,7 +2,15 @@
  * The order categories and groups are shown in. One that isn't listed still
  * appears, after the listed ones.
  */
-const categoryOrder = ["Buttons", "Inputs", "Cards", "Icons"];
+const categoryOrder = [
+  "Buttons",
+  "Inputs",
+  "Cards",
+  "Icons",
+  "Text",
+  "Transitions",
+  "Effects",
+];
 const order = ["Animated", "Toggle", "Switch"];
 
 /** The plain components, which come before the others in their group. */
