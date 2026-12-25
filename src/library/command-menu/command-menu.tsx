@@ -16,8 +16,8 @@ import {
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
-  type RefObject,
 } from "react";
+import { flushSync } from "react-dom";
 import { cn } from "@/lib/utils";
 
 export type CommandMenuItem = {
@@ -35,7 +35,7 @@ export type CommandMenuItem = {
   shortcut?: string;
   /** Makes it a link. */
   href?: string;
-  /** Called when it is picked, after the menu has started to close. */
+  /** Called when it is picked, once the menu has closed. */
   onSelect?: () => void;
 };
 
@@ -144,7 +144,8 @@ export function CommandMenu({
     const kept = next.slice(0, 10);
     setPicked(kept);
     if (recentKey) savePicked(recentKey, kept);
-    change(false);
+    // Closed first, so that the action can move the focus or open something.
+    flushSync(() => change(false));
     item.onSelect?.();
   }
 
@@ -435,8 +436,8 @@ function useModal({
   open: givenOpen,
   defaultOpen = false,
   onOpenChange,
-  locked,
-  finalFocus,
+  locked = false,
+  getFinalFocus,
   onShow,
 }: {
   open?: boolean;
@@ -444,7 +445,8 @@ function useModal({
   onOpenChange?: (open: boolean) => void;
   /** Escape and Back don't close it. */
   locked?: boolean;
-  finalFocus?: RefObject<HTMLElement | null>;
+  /** What gets the focus on closing, in place of what opened it. */
+  getFinalFocus?: () => HTMLElement | null | undefined;
   /** Runs before it's drawn, with what opened it. */
   onShow: (opener: HTMLElement | null) => void;
 }) {
@@ -454,8 +456,9 @@ function useModal({
   const opener = useRef<Element>(null);
   const [ownOpen, setOwnOpen] = useState(defaultOpen);
   const open = givenOpen ?? ownOpen;
-  /** Goes up when the browser closed it, in case the parent wants it open. */
-  const [closed, setClosed] = useState(0);
+  /** Goes up when it may have to be shown again: the browser closed it, but the
+      parent wants it open, or the dialog around it has opened. */
+  const [round, setRound] = useState(0);
 
   function change(next: boolean) {
     if (next === open) return;
@@ -490,15 +493,25 @@ function useModal({
   useEffect(() => adopt(), []);
 
   const show = useEffectEvent(onShow);
-  const getFinalFocus = useEffectEvent(() => finalFocus?.current);
+  const findFinalFocus = useEffectEvent(() => getFinalFocus?.());
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!element || !open) return;
+    // Inside a closed dialog nobody would see it, and it would still block the
+    // page. So it waits for that one.
+    const around = element.parentElement?.closest("dialog:not([open])");
+    if (around) {
+      const watcher = new MutationObserver(() => setRound((last) => last + 1));
+      watcher.observe(around, { attributeFilter: ["open"] });
+      return () => watcher.disconnect();
+    }
     const { on, byKey } = press.current;
     // Caught on its way out, it still goes back to what opened it first.
     if (!on || !element.contains(on)) {
+      const pressed = on?.closest(focusable);
+      const isGone = pressed?.closest("dialog:not([open])");
       opener.current =
-        on?.closest(focusable) ?? document.activeElement ?? document.body;
+        (isGone ? null : pressed) ?? document.activeElement ?? document.body;
     }
     if (!element.open) {
       element.toggleAttribute("data-instant", byKey);
@@ -509,18 +522,41 @@ function useModal({
 
     return () => {
       element.toggleAttribute("data-instant", press.current.byKey);
+      // Out of sight, one inside it would still block the page. It goes first,
+      // and tidies up after itself when it hears that it was closed.
+      const inside = [...element.querySelectorAll("dialog")];
+      for (const each of inside.reverse()) {
+        if (each.matches(":modal")) each.close();
+      }
       element.close();
       unlock();
       const focused = document.activeElement;
       const lost = !focused || focused === document.body;
       const target =
-        getFinalFocus() ??
+        findFinalFocus() ??
         (lost || element.contains(focused)
           ? findVisible(opener.current)
           : null);
       target?.focus({ preventScroll: true });
     };
-  }, [open, closed]);
+  }, [open, round]);
+
+  // Chrome before 134 lets a page say no to Escape only once in a row, so the
+  // key never gets that far.
+  useEffect(() => {
+    if (!open || !locked) return;
+    function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      const on = (event.target as Element).closest("dialog, [popover]");
+      // Something open inside it still closes with it.
+      const inside = dialog.current?.querySelector(
+        "dialog:modal, [popover=auto]:popover-open",
+      );
+      if ((!on || on === dialog.current) && !inside) event.preventDefault();
+    }
+    addEventListener("keydown", onKeyDown);
+    return () => removeEventListener("keydown", onKeyDown);
+  }, [open, locked]);
 
   // The browser's Back changes the page under it.
   const leave = useEffectEvent(() => change(false));
@@ -532,6 +568,7 @@ function useModal({
   }, [open]);
 
   const events: ComponentProps<"dialog"> = {
+    closedby: locked ? "none" : undefined,
     // Escape, or Back on Android. A file field inside sends one too.
     onCancel(event) {
       if (event.target !== event.currentTarget) return;
@@ -542,7 +579,7 @@ function useModal({
       if (event.target !== event.currentTarget) return;
       if (!open || event.currentTarget.open) return;
       change(false);
-      setClosed(closed + 1);
+      setRound(round + 1);
     },
   };
 

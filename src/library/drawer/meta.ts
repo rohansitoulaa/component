@@ -34,7 +34,7 @@ export default defineComponent({
     "Any button inside with data-close closes it. Focus starts on the part that scrolls, or on a field with data-autofocus.",
     "What it holds stays on the page while it's closed, typed text included.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

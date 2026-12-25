@@ -32,7 +32,7 @@ export default defineComponent({
     "Opened with the keys it is there at once, because people do that all day.",
     "Without recentKey the last picks are forgotten when the page is reloaded.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

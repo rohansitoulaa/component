@@ -77,6 +77,8 @@ export function Popover({
   const popup = useRef<HTMLDivElement>(null);
   const [ownOpen, setOwnOpen] = useState(false);
   const open = givenOpen ?? ownOpen;
+  /** Goes up when the browser closed it, in case the parent wants it open. */
+  const [closed, setClosed] = useState(0);
   /** A key opens and closes it at once. */
   const byKey = useRef(false);
   useImperativeHandle(ref, () => popup.current as HTMLDivElement, []);
@@ -108,7 +110,7 @@ export function Popover({
       if (element.matches(":popover-open")) element.hidePopover();
       if (hadFocus) getButton(element)?.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, closed]);
 
   // It is above everything else, so it follows its button by hand, and leaves
   // when that scrolls out of sight.
@@ -143,7 +145,7 @@ export function Popover({
     if (!element || !open) return;
     const first = element.querySelector<HTMLElement>("[data-autofocus]");
     (first ?? element).focus({ preventScroll: true });
-  }, [open]);
+  }, [open, closed]);
 
   return (
     <>
@@ -167,7 +169,9 @@ export function Popover({
           onToggle?.(event);
           if (event.target !== event.currentTarget) return;
           // What it is now, because this event comes a little late.
-          change(event.currentTarget.matches(":popover-open"));
+          const isShown = event.currentTarget.matches(":popover-open");
+          change(isShown);
+          if (open && !isShown) setClosed(closed + 1);
         }}
         onClick={(event) => {
           onClick?.(event);

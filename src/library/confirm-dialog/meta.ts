@@ -30,7 +30,7 @@ export default defineComponent({
     "finalFocus gets the focus once it's done. Give it the list or the heading, when the button that opened it goes away too.",
     "Opened from a menu, put it next to the menu and use open.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

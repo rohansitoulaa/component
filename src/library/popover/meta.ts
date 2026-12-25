@@ -33,7 +33,7 @@ export default defineComponent({
     "It uses the browser's popover, so it opens above dialogs and out of scrolling boxes. It needs Chrome 114, Safari 17 or Firefox 125.",
     "Its place is measured by script, because Firefox before 147 and Safari before 26 can't do it in CSS.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

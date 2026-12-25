@@ -34,7 +34,7 @@ export default defineComponent({
     "Opened from a menu, put it next to the menu and use open. Inside the menu it would close along with it.",
     "In Safari and Firefox it can slip behind another open popup for the last moment of closing.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {
