@@ -4,7 +4,7 @@ import "./testing.mjs";
 
 const { getIcons, getWallText, searchIcons } = await import("./data.ts");
 const { createIconSearch } = await import("./search.ts");
-const { toSearchable, unpackWall } = await import("./wall.ts");
+const { getShownName, toSearchable, unpackWall } = await import("./wall.ts");
 
 /** What is found, each icon once. It has to hold however many there are. */
 const find = (query) => [
@@ -152,5 +152,32 @@ test("the page and the address give the same order", () => {
   );
   for (const query of ["bell", "arrow up", "cloud", "error", "hart"]) {
     assert.equal(search(query)[0].name, find(query)[0], query);
+  }
+});
+
+test("shows Hugeicons' numbers as the names in the data have them", () => {
+  const show = (slug, style) => getShownName({ slug, style });
+  assert.equal(show("behance-0-2", "hugeicons-line"), "behance-2");
+  assert.equal(show("arrow-down-0-1", "lucide-line"), "arrow-down-0-1");
+  const changed = getIcons().filter((icon) => getShownName(icon) !== icon.slug);
+  assert.ok(changed.length > 0);
+  for (const icon of changed) {
+    assert.equal(icon.style, "hugeicons-line");
+    const [, number] = /-(\d)$/.exec(getShownName(icon));
+    assert.ok(icon.name.endsWith(` ${number}`), icon.id);
+    assert.doesNotMatch(icon.name, /0 to 1/);
+  }
+});
+
+test("a numbered icon is found however its number is written", () => {
+  const all = unpackWall(JSON.parse(getWallText()));
+  const page = createIconSearch(all, toSearchable);
+  for (const query of ["behance 02", "behance-0-2", "behance 2", "behance-2"]) {
+    const id = "animateicons-hu-behance-0-2";
+    assert.equal(searchIcons()(query)[0].id, id, query);
+    assert.ok(
+      page(query)[0].versions.some((one) => one.id === id),
+      query,
+    );
   }
 });

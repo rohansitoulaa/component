@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Drawing } from "./drawing";
 import { createIconSearch } from "./search";
-import { packWall, type IconConcept } from "./wall";
+import { getShownName, packWall, type IconConcept } from "./wall";
 
 /* Everything here is read from disk the first time it is asked for and kept.
    Importing the data instead would put all of it in a bundle. */
@@ -81,12 +81,15 @@ export function getDrawing(id: string) {
 
 /** Finds icons for agents, one result for each version. */
 export const searchIcons = once(() =>
-  createIconSearch(getIcons(), ({ slug, concept, keywords, category }) => ({
-    // A bin called "delete" is as much a bin as one called "trash".
-    names: [slug, concept],
-    words: keywords,
-    category,
-  })),
+  createIconSearch(
+    getIcons(),
+    ({ slug, style, concept, keywords, category }) => ({
+      // A bin called "delete" is as much a bin as one called "trash".
+      names: [...new Set([slug, getShownName({ slug, style }), concept])],
+      words: keywords,
+      category,
+    }),
+  ),
 );
 
 /** Next to icons drawn with lines, these look like another set. */

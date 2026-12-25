@@ -81,11 +81,22 @@ export function unpackWall(wall: PackedWall): IconConcept[] {
   }));
 }
 
+/**
+ * What people read for a slug. Hugeicons numbers its drawings, and its
+ * "wallet-0-1" would read like the "0 to 1" of Lucide's "arrow-down-0-1".
+ */
+export function getShownName({
+  slug,
+  style,
+}: Pick<IconVersion, "slug" | "style">) {
+  return style === "hugeicons-line" ? slug.replace(/-0-(\d)$/, "-$1") : slug;
+}
+
 /** For `createIconSearch`. */
 export function toSearchable(icon: IconConcept): Searchable {
-  const slugs = icon.versions.map(({ slug }) => slug);
+  const names = icon.versions.flatMap((one) => [one.slug, getShownName(one)]);
   return {
-    names: [...new Set([icon.name, ...slugs])],
+    names: [...new Set([icon.name, ...names])],
     words: icon.words,
     category: icon.category,
   };

@@ -17,6 +17,7 @@ import {
 } from "react";
 import { preload } from "react-dom";
 import { cn } from "@/lib/utils";
+import { getShownName } from "@/icons/wall";
 import { focusRing } from "../styles";
 import { readAddress, toHref, toListKey, type Address } from "./address";
 import { copyCode } from "./clipboard";
@@ -311,7 +312,7 @@ export function IconCollection({
 
   const copy = useCallback(
     async (
-      icon: { name: string; slug: string; id: string },
+      icon: { name: string; shown: string; id: string },
       as: { language: Language; stroke?: number },
       by: Input,
     ) => {
@@ -339,8 +340,8 @@ export function IconCollection({
       flashTimer.current = setTimeout(() => setFlashes({}), flashTime);
       setAnnounced(
         hasCopied
-          ? `${icon.slug} copied as ${as.language === "ts" ? "TypeScript" : "JavaScript"}`
-          : `${icon.slug} was not copied`,
+          ? `${icon.shown} copied as ${as.language === "ts" ? "TypeScript" : "JavaScript"}`
+          : `${icon.shown} was not copied`,
       );
       if (hasCopied || !isLatest()) return;
       uncovers.current = true;
@@ -379,7 +380,7 @@ export function IconCollection({
         return;
       }
       void copy(
-        { name: icon.name, slug: version.slug, id },
+        { name: icon.name, shown: getShownName(version), id },
         { language: readLanguage() },
         by,
       );
@@ -462,7 +463,8 @@ export function IconCollection({
 
   const stopScroll = useRef<() => void>(undefined);
   useLayoutEffect(() => {
-    if (!uncovers.current || !current || !tray.current) return;
+    if (!uncovers.current || !current) return;
+    if (!tray.current || !column.current) return;
     const isCrowded = "crowded" in tray.current.dataset;
     if (mayCloseCode.current && isCodeOpen && isCrowded) {
       // Comes back here with the lower tray.
@@ -471,21 +473,14 @@ export function IconCollection({
     }
     mayCloseCode.current = false;
     uncovers.current = false;
-    const tile = column.current?.querySelector(
-      "[data-index][aria-pressed=true]",
-    );
-    if (!tile || !column.current) return;
-    const { top, bottom } = tile.getBoundingClientRect();
-    if (bottom < 0 || top > window.innerHeight) return;
-
     // The code may still be opening. This is where the tray ends up.
     const code = tray.current.querySelector<HTMLElement>("[data-code]");
     const growing = code
       ? (isCodeOpen ? code.offsetHeight : 0) -
         (code.parentElement?.offsetHeight ?? 0)
       : 0;
-    const now =
-      column.current.getBoundingClientRect().top + tray.current.offsetTop;
+    const columnTop = column.current.getBoundingClientRect().top;
+    const now = columnTop + tray.current.offsetTop;
     // Near the top of the page a tall tray hangs lower until the scroll,
     // because it can't leave the column.
     const stuck =
@@ -493,10 +488,22 @@ export function IconCollection({
       parseFloat(getComputedStyle(tray.current).bottom) -
       tray.current.offsetHeight;
     const edge = Math.min(now, stuck) - growing;
-    /** Until the tile would go under what sticks to the top. */
-    const free = top - parseFloat(getComputedStyle(tile).scrollMarginTop) + gap;
-    const hidden = bottom > edge ? bottom - edge + gap : 0;
-    const distance = Math.min(hidden, free);
+    /** The least scroll that keeps all of the tray on the screen. Below zero,
+        there is room to scroll up. */
+    const least = columnTop - (stuck - growing);
+
+    let distance = Math.max(0, least);
+    const tile = column.current.querySelector(
+      "[data-index][aria-pressed=true]",
+    );
+    const place = tile?.getBoundingClientRect();
+    if (tile && place && place.bottom >= 0 && place.top <= window.innerHeight) {
+      /** Until the tile would go under what sticks to the top. */
+      const free =
+        place.top - parseFloat(getComputedStyle(tile).scrollMarginTop) + gap;
+      const hidden = place.bottom > edge ? place.bottom - edge + gap : 0;
+      distance = Math.max(least, Math.min(hidden, free));
+    }
     if (distance === 0) return;
     stopScroll.current?.();
     stopScroll.current = scrollAlong(distance, input === "keyboard");
@@ -612,7 +619,7 @@ export function IconCollection({
               copy(
                 {
                   name: shown.icon.name,
-                  slug: shown.version.slug,
+                  shown: getShownName(shown.version),
                   id: shown.version.id,
                 },
                 { language, stroke },

@@ -52,7 +52,7 @@ Page order: heading, one line of facts, filters, icons with the tray, category l
 | Gap | 8 | 8 | 8 |
 | Categories | list on the right, 208 wide, 32 from the grid | select | select |
 | Sticky | header 64; category heading at 64; category list at 64 | header 64; category select at 64, 56 high | same as 768 |
-| Tray | in the grid's column, 16 from the bottom, one row, about 122 high | two rows, about 146 (202 with versions) | same as 768 |
+| Tray | in the grid's column, 16 from the bottom, one row, about 122 high; with versions two rows, about 146 | two rows, about 146 (202 with versions below 448 wide) | same as 768 |
 
 - Columns: `repeat(auto-fill, minmax(76px, 1fr))`, and `minmax(96px, 1fr)` from 768. The tile is always 104 high, so a section's height is `rows * 104 + (rows - 1) * 8`.
 - The category list appears from 1280. It needs its own scroll: `max-height: calc(100dvh - 64px)`, thin scrollbar.
@@ -88,7 +88,7 @@ Why not a second field: two fields 100px apart, both starting "Search", make peo
 
 ## The tile
 
-Drawing 28px, 20 from the top, always in `foreground`. Name 12 below it, two lines at most, breaking at a hyphen, centred, in `muted-foreground`. Show the slug (`bell-ring`), because that is what an agent or a file is called. A name that is too long is cut in the middle, and its last word always stays whole: `chart-no-axes…` / `decreasing`. No two tiles in one list may show the same text. Where two icons have the same slug, both tiles show the icon's own name instead: `trash` and `backspace`, not `delete` twice. No border and no fill: hundreds of outlined boxes read as a cage.
+Drawing 28px, 20 from the top, always in `foreground`. Name 12 below it, two lines at most, breaking at a hyphen, centred, in `muted-foreground`. Show the slug (`bell-ring`), because that is what an agent or a file is called. Only Hugeicons' numbering is shown shorter: `behance-2` for `behance-0-2`, which would read like the "0 to 1" of `arrow-down-0-1`. Ids, links and file names keep the slug. A name that is too long is cut in the middle, and its last word always stays whole: `chart-no-axes…` / `decreasing`. No two tiles in one list may show the same text. Where two icons have the same slug, both tiles show the icon's own name instead: `trash` and `backspace`, not `delete` twice. No border and no fill: hundreds of outlined boxes read as a cage.
 
 | State | What it looks like |
 |---|---|
@@ -119,7 +119,7 @@ One tray for the whole page. It holds one icon, stays until closed, and swaps it
 - If the copied code needs a package, the line ends with it: "Lucide Animated, MIT and ISC. Needs motion." Show it only when true.
 - TS/JS is the site's Segmented Control. The choice is remembered on this device and starts at TS. Changing it changes the code shown and copies nothing. This is its only place on the page, and the first pick shows it.
 - Copy is the one `primary` button. Code is outlined.
-- One row when the tray itself is at least 640 wide, two rows below that. Use a container query. In two rows, buttons and choices are 44 high; in one row, 40.
+- One row when the tray itself is at least 640 wide and there is one version, otherwise two rows. Use a container query. In two rows, buttons and choices are 44 high; in one row, 40.
 
 **Short screens.** The picked tile stays whole between the sticky parts and the tray, and the tray never goes under the header.
 
@@ -127,6 +127,7 @@ One tray for the whole page. It holds one icon, stays until closed, and swaps it
 - When even that doesn't fit, such as 844x390 or 320x568, Code covers the tile while it is open, and picking another tile closes it.
 - Up to 512px high, the category select scrolls away with the page.
 - From 448px of tray width, versions share the second row with the buttons.
+- Near the top of the page the tray can hang below the screen, because it can't leave its column. Opening Code then scrolls the page until the whole tray is on it.
 
 **Open (Code pressed).** Above the code, one control: Stroke, 1 to 3 in steps of 0.25. It changes the preview and the copied code, and returns to the icon's own value on the next pick, so no hidden setting follows you. Leave it out for drawings without strokes. The code uses the site's `CodeBlock` look, without its own copy button, at most 40svh or 320px high, scrolling inside its box. Code stays open from icon to icon until pressed again.
 
@@ -141,7 +142,7 @@ The tray isn't a dialog. It is a `region` named "Picked icon", with no backdrop,
 - A tile carries no number or badge. Its accessible name says "bell, 4 versions".
 - In the tray, versions are a row of 44px buttons with 24px drawings that play on hover, focus or tap. Choosing one follows the tile's rules: click copies, tap only shows. The source line changes with it, including the style when that library has several: "AnimateIcons, Hugeicons style, MIT and ISC".
 - Each version button is named by library and style. If they don't fit, the row scrolls inside itself.
-- In the one-row tray, show at most five versions side by side before the row scrolls, so the name keeps at least 160px.
+- With versions, the tray always has two rows. The versions start the second one and the buttons end it, so at 1440 even ten versions show side by side.
 
 **Library and style filters.** Two native selects, "All libraries" and "All styles", above the category list from 1280, and side by side above the category select below that. They scroll away; only the category select sticks.
 

@@ -14,7 +14,7 @@ import {
 } from "react";
 import { getStroke, hasStroke, strokeRange } from "@/icons/drawing";
 import { IconPlayer, type IconHandle } from "@/icons/icon-player";
-import type { IconConcept, IconVersion } from "@/icons/wall";
+import { getShownName, type IconConcept, type IconVersion } from "@/icons/wall";
 import { cn } from "@/lib/utils";
 import { SegmentedControl } from "@/library/segmented-control/segmented-control";
 import { focusRing } from "../styles";
@@ -44,41 +44,43 @@ const linkClass = cn(
   focusRing,
 );
 
-/* The tray has one row when it is wide enough for everything beside the name,
-   and versions need more width. Before that, they share the second row with
-   the buttons as soon as both fit. */
-const oneRow = {
+/* Without versions, the tray has one row when it is wide enough. With them it
+   always has two: beside the name there is never room for all of them. They
+   share the second row with the buttons as soon as both fit. */
+const layouts = {
   plain: {
     bar: "@min-[40rem]:grid-cols-[6rem_minmax(0,1fr)_auto_auto] @min-[40rem]:items-center @min-[40rem]:gap-4",
     preview: "@min-[40rem]:size-24 @min-[40rem]:*:size-14",
-    name: "@min-[40rem]:text-xl",
+    name: "@min-[40rem]:text-xl @min-[40rem]:leading-7",
     second: "@min-[40rem]:contents",
     actions:
       "@min-[40rem]:[&_button]:h-10 @min-[40rem]:[&_button]:grow-0 @min-[40rem]:[&_label]:min-h-8",
     close: "@min-[40rem]:col-auto @min-[40rem]:row-auto @min-[40rem]:-ml-2",
   },
   versions: {
-    bar: "@min-[52rem]:grid-cols-[6rem_minmax(10rem,1fr)_minmax(0,auto)_auto_auto] @min-[52rem]:items-center @min-[52rem]:gap-4",
-    preview: "@min-[52rem]:size-24 @min-[52rem]:*:size-14",
-    name: "@min-[52rem]:text-xl",
-    second: "@min-[28rem]:flex-row @min-[52rem]:contents",
-    actions:
-      "@min-[28rem]:grow @min-[52rem]:[&_button]:h-10 @min-[52rem]:[&_button]:grow-0 @min-[52rem]:[&_label]:min-h-8",
-    close: "@min-[52rem]:col-auto @min-[52rem]:row-auto @min-[52rem]:-ml-2",
+    bar: "",
+    preview: "",
+    name: "",
+    second: "@min-[28rem]:flex-row @min-[40rem]:justify-between",
+    actions: "@min-[28rem]:grow @min-[40rem]:grow-0",
+    close: "",
   },
 };
 
 function toVersionName(
-  { slug, library, style }: IconVersion,
+  version: IconVersion,
   versions: readonly IconVersion[],
   libraries: readonly LibraryInfo[],
 ) {
+  const { library, style } = version;
   const info = libraries.find(({ id }) => id === library);
   const styleName = info?.styles.find(({ id }) => id === style)?.name;
   const isTwice =
     versions.filter((one) => one.library === library && one.style === style)
       .length > 1;
-  return [info?.name, styleName, isTwice && slug].filter(Boolean).join(", ");
+  return [info?.name, styleName, isTwice && getShownName(version)]
+    .filter(Boolean)
+    .join(", ");
 }
 
 function VersionButton({
@@ -293,13 +295,14 @@ export function Tray({
   onGrow: () => void;
   ref: Ref<HTMLDivElement>;
 }) {
-  const { id, slug, library, style } = version;
+  const { id, library, style } = version;
+  const name = getShownName(version);
   const { versions } = icon;
   const info = libraries.find((one) => one.id === library);
   const ownStyle = info?.styles.find((one) => one.id === style);
   const licence = ownStyle?.licence;
   const styleName = info && info.styles.length > 1 ? ownStyle?.name : undefined;
-  const layout = versions.length > 1 ? oneRow.versions : oneRow.plain;
+  const layout = versions.length > 1 ? layouts.versions : layouts.plain;
 
   const card = useRef<HTMLDivElement>(null);
   const codeBox = useRef<HTMLDivElement>(null);
@@ -385,7 +388,7 @@ export function Tray({
   if (hasNoCode) {
     message = (
       <>
-        <p>The code for {slug} didn’t load.</p>
+        <p>The code for {name} didn’t load.</p>
         <button
           type="button"
           onClick={(event) => {
@@ -447,11 +450,11 @@ export function Tray({
           <div className="min-w-0 self-center pointer-coarse:pb-3">
             <p
               className={cn(
-                "text-lg leading-6 font-semibold wrap-anywhere @min-[40rem]:leading-7",
+                "text-lg leading-6 font-semibold wrap-anywhere",
                 layout.name,
               )}
             >
-              {slug}
+              {name}
             </p>
             <p className="text-sm text-muted-foreground">
               <a
@@ -488,7 +491,7 @@ export function Tray({
               <div
                 role="group"
                 aria-label="Versions"
-                className="flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] @min-[52rem]:max-w-60"
+                className="flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
               >
                 {versions.map((one) => (
                   <VersionButton
@@ -587,7 +590,7 @@ export function Tray({
               <div
                 ref={codeBox}
                 role="region"
-                aria-label={code?.file.name ?? slug}
+                aria-label={code?.file.name ?? name}
                 tabIndex={0}
                 className={cn(
                   "h-32 overflow-auto overscroll-contain rounded-xl border border-border bg-card p-4 font-mono text-sm leading-6 text-card-foreground [&_pre]:w-max [&_pre]:bg-transparent!",

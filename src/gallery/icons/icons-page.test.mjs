@@ -7,8 +7,14 @@ const { readAddress, toHref } = await import("./address.ts");
 const { createBatches } = await import("./batches.ts");
 const { cutNames } = await import("./names.ts");
 const { fitCode, getHeight, getRange, move } = await import("./rows.ts");
-const { createCollection, getLabels, getStyles, toWaitingView, trimView } =
-  await import("./view.ts");
+const {
+  createCollection,
+  filterVersions,
+  getLabels,
+  getStyles,
+  toWaitingView,
+  trimView,
+} = await import("./view.ts");
 
 const read = (search) => readAddress(new URLSearchParams(search));
 
@@ -260,13 +266,24 @@ test("two icons with the same slug go by their own names", () => {
   assert.deepEqual(getLabels([...same, bell]), ["trash", "backspace", "bell"]);
 });
 
-test("no two of the real tiles say the same", async () => {
-  const { getWallText } = await import("../../icons/data.ts");
+test("no two of the real tiles in a list say the same", async () => {
+  const { getIcons, getWallText } = await import("../../icons/data.ts");
   const { unpackWall } = await import("../../icons/wall.ts");
   const all = unpackWall(JSON.parse(getWallText()));
-  for (const width of [68, 71, 75, 82, 88, 94]) {
-    const shown = cutNames(getLabels(all), width);
-    assert.equal(new Set(shown).size, all.length, `${width}px`);
+  const sources = new Set(
+    getIcons().flatMap(({ library, style }) => [
+      `${library} `,
+      ` ${style}`,
+      `${library} ${style}`,
+    ]),
+  );
+  for (const source of [" ", ...sources]) {
+    const [library, style] = source.split(" ");
+    const labels = getLabels(filterVersions(all, { library, style }));
+    for (const width of [68, 71, 75, 82, 88, 94]) {
+      const shown = new Set(cutNames(labels, width));
+      assert.equal(shown.size, labels.length, `${source} at ${width}px`);
+    }
   }
 });
 

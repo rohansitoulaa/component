@@ -26,7 +26,7 @@ import {
   type Range,
 } from "./rows";
 import { Tile, type Flash, type TileActions } from "./tile";
-import { getLabels, getSlug, type Section } from "./view";
+import { getLabels, getTileName, type Section } from "./view";
 
 /* As many columns as fit: 76px each on a phone and 96px from 768, with 8px
    between two. Written out, because a height can't be worked out from the
@@ -301,7 +301,7 @@ export function Wall({
                     .map((icon, column) => {
                       const place = row * perRow + column;
                       const index = starts[at] + place;
-                      const label = cut?.labels[place] ?? getSlug(icon);
+                      const label = cut?.labels[place] ?? getTileName(icon);
                       return (
                         <div
                           key={icon.name}

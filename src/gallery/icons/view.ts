@@ -1,5 +1,5 @@
 import { createIconSearch } from "@/icons/search";
-import { toSearchable, type IconConcept } from "@/icons/wall";
+import { getShownName, toSearchable, type IconConcept } from "@/icons/wall";
 import { toSlug } from "@/registry/groups";
 import type { Address } from "./address";
 
@@ -68,21 +68,21 @@ function countCategories(icons: readonly IconConcept[]) {
   return counts;
 }
 
-/** The slug on the tile, which belongs to the first version. */
-export function getSlug(icon: IconConcept) {
-  return icon.versions[0].slug;
+/** The name on the tile, which belongs to the first version. */
+export function getTileName(icon: IconConcept) {
+  return getShownName(icon.versions[0]);
 }
 
 /**
- * What the tiles of one list are called: the slug, or the icon's own name
- * where another icon in the list has the same slug.
+ * What the tiles of one list are called: the name of the first version, or the
+ * icon's own name where another icon in the list is called the same.
  */
 export function getLabels(icons: readonly IconConcept[]) {
-  const slugs = icons.map(getSlug);
+  const names = icons.map(getTileName);
   const counts = new Map<string, number>();
-  for (const slug of slugs) counts.set(slug, (counts.get(slug) ?? 0) + 1);
-  return slugs.map((slug, at) =>
-    counts.get(slug) === 1 ? slug : icons[at].name,
+  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return names.map((name, at) =>
+    counts.get(name) === 1 ? name : icons[at].name,
   );
 }
 
@@ -118,7 +118,9 @@ export function createCollection(
           ? searchAll
           : createIconSearch(passing, toSearchable),
       counts: countCategories(passing),
-      sorted: passing.toSorted((a, b) => (getSlug(a) < getSlug(b) ? -1 : 1)),
+      sorted: passing.toSorted((a, b) =>
+        getTileName(a) < getTileName(b) ? -1 : 1,
+      ),
     };
   }
 
