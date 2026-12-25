@@ -105,7 +105,7 @@ export function Slider<T extends SliderValue = number>({
   const touch = useRef<{ index: number; x: number }>(undefined);
   const reducedMotion = useReducedMotion();
 
-  useImperativeHandle(ref, () => root.current as HTMLDivElement);
+  useImperativeHandle(ref, () => root.current as HTMLDivElement, []);
 
   function change(next: SliderValue) {
     setOwnValue(next);

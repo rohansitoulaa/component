@@ -40,10 +40,11 @@ export function Checkbox({
 }: CheckboxProps) {
   const ownId = useId();
   const inputId = id ?? ownId;
+  const labelId = `${ownId}-label`;
   const messageId = `${ownId}-message`;
   const input = useRef<HTMLInputElement>(null);
 
-  useImperativeHandle(ref, () => input.current as HTMLInputElement);
+  useImperativeHandle(ref, () => input.current as HTMLInputElement, []);
 
   // The browser clears the mixed state on every click, so set it again
   // whenever the ticked state may have changed too.
@@ -52,8 +53,8 @@ export function Checkbox({
   }, [indeterminate, checked]);
 
   return (
-    <div className={cn("text-left", className)}>
-      <div className="group flex min-h-6 items-start gap-3 has-disabled:opacity-50 pointer-coarse:min-h-11 pointer-coarse:py-2.5">
+    <div className={cn("group text-left", className)}>
+      <div className="flex min-h-6 items-start gap-3 has-disabled:opacity-50 pointer-coarse:min-h-11 pointer-coarse:py-2.5">
         <span className="relative my-0.5 grid size-5 shrink-0 place-items-center">
           <input
             {...props}
@@ -61,6 +62,10 @@ export function Checkbox({
             id={inputId}
             type="checkbox"
             checked={checked}
+            // The hint is a label too, so this keeps it out of the name.
+            aria-labelledby={
+              props["aria-labelledby"] ?? (label ? labelId : undefined)
+            }
             aria-invalid={error ? true : props["aria-invalid"]}
             aria-describedby={joinIds(
               describedBy,
@@ -83,6 +88,7 @@ export function Checkbox({
         </span>
         {label && (
           <label
+            id={labelId}
             htmlFor={inputId}
             className="cursor-pointer text-base text-pretty group-has-disabled:cursor-not-allowed"
           >
@@ -108,7 +114,20 @@ export function Checkbox({
             {error}
           </p>
         ) : (
-          hint && <p className="text-muted-foreground">{hint}</p>
+          hint && (
+            <p className="text-muted-foreground">
+              {label ? (
+                <label
+                  htmlFor={inputId}
+                  className="cursor-pointer group-has-disabled:cursor-not-allowed"
+                >
+                  {hint}
+                </label>
+              ) : (
+                hint
+              )}
+            </p>
+          )
         )}
       </div>
     </div>

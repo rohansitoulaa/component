@@ -41,6 +41,8 @@ export interface SegmentedControlProps extends Omit<
   onValueChange?: (value: string | null) => void;
   /** Asks for a choice before the form can be sent. */
   required?: boolean;
+  /** What the browser says when an answer is required, but the chosen one is disabled. */
+  requiredText?: string;
   /** Height and padding. */
   size?: "sm" | "md";
 }
@@ -52,6 +54,7 @@ export function SegmentedControl({
   defaultValue = null,
   onValueChange,
   required,
+  requiredText = "Choose another one.",
   size = "md",
   name,
   form,
@@ -72,6 +75,17 @@ export function SegmentedControl({
     setOwnValue(next);
     onValueChange?.(next);
   }
+
+  // Radios see to a required answer themselves, unless the chosen one is
+  // disabled: then nothing would be sent.
+  const missing =
+    !!required &&
+    options.some((option) => option.disabled && option.value === chosen);
+  useEffect(() => {
+    for (const input of group.current?.querySelectorAll("input") ?? []) {
+      input.setCustomValidity(missing ? requiredText : "");
+    }
+  }, [missing, requiredText, options]);
 
   const reset = useEffectEvent(() => {
     if (chosen !== initial) change(initial);

@@ -66,7 +66,7 @@ export function FlipCard({
   const backButton = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
 
-  useImperativeHandle(ref, () => root.current as HTMLDivElement);
+  useImperativeHandle(ref, () => root.current as HTMLDivElement, []);
 
   function flip() {
     setOwnFlipped(!turned);

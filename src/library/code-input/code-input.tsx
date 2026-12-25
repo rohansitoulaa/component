@@ -84,7 +84,7 @@ export function CodeInput({
   /** The digits are known to be wrong, so the next one starts over. */
   const wrong = useRef(false);
 
-  useImperativeHandle(ref, () => input.current as HTMLInputElement);
+  useImperativeHandle(ref, () => input.current as HTMLInputElement, []);
   useLayoutEffect(() => watchValue(input.current, setTyped), []);
 
   function change(next: string) {

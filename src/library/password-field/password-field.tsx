@@ -68,7 +68,7 @@ export function PasswordField({
   const [scrolled, setScrolled] = useState(0);
   const turning = useRef<{ stop: () => void }>(undefined);
 
-  useImperativeHandle(ref, () => input.current as HTMLInputElement);
+  useImperativeHandle(ref, () => input.current as HTMLInputElement, []);
   useLayoutEffect(() => watchValue(input.current, setTyped), []);
 
   // An error that is there from the start doesn't shake.

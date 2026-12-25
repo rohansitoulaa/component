@@ -16,6 +16,7 @@ export default defineComponent({
     "strikethrough",
     "select all",
     "accept terms",
+    "yes or no",
     "form",
   ],
   whenToUse: [

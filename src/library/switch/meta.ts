@@ -6,7 +6,7 @@ export default defineComponent({
     "Turns one setting on or off. The thumb slides across and the track fills.",
   category: "Buttons",
   subCategory: "Switch",
-  tags: ["switch", "toggle", "setting", "form", "on off"],
+  tags: ["switch", "toggle", "setting", "form", "on off", "yes or no"],
   whenToUse: ["A setting that takes effect the moment it changes."],
   whenNotToUse: [
     "A choice that waits for a Save button. Use a checkbox.",

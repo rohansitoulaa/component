@@ -99,7 +99,7 @@ export function FileUpload({
   const [news, setNews] = useState("");
   const reducedMotion = useReducedMotion();
 
-  useImperativeHandle(ref, () => input.current as HTMLInputElement);
+  useImperativeHandle(ref, () => input.current as HTMLInputElement, []);
 
   function save(next: Item[]) {
     latest.current = next;

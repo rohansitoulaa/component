@@ -19,9 +19,12 @@ import {
   type ComponentProps,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { cn } from "@/lib/utils";
 
+/** How far a finger moves before it counts as a swipe, in pixels. */
+const swipe = 10;
 /** How long a press lasts before it repeats, in milliseconds. */
 const holdDelay = 400;
 /** The time between repeats. It shortens from the first to the second. */
@@ -85,10 +88,14 @@ export function NumberStepper({
     value === undefined || toNumber(typed) === value ? typed : toText(value);
   const number = toNumber(text);
   const [initial] = useState(text);
+  /** What to go back to when the text can't be read. */
+  const lastGood = useRef(text);
+  /** Something was typed since the field was last left. */
+  const edited = useRef(false);
   /** The last change was a step, so the digits roll. */
   const [stepped, setStepped] = useState(false);
 
-  useImperativeHandle(ref, () => input.current as HTMLInputElement);
+  useImperativeHandle(ref, () => input.current as HTMLInputElement, []);
   useLayoutEffect(() => watchValue(input.current, setTyped), []);
 
   const reset = useEffectEvent(() => {
@@ -118,6 +125,27 @@ export function NumberStepper({
     if (error && error !== lastError.current) shake(box.current);
     lastError.current = error;
   }, [error]);
+
+  // Emptying the field is often the start of typing something else, so while
+  // it has focus only a number counts.
+  useEffect(() => {
+    if (text !== "" || document.activeElement !== input.current) {
+      lastGood.current = text;
+    }
+  }, [text]);
+
+  /** The allowed number closest to this one. */
+  function toAllowed(number: number) {
+    const inside = Math.min(
+      Math.max(number, min ?? -Infinity),
+      max ?? Infinity,
+    );
+    if (!edited.current) return inside;
+    const base = min ?? toNumber(initial) ?? 0;
+    const nearest = Math.round((inside - base) / step);
+    const highest = Math.floor(toExact(((max ?? Infinity) - base) / step));
+    return toExact(base + Math.min(nearest, highest) * step);
+  }
 
   /** Returns whether the number changed, which it doesn't at a limit. */
   function move(steps: number) {
@@ -154,6 +182,7 @@ export function NumberStepper({
           steps={-1}
           atLimit={atLimit(-1, min)}
           disabled={disabled}
+          field={input}
           onStep={() => move(-1)}
         />
         <span className="relative h-full min-w-0 grow text-base tabular-nums">
@@ -178,7 +207,11 @@ export function NumberStepper({
             onChange={(event) => {
               onChange?.(event);
               // Only typing, pasting and deleting say what kind of input it was.
-              setStepped(!(event.nativeEvent as InputEvent).inputType);
+              const byHand = Boolean(
+                (event.nativeEvent as InputEvent).inputType,
+              );
+              if (byHand) edited.current = true;
+              setStepped(!byHand);
               setTyped(event.target.value);
               const next = toNumber(event.target.value);
               if (next !== number) onValueChange?.(next);
@@ -192,11 +225,15 @@ export function NumberStepper({
               move(steps);
             }}
             onBlur={(event) => {
-              // Bring a typed number back inside the limits.
               const field = event.currentTarget;
-              const { rangeOverflow, rangeUnderflow } = field.validity;
-              if (rangeOverflow) type(field, toText(max));
-              if (rangeUnderflow) type(field, toText(min));
+              // The browser gives no text for something like "e1".
+              if (field.validity.badInput) type(field, lastGood.current);
+              const left = toNumber(field.value);
+              if (left !== null && toAllowed(left) !== left) {
+                type(field, toText(toAllowed(left)));
+              }
+              edited.current = false;
+              lastGood.current = field.value;
               onBlur?.(event);
             }}
             aria-invalid={error ? true : props["aria-invalid"]}
@@ -225,6 +262,7 @@ export function NumberStepper({
           steps={1}
           atLimit={atLimit(1, max)}
           disabled={disabled}
+          field={input}
           onStep={() => move(1)}
         />
       </div>
@@ -245,21 +283,33 @@ function StepButton({
   steps,
   atLimit,
   disabled,
+  field,
   onStep,
 }: {
   steps: 1 | -1;
   atLimit: boolean;
   disabled?: boolean;
+  field: RefObject<HTMLInputElement | null>;
   /** Returns whether there is anywhere left to go. */
   onStep: () => boolean;
 }) {
   const again = useEffectEvent(onStep);
   const [held, setHeld] = useState(false);
+  const press = useRef<{
+    x: number;
+    y: number;
+    /** What the field held when the press began. */
+    text: string;
+    /** A finger may be scrolling, so its first step waits. */
+    waiting: boolean;
+  }>(undefined);
 
   useEffect(() => {
     if (!held) return;
     let wait = slowest;
     function repeat() {
+      if (!press.current) return;
+      press.current.waiting = false;
       if (!again()) return;
       timer = setTimeout(repeat, wait);
       wait = Math.max(wait * 0.88, fastest);
@@ -268,19 +318,41 @@ function StepButton({
     return () => clearTimeout(timer);
   }, [held]);
 
-  const release = () => setHeld(false);
+  function release() {
+    press.current = undefined;
+    setHeld(false);
+  }
+
+  /** The press turned out to be a scroll, so it never happened. */
+  function undo() {
+    const { text } = press.current ?? {};
+    release();
+    if (!field.current || text === undefined) return;
+    if (field.current.value !== text) type(field.current, text);
+  }
 
   return (
     <button
       disabled={disabled}
       onPointerDown={(event: PointerEvent) => {
         if (event.button !== 0) return;
-        onStep();
+        const waiting = event.pointerType !== "mouse";
+        const text = field.current?.value ?? "";
+        press.current = { x: event.clientX, y: event.clientY, text, waiting };
+        if (!waiting) onStep();
         setHeld(true);
       }}
-      onPointerUp={release}
+      onPointerMove={(event) => {
+        if (!press.current || event.pointerType === "mouse") return;
+        const { x, y } = press.current;
+        if (Math.hypot(event.clientX - x, event.clientY - y) > swipe) undo();
+      }}
+      onPointerUp={() => {
+        if (press.current?.waiting) onStep();
+        release();
+      }}
       onPointerLeave={release}
-      onPointerCancel={release}
+      onPointerCancel={undo}
       // A click with no pointer behind it comes from assistive tech.
       onClick={(event) => {
         if (event.detail === 0) onStep();
@@ -378,6 +450,11 @@ function toText(number: number | null | undefined) {
 
 function toNumber(text: string) {
   return text === "" || Number.isNaN(Number(text)) ? null : Number(text);
+}
+
+/** Takes off what computers add to decimals: 0.1 + 0.2 is 0.30000000000000004. */
+function toExact(number: number) {
+  return Number(number.toPrecision(15));
 }
 
 /** Changes the text as typing would, so onChange and the form hear about it. */

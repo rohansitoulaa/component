@@ -58,7 +58,7 @@ export function SearchField({
     () => false,
   );
 
-  useImperativeHandle(ref, () => input.current as HTMLInputElement);
+  useImperativeHandle(ref, () => input.current as HTMLInputElement, []);
   useLayoutEffect(() => watchValue(input.current, setTyped), []);
 
   // The browser empties the field just after the reset event.

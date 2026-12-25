@@ -40,6 +40,8 @@ export interface RadioGroupProps extends Omit<
   error?: string;
   /** Asks for a choice before the form can be sent. */
   required?: boolean;
+  /** What the browser says when an answer is required, but the chosen one is disabled. */
+  requiredText?: string;
   /** Which way the options run. A row wraps when it's out of room. */
   orientation?: "vertical" | "horizontal";
 }
@@ -53,6 +55,7 @@ export function RadioGroup({
   hint,
   error,
   required,
+  requiredText = "Choose another one.",
   orientation = "vertical",
   name,
   form,
@@ -69,12 +72,23 @@ export function RadioGroup({
   const group = useRef<HTMLFieldSetElement>(null);
   const reducedMotion = useReducedMotion();
 
-  useImperativeHandle(ref, () => group.current as HTMLFieldSetElement);
+  useImperativeHandle(ref, () => group.current as HTMLFieldSetElement, []);
 
   function change(next: string | null) {
     setOwnValue(next);
     onValueChange?.(next);
   }
+
+  // Radios see to a required answer themselves, unless the chosen one is
+  // disabled: then nothing would be sent.
+  const missing =
+    !!required &&
+    options.some((option) => option.disabled && option.value === chosen);
+  useEffect(() => {
+    for (const input of group.current?.querySelectorAll("input") ?? []) {
+      input.setCustomValidity(missing ? requiredText : "");
+    }
+  }, [missing, requiredText, options]);
 
   // Resetting the form puts the first choice back.
   const reset = useEffectEvent(() => {
@@ -122,16 +136,16 @@ export function RadioGroup({
         {options.map((option, index) => {
           const optionId = `${id}-${index}`;
           return (
-            <div
+            // All of it can be pressed. The ids keep the hint out of the name.
+            <label
               key={option.value}
               className={cn(
-                "group flex min-h-6 items-start gap-3 pointer-coarse:min-h-11 pointer-coarse:py-2.5",
+                "flex min-h-6 w-fit max-w-full cursor-pointer items-start gap-3 has-disabled:cursor-not-allowed pointer-coarse:min-h-11 pointer-coarse:py-2.5",
                 option.disabled && "opacity-50",
               )}
             >
               <span className="relative my-0.5 grid size-5 shrink-0 place-items-center">
                 <input
-                  id={optionId}
                   type="radio"
                   // Without a name, the browser wouldn't treat them as a group.
                   name={name ?? id}
@@ -141,6 +155,7 @@ export function RadioGroup({
                   disabled={option.disabled}
                   required={required}
                   onChange={() => change(option.value)}
+                  aria-labelledby={`${optionId}-label`}
                   aria-describedby={
                     option.hint ? `${optionId}-hint` : undefined
                   }
@@ -165,12 +180,9 @@ export function RadioGroup({
                 )}
               </span>
               <span className="min-w-0 text-pretty">
-                <label
-                  htmlFor={optionId}
-                  className="cursor-pointer text-base group-has-disabled:cursor-not-allowed"
-                >
+                <span id={`${optionId}-label`} className="text-base">
                   {option.label}
-                </label>
+                </span>
                 {option.hint && (
                   <span
                     id={`${optionId}-hint`}
@@ -180,7 +192,7 @@ export function RadioGroup({
                   </span>
                 )}
               </span>
-            </div>
+            </label>
           );
         })}
       </div>

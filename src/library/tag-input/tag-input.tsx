@@ -73,7 +73,7 @@ export function TagInput({
   const reducedMotion = useReducedMotion();
   const full = tags.length >= maxTags;
 
-  useImperativeHandle(ref, () => input.current as HTMLInputElement);
+  useImperativeHandle(ref, () => input.current as HTMLInputElement, []);
 
   function change(next: readonly string[]) {
     setOwnTags(next);

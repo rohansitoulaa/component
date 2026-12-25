@@ -44,6 +44,13 @@ test("chips still finds Tag Input near the top", () => {
   assert.ok(find("chips").slice(1, 3).includes("tag-input"));
 });
 
+test("a yes or no question finds Checkbox and Switch", () => {
+  const found = find("yes or no question");
+  for (const name of ["checkbox", "switch"]) {
+    assert.ok(found.includes(name), found.join(", "));
+  }
+});
+
 test("Inputs has the twelve", () => {
   assert.deepEqual(namesIn("Inputs").toSorted(), [
     "checkbox",

@@ -66,7 +66,7 @@ export function TextArea({
   const [typed, setTyped] = useState(String(defaultValue ?? ""));
   const text = value === undefined ? typed : String(value);
 
-  useImperativeHandle(ref, () => input.current as HTMLTextAreaElement);
+  useImperativeHandle(ref, () => input.current as HTMLTextAreaElement, []);
   useLayoutEffect(() => watchValue(input.current, setTyped), []);
 
   // An error that is there from the start doesn't shake.
