@@ -16,7 +16,7 @@ export default defineComponent({
     "You do the download and report how much has arrived, so it works with any request or export job.",
     "Pass the signal to fetch, so the download stops if the button leaves the page.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
 });

@@ -17,10 +17,14 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 
+/* The shimmer slides over the label while the label slides back by the same
+   distance, so only the shimmer seems to move. This needs no repainting. */
 const styles = `
 @keyframes slide-to-confirm-shimmer {
-  from { mask-position: 150% 0; }
-  to { mask-position: -50% 0; }
+  to { translate: 66.6667%; }
+}
+@keyframes slide-to-confirm-hold {
+  to { translate: -200%; }
 }`;
 
 export interface SlideToConfirmProps extends Omit<
@@ -118,6 +122,7 @@ export function SlideToConfirm({
     }
   }
 
+  const shimmers = status === "idle" && !disabled;
   const shownLabel = status === "failed" ? failedLabel : label;
 
   return (
@@ -137,15 +142,26 @@ export function SlideToConfirm({
           style={{ opacity: labelOpacity }}
           className="absolute inset-0 flex items-center justify-center pr-3 pl-13 text-sm font-semibold"
         >
-          <span
-            className={cn(
-              "truncate",
-              status === "idle" &&
-                !disabled &&
-                "animate-[slide-to-confirm-shimmer_3s_linear_infinite] [mask:linear-gradient(100deg,#000_35%,#0006_50%,#000_65%)_0_0/200%_100%] motion-reduce:animate-none motion-reduce:[mask:none] pointer-coarse:animate-none pointer-coarse:[mask:none]",
-            )}
-          >
-            {shownLabel}
+          <span className="relative truncate">
+            {/* Gives the box its width. */}
+            <span className="invisible">{shownLabel}</span>
+            <span
+              className={cn(
+                "absolute inset-y-0 -left-[200%] w-[300%]",
+                shimmers &&
+                  "animate-[slide-to-confirm-shimmer_3s_linear_infinite] [mask:linear-gradient(100deg,#000_35%,#0006_50%,#000_65%)_50%_0/66.6667%_100%] motion-reduce:animate-none motion-reduce:[mask:none] pointer-coarse:animate-none pointer-coarse:[mask:none]",
+              )}
+            >
+              <span
+                className={cn(
+                  "absolute inset-y-0 right-0 w-1/3 truncate",
+                  shimmers &&
+                    "animate-[slide-to-confirm-hold_3s_linear_infinite] motion-reduce:animate-none pointer-coarse:animate-none",
+                )}
+              >
+                {shownLabel}
+              </span>
+            </span>
           </span>
         </motion.span>
         <span

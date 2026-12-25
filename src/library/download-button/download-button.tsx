@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type MouseEvent,
+} from "react";
 import { cn } from "@/lib/utils";
 
 const arrow = "M8 2.5v7m-3-3 3 3 3-3M3 13h10";
@@ -39,6 +45,7 @@ export function DownloadButton({
   resetAfter = 2000,
   disabled,
   className,
+  onKeyDown,
   ...props
 }: DownloadButtonProps) {
   const [status, setStatus] = useState<
@@ -57,8 +64,9 @@ export function DownloadButton({
 
   useEffect(() => () => current.current?.abort(), []);
 
-  async function download() {
-    if (busy) return;
+  async function download(event: MouseEvent) {
+    // A short download can finish between the clicks of a double click.
+    if (busy || event.detail > 1) return;
     const attempt = new AbortController();
     current.current = attempt;
     setShare(0);
@@ -127,6 +135,11 @@ export function DownloadButton({
         aria-disabled={disabled || busy || undefined}
         aria-busy={busy || undefined}
         onClick={download}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          // Holding Enter would press again and again.
+          if (event.repeat && event.key === "Enter") event.preventDefault();
+        }}
         className={cn(
           "relative inline-flex h-10 cursor-pointer overflow-hidden rounded-lg border border-border bg-card text-sm font-semibold whitespace-nowrap text-card-foreground transition-colors duration-(--duration) ease-(--ease) select-none not-aria-disabled:hover:bg-accent not-aria-disabled:hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-busy:cursor-progress disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
           className,

@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type MouseEvent,
+} from "react";
 import { cn } from "@/lib/utils";
 
 /* Registering the angle lets the ring drain smoothly. */
@@ -17,6 +23,10 @@ const styles = `
 /** Keeps the padding of a box and cuts out its middle. */
 const borderOnly =
   "linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)";
+
+/** After a press the button takes no clicks for this long, in ms, so a double
+    click doesn't undo what it just started. */
+const settleTime = 600;
 
 export interface UndoButtonProps extends Omit<
   ComponentProps<"button">,
@@ -56,6 +66,7 @@ export function UndoButton({
   resetAfter,
   disabled,
   className,
+  onKeyDown,
   ...props
 }: UndoButtonProps) {
   const [status, setStatus] = useState<"idle" | "waiting" | "done">("idle");
@@ -65,6 +76,7 @@ export function UndoButton({
   const pending = useRef<{ commit: () => void; undo?: () => void } | null>(
     null,
   );
+  const pressedAt = useRef(-settleTime);
   const blocked = disabled && status !== "waiting";
 
   function commit() {
@@ -110,8 +122,11 @@ export function UndoButton({
     };
   }, []);
 
-  function press() {
+  function press(event: MouseEvent) {
     if (status === "done") return;
+    const now = performance.now();
+    if (event.detail > 1 || now - pressedAt.current < settleTime) return;
+    pressedAt.current = now;
     if (status === "waiting") {
       const undo = pending.current?.undo;
       pending.current = null;
@@ -140,6 +155,11 @@ export function UndoButton({
         disabled={blocked}
         aria-disabled={blocked || status === "done" || undefined}
         onClick={press}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          // Holding Enter would press again and again.
+          if (event.repeat && event.key === "Enter") event.preventDefault();
+        }}
         className={cn(
           "relative inline-grid h-10 cursor-pointer items-center rounded-lg bg-secondary px-4 text-sm font-semibold whitespace-nowrap text-secondary-foreground transition-colors duration-(--duration) ease-(--ease) select-none *:row-start-1 not-aria-disabled:hover:bg-accent not-aria-disabled:hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-default motion-reduce:transition-none",
           className,

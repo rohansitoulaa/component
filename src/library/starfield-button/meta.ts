@@ -33,7 +33,7 @@ export default defineComponent({
     "Stars behind the label are faint, so the label stays easy to read.",
     "The lights stop while the button is off screen, and stand still on touch screens. Reduced motion shows a still sky on hover.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

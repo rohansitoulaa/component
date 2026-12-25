@@ -9,34 +9,107 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 
-/* Every length here is a share of the way around the border, so the trail
-   covers the long and short sides at the same speed. Registering its length
-   lets it stretch into a full ring. */
+/* --orbit-fill stretches the trail: 0 is its length at rest, 1 a full ring. */
 const styles = `
-@property --orbit-length {
+@property --orbit-fill {
   syntax: "<number>";
-  inherits: false;
+  inherits: true;
   initial-value: 0;
 }
 @keyframes orbit-border {
-  from { stroke-dashoffset: calc(var(--orbit-length) * 1px); }
-  to { stroke-dashoffset: calc((var(--orbit-length) - 1) * 1px); }
+  to { translate: var(--to); }
 }`;
 
-/** Trails of falling length share one head, which makes the tail fade out. */
-const fade = [1, 0.85, 0.7, 0.55, 0.4, 0.25];
+/** How strong the trail is, from its tail to its head, as shares of its length. */
+const fade = [
+  { from: 1, strength: 40 },
+  { from: 0.85, strength: 64 },
+  { from: 0.7, strength: 78 },
+  { from: 0.55, strength: 87 },
+  { from: 0.4, strength: 92 },
+  { from: 0.25, strength: 95 },
+];
 
-/** The path the light follows. Its stroke is far wider than the ring, which is
-    cut out around it in CSS. That way the ring has the button's own corners
-    from the first paint, whatever sets them. */
-const path = {
-  width: "100%",
-  height: "100%",
-  rx: 12,
-  strokeWidth: 28,
-};
+/** Only the ring shows, cut out in CSS. It has the button's own corners from the
+    first paint, whatever sets them. */
 const ring =
   "pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] bg-border [mask:linear-gradient(#000_0_0)_content-box_exclude,linear-gradient(#000_0_0)]";
+
+/** Once around the button. */
+const lap = "(200cqw + 200cqh)";
+/** Half of the shorter side, where the light turns the corner. */
+const turn = "50cqmin";
+
+/** The light runs along four strips, one per side, each cut off at the corners.
+    A strip repeats one lap of light and slides by exactly one lap, so the light
+    keeps its length and speed on every side. Sliding needs no repainting. */
+const sides: {
+  clip: string;
+  strip: CSSProperties;
+  direction: string;
+  start: string;
+  to: string;
+}[] = [
+  {
+    clip: `polygon(0 0, 100% 0, calc(100% - ${turn}) ${turn}, ${turn} ${turn})`,
+    strip: { left: `calc(-1 * ${lap})`, right: 0, top: 0, height: turn },
+    direction: "to right",
+    start: "0 0",
+    to: `calc(${lap}) 0`,
+  },
+  {
+    clip: `polygon(100% 0, 100% 100%, calc(100% - ${turn}) calc(100% - ${turn}), calc(100% - ${turn}) ${turn})`,
+    strip: { top: `calc(-1 * ${lap})`, bottom: 0, right: 0, width: turn },
+    direction: "to bottom",
+    start: "0 -100cqw",
+    to: `0 calc(${lap})`,
+  },
+  {
+    clip: `polygon(100% 100%, 0 100%, ${turn} calc(100% - ${turn}), calc(100% - ${turn}) calc(100% - ${turn}))`,
+    strip: { right: `calc(-1 * ${lap})`, left: 0, bottom: 0, height: turn },
+    direction: "to left",
+    start: "-100cqh 0",
+    to: `calc(-1 * ${lap}) 0`,
+  },
+  {
+    clip: `polygon(0 100%, 0 0, ${turn} ${turn}, ${turn} calc(100% - ${turn}))`,
+    strip: { bottom: `calc(-1 * ${lap})`, top: 0, left: 0, width: turn },
+    direction: "to top",
+    start: "0 0",
+    to: `0 calc(-1 * ${lap})`,
+  },
+];
+
+/** `light` is the colours of one lap, in the direction of travel. */
+function Track({ light, className }: { light: string; className: string }) {
+  return (
+    <span className="absolute inset-0 [container-type:size]">
+      {sides.map((side) => (
+        <span
+          key={side.direction}
+          className="absolute inset-0"
+          style={{ clipPath: side.clip }}
+        >
+          <span
+            className={cn("absolute", className)}
+            style={
+              {
+                ...side.strip,
+                "--to": side.to,
+                backgroundImage: `linear-gradient(${side.direction}, ${light})`,
+                backgroundPosition: side.start,
+                backgroundSize:
+                  side.strip.height === turn
+                    ? `calc(${lap}) 100%`
+                    : `100% calc(${lap})`,
+              } as CSSProperties
+            }
+          />
+        </span>
+      ))}
+    </span>
+  );
+}
 
 export interface OrbitBorderButtonProps extends ComponentProps<"button"> {
   /** Any CSS colour. */
@@ -59,6 +132,7 @@ export function OrbitBorderButton({
   glow = 8,
   type = "button",
   className,
+  style,
   children,
   ref,
   ...props
@@ -81,22 +155,23 @@ export function OrbitBorderButton({
     return () => view.disconnect();
   }, []);
 
-  const orbit = fade.map((share) => (
-    <rect
-      key={share}
-      pathLength={1}
-      stroke={color}
-      {...path}
-      strokeOpacity={0.4}
-      className="animate-[orbit-border_linear_infinite] group-disabled:[animation-play-state:paused] group-data-away:[animation-play-state:paused] [stroke-dasharray:calc(var(--orbit-length)*1px)_calc((1-var(--orbit-length))*1px)] transition-[--orbit-length] duration-[calc(var(--duration)*3)] ease-(--ease) [--orbit-length:var(--orbit-rest)] group-enabled:group-hover:[--orbit-length:1] motion-reduce:animate-none motion-reduce:transition-none motion-reduce:[--orbit-length:1] pointer-coarse:animate-none pointer-coarse:[--orbit-length:1]"
-      style={
-        {
-          animationDuration: `${speed}s`,
-          "--orbit-rest": (trail / 100) * share,
-        } as CSSProperties
-      }
-    />
-  ));
+  // Each step starts this far behind the head, which is at the end of the lap.
+  const steps = fade.map(({ from, strength }) => {
+    const rest = (trail / 100) * from;
+    return {
+      at: `calc((1 - ${rest} - ${1 - rest} * var(--orbit-fill)) * 100%)`,
+      shade: `color-mix(in srgb, var(--orbit) ${strength}%, transparent)`,
+    };
+  });
+  const light = [
+    `transparent ${steps[0].at}`,
+    ...steps.map(
+      ({ at, shade }, index) =>
+        `${shade} ${at} ${steps[index + 1]?.at ?? "100%"}`,
+    ),
+  ].join(", ");
+  const travel =
+    "animate-[orbit-border_var(--lap)_linear_infinite] group-disabled:[animation-play-state:paused] group-data-away:[animation-play-state:paused] motion-reduce:animate-none pointer-coarse:animate-none";
 
   return (
     <>
@@ -107,8 +182,16 @@ export function OrbitBorderButton({
         {...props}
         ref={button}
         type={type}
+        style={
+          {
+            "--orbit": color,
+            "--lap": `${speed}s`,
+            "--trail": light,
+            ...style,
+          } as CSSProperties
+        }
         className={cn(
-          "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-card px-6 text-base font-semibold whitespace-nowrap text-card-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-card px-6 text-base font-semibold whitespace-nowrap text-card-foreground [transition:scale_var(--duration)_var(--ease),--orbit-fill_calc(var(--duration)*3)_var(--ease)] select-none enabled:hover:[--orbit-fill:1] motion-reduce:[--orbit-fill:1] pointer-coarse:[--orbit-fill:1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
           className,
         )}
       >
@@ -121,9 +204,7 @@ export function OrbitBorderButton({
             style={{ filter: `blur(${glow}px)` }}
           >
             <span className="absolute inset-0 overflow-hidden rounded-[inherit]">
-              <svg fill="none" className="absolute inset-0 size-full">
-                {orbit}
-              </svg>
+              <Track light="var(--trail)" className={travel} />
             </span>
           </span>
         )}
@@ -132,9 +213,7 @@ export function OrbitBorderButton({
           className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-inherit"
         />
         <span aria-hidden className={ring} style={{ padding: thickness }}>
-          <svg fill="none" className="absolute inset-0 size-full">
-            {orbit}
-          </svg>
+          <Track light="var(--trail)" className={travel} />
         </span>
         {children}
       </button>

@@ -5,6 +5,7 @@ import {
   useImperativeHandle,
   useRef,
   type ComponentProps,
+  type MouseEvent,
 } from "react";
 import { cn } from "@/lib/utils";
 
@@ -44,6 +45,10 @@ const icons = {
   },
 };
 
+/** After a press changes the button, it takes no clicks for this long, in ms.
+    The new action would sit right under the pointer. */
+const settleTime = 600;
+
 type State = keyof typeof icons;
 
 const defaultLabels: Record<State, string> = {
@@ -72,12 +77,38 @@ export function SendButton({
   className,
   ref,
   style,
+  onClick,
+  onKeyDown,
   ...props
 }: SendButtonProps) {
   const button = useRef<HTMLButtonElement>(null);
+  const press = useRef({ state, waiting: false, settled: 0 });
   const label = labels?.[state] ?? defaultLabels[state];
 
   useImperativeHandle(ref, () => button.current as HTMLButtonElement, []);
+
+  // Only a change that follows a press starts the wait. Typing the first letter
+  // also changes the button, and then it must send at once.
+  useEffect(() => {
+    if (!press.current.waiting) return;
+    press.current.waiting = false;
+    press.current.settled = performance.now() + settleTime;
+  }, [state]);
+
+  function click(event: MouseEvent<HTMLButtonElement>) {
+    const now = performance.now();
+    const last = press.current;
+    const tooSoon = now < last.settled;
+    // The later clicks of a double click never do what the first one didn't.
+    if (tooSoon || (event.detail > 1 && state !== last.state)) {
+      event.preventDefault();
+      // A held key goes on for as long as it is held.
+      if (tooSoon && event.detail === 0) last.settled = now + settleTime;
+      return;
+    }
+    press.current = { state, waiting: true, settled: 0 };
+    onClick?.(event);
+  }
 
   // The recording ring rests while the button is off screen.
   useEffect(() => {
@@ -106,6 +137,12 @@ export function SendButton({
         aria-label={label}
         data-state={state}
         style={{ borderRadius: radius, ...style }}
+        onClick={click}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          // Holding Enter would press again and again.
+          if (event.repeat && event.key === "Enter") event.preventDefault();
+        }}
         className={cn(
           "group relative inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-full transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-90 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
           looks[state],

@@ -32,7 +32,7 @@ export default defineComponent({
     "Leave about twice the glow free on every side, 20 pixels at the default.",
     "The arc stops while the button is off screen. Touch screens and reduced motion show it standing still, and a tap closes the ring for a moment.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

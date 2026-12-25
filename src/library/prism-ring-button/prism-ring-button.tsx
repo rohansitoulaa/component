@@ -13,24 +13,101 @@ import { cn } from "@/lib/utils";
 /** The ring is this many pieces, one hue each. */
 const pieces = 24;
 
-/* A piece is a dash, and the whole ring is `pieces` units long. Moving the
-   dashes together keeps the arc the same length and speed on every side. */
+/* --prism-fill closes the ring: 0 is the arc at rest, 1 the whole rainbow. */
 const styles = `
+@property --prism-fill {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
 @keyframes prism-ring-travel {
-  to { stroke-dashoffset: -${pieces}; }
+  to { translate: var(--to); }
 }`;
 
-/** The path the light follows. Its stroke is far wider than the ring, which is
-    cut out around it in CSS. That way the ring has the button's own corners
-    from the first paint, whatever sets them. */
-const path = {
-  width: "100%",
-  height: "100%",
-  rx: 12,
-  strokeWidth: 28,
-};
+/** Seconds a piece takes to appear, and how long the next one waits. */
+const appear = 0.3;
+const wait = 0.014;
+
+/** Only the ring shows, cut out in CSS. It has the button's own corners from the
+    first paint, whatever sets them. */
 const ringShape =
   "pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] bg-border [mask:linear-gradient(#000_0_0)_content-box_exclude,linear-gradient(#000_0_0)]";
+
+/** Once around the button. */
+const lap = "(200cqw + 200cqh)";
+/** Half of the shorter side, where the light turns the corner. */
+const turn = "50cqmin";
+
+/** The light runs along four strips, one per side, each cut off at the corners.
+    A strip repeats one lap of light and slides by exactly one lap, so the light
+    keeps its length and speed on every side. Sliding needs no repainting. */
+const sides: {
+  clip: string;
+  strip: CSSProperties;
+  direction: string;
+  start: string;
+  to: string;
+}[] = [
+  {
+    clip: `polygon(0 0, 100% 0, calc(100% - ${turn}) ${turn}, ${turn} ${turn})`,
+    strip: { left: `calc(-1 * ${lap})`, right: 0, top: 0, height: turn },
+    direction: "to right",
+    start: "0 0",
+    to: `calc(${lap}) 0`,
+  },
+  {
+    clip: `polygon(100% 0, 100% 100%, calc(100% - ${turn}) calc(100% - ${turn}), calc(100% - ${turn}) ${turn})`,
+    strip: { top: `calc(-1 * ${lap})`, bottom: 0, right: 0, width: turn },
+    direction: "to bottom",
+    start: "0 -100cqw",
+    to: `0 calc(${lap})`,
+  },
+  {
+    clip: `polygon(100% 100%, 0 100%, ${turn} calc(100% - ${turn}), calc(100% - ${turn}) calc(100% - ${turn}))`,
+    strip: { right: `calc(-1 * ${lap})`, left: 0, bottom: 0, height: turn },
+    direction: "to left",
+    start: "-100cqh 0",
+    to: `calc(-1 * ${lap}) 0`,
+  },
+  {
+    clip: `polygon(0 100%, 0 0, ${turn} ${turn}, ${turn} calc(100% - ${turn}))`,
+    strip: { bottom: `calc(-1 * ${lap})`, top: 0, left: 0, width: turn },
+    direction: "to top",
+    start: "0 0",
+    to: `0 calc(-1 * ${lap})`,
+  },
+];
+
+/** `light` is the colours of one lap, in the direction of travel. */
+function Track({ light, className }: { light: string; className: string }) {
+  return (
+    <span className="absolute inset-0 [container-type:size]">
+      {sides.map((side) => (
+        <span
+          key={side.direction}
+          className="absolute inset-0"
+          style={{ clipPath: side.clip }}
+        >
+          <span
+            className={cn("absolute", className)}
+            style={
+              {
+                ...side.strip,
+                "--to": side.to,
+                backgroundImage: `linear-gradient(${side.direction}, ${light})`,
+                backgroundPosition: side.start,
+                backgroundSize:
+                  side.strip.height === turn
+                    ? `calc(${lap}) 100%`
+                    : `100% calc(${lap})`,
+              } as CSSProperties
+            }
+          />
+        </span>
+      ))}
+    </span>
+  );
+}
 
 export interface PrismRingButtonProps extends ComponentProps<"button"> {
   /** Corner radius in pixels. Leave out for fully round ends. */
@@ -91,32 +168,18 @@ export function PrismRingButton({
   }, [taps]);
 
   const lit = (pieces * arc) / 100;
+  const fillTime = appear + (pieces - lit) * wait;
   const rainbow = Array.from({ length: pieces }, (_, index) => {
     // The arc fades toward its tail.
     const rest = index < lit ? Math.min((index + 1) / (lit * 0.6), 1) : 0;
-    // A small overlap hides the joints.
-    const dash = index < pieces - 1 ? 1.06 : 1;
-    return (
-      <rect
-        key={index}
-        pathLength={pieces}
-        {...path}
-        strokeDasharray={`0 ${index} ${dash} ${pieces - index - dash}`}
-        className="opacity-(--rest) transition-opacity duration-300 ease-(--ease) group-focus-visible:opacity-100 group-enabled:group-hover:opacity-100 group-data-tapped:opacity-100 motion-reduce:transition-none"
-        style={
-          {
-            "--rest": rest,
-            // Firefox before 128 can't do this and draws the plain colour.
-            stroke: `oklch(from var(--prism) clamp(0.62, l, 0.78) max(c, 0.17) calc(h + ${(index * 360) / pieces}))`,
-            // The gap fills from the head of the arc around to its tail.
-            transitionDelay: `${Math.max(index - lit, 0) * 14}ms`,
-          } as CSSProperties
-        }
-      />
-    );
-  });
+    // The gap fills from the head of the arc around to its tail.
+    const delay = Math.max(index - lit, 0) * wait;
+    const alpha = `clamp(${rest}, (var(--prism-fill) * ${fillTime} - ${delay}) / ${appear}, 1)`;
+    const shade = `oklch(from var(--prism) clamp(0.62, l, 0.78) max(c, 0.17) calc(h + ${(index * 360) / pieces}) / ${alpha})`;
+    return `${shade} ${(index / pieces) * 100}% ${((index + 1) / pieces) * 100}%`;
+  }).join(", ");
   const travel =
-    "animate-[prism-ring-travel_var(--lap)_linear_infinite] stroke-(--prism) group-disabled:[animation-play-state:paused] group-data-away:[animation-play-state:paused] motion-reduce:animate-none pointer-coarse:animate-none";
+    "animate-[prism-ring-travel_var(--lap)_linear_infinite] group-disabled:[animation-play-state:paused] group-data-away:[animation-play-state:paused] motion-reduce:animate-none pointer-coarse:animate-none";
 
   return (
     <>
@@ -141,12 +204,14 @@ export function PrismRingButton({
           {
             "--prism": color,
             "--lap": `${speed}s`,
+            "--rainbow": rainbow,
+            "--fill-time": `${fillTime}s`,
             borderRadius: radius,
             ...style,
           } as CSSProperties
         }
         className={cn(
-          "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-card px-7 text-base font-semibold whitespace-nowrap text-card-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-card px-7 text-base font-semibold whitespace-nowrap text-card-foreground [transition:scale_var(--duration)_var(--ease),--prism-fill_var(--fill-time)_linear] select-none focus-visible:[--prism-fill:1] enabled:hover:[--prism-fill:1] data-tapped:[--prism-fill:1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
           className,
         )}
       >
@@ -159,9 +224,7 @@ export function PrismRingButton({
             style={{ filter: `blur(${glow}px)` }}
           >
             <span className="absolute inset-0 overflow-hidden rounded-[inherit]">
-              <svg fill="none" className="absolute inset-0 size-full">
-                <g className={travel}>{rainbow}</g>
-              </svg>
+              <Track light="var(--rainbow)" className={travel} />
             </span>
           </span>
         )}
@@ -170,9 +233,7 @@ export function PrismRingButton({
           className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-inherit"
         />
         <span aria-hidden className={ringShape} style={{ padding: thickness }}>
-          <svg fill="none" className="absolute inset-0 size-full">
-            <g className={travel}>{rainbow}</g>
-          </svg>
+          <Track light="var(--rainbow)" className={travel} />
         </span>
         {children}
       </button>

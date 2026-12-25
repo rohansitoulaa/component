@@ -9,16 +9,29 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 
-/* The frame is 1 unit around, so the lights keep their speed on every side. */
 const styles = `
 @keyframes starfield-travel {
-  to { stroke-dashoffset: -1; }
+  to { translate: var(--to); }
 }`;
 
-/** Where the two lights start on the frame. */
-const heads = [0.25, 0.75];
-/** Tails of falling length share one head, which makes each light fade out. */
-const tails = [0.02, 0.04, 0.06, 0.08, 0.1, 0.125, 0.15];
+/** How strong a light is, from its tail to its head. `from` is a share of the
+    half lap that each light has to itself. */
+const tail = [
+  { from: 0.3, strength: 30 },
+  { from: 0.25, strength: 51 },
+  { from: 0.2, strength: 66 },
+  { from: 0.16, strength: 76 },
+  { from: 0.12, strength: 83 },
+  { from: 0.08, strength: 88 },
+  { from: 0.04, strength: 92 },
+];
+const light = [
+  `transparent ${(1 - tail[0].from) * 100}%`,
+  ...tail.map(
+    ({ from, strength }, index) =>
+      `color-mix(in srgb, var(--star) ${strength}%, transparent) ${(1 - from) * 100}% ${(1 - (tail[index + 1]?.from ?? 0)) * 100}%`,
+  ),
+].join(", ");
 
 /** How long the stars stay after a tap, in seconds. */
 const tapTime = 1;
@@ -83,15 +96,8 @@ function createLoop(element: Element, step: (seconds: number) => boolean) {
   };
 }
 
-/** The path the light follows. Its stroke is far wider than the ring, which is
-    cut out around it in CSS. That way the ring has the button's own corners
-    from the first paint, whatever sets them. */
-const path = {
-  width: "100%",
-  height: "100%",
-  rx: 12,
-  strokeWidth: 28,
-};
+/** Only the ring shows, cut out in CSS. It has the button's own corners from the
+    first paint, whatever sets them. */
 const ring =
   "pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] bg-border p-[1.5px] [mask:linear-gradient(#000_0_0)_content-box_exclude,linear-gradient(#000_0_0)]";
 
@@ -110,6 +116,82 @@ function watchFieldsets(button: Element, stop: () => void) {
     fieldset = fieldset.parentElement?.closest("fieldset") ?? null;
   }
   return observer;
+}
+
+/** Once around the button. */
+const lap = "(200cqw + 200cqh)";
+/** Half of the shorter side, where the light turns the corner. */
+const turn = "50cqmin";
+
+/** The light runs along four strips, one per side, each cut off at the corners.
+    A strip repeats one lap of light and slides by exactly one lap, so the light
+    keeps its length and speed on every side. Sliding needs no repainting. */
+const sides: {
+  clip: string;
+  strip: CSSProperties;
+  direction: string;
+  start: string;
+  to: string;
+}[] = [
+  {
+    clip: `polygon(0 0, 100% 0, calc(100% - ${turn}) ${turn}, ${turn} ${turn})`,
+    strip: { left: `calc(-1 * ${lap})`, right: 0, top: 0, height: turn },
+    direction: "to right",
+    start: "0 0",
+    to: `calc(${lap}) 0`,
+  },
+  {
+    clip: `polygon(100% 0, 100% 100%, calc(100% - ${turn}) calc(100% - ${turn}), calc(100% - ${turn}) ${turn})`,
+    strip: { top: `calc(-1 * ${lap})`, bottom: 0, right: 0, width: turn },
+    direction: "to bottom",
+    start: "0 -100cqw",
+    to: `0 calc(${lap})`,
+  },
+  {
+    clip: `polygon(100% 100%, 0 100%, ${turn} calc(100% - ${turn}), calc(100% - ${turn}) calc(100% - ${turn}))`,
+    strip: { right: `calc(-1 * ${lap})`, left: 0, bottom: 0, height: turn },
+    direction: "to left",
+    start: "-100cqh 0",
+    to: `calc(-1 * ${lap}) 0`,
+  },
+  {
+    clip: `polygon(0 100%, 0 0, ${turn} ${turn}, ${turn} calc(100% - ${turn}))`,
+    strip: { bottom: `calc(-1 * ${lap})`, top: 0, left: 0, width: turn },
+    direction: "to top",
+    start: "0 0",
+    to: `0 calc(-1 * ${lap})`,
+  },
+];
+
+/** `light` is the colours of half a lap, which holds one of the two lights, in the direction of travel. */
+function Track({ light, className }: { light: string; className: string }) {
+  return (
+    <span className="absolute inset-0 [container-type:size]">
+      {sides.map((side) => (
+        <span
+          key={side.direction}
+          className="absolute inset-0"
+          style={{ clipPath: side.clip }}
+        >
+          <span
+            className={cn("absolute", className)}
+            style={
+              {
+                ...side.strip,
+                "--to": side.to,
+                backgroundImage: `linear-gradient(${side.direction}, ${light})`,
+                backgroundPosition: side.start,
+                backgroundSize:
+                  side.strip.height === turn
+                    ? `calc(${lap} / 2) 100%`
+                    : `100% calc(${lap} / 2)`,
+              } as CSSProperties
+            }
+          />
+        </span>
+      ))}
+    </span>
+  );
 }
 
 export interface StarfieldButtonProps extends ComponentProps<"button"> {
@@ -332,21 +414,10 @@ export function StarfieldButton({
           className="pointer-events-none absolute inset-0 -z-10 size-full rounded-[inherit] fill-card-foreground text-(--star) motion-reduce:opacity-0 motion-reduce:group-focus-visible:opacity-100 motion-reduce:group-enabled:group-hover:opacity-100"
         />
         <span aria-hidden className={ring}>
-          <svg fill="none" className="absolute inset-0 size-full">
-            <g className="animate-[starfield-travel_var(--lap)_linear_infinite] stroke-(--star) group-disabled:[animation-play-state:paused] group-data-away:[animation-play-state:paused] motion-reduce:animate-none pointer-coarse:animate-none">
-              {heads.flatMap((head) =>
-                tails.map((tail) => (
-                  <rect
-                    key={`${head} ${tail}`}
-                    pathLength={1}
-                    {...path}
-                    strokeOpacity={0.3}
-                    strokeDasharray={`0 ${head - tail} ${tail} ${1 - head}`}
-                  />
-                )),
-              )}
-            </g>
-          </svg>
+          <Track
+            light={light}
+            className="animate-[starfield-travel_var(--lap)_linear_infinite] group-disabled:[animation-play-state:paused] group-data-away:[animation-play-state:paused] motion-reduce:animate-none pointer-coarse:animate-none"
+          />
         </span>
         <span ref={label} className="inline-flex items-center gap-2">
           {children}
