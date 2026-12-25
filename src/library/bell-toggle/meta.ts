@@ -8,6 +8,7 @@ export default defineComponent({
   subCategory: "Toggle",
   tags: [
     "bell",
+    "turn on",
     "notify",
     "subscribe",
     "follow",
@@ -27,9 +28,9 @@ export default defineComponent({
     "The label changes with the state, so there is no aria-pressed. A screen reader hears the new label instead.",
     "Labels stay on one line. Up to about 30 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.2.0",
+  version: "1.2.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     radius: {
       type: "slider",

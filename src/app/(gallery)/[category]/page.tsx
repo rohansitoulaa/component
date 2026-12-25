@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Cards } from "@/gallery/component-grid";
+import { Cards } from "@/gallery/cards";
+import { LoadDemos } from "@/gallery/demo";
 import { CollectionCard } from "@/gallery/icons/collection-card";
 import { getCount } from "@/gallery/icons/first-view";
 import { toDay } from "@/registry/badge";
 import { catalog } from "@/registry/catalog";
+import { getLiveNames } from "@/registry/define";
 import { groupByCategory, toSlug } from "@/registry/groups";
 
 export const dynamicParams = false;
@@ -45,6 +47,7 @@ export default async function CategoryPage({
           {name === "Icons" && ` and ${getCount()}`}
         </p>
       </header>
+      <LoadDemos names={getLiveNames(groups.flatMap(({ items }) => items))} />
       {groups.map((group) => (
         <section key={group.name ?? ""} className="flex flex-col gap-4">
           {group.name && (

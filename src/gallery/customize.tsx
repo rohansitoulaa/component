@@ -54,7 +54,11 @@ function ColorControl({
       : themeColors[0];
 
   return (
-    <div role="group" aria-label={label} className="flex items-center gap-1.5">
+    <div
+      role="group"
+      aria-label={label}
+      className="flex flex-wrap items-center gap-1.5 pointer-coarse:-mx-2 pointer-coarse:gap-0"
+    >
       {swatches.map((swatch) => (
         <button
           key={swatch.value}
@@ -65,7 +69,9 @@ function ColorControl({
           onClick={() => onChange(swatch.value)}
           style={{ backgroundColor: swatch.value }}
           className={cn(
-            "size-7 shrink-0 cursor-pointer rounded-full border-4 border-card aria-pressed:border-2 aria-pressed:ring-2 aria-pressed:ring-foreground",
+            "relative size-7 shrink-0 cursor-pointer rounded-full border-4 border-card aria-pressed:border-2 aria-pressed:ring-2 aria-pressed:ring-foreground",
+            // A finger gets 44 pixels, next to each other.
+            "pointer-coarse:m-2 pointer-coarse:after:absolute pointer-coarse:after:top-1/2 pointer-coarse:after:left-1/2 pointer-coarse:after:size-11 pointer-coarse:after:-translate-1/2",
             focusRing,
           )}
         />
@@ -79,6 +85,7 @@ function ColorControl({
         startFrom={chosen}
         onValueChange={(next) => next && onChange(next)}
         className={cn(
+          "pointer-coarse:m-2",
           own &&
             "[&_[aria-haspopup]]:ring-2 [&_[aria-haspopup]]:ring-foreground",
         )}
@@ -125,7 +132,7 @@ function Control({
           value={Number(value)}
           aria-valuetext={`${value}${option.unit ?? ""}`}
           onChange={(event) => onChange(event.target.valueAsNumber)}
-          className="h-6 w-full cursor-pointer accent-muted-foreground outline-none focus-visible:accent-foreground"
+          className="h-6 pointer-coarse:h-11 w-full cursor-pointer accent-muted-foreground outline-none focus-visible:accent-foreground"
         />
       </div>
     );
@@ -193,7 +200,7 @@ export function Customize({
           type="button"
           onClick={onReset}
           className={cn(
-            "h-9 cursor-pointer rounded-lg px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+            "h-9 pointer-coarse:h-11 cursor-pointer rounded-lg px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
             focusRing,
           )}
         >

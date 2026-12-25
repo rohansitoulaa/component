@@ -1,7 +1,14 @@
 import "server-only";
 import { registryName, siteUrl } from "@/site";
 import type { Entry } from "./catalog";
-import { getPackages, getProps, readSource, readUsage } from "./source";
+import {
+  getComponents,
+  getPackages,
+  getProps,
+  readSource,
+  readUsage,
+  type Folder,
+} from "./source";
 import { getCssVars } from "./tokens";
 
 export function getInstallCommand(name: string) {
@@ -12,21 +19,52 @@ export function getCategories({ category, subCategory }: Entry) {
   return subCategory ? [category, subCategory] : [category];
 }
 
+function isSection({ category }: Entry) {
+  return category === "Sections";
+}
+
+/** What shadcn calls it. */
+export function getItemType(entry: Entry) {
+  return isSection(entry) ? "registry:block" : "registry:ui";
+}
+
+/** The folder it is installed in, inside `components/`. */
+export function getFolder(entry: Entry): Folder {
+  return isSection(entry) ? "sections" : "ui";
+}
+
+/** The components that are installed along with it. Only a section has any. */
+export function getUsedComponents(entry: Entry, source: string) {
+  const names = getComponents(source);
+  if (names.length > 0 && !isSection(entry)) {
+    throw new Error(
+      `${entry.name}: only a section can import other components, and this imports ${names.join(", ")}`,
+    );
+  }
+  return names;
+}
+
 /** What `shadcn add` downloads. */
 export async function getRegistryItem(entry: Entry) {
   const source = await readSource(entry.name);
+  const type = getItemType(entry);
   return {
     $schema: "https://ui.shadcn.com/schema/registry-item.json",
     name: entry.name,
-    type: "registry:ui",
+    type,
     title: entry.title,
     description: entry.description,
     dependencies: getPackages(source),
+    registryDependencies: getUsedComponents(entry, source).map(
+      (name) => `${siteUrl}/r/${name}.json`,
+    ),
     files: [
       {
         path: `src/library/${entry.name}/${entry.name}.tsx`,
-        type: "registry:ui",
-        target: `@ui/${entry.name}.tsx`,
+        type,
+        target: isSection(entry)
+          ? `@components/sections/${entry.name}.tsx`
+          : `@ui/${entry.name}.tsx`,
         content: source,
       },
     ],
@@ -56,9 +94,10 @@ function cell(text: string) {
 /** The page an agent reads before choosing and installing a component. */
 export async function getMarkdown(entry: Entry) {
   const source = await readSource(entry.name);
-  const usage = await readUsage(entry.name);
+  const usage = await readUsage(entry.name, getFolder(entry));
   const { props, element, omitted } = getProps(entry.name, source);
   const packages = getPackages(source);
+  const components = getUsedComponents(entry, source);
 
   const rows = props.map(
     (prop) =>
@@ -77,7 +116,11 @@ export async function getMarkdown(entry: Entry) {
     list(entry.whenNotToUse),
     "## Install",
     `\`\`\`bash\n${getInstallCommand(entry.name)}\n\`\`\``,
-    `Adds \`components/ui/${entry.name}.tsx\` and any theme tokens the project is missing.${
+    `Adds \`components/${getFolder(entry)}/${entry.name}.tsx\` and any theme tokens the project is missing.${
+      components.length > 0
+        ? ` Also installs ${components.map((name) => `[${name}](${siteUrl}/r/${name}.md)`).join(", ")}.`
+        : ""
+    }${
       packages.length > 0 ? ` Installs ${packages.join(", ")}.` : ""
     } Needs React 19.2, Tailwind CSS 4 and the \`cn\` helper that \`shadcn init\` creates.`,
     `With the \`@${registryName}\` registry in \`components.json\` (see ${siteUrl}/llms.txt), \`npx shadcn@latest add @${registryName}/${entry.name}\` does the same.`,

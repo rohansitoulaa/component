@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { preloadDemos } from "./demo";
 import { inputClass } from "./styles";
 
 /** The pages that show results of their own, and what is searched there. */
@@ -26,7 +27,12 @@ function toHref(query: string) {
  * Filters the home grid or the icon collection while you type. From any other
  * page, typing opens the home grid with the search applied.
  */
-export function SearchField() {
+export function SearchField({
+  demos,
+}: {
+  /** The names of what a search shows live. */
+  demos: string[];
+}) {
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const pathname = usePathname();
@@ -72,12 +78,14 @@ export function SearchField() {
     >
       <input
         ref={input}
+        id="search"
         type="search"
         name="q"
         aria-label={label}
         placeholder={label}
         autoComplete="off"
         defaultValue={query}
+        onFocus={() => preloadDemos(demos)}
         onChange={(event) => {
           const href = toHref(event.target.value);
           travelled.current = false;

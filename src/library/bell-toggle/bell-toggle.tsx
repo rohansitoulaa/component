@@ -11,19 +11,24 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 
-const styles = `
-@keyframes bell-toggle-count {
-  from { scale: 0.4; }
-  60% { scale: 1.15; }
-}`;
-
 /** The bell's swings as shares of the full one, and the clapper's in pixels. */
 const swings = [1, -0.82, 0.55, -0.27, 0];
 const strikes = [-3, 3, -2, 1, 0];
 const swingTimes = [0.15, 0.35, 0.55, 0.75, 1];
 const strikeTimes = [0.2, 0.4, 0.6, 0.8, 1];
+/** The push that starts it is quick. After that it hangs, and swings evenly. */
+const push = "cubic-bezier(0.23, 1, 0.32, 1)";
+const hang = "cubic-bezier(0.37, 0, 0.63, 1)";
 /** How long a bell that is turned off takes to come to rest, in milliseconds. */
 const restTime = 200;
+/** How long the pill takes to its new width, in milliseconds. */
+const reshapeTime = 300;
+
+const lessMotion = "(prefers-reduced-motion: reduce)";
+
+/** With its fraction. Pressing scales the button, which doesn't count here. */
+const getWidth = (element: Element) =>
+  parseFloat(getComputedStyle(element).width);
 
 export interface BellToggleProps extends Omit<
   ComponentProps<"button">,
@@ -79,6 +84,7 @@ export function BellToggle({
   const width = useRef(0);
   const bell = useRef<SVGSVGElement>(null);
   const clapper = useRef<SVGPathElement>(null);
+  const number = useRef<HTMLSpanElement>(null);
   const moves = useRef<Animation[]>([]);
   useImperativeHandle(ref, () => button.current as HTMLButtonElement, []);
 
@@ -95,18 +101,18 @@ export function BellToggle({
     }
   }
 
-  // Both parts start from where they are, so ringing again or turning it off
+  // Every part starts from where it is, so ringing again or turning it off
   // halfway never makes the bell jump.
   const play = useEffectEvent((rings: boolean) => {
     if (!bell.current || !clapper.current) return;
     const { rotate } = getComputedStyle(bell.current);
     const { translate } = getComputedStyle(clapper.current);
+    const scale = number.current && getComputedStyle(number.current).scale;
     moves.current.forEach((move) => move.cancel());
     moves.current = [];
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia(lessMotion).matches) return;
 
-    const easing = "ease-out";
-    const from = { offset: 0, easing };
+    const from = { offset: 0, easing: push };
     moves.current = [
       bell.current.animate(
         [
@@ -114,7 +120,7 @@ export function BellToggle({
           ...(rings ? swings : [0]).map((share, index) => ({
             rotate: `${share * swing}deg`,
             offset: rings ? swingTimes[index] : 1,
-            easing,
+            easing: hang,
           })),
         ],
         rings ? duration : restTime,
@@ -125,12 +131,24 @@ export function BellToggle({
           ...(rings ? strikes : [0]).map((x, index) => ({
             translate: `${x}px`,
             offset: rings ? strikeTimes[index] : 1,
-            easing,
+            easing: hang,
           })),
         ],
         rings ? duration : restTime,
       ),
     ];
+    if (number.current && scale && rings) {
+      moves.current.push(
+        number.current.animate(
+          [
+            { scale: scale === "none" ? 1 : scale, easing: push },
+            { scale: 1.15, offset: 0.4, easing: hang },
+            { scale: 1 },
+          ],
+          300,
+        ),
+      );
+    }
   });
   useEffect(() => {
     if (ring.times > 0) play(ring.on);
@@ -141,19 +159,24 @@ export function BellToggle({
     const element = button.current;
     if (!element) return;
     const from = width.current;
-    const to = element.offsetWidth;
+    const to = getWidth(element);
     width.current = to;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (from === 0 || from === to || still) return;
+    const still = window.matchMedia(lessMotion).matches;
+    if (from === 0 || Math.abs(from - to) < 1 || still) return;
 
+    // From the left, so the bell stays in its place while the pill grows.
+    const justifyContent = "flex-start";
     const change = element.animate(
-      [{ width: `${from}px` }, { width: `${to}px` }],
-      { duration: 450, easing: "cubic-bezier(0.3, 1.5, 0.5, 1)" },
+      [
+        { width: `${from}px`, justifyContent },
+        { width: `${to}px`, justifyContent },
+      ],
+      { duration: reshapeTime, easing: push },
     );
     return () => {
       // Interrupted, so the next change starts from the width on screen.
       if (change.playState === "running") {
-        width.current = element.offsetWidth;
+        width.current = getWidth(element);
       }
       change.cancel();
     };
@@ -161,9 +184,6 @@ export function BellToggle({
 
   return (
     <>
-      <style href="bell-toggle" precedence="component">
-        {styles}
-      </style>
       <button
         {...props}
         ref={button}
@@ -176,7 +196,7 @@ export function BellToggle({
           onPressedChange?.(!active);
         }}
         className={cn(
-          "inline-flex h-10 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "inline-flex h-10 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-colors motion-reduce:duration-150",
           active
             ? "bg-secondary text-secondary-foreground enabled:hover:bg-secondary/70"
             : "bg-primary text-primary-foreground enabled:hover:bg-primary/85",
@@ -207,32 +227,48 @@ export function BellToggle({
               <path ref={clapper} d="M8.5 16.5h3" strokeWidth="2.5" />
               <path
                 d="M10 2.5a5 5 0 0 0-5 5c0 3.5-1.5 5-1.5 6h13c0-1-1.5-2.5-1.5-6a5 5 0 0 0-5-5Z"
-                fill={active ? "currentColor" : "none"}
+                fill="currentColor"
+                className={cn(
+                  "transition-[fill-opacity] duration-(--duration) ease-(--ease) motion-reduce:duration-150",
+                  !active && "[fill-opacity:0]",
+                )}
               />
             </svg>
           </span>
           {badge && (
             <span
-              key={badge}
+              ref={number}
               aria-hidden
               className={cn(
-                "absolute -top-[5px] left-[11px] grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[11px] leading-none font-bold text-destructive-foreground tabular-nums",
-                ringing &&
-                  "animate-[bell-toggle-count_0.35s_ease-out] motion-reduce:animate-none",
+                "absolute -top-[5px] left-[11px] grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[11px] leading-none font-bold text-destructive-foreground tabular-nums transition-opacity duration-(--duration) ease-(--ease) motion-reduce:duration-150",
+                ringing && "starting:opacity-0",
               )}
             >
               {badge}
             </span>
           )}
         </span>
-        <span
-          key={String(active)}
-          className={cn(
-            "transition-[opacity,translate] duration-300 ease-(--ease) motion-reduce:transition-none",
-            used && "starting:translate-y-2 starting:opacity-0",
-          )}
-        >
-          {active ? onLabel : offLabel}
+        {/* Both are there, so a press halfway turns them round where they are.
+            Only the one in use counts for the width. */}
+        <span className="relative">
+          {[offLabel, onLabel].map((label, index) => {
+            const shown = active === (index === 1);
+            return (
+              <span
+                key={index}
+                aria-hidden={!shown}
+                className={cn(
+                  "block transition-[opacity,translate] ease-(--ease) motion-reduce:translate-none",
+                  shown
+                    ? "duration-250"
+                    : "absolute top-0 left-0 opacity-0 duration-120",
+                  !shown && (index === 1 ? "translate-y-2" : "-translate-y-2"),
+                )}
+              >
+                {label}
+              </span>
+            );
+          })}
         </span>
         {badge && (
           <span className="sr-only">

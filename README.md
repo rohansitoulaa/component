@@ -12,8 +12,11 @@ npm run dev -- -p 3100
 npm run lint
 npm run typecheck
 npm test
+npm run previews
 npm run build
 ```
+
+`npm run previews` makes the pictures of the page sections. It needs Node 22 or newer, Chrome, and the site running on port 3100, or at `NEXT_PUBLIC_SITE_URL`. Add names to make those again: `npm run previews -- hero-photo`.
 
 `npm test` checks the search, the badges and the icons, and needs Node 22.18 or newer.
 
@@ -28,19 +31,26 @@ Make a folder in `src/library/`. Its name is the component's name everywhere: th
 | `demo.tsx`   | The live preview. Its default export receives the option values as props               |
 | `usage.tsx`  | A short, real example. It imports from `./<name>` and is shown with the installed path |
 
-The sidebar, home grid, search, component page and installer all read these folders, so there is no list to update. The categories are Buttons, Inputs, Cards, Icons, Text, Transitions and Effects. Effects wrap anything: a button, a card, a picture or a page section. Only Buttons has sub-categories: Animated, Toggle and Switch. Everything that isn't a toggle or a switch goes in Animated, and tags such as glow or liquid make it findable. `src/registry/groups.ts` holds the order: Button and Icon Button first, the rest by title.
+The sidebar, home grid, search, component page and installer all read these folders, so there is no list to update. The categories are Buttons, Inputs, Cards, Sections, Icons, Text, Transitions and Effects. Effects wrap anything: a button, a card, a picture or a page section. Buttons has the sub-categories Animated, Toggle and Switch, and Sections has Header, Hero, Cards, Contact, Footer and Ecommerce. A button that isn't a toggle or a switch goes in Animated, and tags such as glow or liquid make it findable. `src/registry/groups.ts` holds the order: Button and Icon Button first, the rest by title.
 
 The home page shows one row of each category. `featured` in `groups.ts` picks what is in it, and a category without picks shows its first four. The rest is on the category's own page, such as `/buttons`. A new category gets both by itself.
 
 Search tests go in `src/registry/`, one file per category, named `*.test.mjs`. `library.mjs` there gives them the entries and a `find` function.
+
+A section is a whole part of a page, such as a header or a footer. What is different about it:
+
+- `preview: "page"` in `meta.ts` shows it on a page of its own, `/preview/<name>`, where its breakpoints follow the window. Add `height: "screen"` when it needs a real window height, as sticky headers and heroes do.
+- It can import other components, as `@/library/<name>/<name>`. They are installed with it, and it goes to `components/sections/`.
+- Its tile shows a still picture. Run `npm run previews` after adding or changing a section, and commit what it writes: the pictures in `public/previews/` and `src/registry/pictures.json`, which also holds how tall each section is, so its page doesn't move while the preview loads. It makes only what is missing or changed. When a section is best shown opened, or halfway through its movement, say so in `clicks` or `moments` in `scripts/previews.mjs`. Until then the tile shows the title.
+- Photos come from `src/lib/photos.ts` and are credited in `docs/photos.md`. They stay in the demo and are never installed.
 
 While `npm run dev` is running, the first request for a new component's `/r/` address can answer 404. The next one works.
 
 Rules the pages rely on:
 
 - Export a function named after the folder (`hold-button` is `HoldButton`) and an interface named `HoldButtonProps`. The props table comes from that interface, its comments and the defaults in the function.
-- Keep all four files. The build stops when one is missing.
-- Import only `react`, npm packages listed in `package.json`, and `@/lib/utils`.
+- Keep all four files. Without `meta.ts` the folder is left out, and without one of the others the build stops.
+- Import only `react`, npm packages listed in `package.json`, and `@/lib/utils`. Only a section can import other components.
 - Put keyframes in a `<style href="<name>" precedence="component">` inside the component, so they travel with it.
 - Write `duration-(--duration) ease-(--ease)` on transitions, because other projects don't have this site's defaults.
 - Give every component `options`, two to five that change how it looks or moves. Each key is a prop name, and the defaults give the component's normal look. Colour and corner radius are added by themselves when the component uses them.

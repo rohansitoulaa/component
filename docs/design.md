@@ -1,0 +1,671 @@
+# Section design
+
+How the 29 page sections in Magpie look, what they say and how to build them. Photos are in [photos.md](photos.md). Library rules (folder, `meta.ts`, `demo.tsx`, tokens) are in the [README](../README.md) and still apply.
+
+**The idea:** every section belongs to a business with a real day going on in it. A roofer finds the leak, a hotel runs on the tide, a potter ships bowls, a night shift leaves a note. If a section would still make sense with the business name swapped, it isn't finished.
+
+- [1. What makes it look designed](#1-what-makes-it-look-designed)
+- [2. The four businesses](#2-the-four-businesses)
+- [3. The 29 sections](#3-the-29-sections)
+- [4. What the gallery needs](#4-what-the-gallery-needs)
+- [5. Build order](#5-build-order)
+
+## 1. What makes it look designed
+
+### Grid and width
+
+| | 375 | 768 | 1440 |
+|---|---|---|---|
+| Side space | 16 | 32 | 80 |
+| Content width | 343 | 704 | 1280, and never more |
+| Columns | 1 (cards may use 2) | 12, gap 24 | 12, gap 32 |
+| Space above and below a section | 48 | 64 | 80 |
+| Heading to its text | 12 | 16 | 16 |
+| Heading group to content | 32 | 40 | 48 |
+| Between items | 24 | 24 | 32 |
+| Inside a panel | 16 | 24 | 32 |
+
+```tsx
+<section className="px-4 py-12 md:px-8 md:py-16 xl:px-20 xl:py-20">
+  <div className="mx-auto w-full max-w-7xl"> ... </div>
+</section>
+```
+
+- Tablet layouts start at `md` (768), desktop layouts at `lg` (1024). At 1024 the side space is still 32.
+- Spacing only from 0, 2, 4, 8, 12, 16, 24, 32, 40, 48, 64, 80, 96.
+- **One or two left edges per section.** At 1440 pick from column 1 and one more (5, 6 or 8). A third edge needs a reason.
+- Splits are uneven: 5 and 7, 4 and 8. Six and six only when both sides hold the same kind of thing.
+- The page fills at least 10 of the 12 columns. Text stays under 65 characters a line inside that.
+- Left-aligned by default. None of the 29 centres its heading over its content.
+- Nothing scrolls sideways from 320 up. Photo tracks use `minmax(0,1fr)`. Find what overflows, don't hide it.
+- Full-height sections use `svh` with a pixel minimum, never `vh`.
+
+### Type
+
+All sizes are Tailwind steps, in the theme's own font.
+
+| Role | 375 | 768 | 1440 | Weight and spacing |
+|---|---|---|---|---|
+| Display (big-headline hero, clock) | 48 | 72 | 96 | 700, -0.03em, line height 1 |
+| Hero | 48 | 60 | 72 | 700, -0.03em, line height 1 |
+| Hero in half a width | 36 | 48 | 60 | 700, -0.03em, line height 1 to 1.1 |
+| Section heading | 30 | 36 | 48 | 600, -0.02em |
+| Item heading | 20 | 20 | 24 | 600 |
+| Lead text | 18 | 18 | 20 | 400 |
+| Body | 16 | 16 | 16 | 400 |
+| Small: labels, prices per unit, legal | 14 | 14 | 14 | 400 or 500, never lighter |
+
+- At most four sizes in one section. The largest is at least twice the next one in a hero.
+- Headings `text-wrap: balance`, text `text-wrap: pretty`. Prices, times and counts use tabular figures.
+- Hero headline: nine words at most, three lines at most at 375. Then one sentence and one or two actions.
+- Sentence case. Curly quotes and apostrophes. A quote mark hangs outside the text edge.
+- Each section takes `headingLevel` (hero defaults to 1, the rest to 2).
+
+### Colour
+
+- Theme tokens only. `primary` is for the one main action, a selected state and one accent at most.
+- A section may be dark on a light page. Put this on it, and every token inside follows: `[color-scheme:dark] bg-background text-foreground`. Checked in a sketch with this theme.
+- Neighbouring sections change by ground: `background`, then `muted`, then a dark one. Not by a line between them.
+- **Text on a photo** needs a scrim in the photo's quiet area, made from `--background` in a dark scope. It stays strong as far as the words go and then eases out. `hero-photo` has three: down a phone, up from the bottom, and an ellipse from the left from 1024 up, so the rest of the photo keeps its light. At its default of 80 they gave the hotel hero at least 7:1 at 1440 and 6:1 at 320 and 375, measured on the brightest pixel behind the text. This is the one for phones:
+
+  ```css
+  linear-gradient(to bottom,
+    color-mix(in oklab, var(--background) 80%, transparent),
+    color-mix(in oklab, var(--background) 73.6%, transparent) 35%,
+    color-mix(in oklab, var(--background) 54.4%, transparent) 55%,
+    color-mix(in oklab, var(--background) 16%, transparent) 75%,
+    color-mix(in oklab, var(--background) 4%, transparent) 85%,
+    transparent 95%)
+  ```
+
+- A photo scrim is the only gradient. No gradient grounds, text or borders.
+- Errors and urgency are said in words. Colour only supports them.
+
+### Pictures
+
+- Four shapes: 4:3 (pots, workshop), 4:5 (people, rooms), 21:9 (one wide view), and full bleed. One section uses one shape, two at most.
+- Corners follow `rounded-xl`; a picture inside a padded panel uses the panel's radius minus the padding. A picture that touches the edge of the screen has no corners on that side.
+- No border, tint or shadow on a photo. The photo sits beside the words it shows.
+- Text goes on a photo only in the hero that is a photo. Elsewhere it sits under or beside it.
+
+### Shape and controls
+
+- A panel (`card` ground, `border`, `rounded-xl`) is for something you can act on: a form, a bill, a plan. Text and pictures stand on the page without a box. Never a panel in a panel.
+- Lists are separated by space, or by a full-width `border-border` line when they're long.
+- Buttons: the library's `Button`, `lg` in heroes and forms, `md` elsewhere. Text never wraps. Two buttons that don't fit stack at full width.
+- Text fields: focus changes the border only, no ring. Buttons and links keep their focus ring.
+- Touch targets are at least 44 high at 375.
+
+### Motion
+
+One moving moment per section, and most have none on load.
+
+| Where | What moves | With |
+|---|---|---|
+| Hero with strong animation | Night opens into morning | `mask-transition` |
+| Roofline, road on the map, string on the parcel, tide curve | A line draws once when seen | `line-draw`, 900ms |
+| Price or total changes | The number rolls | `count-up`, 200 to 300ms |
+| Full-screen menu | Opens as a circle from its button | `clip-path`, 400ms, links 40ms apart |
+| Cart drawer, phone menu | Slides in and follows the finger | Base UI `drawer`, 300ms, `cubic-bezier(0.32,0.72,0,1)` |
+| Photo swaps with the list beside it | Crossfade | opacity, 200ms |
+| Everything you hover or press | Colour, or 0.97 on press | `duration-(--duration) ease-(--ease)` |
+
+- Only transform, opacity and `clip-path` move. Nothing loops. Entrances are never needed to read the content, which is there with scripts off.
+- Closing is faster than opening. Everything can be stopped halfway and turned round. Nothing moves for a keyboard shortcut.
+- Reduced motion: lines are already drawn, circles and slides become a 150ms fade, numbers just change.
+- Hover effects sit behind `@media (hover: hover) and (pointer: fine)` and always have a touch equivalent.
+
+### Worn out, don't build these
+
+- Small label above a heading. Tracked capitals. 01, 02, 03 on things that have no order.
+- Three equal cards with an icon, a title and two lines. Coloured tile behind an icon.
+- Centred headline, centred line, two centred buttons, screenshot below in a drawn browser window.
+- Purple to blue anything, glowing blobs, grid paper or dots as a ground, glass cards.
+- Rows that swap picture left, picture right, picture left.
+- Three pricing cards with the middle one raised and a "Most popular" ribbon.
+- Round face, five stars, "Game changer!". Strips of customer logos. "10,000+ happy customers".
+- Every section fading up on scroll. Words that change in the headline. Cards that tilt for no reason.
+- "Elevate", "seamless", "effortless", "Welcome to", "Get started", "Learn more", "Submit".
+- Status dots, dots between facts, arrows stuck to link text, one-sided coloured card borders.
+- A dark footer with four grey columns nobody can read.
+
+## 2. The four businesses
+
+All invented, towns included. A web search on 2026-12-25 found no roofer called Thackle, hotel called Tidewaiter, stoneware shop called Dunnock or software called Leftnote. Email addresses end in `.example`, phone numbers come from ranges kept for fiction. Each component page says in its notes: "The business, people and prices are made up."
+
+**Copy rules for all:** plain words, a scene instead of a claim, no em dashes, no exclamation marks. Don't name the feeling ("trusted", "peaceful"). Quotes only from invented people, told as a small story, never beside a face.
+
+### Thackle Roofing
+
+- **Sells:** roof repairs and new roofs in asphalt, cedar and metal, from a yard in Marrow Creek. Josie Thackle runs it.
+- **Voice:** someone at the bottom of your ladder. Short, dry, says what's wrong and what it costs.
+- **Facts:** (541) 555-0142, josie@thackle.example, Monday to Friday 7 to 5. The yard is at 14 Mill Road, Marrow Creek. Towns: Marrow Creek, Tilden, Upper Sawyer, Halfway, Pine Fork. US dollars.
+- **Photos:** daylight, blue sky, people small against the roof.
+- **Sounds like:** "The rain found a way in. We'll find it." "Painting over it won't help. We've all tried."
+
+### Tidewaiter
+
+- **Sells:** nine rooms, breakfast and dinner in an old stone customs house at Saltreath. A tidewaiter was the officer who waited for ships to come in on the tide.
+- **Voice:** quiet and exact. Gives you times, not adjectives.
+- **Facts:** 01632 960117, desk@tidewaiter.example, The Old Customs House, Saltreath. Rooms £145 to £210 a night with breakfast. Pounds, 24-hour times.
+- **Tides used in every demo:** Fri 11 June 2027 low 03:52, high 10:05, low 16:17, high 22:30. Sat 12: 04:41, 10:54, 17:06, 23:19. Sun 13: 05:30, 11:43, 17:55.
+- **Photos:** dusk, stone, lamps, hands at work.
+- **Sounds like:** "The tide leaves at four. You don't have to." "Breakfast is until eleven. Nobody has ever been turned away at five past."
+
+### Dunnock
+
+- **Sells:** plain speckled stoneware, thrown in small batches and posted. A dunnock is a small brown bird nobody notices.
+- **Voice:** dry and practical. Talks about soup more than craft.
+- **Facts:** hello@dunnock.example, Unit 4, Lower Kiln Lane, Hathersby. Pounds, VAT included. Delivery £5.50, free from £75.
+- **Photos:** white pots, pale counter, dark wall.
+- **Sounds like:** "Bowls for soup eaten standing up." "It goes in the dishwasher. We aren't precious."
+
+| Product | Price | Size | Good for | Photo |
+|---|---|---|---|---|
+| Breakfast bowl | £26 | 14 cm, 550 ml | soup, porridge | `breakfast-bowl` |
+| Small bowl | £18 | 11 cm, 300 ml | soup, olives, ice cream | `small-bowl` |
+| Cup | £22 | 220 ml | coffee, tea | `cup` |
+| Mug | £28 | 350 ml | coffee, tea, soup | `mug` |
+| Pasta bowl | £32 | 21 cm | pasta, stew | `pasta-bowl` |
+| Serving bowl | £68 | 28 cm | pasta, salad | `serving-bowl` |
+| Lidded jar | £46 | 500 ml | salt, sugar | `jar` |
+| Pourer | £54 | 24 cm | oil, flowers | `pourer` |
+| Dark jug | £58 | 20 cm | water, flowers | `dark-jug` |
+| Tall bottle | £62, sold out, next firing 14 May | 27 cm | flowers | `bottle` |
+
+Every demo cart holds 4 breakfast bowls (£104) and 2 mugs (£56). Total £160, delivery free, of which VAT £26.67.
+
+### Leftnote
+
+- **Sells:** software where the night shift writes down what happened and the morning reads it before the lights are on. For kitchens, bakeries and care homes.
+- **Voice:** a tired, kind colleague. Notes sound typed with one thumb.
+- **Facts:** (503) 555-0188, hello@leftnote.example. US dollars. $19 a month for one place, $49 for two to five, $9 a place from six. A year costs ten months.
+- **People in the notes:** Odile (nights), Marcus (mornings), Reyes (repairs).
+- **Look:** the real product built in HTML. Night on one side, morning on the other.
+- **Sounds like:** "Written at 23:40. Read at 05:55." "Freezer two is acting up again."
+
+## 3. The 29 sections
+
+**For all of them**
+
+- Folder and function names as given: `hero-split` exports `HeroSplit` and `HeroSplitProps`.
+- Content comes in through props. Text props are `ReactNode`, pictures are a `ReactNode` such as `<img>` that the section crops, links are `{ label, href }`, and `linkComponent` takes Next's `Link`. Every visible word has a prop with an English default.
+- `headingLevel` (not on headers and footers, which have no heading), `className` and the root element's own attributes work everywhere and aren't repeated below.
+- `Button` only renders a `<button>`. Anything that goes somewhere, phone numbers included, is a link with `getButtonClass({ variant, size })` from the same file. A section that calls it starts with "use client".
+- A part that is always dark needs the class `dark` and `[color-scheme:dark]`: shadcn projects switch their colours by the class, this site by `color-scheme`.
+- "Today" and "now" are always props, so the server and the browser agree.
+- Anything sent can return a promise: the button waits, the choices stay if it fails, and one line says what to do.
+- Colour and corner controls come on their own. The options below are the extra ones.
+- Copy in quotes below is the demo copy.
+
+### Header
+
+Four different jobs: one phone call, a large catalogue, a long page, a mood.
+
+#### 1. `header-simple`, Thackle Roofing
+
+A bar for a trade where people want to ring. The phone number is the button, and the hours say in words whether anyone will answer.
+
+- **375:** 64 high. Wordmark left, "Call" button and menu button right. The menu opens under the bar as a full-width list, 48 a row, with the hours at the end.
+- **768:** the number replaces "Call" and the hours move out of the menu.
+- **1440:** 80 high. Wordmark on column 1, links from column 5, then "Open until 5" and the number at the right edge. Links that don't fit go into the menu at any width, all of them together.
+- **Uses:** `icon-button`, `copy-button`.
+- **Remember it by:** from 1024 with a mouse, where a tap can't call, the number has a copy button that turns into a tick.
+- **States:** closed ("Back at 7 tomorrow"), current page (weight and `aria-current`), menu open, stuck to the top with a border.
+- **Options:** `sticky` switch, `linksAlign` start/end, `showHours` switch.
+- **Props:** `logo`, `links`, `phone { label, href }`, `hoursLabel`, `sticky`, `linksAlign`, `menuLabel`.
+
+#### 2. `header-mega`, Dunnock
+
+A shop menu sorted by what's for dinner, not by product type. The panel has one large picture that changes with the link you point at.
+
+- **375:** wordmark, search, bag. The menu is a full-height drawer: "Soup and porridge", "Pasta and stew", "Coffee and tea", "Flowers", each opening its items below it. No pictures. The open search lies over the wordmark.
+- **1440:** 80 high. Links that don't fit in the bar move into the drawer, at any width. "Shop" opens a full-width panel under the bar: links in two columns on 1 to 5, a 4:3 picture on 7 to 12 with the name and price under it.
+- **Uses:** Base UI `navigation-menu` and `drawer`, `icon-button`, `search-field` (collapsible).
+- **Remember it by:** point at "Pasta and stew" and the pasta bowl is there before you click.
+- **States:** panel open (hover after 100ms, or click), arrow keys and Escape, bag with a count ("Bag, 6 items"), empty bag, drawer swiped away. A key press opens and closes at once.
+- **Options:** `pictures` switch, `columns` 2/3, `bagCount` slider 0 to 12.
+- **Props:** `logo`, `menus [{ label, groups: [{ label, href, links: [{ label, href, detail, image }] }], all }]`, `links`, `bagCount`, `bagHref`, `onSearch`, `columns`, `pictures`.
+
+#### 3. `header-floating`, Leftnote
+
+A bar for a long page. When you scroll it shrinks to a small floating bar that tells you which part you're reading.
+
+- **375:** starts as wordmark and menu. Shrunk: wordmark, "Pricing", menu, centred, 16 from the top.
+- **1440:** starts 1280 wide with all links. Shrunk: as wide as its words need, about 415 here, with wordmark, current part and "Start a free month". The part's name opens the list of parts.
+- **Uses:** `button`, Base UI `menu`.
+- **How it shrinks:** the ground is a full layer, and a second one a pixel larger for its edge, both cut by `clip-path: inset(0 X round R)`, and the two ends move with transform. Width is never animated. 300ms.
+- **Remember it by:** the bar knows where you are.
+- **States:** top of page, shrunk, back to full when scrolling up 80 or more, list open, no parts found (stays whole). It waits while someone presses it, has the keyboard in it or has the list open. The page gets `scroll-padding`, so a focused element stops clear of it.
+- **Options:** `shrinkAfter` slider 0 to 200, `expandOnScrollUp` switch, `position` top/bottom.
+- **Props:** `logo`, `sections [{ id, label }]`, `action`, `shrinkAfter`, `expandOnScrollUp`, `position`.
+
+#### 4. `header-fullscreen`, Tidewaiter
+
+Only a name, "Book" and "Menu" over the page. The menu fills the screen with five large words and one picture.
+
+- **375:** links at 48, one under the other, from the bottom up so the thumb reaches them. Today's tide under them. No picture.
+- **1440:** links at 72 on columns 1 to 6, picture on 8 to 12 at full height to the right edge. The picture follows the link: Rooms, Kitchen, The house, Boats, Getting here.
+- **Uses:** Base UI `dialog`, `button`.
+- **Remember it by:** the last line: "Low water today, 16:17. The mud walk is open from three until six."
+- **Motion:** opens as a circle from the Menu button, 400ms, closes in 250.
+- **States:** open, closed, current page, focus kept inside, Escape, page behind doesn't scroll, short screens scroll the list.
+- **Options:** `pictures` switch, `origin` button/top, `tone` dark/light.
+- **Props:** `logo`, `links [{ label, href, image }]`, `action`, `footnote`, `origin`, `tone`, `openLabel`, `closeLabel`.
+
+### Hero
+
+One is type, one is an object, one is a place, one is a tool, one is a moment.
+
+#### 5. `hero-headline`, Thackle Roofing
+
+The largest type in the library says the visitor's problem. The phone number comes straight after. The photo is a wide strip of roof that the fold cuts, so you scroll.
+
+- **Copy:** "The rain found a way in. We'll find it." "Josie Thackle and her crew fix and replace roofs around Marrow Creek. Send a photo of the ceiling and she'll call you back the same day." Buttons "Call (541) 555-0142", "Send a photo".
+- **375:** headline 48 on three lines, text, two buttons side by side (one under the other when they don't fit), photo 4:3 at `40% 60%`.
+- **1440:** headline 96 over all 12 columns, so it breaks between its two sentences. Under it the text on 1 to 6 and the buttons at the right edge, on one bottom line. Photo 21:9 over all 12.
+- **Line breaks:** no-break spaces in the title keep "a way in." and "We'll find it." whole at every width.
+- **Uses:** nothing.
+- **Remember it by:** the headline is about the leak, not the company.
+- **States:** no photo (the ground becomes `muted` and the headline stays), long headline (drops one size over 45 characters).
+- **Options:** `size` large/larger, `photoShape` 21:9/16:9, `photo` switch.
+- **Props:** `title`, `description`, `actions`, `image`, `size`, `photoShape`.
+
+#### 6. `hero-split`, Dunnock
+
+A headline beside one pot. The photo runs off the right edge of the screen, and the pot carries its own name and price.
+
+- **Copy:** "Bowls for soup eaten standing up." "Speckled stoneware, thrown in Hathersby. It goes in the dishwasher." Button "See the bowls".
+- **375:** photo first, 4:5, edge to edge. Then headline 36, text, full-width button.
+- **1440:** text on columns 1 to 5, centred on the photo's height. Photo from column 6 to the edge of the screen, straight under the header, 720 high or the first screen less 80, `50% 70%`.
+- **Uses:** `button`.
+- **Remember it by:** the tag: "Small bowl, £18", on a `background` plate at the foot of the photo, is a link to that bowl.
+- **States:** no photo, no tag, tag focused, photo on the other side.
+- **Options:** `imageSide` end/start, `bleed` switch, `tag` switch.
+- **Props:** `title`, `description`, `actions`, `image`, `tag { label, price, href }`, `imageSide`, `bleed`.
+
+#### 7. `hero-photo`, Tidewaiter
+
+One dusk photo fills the screen. The words sit in the empty sky and the booking bar on the mud, so nothing covers the boat.
+
+- **Copy:** "The tide leaves at four. You don't have to." "Nine rooms in the old customs house at Saltreath." Button "See free rooms".
+- **375:** `min-height: max(44rem, 90svh)`. Headline 48 from 80 down. Photo at `30% 100%`, up to 1024, so the mast stands clear of the headline. The bar becomes a panel with its button at full width. The photo ends behind it, so the boat stays above it.
+- **1440:** headline 72 in columns 1 to 5, from 96 down. The bar sits 32 above the bottom over all 12 columns: Arrive, Leave, Guests, button. An answer appears above the fields, so the button stays put.
+- **Uses:** `text-field` (`type="date"`), `number-stepper`, `button`. Video: pass a `<video>` as `media`. It plays muted, has a pause button, and shows its poster with reduced motion.
+- **Remember it by:** the headline is a time, and the photo is what it looks like then.
+- **States:** no bar, leaving before arriving ("Leave after Fri 11 Jun"), nothing free, video paused.
+- **Options:** `scrim` slider 70 to 95 (default 80, below 70 the words get hard to read), `textPosition` top/bottom, `bookingBar` switch.
+- **Props:** `title`, `description`, `actions`, `media`, `focus`, `narrowFocus`, `scrim`, `textPosition`, `children` (the bar). Exports `HeroBookingBar` with `onSearch`, `defaultValue`, `minDate`, `maxGuests`, `locale`.
+- **Watch:** measure contrast again for each new photo. The scrim is always dark, in both modes.
+
+#### 8. `hero-product`, Leftnote
+
+The product is the hero, and the headline is a note inside it. You're reading the thing before you know it's an advert.
+
+- **Copy (as the open note):** "Freezer two is acting up again." By "Odile, 23:40". "It's at 26°F and climbing. Moved the dough to one. Reyes is coming at 7." Under the note, outside it: "Leftnote is where the night shift writes it down and the morning reads it first." Button "Start a free month".
+- **375:** the open note only, headline 36, then "Seen" with "05:55 Marcus" beside it, then the sentence and the button.
+- **1440:** one surface over 12 columns, 570 high. The night is dark in both modes: tonight's five notes on the left four columns, the open note with the headline at 60 and its replies on the right eight. The morning is a lighter strip under it with "Seen". All times share one column, so 05:55 lands under 23:52. Sentence and button on one line under the surface.
+- **Uses:** `button`, `checkbox` for "Seen".
+- **Remember it by:** press "Seen" and Marcus's name and time appear on the note.
+- **States:** another note picked (the h1 stays in the page, the reader's view changes), seen and unseen, long note.
+- **Options:** `showList` switch, `openNote` slider, `seen` switch.
+- **Props:** `title`, `note { author, time, body }`, `notes`, `seenLabel`, `seenBy`, `seenText`, `onSeenChange`, `defaultOpen`, `onOpenChange`, `description`, `actions`, `showList`.
+- **Watch:** no window bar, no coloured buttons, no fake cursor. It's a surface, not a drawing of a screen.
+
+#### 9. `hero-motion`, Leftnote
+
+A night kitchen opens into morning. A circle grows from the bottom corner like the sun coming in, and the clock and the note change with it.
+
+- **Copy:** "Written at 23:40. Read at 05:55." is the h1 in both scenes, so nothing jumps. Night shows Odile's note. Morning shows the same note with "Reyes fixed it. Dough's back in two. Marcus".
+- **375:** clock 96, headline 48, note, button. Text stays in the same place in both scenes.
+- **1440:** headline and button on columns 1 to 5, clock 128 and the note on 6 to 12.
+- **Uses:** `mask-transition` (`shape="circle"`, `from="corners"`, 900ms), `button`, `segmented-control` ("Night", "Morning").
+- **Night** is `[color-scheme:dark]`, **morning** is `[color-scheme:light]`, whatever the page's mode.
+- **Remember it by:** the reader can turn it back to night.
+- **States:** plays once, 1.2 seconds after it's seen, then waits for the switch. Pressing during a change turns it round. Reduced motion fades and starts on morning.
+- **Options:** `shape` circle/diamond, `duration` 500 to 1500, `autoPlay` switch.
+- **Props:** `title`, `scenes [{ label, time, content, scheme }]`, `actions`, `autoPlay`, `shape`, `duration`.
+
+### Cards
+
+Six ways to show several things, only one of them an even grid.
+
+#### 10. `feature-grid`, Thackle Roofing
+
+Not what the roofer offers, but what you've seen at home and what it usually turns out to be. One tall rain photo holds the grid together.
+
+- **Copy:** heading "What have you spotted?" Then:
+  - "A brown ring on the bedroom ceiling": "Usually the metal round a chimney or vent, not the shingles. One morning's work." From $380.
+  - "Grit in the gutter after rain": "That's the coating washing off old shingles. We'll tell you how many winters are left." $95 for the look.
+  - "Shingles on the lawn": "Photograph the lawn and the roof. Most wind damage is patched the same week." From $450.
+  - "Daylight through the attic boards": "Put a bucket under it and call. There are tarps on the truck." Same day.
+- **375:** heading, photo 4:3, then four items in one column with lines between them.
+- **768:** photo on the left, the items in one column beside it.
+- **1440:** on `muted`. Photo on columns 1 to 4, at least 4:5 and as tall as the items when they need more. Heading and a two by two grid of items on 5 to 12. No boxes, no icons.
+- **Uses:** nothing. Text and one picture.
+- **Remember it by:** you find your own ceiling in the list.
+- **States:** three to six items, no photo (grid over 12 columns, three across), items as links (the title is the link, the whole item is the target).
+- **Options:** `columns` 2/3, `imageSide` start/end, `prices` switch.
+- **Props:** `title`, `items [{ title, description, detail, href }]`, `image`, `columns`, `imageSide`.
+
+#### 11. `pricing-row`, Leftnote
+
+Pricing as a sentence you finish. Say how many places you run and the right plan and the price come forward.
+
+- **Copy:** "We run [3] places." Then "$49 a month, everyone included." Plans: "One place" $19, "Two to five" $49, "Six or more" $9 each. Toggle "Monthly", "Yearly, two months free".
+- **375:** sentence at 30 with the stepper in it, price at 48, button, then the three plans as rows of one table.
+- **1440:** sentence and stepper on columns 1 to 7 at 48, price at 72 on 8 to 12 with "a month, everyone included." and the sum in one line under it, then the button. The button stays where it is for every number. Below, one bordered table with three columns. The matching column has the `secondary` ground (the section itself is `muted`) and a tick beside its name.
+- **Uses:** `number-stepper`, `segmented-control`, `count-up`, `button`.
+- **Remember it by:** the price answers your number, not the other way round.
+- **States:** 1 to 50 places, over 50 ("Ring us, we'll work it out"), yearly ($490 for three places), price announced to screen readers after 500ms.
+- **Options:** `places` slider 1 to 50, `billing` monthly/yearly, `showTable` switch.
+- **Props:** `sentence`, `plans [{ name, from, to, price, per, detail }]`, `value`, `onValueChange`, `billing`, `yearlyMonths`, `currency`, `locale`, `action`, `overLimit`.
+- **Why not `pricing-card`:** three of those is the worn-out version. It stays for a page with one plan.
+
+#### 12. `testimonials`, Thackle Roofing
+
+Three neighbours, all readable at once. The house beside them changes as you read down.
+
+- **Copy:** heading "Ask next door".
+  - "The stain over Ellie's bed was gone by Thursday. I'd painted over it twice." Dana Whitlow, chimney flashing, Alder Street. Photo `house-porch`.
+  - "Josie went up, came down and said it had ten good years left. She charged me for the look and that was it." Marcus Bell, inspection, Quarry Road. Photo `house-lights`.
+  - "They went over the driveway with a magnet. My son found one nail. He'd been looking all afternoon." Priya Raman, new roof, Sawmill Lane. Photo `house-valley`.
+- **375:** each quote under its own house, 4:3.
+- **1440:** quotes at 24 on columns 1 to 5, 80 apart, quote marks hanging. One 4:5 house on 7 to 12 stays in view and fades to the house of the quote nearest the middle of the screen.
+- **Uses:** nothing. `testimonial-card` is built round a person's photo, so it doesn't fit.
+- **Remember it by:** the job and the street under each name, not a job title.
+- **States:** two to five quotes, no photos (quotes in two columns), one quote (photo beside it, nothing sticky), reduced motion (swaps at once).
+- **Options:** `imageSide` end/start, `quoteSize` slider 20 to 30, `photos` switch.
+- **Props:** `title`, `items [{ quote, name, detail, image }]`, `imageSide`, `quoteSize`.
+
+#### 13. `team-grid`, Tidewaiter
+
+The people of the house in the order they get up. You see their hands and the hour, not a row of smiling faces.
+
+- **Copy:** heading "Who's up when". "05:40 Ines lights the oven." "07:15 Tom cuts the herbs, if the slugs left any." "09:30 Maud strips the beds." "13:30 Wyn brings the boat in before the water goes." Under each: full name and job, "Ines Corrigan, kitchen".
+- **375:** one column, photo 4:3 left at 40%, time and line to its right.
+- **1440:** four columns of three. Photos share a top line and get shorter through the day: about 480, 425, 375, 320, set as shapes so they fall at every width. The time under each at 30.
+- **Uses:** nothing.
+- **Remember it by:** the falling edge of the photos, like a tide going out.
+- **States:** three to eight people (wraps to rows of four, all 4:5 from the second row), someone away ("Back on Tuesday"), link to a person's page.
+- **Options:** `falling` switch, `columns` 3/4, `order` time/name.
+- **Props:** `title`, `people [{ time, line, name, role, image, note, href }]`, `falling`, `columns`.
+
+#### 14. `article-list`, Dunnock
+
+A journal with one lead story and a plain list beside it. How long it takes is told in tea.
+
+- **Copy:** heading "From the workshop". Lead "Why the freckles never match" (`cup-stack`). List: "A pot that fell over" (`collapsed`), "What the thumb is doing" (`throwing`), "Nine days of drying, one of worrying" (`drying`), "Where the dark jug gets its colour" (`dark-jug`). "4 minutes, about half a mug." Under three minutes: "a few sips".
+- **375:** lead photo 4:3 and title, then rows with a 96 square photo and the title.
+- **1440:** lead on columns 1 to 7, photo 4:3, title 36, one line. List on 9 to 12: title 20, reading time, small photo at the end of the row.
+- **Uses:** nothing. `article-card` has a border, a shadow and a 16:9 photo, and here text and pictures stand without a box.
+- **Remember it by:** the reading time in mugs of tea, with a small mug as full as the story is long.
+- **States:** no photo, one article, long titles (three lines, then cut), hover (title underlines, photo grows to 1.02).
+- **Options:** `items` slider 1 to 5, `thumbnails` switch, `showMug` switch, `leadSide` start/end.
+- **Props:** `title`, `articles [{ title, summary, href, image, date, minutes }]`, `formatMinutes`, `showMug`, `leadSide`, `thumbnails`, `linkComponent`.
+
+#### 15. `bento-grid`, Tidewaiter
+
+Mixed sizes, because the things differ: a view is wide, a time is small and exact, a dog rule is one line. The tide tile is live.
+
+- **Copy:** tide tile "Low water 16:17", "The mud walk is open from three until six". Breakfast "Breakfast is until eleven. Nobody has been turned away at five past." Room "Nine rooms, no two the same shape." Dogs "Two dogs at most. Yours and ours." Large photo without words.
+- **375:** one column: cove photo, tide, breakfast, dogs, room.
+- **1440:** 12 columns, rows of 280, gap 24. `cove` on 1 to 8 over two rows. Tide on 9 to 12, row 1, dark on the card color, so it still shows in dark mode. `breakfast-table` with its line under it on 9 to 12, row 2. Row 3: dogs 1 to 3 on `muted`, `room-lamp` 4 to 8, the room line 9 to 12.
+- **Uses:** `line-draw` for the day's tide curve.
+- **Remember it by:** the curve with a mark at the time you're looking.
+- **States:** four to seven tiles, no tide data (the tile leaves and the row closes), after the last tide ("Low water tomorrow 04:41").
+- **Options:** `gap` 16/24/32, `rowHeight` slider 200 to 320, `drawCurve` switch.
+- **Props:** `items [{ id, size, tone, image, content }]`, with `size` wide/tall/small, `gap`, `rowHeight`. Exports `TideTile` with `tides`, `now`, `locale`.
+
+### Contact
+
+A complaint, a place, a date and a phone call. Four different conversations.
+
+#### 16. `contact-simple`, Dunnock
+
+A form that starts with what happened. Your answer changes the next field and the button.
+
+- **Copy:** heading "Did it arrive in one piece?" Choices "It's broken", "It's the wrong one", "Something else". Broken: "Order number", "What broke?", "A photo, if you have one". Button "Send me a new one". Sent: "Got it. A new one goes out with Thursday's post. Keep the pieces, they're good in plant pots." Then "Write another". The other two choices have their own button ("Send the right one", "Send it") and sent text.
+- **375:** photo 4:3 on top, form under it, full-width button.
+- **1440:** form on columns 1 to 6, photo `collapsed` 4:5 on 8 to 12. No panel round the form.
+- **Uses:** `choice-chips`, `text-field`, `text-area`, `file-upload`, `button`.
+- **Remember it by:** the picture is a pot that didn't make it.
+- **States:** each choice (the first is picked at the start, and typed text survives a change), empty field on send ("We need the order number. It's on the packing slip."), sending, sent (takes the form's place, same height), failed ("It didn't send. Your text is still here. Try again.").
+- **Options:** `image` switch, `topic` select, `photoUpload` switch, `sending` works/fails.
+- **Props:** `title`, `topics [{ value, label, fields, submitLabel, sentText }]`, `image`, `onSend`, `sentTitle`, `sentText`, `failedText`.
+
+#### 17. `contact-map`, Thackle Roofing
+
+A form, a map of five towns and the plain facts. Pick your town and the road from the yard draws itself.
+
+- **Copy:** heading "Where's the roof?" Choose "Tilden" and it says "We're in Tilden on Tuesdays. 25 minutes from the yard." Not listed: "Ring us anyway. We've driven further for less." Button "Ask Josie to call".
+- **375:** town select, the line about it, map 4:3, form, then address, phone and hours.
+- **1440:** form on columns 1 to 5. Map on 6 to 12, 560 high, details in one row under it.
+- **Uses:** `select`, `text-field`, `file-upload` ("A photo of the ceiling"), `line-draw`, `copy-button`, `button`.
+- **Map:** an own SVG in tokens: creek, roads, five towns. No map service, no key. `map` takes any node, so a real map can go in.
+- **Remember it by:** the road.
+- **States:** no town, each town (towns on the map are buttons too), unlisted, sending, sent ("Josie will ring (541) 555-0177 before 5."), failed, closed today.
+- **Options:** `town` select, `mapSide` end/start, `drawRoad` switch.
+- **Props:** `title`, `places [{ name, x, y, road, line }]`, `yard`, `map`, `details { address, phone, email, hours }`, `onSend`, `mapSide`.
+
+#### 18. `contact-booking`, Tidewaiter
+
+Dates first, then the rooms that are free, then a name. Each day in the calendar carries its low tide.
+
+- **Copy:** heading "When are you coming?" Shortcuts "This weekend", "Next weekend", "Three nights midweek". Rooms: "Room 2, with the desk, £165", "Room 5, over the garden, £145", "Room 7, under the eaves, £210". Button "Ask for Room 5". Sent: "Room 5 is yours from Friday if we don't ring by six."
+- **375:** shortcuts, one month, guests, rooms as rows with a 96 square photo. The total and button stay at the bottom of the screen.
+- **1440:** calendar on columns 1 to 6. On 8 to 12 the rooms, guests, name, email and total: "2 nights, £290, breakfast in".
+- **Uses:** `choice-chips` for shortcuts, `number-stepper`, `radio-group`, `text-field`, `button`. The month grid is part of this section: a table of buttons, arrow keys move by day and week. `booking-card` is for one visit at a time and doesn't fit nights.
+- **Remember it by:** "Low 16:17" under the date, so you can plan the walk.
+- **States:** nothing picked, only arrival, full nights (struck through and named "full"), one night on a Saturday ("Saturdays are two nights at least"), no room free ("Full that weekend. The 18th is open." with a button), sending, sent, failed.
+- **Options:** `showTides` switch, `minNights` slider 1 to 3, `weekStart` monday/sunday.
+- **Props:** `title`, `today`, `month`, `unavailable`, `dayNote`, `shortcuts`, `rooms [{ id, name, detail, price, image, sleeps }]`, `minNights`, `maxGuests`, `onRequest`, `locale`, `currency`, `weekStart`.
+
+#### 19. `contact-strip`, Leftnote
+
+One dark band between two sections that says who will pick up right now.
+
+- **Copy:** at 23:00 "Odile's on until six. Ring her." At 10:00 "Marcus is on until two. Ring him." Button "(503) 555-0188", then "or write to hello@leftnote.example".
+- **375:** sentence 30, full-width button, email under it. `night-counter` 21:9 on top.
+- **1440:** 320 high, always dark. Sentence at 48 on columns 1 to 7, button and email on 9 to 12, bottom lines level. No photo by default.
+- **Uses:** `button`, `copy-button`.
+- **Remember it by:** a person's name and when they go home.
+- **States:** each shift, nobody on, 14:00 to 21:00 ("Nobody's on until nine tonight. Write, Odile reads it first."), copied.
+- **Options:** `time` slider 0 to 23, `photo` switch, `tone` dark/muted.
+- **Props:** `shifts [{ from, to, line }]`, which may run past midnight, `now`, `phone`, `email`, `fallback`, `image`, `tone`.
+
+### Footer
+
+One line, a filing cabinet, a letter, a sign.
+
+#### 20. `footer-simple`, Leftnote
+
+The smallest footer. Its last word is the light switch for the whole page.
+
+- **Copy:** "Leftnote", links "Pricing", "Help", "Privacy", "Terms", "Last one out, turn off the light."
+- **375:** wordmark, links in two columns, the line with its switch, then the year.
+- **1440:** one row, 96 high: wordmark on 1, links right behind it, line, switch and year at the end.
+- **Uses:** `theme-toggle`.
+- **Remember it by:** turning off the light.
+- **States:** light, dark, no switch.
+- **Options:** `switch` on/off, `align` spread/start, `border` switch.
+- **Props:** `logo`, `links`, `line`, `themeToggle` (a node), `legal`, `align`.
+
+#### 21. `footer-columns`, Dunnock
+
+Many links, sorted by where you are with your pot, not by department.
+
+- **Copy:** columns "Before you buy" (Sizes, Gift cards, Visit the workshop), "While you wait" (Track a parcel, Delivery, Change an order), "Once it's home" (Dishwasher and oven, Freckles explained, Spare lids), "If it breaks" (Get a new one, Mending with gold, Plant pot ideas). Under the wordmark: "A small brown bird nobody notices, until you find its bright blue eggs."
+- **375:** two columns of two, everything open. Nothing hides behind a plus.
+- **1440:** wordmark and address on columns 1 to 3, four columns on 5 to 12. Under a line: year, privacy, terms, "Prices in pounds, VAT in."
+- **Uses:** nothing.
+- **Remember it by:** the column "If it breaks".
+- **States:** two to five columns, current page, long labels wrap, outside links say so to screen readers.
+- **Options:** `columns` 2/3/4, `tone` muted/dark/plain, `showAddress` switch.
+- **Props:** `logo`, `address`, `groups [{ title, links }]`, `columns`, `legal`, `tone`.
+
+#### 22. `footer-newsletter`, Tidewaiter
+
+The footer shows last Sunday's letter, so you know what you'd be getting. The field comes after it.
+
+- **Copy:** heading "Next week's tides, every Sunday". Letter: "Low water is at four on Friday, so the boat goes early. Tom has too many courgettes. Room 5 is free on the 18th." Button "Send me Sunday's". Sent: "The next one leaves on Sunday at nine."
+- **375:** photo `green-boat` 4:3, heading, letter, field and button stacked, links.
+- **1440:** letter on columns 1 to 6 at 24. Field and button side by side on 8 to 12, links and address under them. Always dark. No photo.
+- **Uses:** `text-field`, `button`.
+- **Remember it by:** a real letter instead of "Stay up to date".
+- **States:** empty, not an email ("That email is missing its ending, such as .com"), sending, sent (takes the field's place), already on the list ("You're on the list already."), failed.
+- **Options:** `letter` switch, `photo` switch (phones and tablets only), `tone` dark/muted.
+- **Props:** `title`, `letter`, `letterDate`, `onSubscribe`, `sentText`, `links`, `address`, `legal`, `image`, `tone`.
+
+#### 23. `footer-wordmark`, Thackle Roofing
+
+The name as wide as the page with a roof over it. The ridge line draws once when you reach the bottom.
+
+- **Copy:** "Thackle" at full width. Above it, the full name with "Roofs around Marrow Creek. Tarps on the truck, day or night.", then phone, email, yard address and links. The name comes last, so the page ends on it.
+- **375:** facts stacked, then the name at full 343.
+- **1440:** full name and line on columns 1 to 4, facts and links on 5 to 12, then the name at 1280 wide, its lower edge cut by the page end by at most 8%.
+- **Uses:** `line-draw`.
+- **How it fits:** measure the word once and on resize, set the size as a CSS variable. Start from a `cqi` estimate so nothing jumps. The letters stop growing at 28rem, so a name of three letters doesn't fill a wide page. The demo's roof has its valley over the low letters "ac"; another name needs its own path. The big name is `aria-hidden`; the real one is text in the row above.
+- **Remember it by:** the roofline: a ridge, a valley and a chimney over the letters.
+- **States:** short and long names (3 to 16 letters), no line, reduced motion (line already there).
+- **Options:** `line` roof/none, `crop` slider 0 to 20, `tone` dark/plain.
+- **Props:** `name`, `line` (an SVG path), `details`, `links`, `legal`, `crop`, `tone`.
+
+### Ecommerce
+
+All Dunnock, so the six make one shop: pick, look, bag, pay, check, wait.
+
+#### 24. `shop-grid`
+
+A shop you filter by dinner. The chips are food, not categories.
+
+- **Copy:** heading "What are you having?" Chips "Soup", "Pasta", "Coffee", "Tea", "Salad", "Flowers". Count "3 things for soup", and with more chosen "1 thing for pasta, up to £32". Empty: "Nothing for pasta under £20. The nearest is £32." with "Show it".
+- **375:** chips wrap to two rows. "Price and sorting" opens a bottom drawer, where the same count stands over "Done". Products in two columns, 12 apart, Add at full width under the price.
+- **1440:** heading and chips on columns 1 to 8, sorting at the right edge. Price range and "In stock only" in one row under them. Four products across, photos 4:3, 32 apart, 48 between rows. No side column.
+- **Uses:** `choice-chips` (multiple), `slider` (range), `switch`, `select`, Base UI `drawer`, `button`. Not `product-card`: its box and padding leave 125 for the words at 375, and pots stand on the page without a box.
+- **Remember it by:** soup finds bowls and mugs.
+- **States:** loading (boxes exactly as tall as the cards), empty, one result, sold out ("Sold out. Next firing 14 May.", no Add), adding, added ("1 in the bag" on the button, which adds another), didn't go in, more to load (a button, never endless scroll), failed.
+- **Filters** act at once and go to the page through `onFiltersChange`, which writes them to the address. A product fits with one of the chosen chips. Cards that stay glide to their new place and don't blink.
+- **Options:** `columns` 3/4, `showFilters` switch, `state` ready/loading/nothing fits/failed.
+- **Props:** `title`, `products`, `uses`, `filters`, `defaultFilters`, `onFiltersChange`, `sort`, `onSortChange`, `onAdd`, `inBag`, `pageSize`, `loading`, `failed`, `onRetry`, `columns`, `showFilters`, `currency`, `locale`. Prices are whole pence.
+
+#### 25. `product-detail`
+
+One pot, its size shown against what goes in it. No tabs: the four things people ask are in sentences.
+
+- **Copy:** "Breakfast bowl", "Deep enough that the milk stays in." Price "£26 to £32" until a size is picked. Sizes "14 cm, £26" and "17 cm, £32". Under the drawing: "Holds 550 ml. That's a can of soup and a bit." and "Holds 950 ml. That's two cans and the bread." Facts: "Dishwasher, yes. Oven, to 220°C. Leaves on Thursday. Broken on arrival, we send another."
+- **375:** photos swipe, 4:3, with "1 of 2", which is also a button to the next. Name, price, sizes, drawing, amount, Add. While Add is off the screen, a bar with price and Add stays at the bottom.
+- **1440:** two photos under each other on columns 1 to 7. On 9 to 12 the name and choices, staying in view when the screen is at least 960 high.
+- **Uses:** `choice-chips` for size, `number-stepper`, `button`, `text-field`, `count-up` for the price. The drawing isn't a `line-draw`: it already moves when a size is picked, and one thing moves per section.
+- **Remember it by:** a side view drawn to scale beside a soup can. It grows with the size you pick, and the other sizes stay as an outline.
+- **States:** size not picked (none is picked for you if prices differ, and Add leads to the sizes), one size sold out (still listed, with when it's back), all sold out (a field and "Email me on 14 May"), adding, added ("In the bag, 4", for four seconds), didn't go in, at most 12.
+- **Options:** `size` select, `soldOut` select none/17 cm/both, `drawing` switch.
+- **Props:** `title`, `headline`, `images`, `sizes [{ value, label, price, note, across, soldOut }]`, `size`, `defaultSize`, `onSizeChange`, `facts`, `drawing { path, width, height }`, `beside`, `onAdd`, `onNotify`, `max`, `currency`, `locale`.
+
+#### 26. `cart-drawer`
+
+The bag slides in over the page. What's missing for free delivery is said in pots, not pounds.
+
+- **Copy:** "Your bag". With £56 in it: "One more cup and delivery is free." (£56 and £22 passes £75) With £160: "Delivery is free." When no single pot gets there: "Delivery is free from £75." Button "Pay £160.00". Empty: "Nothing here yet. The soup's getting cold." with "See the bowls".
+- **375:** from the bottom, 92svh high, drag down to close. Total and button fixed at its foot.
+- **768 and up:** from the side, 480 wide, full height. Rows: 96 photo, name and size, stepper, price.
+- **Uses:** Base UI `drawer`, `number-stepper`, `count-up`, `button`, `icon-button`. Taking out follows the `undo-button` pattern with a button of its own, because the row changes with it.
+- **Base UI writes `transform` on the drawer while a finger holds it.** Move it with `transform`, not Tailwind's `translate-*`, or it goes twice as far as the finger.
+- **Remember it by:** taking something out leaves its row for six seconds with "Put it back".
+- **States:** empty, one row, many rows (the list scrolls, foot stays), taken out, didn't come out, only 3 left ("We have 3"), price changed ("Now £32, it was £30"), going to pay, failed.
+- **Options:** `side` right/left, `items` slider 0 to 5, `freeFrom` slider 0 to 200.
+- **Props:** `open`, `onOpenChange`, `items [{ id, name, detail, price, was, quantity, max, image, href }]`, `onQuantityChange`, `onRemove`, `suggest [{ name, price }]`, `freeFrom`, `delivery`, `onCheckout`, `emptyAction`, `finalFocus`, `undoTime`, `currency`, `locale`, `side`.
+- **The products and the bag** of every shop demo are in `src/lib/shop.ts`, in whole pence.
+
+#### 27. `checkout`
+
+One page, three parts: where, how, pay. As you type the address, it's written on the parcel.
+
+- **Copy:** "Where's it going?", "How soon?", "And the card". Delivery "Thursday's post, free", "Tomorrow before one, £9.50". Button "Pay £160.00". Gift: "Leave the prices out".
+- **375:** a line "6 pots, £160.00" on top opens the list. Then the parts. The label sits between address and delivery. Pay at full width.
+- **1440:** form on columns 1 to 7. On 9 to 12 the parcel label, then items and total, staying in view.
+- **Uses:** `text-field`, `select`, `radio-group`, `checkbox`, `button`. `payment` is a slot for the payment service's own card field.
+- **Remember it by:** the parcel label, in the theme's font on a `card` ground with a stamp showing the postage.
+- **States:** empty, errors on leaving a field and on Pay (goes to the first one), address the post can't find ("Is it 14 or 41 Lower Lane?"), card refused ("Your bank said no. Nothing was taken."), paying (the form locks, the button says "Paying"), different billing address.
+- **Right input types** and `autocomplete` on every field. Email first, no account needed.
+- **Options:** `label` switch, `delivery` select, `state` ready/error/paying.
+- **Props:** `items`, `deliveries [{ value, label, detail, price }]`, `countries`, `payment`, `onPay`, `totals`, `showLabel`, `currency`, `locale`.
+
+#### 28. `order-summary`
+
+The bill before or after paying, set like a packing slip. One switch shows what the person who gets the gift will see.
+
+- **Copy:** "What's in the box". "Breakfast bowl, 14 cm, 4 at £26.00, £104.00". "Mug, 2 at £28.00, £56.00". "Delivery, free". "Total £160.00". "£26.67 of that is VAT." Switch "It's a present".
+- **375:** one panel over the full width. Amounts right-aligned, name wraps, price doesn't.
+- **1440:** panel on columns 1 to 7. On 9 to 12 the note for the present, 200 characters.
+- **Uses:** `switch`, `text-area`, `text-field` and `inline-confirm-button` for a code, `count-up`.
+- **Remember it by:** turn on "It's a present" and the prices fade away while your note is written at the foot of the slip.
+- **States:** present on and off, code right ("SECONDS, £16.00 off"), code wrong ("SECOND isn't one of ours. Did you mean SECONDS?"), code ran out, read only, long list.
+- **Options:** `present` switch, `editable` switch, `items` slider 1 to 6.
+- **Props:** `title`, `items`, `lines [{ label, amount }]`, `total`, `taxNote`, `present`, `onPresentChange`, `note`, `onNoteChange`, `onCode`, `editable`, `currency`, `locale`.
+
+#### 29. `order-confirmation`
+
+The parcel from checkout, now tied with string. Then what happens next, in sentences with days in them.
+
+- **Copy:** "Thank you, Nell. We're finding a box." "Order 2417. The receipt went to nell@post.example." "Wednesday, we wrap six pots in too much paper." "Thursday, the van comes at three." "Friday or Saturday, it's with you." Buttons "Track the parcel", "Change the address" (until Wednesday noon).
+- **375:** parcel, heading 36, text, three sentences, buttons, items.
+- **1440:** heading and the days on columns 1 to 7, parcel on 9 to 12, items under both in one row of small photos.
+- **Uses:** `line-draw` for the string, `copy-button` for the order number, `button`, `order-summary` (read only) as `children`.
+- **Remember it by:** the string going round the parcel once and tying itself. No confetti.
+- **States:** on its way, delivered ("It's on your step"), late ("The van broke down. New day: Monday"), payment still open, cancelled and money back, opened again later (string already tied).
+- **Options:** `status` select, `drawString` switch, `parcel` switch.
+- **Props:** `name`, `orderNumber`, `email`, `address`, `steps [{ day, text, done }]`, `status`, `actions`, `drawString`, `children`.
+
+## 4. What the gallery needs
+
+Build this before the first section. Read the current code first, because the file names below are from 2026-12-25.
+
+**A page per section**
+
+1. Route `src/app/preview/[name]/page.tsx`, outside `(gallery)`, so there's no sidebar or gallery header. It shows only the demo, `bg-background`, no padding, `robots: noindex`.
+2. Section pages show it in an `<iframe>`. Tailwind's breakpoints follow the frame's width, so phone, tablet and desktop are real. A narrow `div` would keep the desktop layout.
+3. Width control above the frame: `segmented-control` with "Phone" 375, "Tablet" 768, "Desktop" 1440. If the space is smaller, the frame keeps its width and is scaled down with `transform: scale()`; the outer box takes the scaled height. Default is Desktop on wide screens and Phone below 640.
+4. Height: the frame reports its content height through a `ResizeObserver`. Heroes, headers and `cart-drawer` get a fixed height (812, 1024, 900), because `svh` and sticky need a real window. Otherwise a `svh` section and the reported height keep pushing each other up.
+5. "Full screen" opens `/preview/<name>` in a new tab with the current options in the address, from `getPreviewHref` in `src/registry/preview.ts`. The gallery needs no overlay of its own.
+6. Options, colour, corners and light or dark go in with `postMessage`, and the page checks `event.origin`. The frame says when it's ready first. Changes must not reload it. The messages are typed in `src/registry/preview.ts`: `magpie:set` goes in, `magpie:ready` and `magpie:height` come out.
+7. Headers get filler to scroll past: the demo adds three plain blocks with matching `id`s below it. Not part of the installed code.
+8. Set `sizes` as for a real page, and turn off links in the preview (`preventDefault` on `a[href]`), so a click doesn't leave the frame.
+
+**New field in `meta.ts`:** `preview: "page"` with an optional `height: "content" | "screen"`. Without it a component keeps today's preview.
+
+**Category:** `Sections`, after Cards in `categoryOrder` (the order in Rohan's approved plan), with `subCategory` Header, Hero, Cards, Contact, Footer, Ecommerce, added to `order` in that sequence. Featured, once they exist: `hero-photo`, `shop-grid`, `hero-motion`, `contact-map`. Until then the category shows its first four.
+
+**Tiles**
+
+- Two per row on wide screens, one on phones: a section can't be read at 18rem.
+- A tile shows a still picture, 16:10, light and dark, taken from `/preview/<name>` at 1440. A script in `scripts/` makes them into `public/previews/`. No live frames in lists; 29 of them would each load a page and its photos.
+- Tall sections show their top. `hero-motion` shows the moment halfway, `cart-drawer` shows it open.
+- Without a picture yet: the title on `muted`.
+
+**Installing a section**
+
+- `getPackages` in `src/registry/source.ts` throws on any `@/` import except `@/lib/utils`. Allow `@/library/<name>/<name>`, and return those as a list of their own.
+- In the installed file rewrite them to `@/components/ui/<name>`, as `readUsage` already does.
+- The registry item gets `registryDependencies` with the full address of each `/r/<name>.json`, `type: "registry:block"`, and the file goes to `components/sections/<name>.tsx`.
+- `getThemeUse` reads the colour from the section's own source, which often has only a `Button`. Give it the source of the components it uses as well.
+- The Code tab lists what comes along: "Also installs Button, Number Stepper."
+- Photos never ship with a section. Usage shows an `<img>` with one address.
+
+**Check each section at** 320, 375, 768, 1024, 1440 and 1920, in light and dark, with the keyboard, with reduced motion, and with text twice as long.
+
+## 5. Build order
+
+The gallery part of section 4 comes first, with `header-simple` as its test. After that each batch is a whole page or a whole step, so it can be judged as one.
+
+| Batch | Sections | Why now |
+|---|---|---|
+| 1 | `header-simple`, `hero-headline`, `feature-grid`, `footer-wordmark` | One Thackle page. Proves the frame, sticky, type sizes and one drawn line |
+| 2 | `hero-photo`, `team-grid`, `bento-grid`, `footer-newsletter` | Tidewaiter. Proves text on photos, forced dark parts and the tide data |
+| 3 | `hero-split`, `header-mega`, `article-list`, `contact-simple`, `footer-columns` | Dunnock. Proves menus, forms and sent, failed and empty states |
+| 4 | `shop-grid`, `product-detail`, `cart-drawer` | Choosing. One shared list of products and one cart shape |
+| 5 | `checkout`, `order-summary`, `order-confirmation` | Paying. Uses the same cart, and the parcel twice |
+| 6 | `header-floating`, `hero-product`, `pricing-row`, `contact-strip`, `footer-simple` | Leftnote. No photos, all product and numbers |
+| 7 | `hero-motion`, `testimonials`, `contact-map`, `contact-booking`, `header-fullscreen` | The hardest ones, once the parts are proven |
+
+After each batch, put its sections on one test page in order. If two neighbours have the same heading and the same block under it, change one.

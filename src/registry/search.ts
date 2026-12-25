@@ -26,12 +26,35 @@ const weakest = 0.35;
 const inCategory = 1.5;
 /** From this weight on, a field says what something is: its title and tags. */
 const telling = 5;
+/** Several words that are together a tag, such as "shopping cart", say more
+    than the same words apart. */
+const samePhrase = 2;
 
 /**
  * What is in here goes on anything. Beside other words its name only describes:
  * "type effect", "hover effect". Alone it still names the category.
  */
 const wrappers = "Effects";
+
+/**
+ * What is in here is built from the rest, so its words describe what is inside
+ * it: a header has a dropdown. It steps behind a single component unless the
+ * query asks for something this large.
+ */
+const composites = "Sections";
+/** Words that ask for a part of a page, besides the kinds of section. */
+const pageWords = [
+  "page",
+  "section",
+  "website",
+  "homepage",
+  "nav",
+  "navbar",
+  "navigation",
+  "ecommerce",
+  "shopping",
+  "checkout",
+];
 
 /** Cuts a word down to what its forms share: sliding, slides and slide. */
 export function toStem(word: string) {
@@ -73,6 +96,30 @@ function getFields(entry: Searchable) {
     const words = toWords(text);
     return { words, stems: new Set(words.map(toStem)), weight };
   });
+}
+
+function hasPhrase({ title, tags }: Searchable, phrase: string | undefined) {
+  return [title, ...tags].some((text) => toWords(text).join(" ") === phrase);
+}
+
+/** Whether the words name a kind of section, or a page. */
+function asksForSection(entries: readonly Searchable[], words: string[]) {
+  const categories = new Set(entries.map(({ category }) => category as string));
+  const kinds = entries.flatMap(({ category, subCategory }) =>
+    // "Cards" is a kind of section too, but a card is a component.
+    category === composites && subCategory && !categories.has(subCategory)
+      ? [subCategory.toLowerCase()]
+      : [],
+  );
+  const names = new Set([...pageWords, ...kinds]);
+  const last = words.at(-1) ?? "";
+  return (
+    words.some(
+      (word) => names.has(word) || names.has(word.replace(/s$/, "")),
+    ) ||
+    // The last word may still be half typed.
+    (last.length > 3 && [...names].some((name) => name.startsWith(last)))
+  );
 }
 
 /**
@@ -125,6 +172,10 @@ export function search<T extends Searchable>(
     return { hits, share };
   });
 
+  const phrase = words.length > 1 ? words.join(" ") : undefined;
+  const wantsSection = asksForSection(entries, words);
+  const askedStems = new Set(words.map(toStem));
+
   const results = indexed.map(({ entry }, index) => {
     const matched = found.filter(({ hits }) => hits[index].score > 0);
     const total = matched.reduce(
@@ -135,27 +186,61 @@ export function search<T extends Searchable>(
     );
     const inside = named.has(entry.category);
     // Beside a named category, a passing mention elsewhere doesn't count.
-    const counts =
-      inside ||
-      named.size === 0 ||
-      matched.some(({ hits }) => hits[index].tells);
+    const told = matched.filter(({ hits }) => hits[index].tells).length;
+    const isPart =
+      entry.category === composites &&
+      !wantsSection &&
+      !toWords(entry.title).every((word) => askedStems.has(toStem(word)));
+    const counts = inside || named.size === 0 || (told > 0 && !isPart);
     const score = counts
-      ? total * (inside ? inCategory : 1) * (matched.length / found.length)
+      ? total *
+        (inside ? inCategory : 1) *
+        (matched.length / found.length) *
+        (hasPhrase(entry, phrase) ? samePhrase : 1)
       : 0;
-    return { entry, inside, score };
+    return {
+      entry,
+      inside,
+      score,
+      isPart,
+      told,
+      matched: matched.length,
+    };
   });
-  const best = Math.max(...results.map(({ score }) => score));
+  /* A section only leads when no single component answers as much of the
+     query: "meet the team" is more than a card for one of them. One that was
+     asked for leads unless a component answers more: a "contact person" is a
+     person. */
+  const singles = results.filter(
+    ({ entry, score }) => entry.category !== composites && score > 0,
+  );
+  const isBehind = (section: (typeof results)[number]) =>
+    section.entry.category === composites &&
+    singles.some(({ told, matched }) =>
+      section.isPart
+        ? told >= section.told && matched >= section.matched
+        : told > section.told,
+    );
+  const behind = new Set(results.filter(isBehind));
+  const leading = results.filter((result) => !behind.has(result));
   const bestInside = Math.max(
-    ...results.map(({ inside, score }) => (inside ? score : 0)),
+    ...leading.map(({ inside, score }) => (inside ? score : 0)),
   );
 
-  const matches = results
-    .filter(
-      ({ inside, score }) =>
-        score > 0 && score >= (inside ? bestInside : best) * weakest,
-    )
-    .sort((a, b) => b.score - a.score)
-    .map(({ entry }) => entry);
+  function pickMatches(from: typeof results, among: typeof results) {
+    const best = Math.max(...among.map(({ score }) => score));
+    return from
+      .filter(
+        ({ inside, score }) =>
+          score > 0 && score >= (inside ? bestInside : best) * weakest,
+      )
+      .sort((a, b) => b.score - a.score)
+      .map(({ entry }) => entry);
+  }
+  const matches = [
+    ...pickMatches(leading, leading),
+    ...pickMatches([...behind], results),
+  ];
   if (bestInside > 0) return matches;
 
   /* "icon button" only names categories, Icons and Buttons, so nothing is left

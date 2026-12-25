@@ -3,27 +3,19 @@ import type { Meta } from "./define";
 
 export type Entry = Meta & { name: string };
 
+// Only meta.ts. A glob of the other files, even one that never loads them, puts
+// all of them in the JavaScript of every page.
 const modules = import.meta.glob<{ default: Meta }>("../library/*/meta.ts", {
   eager: true,
 });
-
-// Only the paths are used, to notice a folder with a file missing.
-const paths = Object.keys(import.meta.glob("../library/*/*.{ts,tsx}"));
 
 function isDate(text: string) {
   const time = Date.parse(text);
   return !isNaN(time) && new Date(time).toISOString().slice(0, 10) === text;
 }
 
-function toEntry(name: string): Entry {
-  const folder = `../library/${name}`;
-  for (const file of ["meta.ts", `${name}.tsx`, "demo.tsx", "usage.tsx"]) {
-    if (!paths.includes(`${folder}/${file}`)) {
-      throw new Error(`src/library/${name}: ${file} is missing`);
-    }
-  }
-
-  const meta = modules[`${folder}/meta.ts`].default;
+function toEntry([file, { default: meta }]: [string, { default: Meta }]) {
+  const name = file.split("/").at(-2)!;
   if (!/^\d+\.\d+\.\d+$/.test(meta.version)) {
     throw new Error(`${name}: version must look like 1.0.0`);
   }
@@ -35,10 +27,8 @@ function toEntry(name: string): Entry {
   return { name, ...meta };
 }
 
-/** Every folder in `src/library`, sorted by title. */
-export const catalog: Entry[] = [
-  ...new Set(paths.map((path) => path.split("/").at(-2)!)),
-]
+/** Every folder in `src/library` with a meta.ts, sorted by title. */
+export const catalog: Entry[] = Object.entries(modules)
   .map(toEntry)
   .sort((a, b) => a.title.localeCompare(b.title));
 

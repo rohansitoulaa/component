@@ -1,8 +1,14 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Fragment } from "react";
+import { focusRing } from "@/gallery/styles";
 import { CodeBlock, Workbench, type CodeFile } from "@/gallery/workbench";
 import { catalog, findEntry } from "@/registry/catalog";
+import { cn } from "@/lib/utils";
 import { highlight } from "@/registry/highlight";
+import { getFolder, getUsedComponents } from "@/registry/item";
+import { pictures } from "@/registry/pictures";
 import {
   getPackages,
   getProps,
@@ -71,17 +77,20 @@ export default async function ComponentPage({
   if (!entry) notFound();
 
   const { name } = entry;
+  const folder = getFolder(entry);
   const [source, demo, usage, utils] = await Promise.all([
     readSource(name),
     readDemo(name),
-    readUsage(name),
+    readUsage(name, folder),
     readUtils(),
   ]);
   const { props, element, omitted } = getProps(name, source);
   const packages = getPackages(source);
+  const used = getUsedComponents(entry, source);
+  const usedSources = await Promise.all(used.map(readSource));
   const usesUtils = source.includes('"@/lib/utils"');
 
-  const component = `components/ui/${name}`;
+  const component = `components/${folder}/${name}`;
   const [ts, js, utilsTs, utilsJs, usageTs, usageJs] = await Promise.all([
     toFile(component, source, "tsx"),
     toJavaScript(source).then((code) => toFile(component, code, "jsx")),
@@ -94,6 +103,25 @@ export default async function ComponentPage({
   const showUsage = (file: CodeFile) => (
     <Section id={file.name.replace(".", "-")} title="Usage">
       <CodeBlock file={file} />
+      {used.length > 0 && (
+        <p className="text-muted-foreground">
+          Also installs{" "}
+          {used.map((other, index) => (
+            <Fragment key={other}>
+              {index > 0 && ", "}
+              <Link
+                href={`/components/${other}`}
+                className={cn(
+                  "rounded-sm font-medium text-foreground underline underline-offset-4",
+                  focusRing,
+                )}
+              >
+                {findEntry(other)?.title ?? other}
+              </Link>
+            </Fragment>
+          ))}
+        </p>
+      )}
       {packages.length > 0 && (
         <p className="text-muted-foreground">
           Needs{" "}
@@ -107,7 +135,13 @@ export default async function ComponentPage({
   );
 
   return (
-    <article className="mx-auto flex max-w-5xl flex-col gap-10">
+    <article
+      className={cn(
+        "mx-auto flex flex-col gap-10",
+        // A section is shown as wide as the page allows.
+        !entry.preview && "max-w-5xl",
+      )}
+    >
       <header className="flex flex-col gap-4">
         <h1 className="text-4xl font-bold tracking-tight text-balance md:text-5xl">
           {entry.title}
@@ -119,8 +153,15 @@ export default async function ComponentPage({
 
       <Workbench
         name={name}
+        section={
+          entry.preview && {
+            title: entry.title,
+            fillsScreen: entry.height === "screen",
+            heights: pictures[name]?.heights,
+          }
+        }
         options={entry.options}
-        theme={getThemeUse(source, demo)}
+        theme={getThemeUse([source, ...usedSources].join("\n"), demo)}
         code={{
           ts: usesUtils ? [ts, utilsTs] : [ts],
           js: usesUtils ? [js, utilsJs] : [js],

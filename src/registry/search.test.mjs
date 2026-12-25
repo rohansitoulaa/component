@@ -9,7 +9,7 @@ const first = {
   likes: "like-button",
   favourite: "like-button",
   downloads: "download-button",
-  notification: "bell-toggle",
+  notification: "notification-card",
   "turn on notifications": "bell-toggle",
   "I want a button that follows the mouse": "magnetic-button",
   "I would like a dark mode button": "theme-toggle",
@@ -122,6 +122,7 @@ test("categories keep their order and hold everything", () => {
     "Buttons",
     "Inputs",
     "Cards",
+    "Sections",
     "Icons",
     "Text",
     "Transitions",
@@ -136,7 +137,8 @@ test("categories keep their order and hold everything", () => {
     groups.flatMap(({ items }) => items),
   );
   assert.equal(listed.length, entries.length);
-  for (const { name, groups } of categories.slice(1)) {
+  for (const { name, groups } of categories) {
+    if (name === "Buttons" || name === "Sections") continue;
     assert.deepEqual(
       groups.map((group) => group.name),
       [undefined],
@@ -181,7 +183,7 @@ test("the name of a category alone lists all of it", () => {
 test("a query that names buttons keeps the buttons", () => {
   const buttons = namesIn("Buttons");
   for (const [query, ...firsts] of [
-    ["a menu button", "select"],
+    ["a menu button", "menu-item-card", "select"],
     ["plus button", "number-stepper"],
     ["upload button", "file-upload"],
     ["radio button", "radio-group"],

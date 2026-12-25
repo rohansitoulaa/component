@@ -63,9 +63,16 @@ test("an address is plain words with dashes", () => {
 });
 
 test("every category has an address nothing else uses", () => {
-  const taken = ["../app", "../app/(gallery)", "../../public"].flatMap((path) =>
-    readdirSync(new URL(path, import.meta.url)),
+  const read = (path) => readdirSync(new URL(path, import.meta.url));
+  // A folder with only deeper pages, as icons/collection, leaves its own free.
+  const isPage = (path) =>
+    read(path).some((file) => /^(page|route)\./.test(file));
+  const routes = ["../app", "../app/(gallery)"].flatMap((path) =>
+    readdirSync(new URL(path, import.meta.url), { withFileTypes: true })
+      .filter((item) => !item.isDirectory() || isPage(`${path}/${item.name}`))
+      .map(({ name }) => name),
   );
+  const taken = [...routes, ...read("../../public")];
   const slugs = groupByCategory(entries).map(({ name }) => toSlug(name));
   assert.equal(new Set(slugs).size, slugs.length);
   for (const slug of slugs) {

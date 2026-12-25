@@ -1,14 +1,23 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { cn } from "@/lib/utils";
 import { CopyButton } from "@/library/copy-button/copy-button";
 import { SegmentedControl } from "@/library/segmented-control/segmented-control";
 import type { Options } from "@/registry/define";
+import type { Heights } from "@/registry/pictures";
 import type { ThemeUse } from "@/registry/source";
 import { Customize, isCustomColor, type Values } from "./customize";
 import { Demo } from "./demo";
 import { Panels } from "./panels";
+import { SectionPreview } from "./section-preview";
+import { switchClass } from "./styles";
 
 export type CodeFile = { name: string; code: string; html: string };
 export type Language = "ts" | "js";
@@ -34,10 +43,6 @@ function LanguageLabel({ name }: { name: string }) {
   );
 }
 
-/** Our own control in the quieter colours of this row. */
-const switchClass =
-  "border border-border bg-card [&_label]:min-h-8 [&_label>[aria-hidden]]:border-transparent [&_label>[aria-hidden]]:bg-secondary [&_label>[aria-hidden]]:shadow-none";
-
 /** Today's --radius, in pixels. */
 const themeRadius = 6;
 
@@ -52,6 +57,42 @@ function getTextOn(color: string) {
   });
   const light = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
   return (light + 0.05) ** 2 > 1.05 * 0.05 ? "#000000" : "#ffffff";
+}
+
+/**
+ * Keeps the preview as tall as it has been, so the controls below stay where
+ * they are when it shrinks. When a control makes it taller, the page scrolls
+ * along, so that control stays under the finger. A section in a frame does the
+ * same by itself.
+ */
+function useSteadyControls(
+  preview: RefObject<HTMLElement | null>,
+  changedAt: RefObject<number>,
+) {
+  useEffect(() => {
+    const element = preview.current;
+    if (!element) return;
+    let width = 0;
+    let tallest = 0;
+    const observer = new ResizeObserver(() => {
+      // Not displayed while the code is shown.
+      if (!element.offsetWidth) return;
+      if (element.offsetWidth !== width) {
+        width = element.offsetWidth;
+        element.style.minHeight = "";
+        tallest = element.offsetHeight;
+        element.style.minHeight = `${tallest}px`;
+        return;
+      }
+      const grown = element.offsetHeight - tallest;
+      if (grown <= 0) return;
+      tallest += grown;
+      element.style.minHeight = `${tallest}px`;
+      if (performance.now() - changedAt.current < 500) scrollBy(0, grown);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [preview, changedAt]);
 }
 
 export function CodeBlock({ file }: { file: CodeFile }) {
@@ -74,12 +115,15 @@ export function CodeBlock({ file }: { file: CodeFile }) {
 
 export function Workbench({
   name,
+  section,
   options: own = {},
   theme,
   code,
   usage,
 }: {
   name: string;
+  /** For a page section, which is shown in a frame. */
+  section?: { title: string; fillsScreen: boolean; heights?: Heights };
   options?: Options;
   theme: ThemeUse;
   code: Record<Language, CodeFile[]>;
@@ -90,6 +134,13 @@ export function Workbench({
   const [language, setLanguage] = useState<Language>("ts");
   /** Only what was changed. */
   const [changes, setChanges] = useState<Values>({});
+  const preview = useRef<HTMLDivElement>(null);
+  /** When a control last changed the preview. */
+  const changedAt = useRef(-Infinity);
+  useSteadyControls(preview, changedAt);
+  const keepSteady = () => {
+    changedAt.current = performance.now();
+  };
 
   // A choice between theme colours becomes part of the colour control.
   const fill = Object.keys(own).find((key) => {
@@ -201,24 +252,41 @@ export function Workbench({
         panels={{
           preview: (
             <>
-              <div className="flex min-h-80 items-center justify-center overflow-hidden rounded-xl border border-border bg-card p-4 text-card-foreground">
-                {/* Lists that open outside the preview follow too. */}
-                {css && (
-                  <style>{`[data-preview],[data-base-ui-portal]{${css}}`}</style>
-                )}
-                <div data-preview className="contents">
-                  <Demo name={name} values={ownValues} />
+              {section ? (
+                <SectionPreview
+                  name={name}
+                  {...section}
+                  options={own}
+                  state={{ values: ownValues, tokens }}
+                  changedAt={changedAt}
+                />
+              ) : (
+                <div
+                  ref={preview}
+                  className="flex min-h-80 items-center justify-center overflow-hidden rounded-xl border border-border bg-card p-4 text-card-foreground"
+                >
+                  {/* Lists that open outside the preview follow too. */}
+                  {css && (
+                    <style>{`[data-preview],[data-base-ui-portal]{${css}}`}</style>
+                  )}
+                  <div data-preview className="contents">
+                    <Demo name={name} values={ownValues} />
+                  </div>
                 </div>
-              </div>
+              )}
               {Object.keys(options).length > 0 && (
                 <Customize
                   options={options}
                   themeColors={themeColors}
                   values={{ ...defaults, ...changes }}
-                  onChange={(key, value) =>
-                    setChanges((current) => ({ ...current, [key]: value }))
-                  }
-                  onReset={() => setChanges({})}
+                  onChange={(key, value) => {
+                    keepSteady();
+                    setChanges((current) => ({ ...current, [key]: value }));
+                  }}
+                  onReset={() => {
+                    keepSteady();
+                    setChanges({});
+                  }}
                 />
               )}
             </>
