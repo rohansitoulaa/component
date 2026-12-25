@@ -36,7 +36,7 @@ export interface SquishSwitchProps extends Omit<
   squish?: number;
   /** Spring stiffness. Higher values cross faster. */
   stiffness?: number;
-  /** Spring damping. Lower values hit the end harder. */
+  /** Spring damping. Lower values hit the end harder, down to a small bounce. */
   damping?: number;
 }
 
@@ -46,7 +46,7 @@ export function SquishSwitch({
   onCheckedChange,
   squish = 0.6,
   stiffness = 420,
-  damping = 18,
+  damping = 29,
   name,
   disabled,
   className,
@@ -118,7 +118,7 @@ export function SquishSwitch({
     const move = animate(spring, target, {
       type: "spring",
       stiffness,
-      damping,
+      damping: Math.max(damping, 1.4 * Math.sqrt(stiffness)),
     });
     return () => move.stop();
     // Only a change of state moves the thumb, not a change of feel.
@@ -137,7 +137,7 @@ export function SquishSwitch({
         disabled={disabled}
         onClick={() => change(!on)}
         className={cn(
-          "relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border p-[3px] transition-colors duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border p-[3px] transition-colors duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:duration-150",
           // A finger gets a taller area to hit.
           "pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:top-1/2 pointer-coarse:after:h-11 pointer-coarse:after:-translate-y-1/2",
           on
@@ -149,7 +149,7 @@ export function SquishSwitch({
         <motion.span
           style={{ x, scaleX, scaleY }}
           className={cn(
-            "size-5 rounded-full transition-colors duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+            "size-5 rounded-full transition-colors duration-(--duration) ease-(--ease) motion-reduce:duration-150",
             on
               ? "bg-primary-foreground forced-colors:bg-[HighlightText]"
               : "bg-muted-foreground forced-colors:bg-[ButtonText]",

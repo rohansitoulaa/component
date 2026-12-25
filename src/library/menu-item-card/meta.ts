@@ -24,9 +24,9 @@ export default defineComponent({
     "onAdd gets the picks and the price of one dish with them.",
     "Every choice is a real radio button or checkbox, so the arrow keys and Space work.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     photoSide: {
       type: "select",

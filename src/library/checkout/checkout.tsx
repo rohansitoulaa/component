@@ -155,7 +155,7 @@ export interface CheckoutProps {
   onPay: (
     order: CheckoutOrder,
   ) => void | CheckoutProblem | Promise<void | CheckoutProblem>;
-  /** A URL that takes the form as a POST with every field by its name, so it also works before the scripts load or without them. `total` is what the button said, with the first way to send it, so show the real sum before you take it. Without `action`, the button waits for the scripts. */
+  /** The address the form posts to. A server action can't be passed here. It gets every field by its name, so it also works before the scripts load or without them. `total` is what the button said, with the first way to send it, so show the real sum before you take it. Without `action`, the button waits for the scripts. */
   action?: string;
   /** Where scripts are off and there is no `action`: how else to reach you, such as an address to write to. */
   noScript?: ReactNode;
@@ -233,6 +233,8 @@ export function Checkout({
     () => false,
   );
 
+  const needed = getNeeded(ready);
+
   const money = getMoney(currency, locale);
   const bought = items.filter(({ quantity }) => quantity > 0);
   const isEmpty = bought.length === 0;
@@ -273,7 +275,12 @@ export function Checkout({
     // Only these. What the payment service has in there stays there.
     const early = new FormData(form.current);
     const typed = Object.fromEntries(
-      [...names, "phone"].flatMap((name) => {
+      [
+        "email",
+        "phone",
+        ...addressNames,
+        ...addressNames.map((name) => `billing-${name}`),
+      ].flatMap((name) => {
         const value = early.get(name);
         const isNew =
           typeof value === "string" && value !== (values[name] ?? "");
@@ -488,6 +495,7 @@ export function Checkout({
     errors,
     countries,
     hasPlainList: Boolean(action),
+    ready,
     onChange: change,
     onLeave: leave,
   };
@@ -542,7 +550,7 @@ export function Checkout({
           <div
             inert={isLocked}
             className={cn(
-              "space-y-12 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+              "space-y-12 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:duration-150",
               isLocked && "opacity-60",
             )}
           >
@@ -557,7 +565,7 @@ export function Checkout({
                   inputMode="email"
                   autoComplete="email"
                   label={words.email}
-                  aria-required
+                  {...needed}
                   value={values.email ?? ""}
                   error={errors.email}
                   onChange={(event) => change("email", event.target.value)}
@@ -617,7 +625,11 @@ export function Checkout({
               />
             </div>
 
-            <div role="group" aria-labelledby={`${id}-card`}>
+            <div
+              role="group"
+              aria-labelledby={`${id}-card`}
+              className="group/card"
+            >
               <Heading id={`${id}-card`} className={headingClass}>
                 {words.card}
               </Heading>
@@ -629,18 +641,17 @@ export function Checkout({
                 checked={otherAddress}
                 onChange={(event) => setOtherAddress(event.target.checked)}
               />
-              {otherAddress && (
-                <div className="mt-4 grid gap-4 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:opacity-0">
+              {/* Until the scripts are here, the checkbox shows them by itself. */}
+              {(otherAddress || (action && !ready)) && (
+                <div
+                  className={cn(
+                    "mt-4 grid gap-4 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:duration-150 starting:opacity-0",
+                    !otherAddress &&
+                      "hidden group-has-[[name=other-address]:checked]/card:grid",
+                  )}
+                >
                   <AddressFields {...fields} prefix="billing-" />
                 </div>
-              )}
-              {action && !otherAddress && (
-                // Nothing can open them without scripts, so they are there.
-                <noscript>
-                  <div className="mt-4 grid gap-4">
-                    <AddressFields {...fields} prefix="billing-" />
-                  </div>
-                </noscript>
               )}
             </div>
           </div>
@@ -711,6 +722,16 @@ export function Checkout({
   );
 }
 
+/** A field that can't be empty. The browser asks for it until the scripts can. */
+function getNeeded(asksItself: boolean) {
+  return {
+    "aria-required": true,
+    required: !asksItself,
+    // The star would go again once the scripts are here.
+    requiredMark: false,
+  };
+}
+
 function AddressFields({
   prefix = "",
   words,
@@ -718,6 +739,7 @@ function AddressFields({
   errors,
   countries,
   hasPlainList,
+  ready,
   onChange,
   onLeave,
   streetError,
@@ -731,6 +753,7 @@ function AddressFields({
   countries: CheckoutProps["countries"];
   /** The browser's own list of countries, which works without scripts. */
   hasPlainList: boolean;
+  ready: boolean;
   onChange: (name: string, value: string) => void;
   onLeave: (event: FocusEvent<HTMLInputElement>) => void;
   streetError?: string;
@@ -738,6 +761,8 @@ function AddressFields({
   onStreet?: (street: string) => void;
 }) {
   const kind = prefix ? "billing" : "shipping";
+  // The other address can be left closed, and then nobody has to fill it in.
+  const needed = getNeeded(ready || prefix !== "");
   function getField(name: string, fill: string) {
     return {
       name: `${prefix}${name}`,
@@ -758,7 +783,7 @@ function AddressFields({
         label={words.name}
         autoCapitalize="words"
         spellCheck={false}
-        aria-required
+        {...needed}
       />
       <div>
         <TextField
@@ -767,7 +792,7 @@ function AddressFields({
           label={words.street}
           autoCapitalize="words"
           spellCheck={false}
-          aria-required
+          {...needed}
         />
         {streets.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-2">
@@ -796,7 +821,7 @@ function AddressFields({
           label={words.town}
           autoCapitalize="words"
           spellCheck={false}
-          aria-required
+          {...needed}
         />
         <TextField
           {...getField("postcode", "postal-code")}
@@ -804,7 +829,7 @@ function AddressFields({
           autoCapitalize="characters"
           autoCorrect="off"
           spellCheck={false}
-          aria-required
+          {...needed}
         />
       </div>
       {countries.length > 1 && hasPlainList && (
@@ -820,7 +845,7 @@ function AddressFields({
               onChange={(event) =>
                 onChange(`${prefix}country`, event.target.value)
               }
-              className="block h-11 w-full cursor-pointer appearance-none truncate rounded-lg border border-input bg-card pr-9 pl-3 text-base text-card-foreground transition-colors duration-(--duration) ease-(--ease) focus:border-foreground focus:outline-hidden motion-reduce:transition-none"
+              className="block h-11 w-full cursor-pointer appearance-none truncate rounded-lg border border-input bg-card pr-9 pl-3 text-base text-card-foreground transition-colors duration-(--duration) ease-(--ease) focus:border-foreground focus:outline-hidden motion-reduce:duration-150"
             >
               {countries.map(({ value, label }) => (
                 <option key={value} value={value}>
@@ -904,7 +929,7 @@ function ParcelLabel({
           )}
         >
           {text.trim() && (
-            <span className="min-w-0 transition-[clip-path] duration-300 ease-(--ease) wrap-anywhere [clip-path:inset(-10%_0)] motion-reduce:transition-none starting:[clip-path:inset(-10%_100%_-10%_0)]">
+            <span className="min-w-0 transition-[clip-path] duration-300 ease-(--ease) wrap-anywhere [clip-path:inset(-10%_0)] motion-reduce:transition-opacity motion-reduce:duration-150 motion-reduce:starting:opacity-0 starting:[clip-path:inset(-10%_100%_-10%_0)] motion-reduce:starting:[clip-path:inset(-10%_0)]">
               {text}
             </span>
           )}

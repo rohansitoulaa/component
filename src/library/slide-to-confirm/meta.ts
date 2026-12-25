@@ -30,9 +30,9 @@ export default defineComponent({
     "Return a promise from onConfirm to show the spinner until it settles. If it rejects, the handle slides back and onFail gets the error.",
     "Labels stay on one line. About 25 characters fit beside the handle at the normal width.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     threshold: {
       type: "slider",

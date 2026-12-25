@@ -34,9 +34,9 @@ export default defineComponent({
     "All three hues are worked out from one colour, so a gray gets a hue of its own. Pass a real colour if your primary is black or gray.",
     "Labels stay on one line. Up to about 30 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     color: { type: "color", label: "Colour", default: "var(--primary)" },
     hueSpread: {

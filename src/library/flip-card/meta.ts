@@ -23,12 +23,12 @@ export default defineComponent({
   notes: [
     "Both sides are as tall as the taller one. If you set a height, a longer back scrolls.",
     "The side facing away is skipped by the keyboard and screen readers, and focus moves to the button on the new side.",
-    "Reduced motion swaps the sides without turning.",
+    "With reduced motion the new side fades in and nothing turns.",
     "The turn labels stay on one line. On a 280px card they have room for about 24 characters.",
   ],
-  version: "1.1.1",
+  version: "1.1.2",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     direction: {
       type: "select",
@@ -40,8 +40,8 @@ export default defineComponent({
       type: "slider",
       label: "Bounce",
       min: 0,
-      max: 0.6,
-      step: 0.1,
+      max: 0.3,
+      step: 0.05,
       default: 0.3,
     },
     speed: {

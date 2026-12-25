@@ -190,7 +190,7 @@ export function SlideToConfirm({
         <span
           aria-hidden
           className={cn(
-            "absolute inset-0 flex items-center justify-center pr-13 pl-3 text-sm font-semibold text-primary-foreground transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+            "absolute inset-0 flex items-center justify-center pr-13 pl-3 text-sm font-semibold text-primary-foreground transition-opacity duration-(--duration) ease-(--ease) motion-reduce:duration-150",
             status !== "done" && "opacity-0",
           )}
         >
@@ -239,16 +239,18 @@ export function SlideToConfirm({
             )}
           >
             {status === "pending" ? (
-              <path d="M10 2.5a7.5 7.5 0 1 1-7.5 7.5" />
+              <path key="pending" d="M10 2.5a7.5 7.5 0 1 1-7.5 7.5" />
             ) : status === "done" ? (
               <path
+                // A new path, so the tick draws itself.
+                key="done"
                 d="m4 10.5 4 4 8-9"
                 pathLength={1}
                 strokeDasharray={1}
-                className="transition-[stroke-dashoffset] duration-300 ease-(--ease) motion-reduce:transition-none starting:[stroke-dashoffset:1]"
+                className="transition-[stroke-dashoffset] duration-300 ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150 starting:[stroke-dashoffset:1] motion-reduce:starting:opacity-0 motion-reduce:starting:[stroke-dashoffset:0]"
               />
             ) : (
-              <path d="m5 5 5 5-5 5m5-10 5 5-5 5" />
+              <path key="idle" d="m5 5 5 5-5 5m5-10 5 5-5 5" />
             )}
           </svg>
         </motion.button>

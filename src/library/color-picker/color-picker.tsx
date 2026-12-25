@@ -496,13 +496,13 @@ function HexField({
         event.preventDefault();
         finish();
       }}
-      className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-card px-2.5 text-sm text-card-foreground tabular-nums transition-colors duration-(--duration) ease-(--ease) focus:border-foreground focus:outline-hidden motion-reduce:transition-none pointer-coarse:h-11 pointer-coarse:text-base"
+      className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-card px-2.5 text-sm text-card-foreground tabular-nums transition-colors duration-(--duration) ease-(--ease) focus:border-foreground focus:outline-hidden motion-reduce:duration-150 pointer-coarse:h-11 pointer-coarse:text-base"
     />
   );
 }
 
 const toolClass =
-  "flex size-9 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-lg text-muted-foreground transition-colors duration-(--duration) ease-(--ease) select-none [-webkit-tap-highlight-color:transparent] hover:bg-accent hover:text-accent-foreground active:bg-accent active:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:size-11";
+  "flex size-9 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-lg text-muted-foreground transition-colors duration-(--duration) ease-(--ease) select-none [-webkit-tap-highlight-color:transparent] hover:bg-accent hover:text-accent-foreground active:bg-accent active:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:duration-150 pointer-coarse:size-11";
 
 function CopyHex({ hex }: { hex: string }) {
   const [result, setResult] = useState<{ status: "Copied" | "Failed" }>();

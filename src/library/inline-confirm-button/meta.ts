@@ -31,9 +31,9 @@ export default defineComponent({
     "The time stops while the pointer or keyboard focus is on the question. Reduced motion shows the seconds left in place of the line.",
     "Labels stay on one line. On a 320px phone, both answers together have room for about 25 characters.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     size: {
       type: "select",

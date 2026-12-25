@@ -27,9 +27,9 @@ export default defineComponent({
     "stepProgress fills the circle of the current step, from 0 to 1.",
     "Across falls back to a column when the card is narrower than 34rem.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     done: {
       type: "slider",

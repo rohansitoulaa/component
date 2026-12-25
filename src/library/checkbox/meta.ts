@@ -30,9 +30,9 @@ export default defineComponent({
   notes: [
     "indeterminate only changes how the box looks and how screen readers say it. The form still gets the ticked state.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     strikeThrough: {
       type: "switch",

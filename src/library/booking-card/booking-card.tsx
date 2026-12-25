@@ -55,16 +55,20 @@ export interface BookingCardProps extends Omit<
   locale?: string;
   /** 12-hour or 24-hour times. Without it, the language decides. */
   hourCycle?: "h12" | "h23";
-  /** A URL that takes the form as a POST with `when`, such as 2027-01-28T09:30, so it also works before the scripts load or without them. Without `onBook` it always goes there. Without `action`, the button waits for the scripts. */
+  /** The address the form posts to. A server action can't be passed here. It gets `when`, such as 2027-01-28T09:30, so it also works before the scripts load or without them. Without `onBook` it always goes there. Without `action`, the button waits for the scripts. */
   action?: string;
   /** Where scripts are off and there is no `action`: how else to reach you, such as an address to write to. */
   noScript?: ReactNode;
 }
 
 const timeClass =
-  "relative flex min-h-11 cursor-pointer touch-manipulation items-center justify-center rounded-lg border border-input px-1 text-center text-sm font-medium tabular-nums transition-[background-color,border-color] duration-(--duration) ease-(--ease) select-none not-has-checked:hover:bg-accent has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring motion-reduce:transition-none";
+  "relative flex min-h-11 cursor-pointer touch-manipulation items-center justify-center rounded-lg border border-input px-1 text-center text-sm font-medium tabular-nums transition-[background-color,border-color] duration-(--duration) ease-(--ease) select-none not-has-checked:hover:bg-accent has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring motion-reduce:duration-150";
 const timeInput =
   "absolute inset-0 cursor-[inherit] appearance-none outline-none";
+
+/** Until the scripts are here nothing can be picked, and nothing looks pressable. */
+const waitClass =
+  "min-w-0 disabled:pointer-events-none noscript:disabled:opacity-60";
 
 const subscribeToNothing = () => () => {};
 
@@ -101,6 +105,7 @@ export function BookingCard({
   const strip = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const done = useRef<HTMLDivElement>(null);
+  const hadFocus = useRef(false);
   /** False in the server's HTML, and until the scripts have taken over. */
   const ready = useSyncExternalStore(
     subscribeToNothing,
@@ -113,6 +118,8 @@ export function BookingCard({
   // Free times change while the card is open, so a pick has to be there still.
   const time = day?.times.find((option) => option === pickedTime);
   const position = days.findIndex(({ date }) => date === day?.date);
+  /** Nothing can swap the times yet, so every day has its own. */
+  const isPlain = Boolean(action) && !ready;
   const shown = Math.min(days.length, daysInView);
   const scrolls = days.length > daysInView;
   const rows = Math.ceil(
@@ -137,12 +144,26 @@ export function BookingCard({
   const readForm = useEffectEvent(() => {
     if (!form.current) return;
     const early = new FormData(form.current);
-    const date = String(early.get("day") ?? "");
-    const [when, at] = String(early.get("when") ?? "").split("T");
-    if (date && date !== day?.date) setPickedDate(date);
-    if (at && when === date) setPickedTime(at);
+    const [date, at] = String(early.get("when") ?? "").split("T");
+    if (at) {
+      setPickedDate(date);
+      setPickedTime(at);
+    }
+    hadFocus.current =
+      isPlain &&
+      document.activeElement?.getAttribute("name") === "when" &&
+      form.current.contains(document.activeElement);
   });
   useLayoutEffect(() => readForm(), []);
+
+  // The list with every day is gone, and its focus goes to the same time.
+  useLayoutEffect(() => {
+    if (!ready || !hadFocus.current) return;
+    hadFocus.current = false;
+    form.current
+      ?.querySelector<HTMLInputElement>("[name=when]:checked")
+      ?.focus({ preventScroll: true });
+  }, [ready]);
 
   async function book() {
     if (busy.current || !day || !time) return;
@@ -188,7 +209,7 @@ export function BookingCard({
   }
 
   const arrow =
-    "grid size-11 cursor-pointer touch-manipulation place-items-center rounded-lg transition-[background-color,scale] duration-(--duration) ease-(--ease) not-aria-disabled:hover:bg-accent not-aria-disabled:hover:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring not-aria-disabled:active:scale-95 aria-disabled:cursor-default aria-disabled:opacity-35 motion-reduce:transition-none";
+    "grid size-11 cursor-pointer touch-manipulation place-items-center rounded-lg transition-[background-color,scale] duration-(--duration) ease-(--ease) not-aria-disabled:hover:bg-accent not-aria-disabled:hover:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-safe:not-aria-disabled:active:scale-95 aria-disabled:cursor-default aria-disabled:opacity-35 motion-reduce:transition-[background-color] motion-reduce:duration-150";
   const chevron = {
     "aria-hidden": true,
     viewBox: "0 0 16 16",
@@ -200,7 +221,7 @@ export function BookingCard({
     className: "size-4 rtl:-scale-x-100",
   } as const;
   const face =
-    "col-start-1 row-start-1 min-w-0 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none";
+    "col-start-1 row-start-1 min-w-0 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:duration-150";
 
   return (
     <article
@@ -246,170 +267,181 @@ export function BookingCard({
               booked && "opacity-0",
             )}
           >
-            <fieldset className={cn("min-w-0", action && "noscript:hidden")}>
-              <legend className="sr-only">{dayLabel}</legend>
-              <div className="flex min-h-11 items-center justify-between">
-                <p aria-hidden className="text-sm font-medium">
-                  {day &&
-                    show(toDate(day.date), { month: "long", year: "numeric" })}
-                </p>
-                {scrolls && (
-                  <div className="-me-2 flex">
-                    <button
-                      type="button"
-                      aria-label="Earlier days"
-                      aria-disabled={atStart || undefined}
-                      onClick={() => page(-1)}
-                      className={arrow}
-                    >
-                      <svg {...chevron}>
-                        <path d="m10 3-5 5 5 5" />
-                      </svg>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Later days"
-                      aria-disabled={atEnd || undefined}
-                      onClick={() => page(1)}
-                      className={arrow}
-                    >
-                      <svg {...chevron}>
-                        <path d="m6 3 5 5-5 5" />
-                      </svg>
-                    </button>
-                  </div>
-                )}
-              </div>
+            {isPlain ? (
               <div
-                ref={strip}
-                onScroll={(event) => {
-                  const { scrollLeft, scrollWidth, clientWidth } =
-                    event.currentTarget;
-                  const gone = Math.abs(scrollLeft);
-                  setAtStart(gone < 2);
-                  setAtEnd(gone > scrollWidth - clientWidth - 2);
-                }}
-                className="-mx-1 snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto overscroll-x-contain"
+                className="-m-1 flex h-(--room) flex-col gap-4 overflow-y-auto p-1 noscript:h-auto"
+                // As tall as the days and times that take its place.
+                style={
+                  { "--room": `${rows * 3.25 + 8.25}rem` } as CSSProperties
+                }
               >
-                <div
-                  className="group/days relative isolate grid auto-cols-(--day) grid-flow-col"
-                  style={
-                    {
-                      "--day": `${100 / shown}%`,
-                      "--at": position,
-                    } as CSSProperties
-                  }
-                >
-                  {/* One plate slides to the chosen day. The arrow keys move it at once. */}
-                  <span
-                    aria-hidden
-                    className="absolute inset-y-0 start-0 -z-10 w-(--day) translate-x-[calc(var(--at)*100%)] p-1 transition-[translate] duration-[calc(var(--duration)*1.25)] ease-(--ease) group-has-focus-visible/days:transition-none motion-reduce:transition-none rtl:translate-x-[calc(var(--at)*-100%)]"
-                  >
-                    <span className="block h-full rounded-lg bg-primary" />
-                  </span>
-                  {days.map(({ date, times }) => {
-                    const full = times.length === 0;
-                    const chosen = date === day?.date;
-                    return (
-                      <label
-                        key={date}
-                        className={cn(
-                          "relative flex min-h-18 snap-start flex-col items-center justify-center rounded-lg text-sm transition-colors duration-(--duration) ease-(--ease) select-none has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring motion-reduce:transition-none",
-                          full
-                            ? "cursor-not-allowed text-muted-foreground"
-                            : "cursor-pointer touch-manipulation",
-                          chosen && "text-primary-foreground",
-                        )}
-                      >
-                        <input
-                          type="radio"
-                          name="day"
-                          value={date}
-                          checked={chosen}
-                          disabled={full}
-                          onChange={() => {
-                            setPickedDate(date);
-                            setFailed(false);
-                          }}
-                          className="absolute inset-0 cursor-[inherit] appearance-none outline-none"
-                        />
-                        <span aria-hidden>
-                          {show(toDate(date), { weekday: "short" })}
-                        </span>
-                        <span
-                          aria-hidden
-                          className={cn(
-                            "text-lg font-semibold tabular-nums",
-                            full && "font-normal line-through",
-                          )}
-                        >
-                          {show(toDate(date), { day: "numeric" })}
-                        </span>
-                        <span className="sr-only">{showDay(date)}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            </fieldset>
-
-            <fieldset
-              className={cn("min-w-0", action && "noscript:hidden")}
-              // Room for the fullest day, so nothing below moves.
-              style={{ minHeight: `${rows * 3.25 - 0.5}rem` }}
-            >
-              <legend className="sr-only">{timeLabel}</legend>
-              <div
-                key={day?.date}
-                className="grid grid-cols-3 gap-2 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:opacity-0"
-              >
-                {day?.times.map((option) => (
-                  <label key={option} className={timeClass}>
-                    <input
-                      type="radio"
-                      name="when"
-                      value={`${day.date}T${option}`}
-                      required={!ready}
-                      checked={option === time}
-                      onChange={() => {
-                        setPickedTime(option);
-                        setFailed(false);
-                      }}
-                      className={timeInput}
-                    />
-                    {showTime(option)}
-                  </label>
+                {free.map(({ date, times }) => (
+                  <fieldset key={date} className="min-w-0">
+                    <legend className="mb-2 text-sm font-medium">
+                      {showDay(date)}
+                    </legend>
+                    <div className="grid grid-cols-3 gap-2">
+                      {times.map((option) => (
+                        <label key={option} className={timeClass}>
+                          <input
+                            type="radio"
+                            name="when"
+                            value={`${date}T${option}`}
+                            required
+                            className={timeInput}
+                          />
+                          {showTime(option)}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
                 ))}
               </div>
-            </fieldset>
-
-            {action && (
-              // Nothing can swap the times without scripts, so every day has its own.
-              <noscript>
-                <div className="flex flex-col gap-4">
-                  {free.map(({ date, times }) => (
-                    <fieldset key={date} className="min-w-0">
-                      <legend className="mb-2 text-sm font-medium">
-                        {showDay(date)}
-                      </legend>
-                      <div className="grid grid-cols-3 gap-2">
-                        {times.map((option) => (
-                          <label key={option} className={timeClass}>
+            ) : (
+              <>
+                <fieldset disabled={!ready} className={waitClass}>
+                  <legend className="sr-only">{dayLabel}</legend>
+                  <div className="flex min-h-11 items-center justify-between">
+                    <p aria-hidden className="text-sm font-medium">
+                      {day &&
+                        show(toDate(day.date), {
+                          month: "long",
+                          year: "numeric",
+                        })}
+                    </p>
+                    {scrolls && (
+                      <div className="-me-2 flex">
+                        <button
+                          type="button"
+                          aria-label="Earlier days"
+                          aria-disabled={atStart || undefined}
+                          onClick={() => page(-1)}
+                          className={arrow}
+                        >
+                          <svg {...chevron}>
+                            <path d="m10 3-5 5 5 5" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Later days"
+                          aria-disabled={atEnd || undefined}
+                          onClick={() => page(1)}
+                          className={arrow}
+                        >
+                          <svg {...chevron}>
+                            <path d="m6 3 5 5-5 5" />
+                          </svg>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <div
+                    ref={strip}
+                    onScroll={(event) => {
+                      const { scrollLeft, scrollWidth, clientWidth } =
+                        event.currentTarget;
+                      const gone = Math.abs(scrollLeft);
+                      setAtStart(gone < 2);
+                      setAtEnd(gone > scrollWidth - clientWidth - 2);
+                    }}
+                    className="-mx-1 snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto overscroll-x-contain"
+                  >
+                    <div
+                      className="group/days relative isolate grid auto-cols-(--day) grid-flow-col"
+                      style={
+                        {
+                          "--day": `${100 / shown}%`,
+                          "--at": position,
+                        } as CSSProperties
+                      }
+                    >
+                      {/* One plate slides to the chosen day. The arrow keys move it at once.
+                      With reduced motion each day has its own, which fades. */}
+                      <span
+                        aria-hidden
+                        className="absolute inset-y-0 start-0 -z-10 w-(--day) motion-reduce:hidden translate-x-[calc(var(--at)*100%)] p-1 transition-[translate] duration-[calc(var(--duration)*1.25)] ease-(--ease) group-has-focus-visible/days:transition-none rtl:translate-x-[calc(var(--at)*-100%)]"
+                      >
+                        <span className="block h-full rounded-lg bg-primary" />
+                      </span>
+                      {days.map(({ date, times }) => {
+                        const full = times.length === 0;
+                        const chosen = date === day?.date;
+                        return (
+                          <label
+                            key={date}
+                            className={cn(
+                              "relative flex min-h-18 snap-start flex-col items-center justify-center rounded-lg text-sm transition-colors duration-(--duration) ease-(--ease) select-none has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring motion-reduce:duration-150",
+                              full
+                                ? "cursor-not-allowed text-muted-foreground"
+                                : "cursor-pointer touch-manipulation",
+                              "before:absolute before:inset-1 before:-z-10 before:rounded-lg before:bg-primary before:opacity-0 before:transition-opacity before:duration-150 motion-safe:before:hidden",
+                              chosen &&
+                                "text-primary-foreground before:opacity-100",
+                            )}
+                          >
                             <input
                               type="radio"
-                              name="when"
-                              value={`${date}T${option}`}
-                              required
-                              className={timeInput}
+                              name="day"
+                              value={date}
+                              checked={chosen}
+                              disabled={full}
+                              onChange={() => {
+                                setPickedDate(date);
+                                setFailed(false);
+                              }}
+                              className="absolute inset-0 cursor-[inherit] appearance-none outline-none"
                             />
-                            {showTime(option)}
+                            <span aria-hidden>
+                              {show(toDate(date), { weekday: "short" })}
+                            </span>
+                            <span
+                              aria-hidden
+                              className={cn(
+                                "text-lg font-semibold tabular-nums",
+                                full && "font-normal line-through",
+                              )}
+                            >
+                              {show(toDate(date), { day: "numeric" })}
+                            </span>
+                            <span className="sr-only">{showDay(date)}</span>
                           </label>
-                        ))}
-                      </div>
-                    </fieldset>
-                  ))}
-                </div>
-              </noscript>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </fieldset>
+
+                <fieldset
+                  disabled={!ready}
+                  className={waitClass}
+                  // Room for the fullest day, so nothing below moves.
+                  style={{ minHeight: `${rows * 3.25 - 0.5}rem` }}
+                >
+                  <legend className="sr-only">{timeLabel}</legend>
+                  <div
+                    key={day?.date}
+                    className="grid grid-cols-3 gap-2 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:duration-150 starting:opacity-0"
+                  >
+                    {day?.times.map((option) => (
+                      <label key={option} className={timeClass}>
+                        <input
+                          type="radio"
+                          name="when"
+                          value={`${day.date}T${option}`}
+                          checked={option === time}
+                          onChange={() => {
+                            setPickedTime(option);
+                            setFailed(false);
+                          }}
+                          className={timeInput}
+                        />
+                        {showTime(option)}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              </>
             )}
 
             <div className="mt-auto flex flex-col gap-3">
@@ -429,7 +461,7 @@ export function BookingCard({
                 aria-disabled={!time || waiting || undefined}
                 aria-busy={waiting || undefined}
                 className={cn(
-                  "relative flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-center rounded-lg bg-primary px-4 text-base font-semibold whitespace-nowrap text-primary-foreground transition-[background-color,opacity,scale] duration-(--duration) ease-(--ease) select-none not-aria-disabled:hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring not-aria-disabled:active:scale-[0.98] aria-busy:cursor-progress aria-disabled:not-aria-busy:cursor-not-allowed aria-disabled:not-aria-busy:opacity-50 motion-reduce:transition-none",
+                  "relative flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-center rounded-lg bg-primary px-4 text-base font-semibold whitespace-nowrap text-primary-foreground transition-[background-color,opacity,scale] duration-(--duration) ease-(--ease) select-none not-aria-disabled:hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:not-aria-disabled:active:scale-[0.98] aria-busy:cursor-progress aria-disabled:not-aria-busy:cursor-not-allowed aria-disabled:not-aria-busy:opacity-50 motion-reduce:transition-[background-color,opacity] motion-reduce:duration-150",
                   // A time picked before the scripts came counts at once.
                   "group-has-[[name=when]:checked]/form:not-aria-busy:cursor-pointer! group-has-[[name=when]:checked]/form:opacity-100!",
                   action && "noscript:cursor-pointer! noscript:opacity-100!",
@@ -493,7 +525,7 @@ export function BookingCard({
                 <button
                   type="button"
                   onClick={() => setBooked(undefined)}
-                  className="inline-flex min-h-11 cursor-pointer touch-manipulation items-center justify-center rounded-lg border border-input bg-card px-4 text-sm font-semibold whitespace-nowrap text-card-foreground transition-[background-color,scale] duration-(--duration) ease-(--ease) select-none hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.98] motion-reduce:transition-none"
+                  className="inline-flex min-h-11 cursor-pointer touch-manipulation items-center justify-center rounded-lg border border-input bg-card px-4 text-sm font-semibold whitespace-nowrap text-card-foreground transition-[background-color,scale] duration-(--duration) ease-(--ease) select-none hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-[0.98] motion-reduce:transition-[background-color] motion-reduce:duration-150"
                 >
                   {changeLabel}
                 </button>

@@ -25,9 +25,9 @@ export default defineComponent({
     "Leave lift off when the card has nothing to open.",
     "Installing it replaces an existing components/ui/card.tsx, such as the one from shadcn.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     lift: { type: "switch", label: "Lift on hover", default: true },
   },

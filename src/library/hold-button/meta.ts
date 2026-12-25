@@ -30,9 +30,9 @@ export default defineComponent({
     "Assistive tech that imitates a real mouse click has to hold, because the button can't tell it from a mouse. Offer another way to do the action if that matters.",
     "Labels stay on one line. Up to about 25 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.0.3",
+  version: "1.0.4",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     duration: {
       type: "slider",

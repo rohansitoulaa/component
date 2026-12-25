@@ -98,7 +98,7 @@ export function Switch({
         }
         onClick={() => change(!on)}
         className={cn(
-          "relative inline-flex shrink-0 cursor-pointer items-center rounded-full border p-[3px] transition-colors duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "relative inline-flex shrink-0 cursor-pointer items-center rounded-full border p-[3px] transition-colors duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:duration-150",
           // A finger gets a taller area to hit.
           "pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:top-1/2 pointer-coarse:after:h-11 pointer-coarse:after:-translate-y-1/2",
           sizes[size].track,
@@ -110,7 +110,7 @@ export function Switch({
       >
         <span
           className={cn(
-            "rounded-full transition-[translate,background-color] duration-[var(--travel-time,var(--duration))] ease-(--ease) motion-reduce:transition-none",
+            "rounded-full transition-[translate,background-color] duration-[var(--travel-time,var(--duration))] ease-(--ease) motion-reduce:transition-[background-color] motion-reduce:duration-150",
             sizes[size].thumb,
             on && sizes[size].on,
             on

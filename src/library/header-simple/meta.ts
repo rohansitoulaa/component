@@ -31,7 +31,7 @@ export default defineComponent({
     "Put it straight inside the page's own wrapper. A sticky bar only sticks as long as its parent is on screen.",
     "The business, people and prices are made up.",
   ],
-  version: "1.0.2",
+  version: "1.0.3",
   added: "2026-12-25",
   updated: "2026-12-26",
   preview: "page",

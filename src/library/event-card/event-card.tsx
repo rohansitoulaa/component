@@ -230,7 +230,7 @@ export function EventCard({
   }, [on]);
 
   const side =
-    "col-start-1 row-start-1 flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none @min-[34rem]:flex-col @min-[34rem]:flex-nowrap @min-[34rem]:justify-center @min-[34rem]:text-center";
+    "col-start-1 row-start-1 flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:duration-150 @min-[34rem]:flex-col @min-[34rem]:flex-nowrap @min-[34rem]:justify-center @min-[34rem]:text-center";
 
   return (
     <article
@@ -339,7 +339,7 @@ export function EventCard({
               aria-disabled={soldOut || waiting || undefined}
               aria-busy={waiting || undefined}
               onClick={() => change(true)}
-              className="relative inline-flex min-h-11 cursor-pointer touch-manipulation items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold whitespace-nowrap text-primary-foreground transition-[background-color,scale] duration-(--duration) ease-(--ease) select-none not-aria-disabled:hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring not-aria-disabled:active:scale-[0.98] aria-busy:cursor-progress aria-disabled:not-aria-busy:cursor-not-allowed aria-disabled:not-aria-busy:opacity-50 motion-reduce:transition-none"
+              className="relative inline-flex min-h-11 cursor-pointer touch-manipulation items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold whitespace-nowrap text-primary-foreground transition-[background-color,scale] duration-(--duration) ease-(--ease) select-none not-aria-disabled:hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:not-aria-disabled:active:scale-[0.98] aria-busy:cursor-progress aria-disabled:not-aria-busy:cursor-not-allowed aria-disabled:not-aria-busy:opacity-50 motion-reduce:transition-[background-color] motion-reduce:duration-150"
             >
               <span className={cn(waiting && !on && "opacity-0")}>
                 {soldOut ? soldOutLabel : bookLabel}
@@ -381,7 +381,7 @@ export function EventCard({
                 aria-disabled={waiting || undefined}
                 aria-busy={waiting || undefined}
                 onClick={() => change(false)}
-                className="relative inline-flex min-h-11 cursor-pointer touch-manipulation items-center justify-center rounded-lg border border-border px-4 text-sm font-semibold whitespace-nowrap transition-[background-color,scale] duration-(--duration) ease-(--ease) select-none not-aria-disabled:hover:bg-accent not-aria-disabled:hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring not-aria-disabled:active:scale-[0.98] aria-busy:cursor-progress motion-reduce:transition-none"
+                className="relative inline-flex min-h-11 cursor-pointer touch-manipulation items-center justify-center rounded-lg border border-border px-4 text-sm font-semibold whitespace-nowrap transition-[background-color,scale] duration-(--duration) ease-(--ease) select-none not-aria-disabled:hover:bg-accent not-aria-disabled:hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:not-aria-disabled:active:scale-[0.98] aria-busy:cursor-progress motion-reduce:transition-[background-color] motion-reduce:duration-150"
               >
                 <span className={cn(waiting && on && "opacity-0")}>
                   {cancelLabel}

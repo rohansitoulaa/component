@@ -33,9 +33,9 @@ export default defineComponent({
     "Give each item its own button with a key. Reduced motion shows the seconds left in place of the ring.",
     "Labels stay on one line. Up to about 30 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     duration: {
       type: "slider",

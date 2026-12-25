@@ -155,18 +155,21 @@ export function StatusSwitch({
           if (!saving) void change(!on);
         }}
         className={cn(
-          "inline-flex max-w-full cursor-pointer items-center rounded-xl border border-border bg-card text-sm font-semibold text-card-foreground transition-colors duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:bg-accent enabled:hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-progress motion-reduce:transition-none",
+          "inline-flex max-w-full cursor-pointer items-center rounded-xl border border-border bg-card text-sm font-semibold text-card-foreground transition-colors duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:bg-accent enabled:hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-progress motion-reduce:duration-150",
           sizes[size].button,
           className,
         )}
       >
-        <span id={`${id}-label`} className="min-w-0 text-pretty">
+        <span
+          id={`${id}-label`}
+          className="min-w-0 text-left text-pretty wrap-anywhere"
+        >
           {label}
         </span>
         <span
           aria-hidden
           className={cn(
-            "inline-flex h-6 w-11 shrink-0 items-center rounded-full border p-[3px] transition-colors duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+            "inline-flex h-6 w-11 shrink-0 items-center rounded-full border p-[3px] transition-colors duration-(--duration) ease-(--ease) motion-reduce:duration-150",
             state === "on"
               ? "border-primary bg-primary forced-colors:bg-[Highlight]"
               : state === "off"
@@ -182,7 +185,7 @@ export function StatusSwitch({
             strokeLinecap="round"
             strokeLinejoin="round"
             className={cn(
-              "size-4 rounded-full transition-[translate,background-color] duration-300 ease-[cubic-bezier(0.3,1.4,0.5,1)] motion-reduce:transition-none",
+              "size-4 rounded-full transition-[translate,background-color] duration-300 ease-[cubic-bezier(0.3,1.35,0.5,1)] motion-reduce:transition-[background-color] motion-reduce:duration-150",
               {
                 on: "translate-x-5 bg-primary-foreground stroke-primary",
                 saving: "translate-x-2.5 bg-muted-foreground stroke-card",
@@ -202,12 +205,15 @@ export function StatusSwitch({
         </span>
         {/* All three words share one cell, so the button keeps its width. */}
         {showState && (
-          <span aria-hidden className="grid overflow-hidden text-left">
+          <span
+            aria-hidden
+            className="grid max-w-2/5 shrink-0 items-center overflow-hidden text-left wrap-anywhere"
+          >
             {(["on", "saving", "off"] as const).map((key, index) => (
               <span
                 key={key}
                 className={cn(
-                  "col-start-1 row-start-1 transition-[translate,opacity] duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+                  "col-start-1 row-start-1 transition-[translate,opacity] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150",
                   key === "off" && "text-destructive",
                   key !== state && "opacity-0",
                   key !== state &&
@@ -225,7 +231,7 @@ export function StatusSwitch({
       <span
         id={`${id}-detail`}
         className={cn(
-          "text-sm text-pretty text-muted-foreground empty:hidden",
+          "max-w-full text-sm text-pretty wrap-anywhere text-muted-foreground empty:hidden",
           sizes[size].detail,
         )}
       >

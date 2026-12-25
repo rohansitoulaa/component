@@ -160,7 +160,7 @@ export function BlurLiftButton({
         } as CSSProperties
       }
       className={cn(
-        "inline-grid h-12 cursor-pointer place-items-center overflow-hidden rounded-xl px-6 text-base font-semibold whitespace-nowrap transition-[scale] duration-(--duration) ease-(--ease) select-none [--lift:0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:[--lift:1] enabled:hover:[--lift:1] enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 data-tapped:[--lift:1] motion-reduce:transition-none",
+        "inline-grid h-12 cursor-pointer place-items-center overflow-hidden rounded-xl px-6 text-base font-semibold whitespace-nowrap transition-[scale] duration-(--duration) ease-(--ease) select-none [--lift:0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:[--lift:1] enabled:hover:[--lift:1] motion-safe:enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 data-tapped:[--lift:1] motion-reduce:transition-none",
         variants[variant],
         className,
       )}

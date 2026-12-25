@@ -946,6 +946,7 @@ export function ContactBooking({
                   <TextField
                     name="name"
                     required={!ready}
+                    requiredMark={false}
                     label={words.name}
                     autoComplete="name"
                     value={name}
@@ -956,6 +957,7 @@ export function ContactBooking({
                   <TextField
                     name="email"
                     required={!ready}
+                    requiredMark={false}
                     type="email"
                     label={words.email}
                     autoComplete="email"

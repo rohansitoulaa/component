@@ -129,7 +129,7 @@ export function LiquidSwitch({
         disabled={disabled}
         onClick={() => change(!on)}
         className={cn(
-          "relative inline-flex h-7 w-14 shrink-0 cursor-pointer rounded-full border transition-colors duration-[calc(var(--duration)*2)] ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "relative inline-flex h-7 w-14 shrink-0 cursor-pointer rounded-full border transition-colors duration-[calc(var(--duration)*2)] ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:duration-150",
           // A finger gets a taller area to hit.
           "pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:top-1/2 pointer-coarse:after:h-11 pointer-coarse:after:-translate-y-1/2",
           on
@@ -142,7 +142,7 @@ export function LiquidSwitch({
           aria-hidden
           viewBox="0 0 56 28"
           className={cn(
-            "absolute -inset-px h-7 w-14 transition-[fill] duration-[calc(var(--duration)*2)] ease-(--ease) motion-reduce:transition-none",
+            "absolute -inset-px h-7 w-14 transition-[fill] duration-[calc(var(--duration)*2)] ease-(--ease) motion-reduce:duration-150",
             on
               ? "fill-primary-foreground forced-colors:fill-[HighlightText]"
               : "fill-muted-foreground forced-colors:fill-[ButtonText]",

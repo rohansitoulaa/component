@@ -13,14 +13,14 @@ export interface TactileButtonProps extends ComponentProps<"button"> {
   tone?: "primary" | "secondary" | "destructive";
   /** How far the cap stands above its base, in pixels. */
   depth?: number;
-  /** How far the cap overshoots when it comes back up. 0 is not at all. */
+  /** How far the cap overshoots when it comes back up. 0 is not at all, and 0.3 is the most. */
   bounce?: number;
 }
 
 export function TactileButton({
   tone = "primary",
   depth = 6,
-  bounce = 0.6,
+  bounce = 0.3,
   type = "button",
   className,
   style,
@@ -34,7 +34,7 @@ export function TactileButton({
       style={
         {
           "--depth": `${depth}px`,
-          "--spring": `cubic-bezier(0.3, ${1 + bounce * 2}, 0.5, 1)`,
+          "--spring": `cubic-bezier(0.3, ${1 + Math.min(0.3, Math.max(0, bounce)) * 1.2}, 0.5, 1)`,
           marginTop: depth,
           ...style,
         } as CSSProperties
@@ -51,7 +51,7 @@ export function TactileButton({
         aria-hidden
         className="absolute inset-x-0 bottom-full h-(--depth)"
       />
-      <span className="inline-flex h-full w-full -translate-y-(--depth) items-center justify-center gap-2 rounded-[inherit] bg-(--cap) px-6 text-(--on-cap) transition-[translate,background-color] duration-300 ease-(--spring) group-enabled:group-hover:bg-[color-mix(in_oklab,var(--cap)_88%,var(--on-cap))] group-enabled:group-active:translate-y-0 group-enabled:group-active:duration-75 group-enabled:group-active:ease-out motion-reduce:transition-none">
+      <span className="inline-flex h-full w-full -translate-y-(--depth) items-center justify-center gap-2 rounded-[inherit] bg-(--cap) px-6 text-(--on-cap) transition-[translate,background-color] duration-300 ease-(--spring) group-enabled:group-hover:bg-[color-mix(in_oklab,var(--cap)_88%,var(--on-cap))] group-enabled:group-active:translate-y-0 group-enabled:group-active:duration-75 group-enabled:group-active:ease-out motion-reduce:transition-[background-color] motion-reduce:duration-150">
         {children}
       </span>
     </button>

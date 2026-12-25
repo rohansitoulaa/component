@@ -30,9 +30,9 @@ export default defineComponent({
     "Touch screens and reduced motion show the full ring, without movement.",
     "Labels stay on one line. Up to about 30 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.0.3",
+  version: "1.0.4",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     color: {
       type: "color",

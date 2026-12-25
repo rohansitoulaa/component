@@ -179,7 +179,7 @@ function Pictures({
               onClick={() => goTo(position)}
               className="group relative grid size-6 min-w-0 cursor-pointer place-items-center rounded-full pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2.5"
             >
-              <span className="size-2 rounded-full bg-input transition-[background-color,scale] duration-(--duration) ease-(--ease) group-aria-[current]:scale-125 group-aria-[current]:bg-primary motion-reduce:transition-none" />
+              <span className="size-2 rounded-full bg-input transition-[background-color,scale] duration-(--duration) ease-(--ease) group-aria-[current]:scale-125 group-aria-[current]:bg-primary motion-reduce:transition-[background-color] motion-reduce:duration-150" />
             </button>
           ))}
         </div>
@@ -283,7 +283,7 @@ export function ProductCard({
   }, [added]);
 
   const step =
-    "grid size-11 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-lg transition-[background-color,scale] duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 motion-reduce:transition-none";
+    "grid size-11 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-lg transition-[background-color,scale] duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-95 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 motion-reduce:transition-[background-color] motion-reduce:duration-150";
   const icon = {
     "aria-hidden": true,
     viewBox: "0 0 16 16",
@@ -341,7 +341,7 @@ export function ProductCard({
           <span
             aria-hidden
             className={cn(
-              "absolute inset-0 rounded-lg border border-input transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+              "absolute inset-0 rounded-lg border border-input transition-opacity duration-(--duration) ease-(--ease) motion-reduce:duration-150",
               !added && "opacity-0",
             )}
           />
@@ -365,7 +365,7 @@ export function ProductCard({
             aria-disabled={max <= 0 || undefined}
             onClick={() => change(1)}
             className={cn(
-              "absolute inset-0 cursor-pointer touch-manipulation rounded-lg px-4 text-base font-semibold whitespace-nowrap text-primary-foreground transition-[opacity,background-color] duration-(--duration) ease-(--ease) not-aria-disabled:hover:bg-primary-foreground/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-not-allowed motion-reduce:transition-none",
+              "absolute inset-0 cursor-pointer touch-manipulation rounded-lg px-4 text-base font-semibold whitespace-nowrap text-primary-foreground transition-[opacity,background-color] duration-(--duration) ease-(--ease) not-aria-disabled:hover:bg-primary-foreground/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-not-allowed motion-reduce:duration-150",
               added && "opacity-0",
             )}
           >
@@ -376,7 +376,7 @@ export function ProductCard({
             aria-label="Quantity"
             inert={!added}
             className={cn(
-              "absolute inset-0 flex items-center justify-between transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+              "absolute inset-0 flex items-center justify-between transition-opacity duration-(--duration) ease-(--ease) motion-reduce:duration-150",
               !added && "opacity-0",
             )}
           >
@@ -401,7 +401,7 @@ export function ProductCard({
                 <motion.span
                   // Zero never shows. The one stays while the stepper fades.
                   key={Math.max(count, 1)}
-                  className="inline-block"
+                  className="inline-block motion-reduce:transition-opacity motion-reduce:duration-150 motion-reduce:starting:opacity-0"
                   custom={up}
                   variants={{
                     enter: (rise: boolean) => ({ y: rise ? "100%" : "-100%" }),

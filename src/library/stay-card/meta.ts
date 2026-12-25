@@ -26,9 +26,9 @@ export default defineComponent({
     "The text sits on a plate over the lower part of each photo, so keep the subject in the upper half.",
     "The card grows when the text needs more room than its shape gives.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     shape: {
       type: "select",

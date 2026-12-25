@@ -27,9 +27,9 @@ export default defineComponent({
   notes: [
     "The label is required and becomes both the accessible name and the hover text.",
   ],
-  version: "1.1.1",
+  version: "1.1.2",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     size: {
       type: "select",

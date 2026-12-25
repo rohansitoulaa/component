@@ -33,7 +33,7 @@ export default defineComponent({
     "Check the dates, the room and the price again on the server.",
     "The business, rooms and prices are made up.",
   ],
-  version: "1.2.0",
+  version: "1.2.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",

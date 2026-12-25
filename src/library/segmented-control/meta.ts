@@ -30,9 +30,9 @@ export default defineComponent({
     "With a name set, a form receives the chosen value. Without one it sends nothing.",
     "Labels stay on one line and are never cut off. On a 320px phone, three choices have room for about 8 characters each.",
   ],
-  version: "1.1.1",
+  version: "1.1.2",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     size: {
       type: "select",
@@ -44,7 +44,7 @@ export default defineComponent({
       type: "slider",
       label: "Bounce",
       min: 0,
-      max: 0.8,
+      max: 0.3,
       step: 0.05,
       default: 0.2,
     },

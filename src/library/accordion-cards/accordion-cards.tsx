@@ -129,7 +129,7 @@ export function AccordionCards({
                 >
                   <span
                     className={cn(
-                      "rounded-lg bg-card px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-card-foreground transition-opacity duration-(--duration) ease-(--ease) @lg:rotate-180 @lg:px-1.5 @lg:py-3 @lg:[writing-mode:vertical-rl]",
+                      "rounded-lg bg-card px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-card-foreground transition-opacity duration-(--duration) ease-(--ease) motion-reduce:duration-150 @lg:rotate-180 @lg:px-1.5 @lg:py-3 @lg:[writing-mode:vertical-rl]",
                       isOpen && "opacity-0",
                     )}
                   >
@@ -145,6 +145,7 @@ export function AccordionCards({
                   className={cn(
                     "pointer-events-auto absolute bottom-2 left-2 flex max-h-[calc(100%-1rem)] w-[calc(100%-1rem)] flex-col gap-1 overflow-y-auto rounded-lg bg-card p-4 text-card-foreground transition-[opacity,visibility,translate] @lg:w-[calc(var(--open)-1rem-2px)] @lg:max-w-md",
                     pace,
+                    "motion-reduce:transition-[opacity,visibility] motion-reduce:delay-0 motion-reduce:duration-150",
                     isOpen
                       ? "delay-[calc(var(--duration)/var(--speed))]"
                       : "invisible translate-y-3 opacity-0 duration-[calc(var(--duration)/var(--speed))]",

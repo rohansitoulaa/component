@@ -25,9 +25,9 @@ export default defineComponent({
     "Highlight one plan only.",
     "The button's label stays on one line. On a 280px card it has room for about 20 characters.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     highlighted: { type: "switch", label: "Highlighted", default: true },
   },

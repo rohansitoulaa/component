@@ -253,7 +253,7 @@ export function VolumeButton({
           onClick?.(event);
         }}
         className={cn(
-          "inline-grid cursor-pointer place-items-center rounded-lg text-foreground transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:bg-accent enabled:hover:text-accent-foreground enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "inline-grid cursor-pointer place-items-center rounded-lg text-foreground transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:bg-accent enabled:hover:text-accent-foreground motion-safe:enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-[background-color,color] motion-reduce:duration-150",
           sizes[size],
           className,
         )}
@@ -266,7 +266,7 @@ export function VolumeButton({
           strokeWidth="1.75"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="*:transition-[opacity,scale,stroke-dashoffset] *:duration-(--duration) *:ease-(--ease) motion-reduce:*:transition-none"
+          className="*:transition-[opacity,scale,stroke-dashoffset] *:duration-(--duration) *:ease-(--ease) motion-reduce:*:transition-opacity motion-reduce:*:duration-150"
         >
           <path d="M3.5 9.5v5h3.5l4.5 4v-13L7 9.5H3.5Z" fill="currentColor" />
           {/* One wave up to half volume, two above it, a cross at none. */}
@@ -296,7 +296,7 @@ export function VolumeButton({
       <span
         ref={panel}
         popover="manual"
-        className="group/panel inset-auto m-0 overflow-visible bg-transparent p-0 py-2 opacity-0 transition-[opacity,translate,display,overlay] transition-discrete duration-(--duration) ease-(--ease) not-open:data-[side=bottom]:-translate-y-1 not-open:data-[side=top]:translate-y-1 open:opacity-100 motion-reduce:transition-none starting:open:opacity-0 starting:data-[side=bottom]:-translate-y-1 starting:data-[side=top]:translate-y-1"
+        className="group/panel inset-auto m-0 overflow-visible bg-transparent p-0 py-2 opacity-0 transition-[opacity,translate,display,overlay] transition-discrete duration-(--duration) ease-(--ease) not-open:data-[side=bottom]:-translate-y-1 not-open:data-[side=top]:translate-y-1 open:opacity-100 motion-reduce:transition-[opacity,display,overlay] motion-reduce:duration-150 starting:open:opacity-0 starting:data-[side=bottom]:-translate-y-1 starting:data-[side=top]:translate-y-1"
       >
         <span
           style={{ height: length + 24 }}

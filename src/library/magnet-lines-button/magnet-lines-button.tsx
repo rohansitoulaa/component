@@ -293,7 +293,7 @@ export function MagnetLinesButton({
       type={type}
       disabled={disabled}
       className={cn(
-        "relative inline-flex h-14 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-border bg-card px-14 text-base font-semibold whitespace-nowrap text-card-foreground transition-[scale,border-color] duration-(--duration) ease-(--ease) select-none enabled:hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+        "relative inline-flex h-14 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-border bg-card px-14 text-base font-semibold whitespace-nowrap text-card-foreground transition-[scale,border-color] duration-(--duration) ease-(--ease) select-none enabled:hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-[border-color] motion-reduce:duration-150",
         className,
       )}
     >

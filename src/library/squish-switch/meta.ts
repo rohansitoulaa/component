@@ -15,9 +15,9 @@ export default defineComponent({
     "Give it a label: a label element pointing at its id, or aria-label.",
     "With a name set it works in a form like a checkbox, reset included.",
   ],
-  version: "1.0.3",
+  version: "1.0.4",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     squish: {
       type: "slider",
@@ -38,10 +38,10 @@ export default defineComponent({
     damping: {
       type: "slider",
       label: "Damping",
-      min: 8,
-      max: 40,
+      min: 28,
+      max: 60,
       step: 1,
-      default: 18,
+      default: 29,
     },
   },
 });

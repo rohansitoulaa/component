@@ -5,6 +5,7 @@ import {
   useImperativeHandle,
   useLayoutEffect,
   useRef,
+  useState,
   useSyncExternalStore,
   type ComponentProps,
 } from "react";
@@ -118,6 +119,8 @@ export function CountUp({
   /** The number on screen. */
   const shown = useRef(from);
   const seen = useRef(false);
+  /** With nothing to count, the number needn't wait for the scripts. */
+  const [waits] = useState(from !== value);
   const reducedMotion = useReducedMotion();
   const number = getNumberFormat(value, locale, format, decimals);
 
@@ -214,7 +217,7 @@ export function CountUp({
       dir="auto"
       {...props}
       ref={root}
-      data-count-up="waiting"
+      data-count-up={waits ? "waiting" : "ready"}
       className={cn(
         "relative inline-block max-w-full wrap-anywhere tabular-nums",
         className,

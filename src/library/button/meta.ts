@@ -32,9 +32,9 @@ export default defineComponent({
     'getButtonClass({ variant, size, className }) returns the classes for a link. Call it in a file with "use client", because this file is one.',
     "Labels stay on one line. Up to about 25 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.2.0",
+  version: "1.2.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     size: {
       type: "select",

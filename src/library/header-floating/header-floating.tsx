@@ -288,7 +288,7 @@ export function HeaderFloating({
               key={inset}
               aria-hidden
               className={cn(
-                "pointer-events-auto absolute inset-0 transition-[clip-path,background-color] duration-300 ease-(--ease) motion-reduce:transition-none",
+                "pointer-events-auto absolute inset-0 transition-[clip-path,background-color] duration-300 ease-(--ease) motion-reduce:transition-[background-color] motion-reduce:duration-150",
                 inset === 0
                   ? "bg-border"
                   : compact
@@ -335,7 +335,7 @@ export function HeaderFloating({
             <nav
               aria-label={navLabel}
               className={cn(
-                "ml-8 hidden min-w-0 flex-1 overflow-x-clip transition-[opacity,visibility] duration-150 ease-(--ease) motion-reduce:transition-none lg:flex",
+                "ml-8 hidden min-w-0 flex-1 overflow-x-clip transition-[opacity,visibility] duration-150 ease-(--ease) motion-reduce:duration-150 lg:flex",
                 (compact || crowded) && "invisible opacity-0",
               )}
             >
@@ -346,7 +346,7 @@ export function HeaderFloating({
                       href={`#${id}`}
                       aria-current={id === current ? "true" : undefined}
                       className={cn(
-                        "flex h-10 items-center rounded-lg px-3 text-base whitespace-nowrap decoration-primary decoration-2 underline-offset-8 transition-colors duration-(--duration) ease-(--ease) hover:bg-accent hover:text-accent-foreground motion-reduce:transition-none",
+                        "flex h-10 items-center rounded-lg px-3 text-base whitespace-nowrap decoration-primary decoration-2 underline-offset-8 transition-colors duration-(--duration) ease-(--ease) hover:bg-accent hover:text-accent-foreground motion-reduce:duration-150",
                         !(compact || crowded) && "pointer-events-auto",
                         id === current && "underline",
                         focusRing,
@@ -379,7 +379,7 @@ export function HeaderFloating({
                   ref={trigger}
                   aria-label={reading ? `${menuLabel}, ${reading}` : menuLabel}
                   className={cn(
-                    "group flex h-11 min-w-11 cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-lg px-3 text-base font-semibold transition-[background-color,opacity] duration-(--duration) ease-(--ease) select-none hover:bg-accent hover:text-accent-foreground data-popup-open:bg-accent data-popup-open:text-accent-foreground motion-reduce:transition-none starting:opacity-0",
+                    "group flex h-11 min-w-11 cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-lg px-3 text-base font-semibold transition-[background-color,opacity] duration-(--duration) ease-(--ease) select-none hover:bg-accent hover:text-accent-foreground data-popup-open:bg-accent data-popup-open:text-accent-foreground motion-reduce:duration-150 starting:opacity-0",
                     focusRing,
                     !compact && !crowded && "lg:hidden",
                     "noscript:hidden",
@@ -433,7 +433,7 @@ export function HeaderFloating({
                     collisionPadding={16}
                     className="z-50 outline-none"
                   >
-                    <Menu.Popup className="max-h-(--available-height) w-64 max-w-(--available-width) origin-(--transform-origin) overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-base outline-none transition-[scale,opacity] duration-150 ease-(--ease) data-instant:transition-none data-ending-style:scale-95 data-ending-style:opacity-0 data-ending-style:duration-100 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none">
+                    <Menu.Popup className="max-h-(--available-height) w-64 max-w-(--available-width) origin-(--transform-origin) overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-base outline-none transition-[scale,opacity] duration-150 ease-(--ease) data-instant:transition-none motion-safe:data-ending-style:scale-95 data-ending-style:opacity-0 data-ending-style:duration-100 motion-safe:data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-150">
                       {sections.map(({ id, label }) => (
                         <Menu.LinkItem
                           key={id}

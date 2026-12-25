@@ -17,9 +17,9 @@ export default defineComponent({
   notes: [
     "Labels stay on one line. Up to about 30 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     tone: {
       type: "select",
@@ -40,9 +40,9 @@ export default defineComponent({
       type: "slider",
       label: "Bounce",
       min: 0,
-      max: 2,
-      step: 0.1,
-      default: 0.6,
+      max: 0.3,
+      step: 0.05,
+      default: 0.3,
     },
   },
 });

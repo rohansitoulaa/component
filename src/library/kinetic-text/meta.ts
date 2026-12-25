@@ -28,9 +28,9 @@ export default defineComponent({
     "Joined scripts such as Arabic and Hindi move word by word, and so does text over 120 letters.",
     "Screen readers and copying get the plain text.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     movement: {
       type: "select",

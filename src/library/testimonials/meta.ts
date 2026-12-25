@@ -30,7 +30,7 @@ export default defineComponent({
     "Without pictures the quotes stand in two columns.",
     "The business, people and quotes are made up.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",

@@ -86,7 +86,7 @@ export function RippleButton({
           onClick?.(event);
         }}
         className={cn(
-          "relative isolate inline-flex h-12 cursor-pointer touch-manipulation items-center justify-center gap-2 overflow-hidden rounded-lg px-6 text-base font-semibold whitespace-nowrap transition-[scale,background-color] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "relative isolate inline-flex h-12 cursor-pointer touch-manipulation items-center justify-center gap-2 overflow-hidden rounded-lg px-6 text-base font-semibold whitespace-nowrap transition-[scale,background-color] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-[background-color] motion-reduce:duration-150",
           variants[variant],
           className,
         )}

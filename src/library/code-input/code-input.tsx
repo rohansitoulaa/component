@@ -40,6 +40,8 @@ export interface CodeInputProps extends Omit<
   hint?: ReactNode;
   /** What's wrong with the code. A new one shakes the boxes once, and typing again starts over. */
   error?: string;
+  /** Shows a star after the label when `required` is set. Turn it off where `required` comes and goes. */
+  requiredMark?: boolean;
   /** The code was right. Colours the boxes and locks them. */
   confirmed?: boolean;
   /** Shown with a tick once the code is confirmed. */
@@ -69,6 +71,7 @@ export function CodeInput({
   onFocus,
   onBlur,
   "aria-describedby": describedBy,
+  requiredMark = true,
   ...props
 }: CodeInputProps) {
   const ownId = useId();
@@ -141,7 +144,7 @@ export function CodeInput({
       {label && (
         <label htmlFor={inputId} className="mb-1.5 block text-sm font-medium">
           {label}
-          {props.required && <span aria-hidden> *</span>}
+          {props.required && requiredMark && <span aria-hidden> *</span>}
         </label>
       )}
       <div
@@ -157,7 +160,7 @@ export function CodeInput({
               <span
                 key={index}
                 className={cn(
-                  "grid h-13 w-11 min-w-0 shrink place-items-center rounded-lg border border-input bg-card text-xl font-medium text-card-foreground tabular-nums transition-colors duration-150 ease-(--ease) motion-reduce:transition-none",
+                  "grid h-13 w-11 min-w-0 shrink place-items-center rounded-lg border border-input bg-card text-xl font-medium text-card-foreground tabular-nums transition-colors duration-150 ease-(--ease) motion-reduce:duration-150",
                   // The boxes come in two halves, as people read a code.
                   index === length / 2 && "ml-2",
                   error && "border-destructive",
@@ -171,7 +174,7 @@ export function CodeInput({
                 {digit ? (
                   <span
                     key={digit}
-                    className="transition-[scale,opacity] duration-150 ease-(--ease) motion-reduce:transition-none starting:scale-90 starting:opacity-0"
+                    className="transition-[scale,opacity] duration-150 ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150 starting:scale-90 starting:opacity-0"
                   >
                     {digit}
                   </span>
@@ -261,13 +264,13 @@ export function CodeInput({
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="transition-[stroke-dashoffset] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:[stroke-dashoffset:1]"
+                className="transition-[stroke-dashoffset] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150 starting:[stroke-dashoffset:1] motion-reduce:starting:opacity-0 motion-reduce:starting:[stroke-dashoffset:0]"
               />
             </svg>
             {confirmedLabel}
           </p>
         ) : error ? (
-          <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
+          <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150 starting:-translate-y-1 starting:opacity-0">
             {error}
           </p>
         ) : (

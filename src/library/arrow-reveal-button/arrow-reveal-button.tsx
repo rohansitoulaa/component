@@ -67,7 +67,7 @@ export function ArrowRevealButton({
         } as CSSProperties
       }
       className={cn(
-        "group relative inline-flex h-12 cursor-pointer items-center overflow-hidden rounded-full bg-secondary pr-14 pl-6 text-base font-semibold whitespace-nowrap text-secondary-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+        "group relative inline-flex h-12 cursor-pointer items-center overflow-hidden rounded-full bg-secondary pr-14 pl-6 text-base font-semibold whitespace-nowrap text-secondary-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
         className,
       )}
     >
@@ -75,16 +75,22 @@ export function ArrowRevealButton({
         className={cn(
           "transition-opacity group-enabled:group-hover:opacity-0 group-data-tapped:opacity-0",
           motion,
+          "motion-reduce:transition-opacity motion-reduce:duration-150",
         )}
       >
         {children}
       </span>
+      {/* With reduced motion the fill fades in and the badge stays as it is. */}
+      <span
+        aria-hidden
+        className="absolute inset-0 bg-primary opacity-0 transition-opacity duration-150 group-enabled:group-hover:opacity-100 group-data-tapped:opacity-100 motion-safe:hidden"
+      />
       {/* The badge is a full size layer cut down to a circle, so it grows
           without stretching. */}
       <span
         aria-hidden
         className={cn(
-          "absolute inset-0 bg-primary [clip-path:circle(1.125rem_at_calc(100%-1.5rem)_50%)] transition-[clip-path] group-enabled:group-hover:[clip-path:circle(150%_at_calc(100%-1.5rem)_50%)] group-data-tapped:[clip-path:circle(150%_at_calc(100%-1.5rem)_50%)]",
+          "absolute inset-0 bg-primary [clip-path:circle(1.125rem_at_calc(100%-1.5rem)_50%)] transition-[clip-path] motion-safe:group-enabled:group-hover:[clip-path:circle(150%_at_calc(100%-1.5rem)_50%)] motion-safe:group-data-tapped:[clip-path:circle(150%_at_calc(100%-1.5rem)_50%)]",
           motion,
         )}
       />
@@ -92,14 +98,14 @@ export function ArrowRevealButton({
       <span
         aria-hidden
         className={cn(
-          "absolute inset-0 flex items-center justify-end pr-3.5 text-primary-foreground transition-[translate] group-enabled:group-hover:-translate-x-[calc(50%-1.5rem)] group-data-tapped:-translate-x-[calc(50%-1.5rem)]",
+          "absolute inset-0 flex items-center justify-end pr-3.5 text-primary-foreground transition-[translate] motion-safe:group-enabled:group-hover:-translate-x-[calc(50%-1.5rem)] motion-safe:group-data-tapped:-translate-x-[calc(50%-1.5rem)]",
           motion,
         )}
       >
         {/* On keyboard focus only the arrow turns, so the label stays. */}
         <span
           className={cn(
-            "rotate-(--arrow-rest) transition-[rotate] group-focus-visible:rotate-0 group-enabled:group-hover:rotate-0 group-data-tapped:rotate-0 [&_svg]:size-5",
+            "rotate-(--arrow-rest) transition-[rotate] group-focus-visible:rotate-0 motion-safe:group-enabled:group-hover:rotate-0 motion-safe:group-data-tapped:rotate-0 [&_svg]:size-5",
             motion,
           )}
         >

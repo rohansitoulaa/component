@@ -24,9 +24,9 @@ export default defineComponent({
     "The panels stack when their container is narrower than 32rem.",
     "Titles stay on one line. Stacked at 280px they have room for about 28 characters.",
   ],
-  version: "1.1.1",
+  version: "1.1.2",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     openOn: {
       type: "select",

@@ -156,7 +156,7 @@ export function FooterWordmark({
                       <Link
                         href={href}
                         className={cn(
-                          "py-2 text-base wrap-anywhere text-muted-foreground transition-colors duration-(--duration) ease-(--ease) motion-reduce:transition-none md:py-0 hover:text-foreground",
+                          "py-2 text-base wrap-anywhere text-muted-foreground transition-colors duration-(--duration) ease-(--ease) motion-reduce:duration-150 md:py-0 hover:text-foreground",
                           link,
                         )}
                       >

@@ -24,9 +24,9 @@ export default defineComponent({
     "Set closed with words such as Sold or Let. The sign's words always say it, not only the faded photo.",
     "Facts you leave out take no space.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     status: {
       type: "select",

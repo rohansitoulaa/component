@@ -33,7 +33,7 @@ export default defineComponent({
     "The pots in the demo are by Tom Crew, on Unsplash. A real shop shows its own.",
     "The business, people and prices are made up.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",

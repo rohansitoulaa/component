@@ -32,7 +32,7 @@ export default defineComponent({
     "Check everything again on the server, the photo's type and size too, and limit how often one person can send.",
     "The pot in the demo is by Tom Crew, on Unsplash. The business and the orders are made up.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
   updated: "2026-12-26",
   preview: "page",

@@ -214,7 +214,7 @@ export function MenuItemCard({
               aria-controls={chooses ? id : undefined}
               onClick={() => (chooses ? setAsked(!open) : add())}
               className={cn(
-                "grid size-11 cursor-pointer touch-manipulation place-items-center rounded-full bg-primary text-primary-foreground transition-[background-color,scale] duration-(--duration) ease-(--ease) hover:bg-[color-mix(in_oklab,var(--primary)_88%,var(--card))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95 motion-reduce:transition-none",
+                "grid size-11 cursor-pointer touch-manipulation place-items-center rounded-full bg-primary text-primary-foreground transition-[background-color,scale] duration-(--duration) ease-(--ease) hover:bg-[color-mix(in_oklab,var(--primary)_88%,var(--card))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-95 motion-reduce:transition-[background-color] motion-reduce:duration-150",
                 photo &&
                   "absolute -end-1.5 -bottom-1.5 box-content border-3 border-card",
               )}
@@ -241,7 +241,7 @@ export function MenuItemCard({
               key={ordered}
               aria-hidden
               className={cn(
-                "absolute -start-2 -top-2 grid h-7 min-w-7 place-items-center rounded-full border-2 border-card bg-foreground px-1.5 text-sm font-semibold text-background tabular-nums transition-[scale,opacity] duration-(--duration) ease-(--ease) starting:scale-75 starting:opacity-0 motion-reduce:transition-none",
+                "absolute -start-2 -top-2 grid h-7 min-w-7 place-items-center rounded-full border-2 border-card bg-foreground px-1.5 text-sm font-semibold text-background tabular-nums transition-[scale,opacity] duration-(--duration) ease-(--ease) starting:scale-75 starting:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-150",
                 !photo && "start-2 top-0",
               )}
             >
@@ -256,7 +256,7 @@ export function MenuItemCard({
           id={id}
           inert={!open}
           className={cn(
-            "grid transition-[grid-template-rows,opacity] duration-[calc(var(--duration)*1.25)] ease-(--ease) motion-reduce:transition-none",
+            "grid transition-[grid-template-rows,opacity] duration-[calc(var(--duration)*1.25)] ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150",
             open ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0",
           )}
         >
@@ -271,7 +271,7 @@ export function MenuItemCard({
                     {choices.map((choice) => (
                       <label
                         key={choice.label}
-                        className="relative flex min-h-11 max-w-full cursor-pointer touch-manipulation items-center gap-2 rounded-lg border border-input px-3 py-2 text-sm transition-[background-color,border-color] duration-(--duration) ease-(--ease) select-none not-has-checked:not-has-disabled:hover:bg-accent has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring motion-reduce:transition-none"
+                        className="relative flex min-h-11 max-w-full cursor-pointer touch-manipulation items-center gap-2 rounded-lg border border-input px-3 py-2 text-sm transition-[background-color,border-color] duration-(--duration) ease-(--ease) select-none not-has-checked:not-has-disabled:hover:bg-accent has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring motion-reduce:duration-150"
                       >
                         <input
                           type={multiple ? "checkbox" : "radio"}
@@ -336,7 +336,7 @@ export function MenuItemCard({
                   // This button is about to be out of reach.
                   roundButton.current?.focus({ preventScroll: true });
                 }}
-                className="flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-center rounded-lg bg-primary px-4 text-base font-semibold whitespace-nowrap text-primary-foreground tabular-nums transition-[background-color,scale] duration-(--duration) ease-(--ease) select-none hover:bg-primary/85 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-primary-foreground active:scale-[0.98] motion-reduce:transition-none"
+                className="flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-center rounded-lg bg-primary px-4 text-base font-semibold whitespace-nowrap text-primary-foreground tabular-nums transition-[background-color,scale] duration-(--duration) ease-(--ease) select-none hover:bg-primary/85 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-primary-foreground motion-safe:active:scale-[0.98] motion-reduce:transition-[background-color] motion-reduce:duration-150"
               >
                 {addLabel} {money.format(total)}
               </button>

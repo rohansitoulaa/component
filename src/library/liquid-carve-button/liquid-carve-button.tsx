@@ -295,7 +295,7 @@ export function LiquidCarveButton({
       type={type}
       disabled={disabled}
       className={cn(
-        "relative inline-grid h-12 cursor-pointer rounded-lg px-7 text-base font-semibold whitespace-nowrap text-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+        "relative inline-grid h-12 cursor-pointer rounded-lg px-7 text-base font-semibold whitespace-nowrap text-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
         className,
       )}
     >

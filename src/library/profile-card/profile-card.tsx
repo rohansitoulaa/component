@@ -22,7 +22,7 @@ function RollingCount({ text, up }: { text: string; up: boolean }) {
           <AnimatePresence mode="popLayout" initial={false} custom={up}>
             <motion.span
               key={character}
-              className="inline-block"
+              className="inline-block motion-reduce:transition-opacity motion-reduce:duration-150 motion-reduce:starting:opacity-0"
               custom={up}
               variants={{
                 enter: (rise: boolean) => ({ y: rise ? "100%" : "-100%" }),
@@ -50,7 +50,9 @@ function Fold({ open, children }: { open: boolean; children: ReactNode }) {
       className="inline-flex overflow-hidden whitespace-pre"
       initial={false}
       animate={{ width: open ? "auto" : 0, opacity: open ? 1 : 0 }}
-      transition={reducedMotion ? { duration: 0 } : spring}
+      transition={
+        reducedMotion ? { duration: 0, opacity: { duration: 0.15 } } : spring
+      }
     >
       {children}
     </motion.span>
@@ -225,7 +227,7 @@ export function ProfileCard({
               onFollowingChange?.(!on);
             }}
             className={cn(
-              "mt-auto inline-flex min-h-10 cursor-pointer items-center rounded-full border px-5 text-sm font-semibold transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.97] motion-reduce:transition-none",
+              "mt-auto inline-flex min-h-10 cursor-pointer items-center rounded-full border px-5 text-sm font-semibold transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-[0.97] motion-reduce:transition-[background-color,border-color,color] motion-reduce:duration-150",
               centered ? "self-center" : "self-start",
               on
                 ? "border-input bg-card text-card-foreground hover:bg-accent hover:text-accent-foreground"

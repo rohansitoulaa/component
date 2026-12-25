@@ -157,7 +157,7 @@ export function InlineConfirmButton({
   }
 
   const button = cn(
-    "relative inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg font-semibold whitespace-nowrap transition-[background-color,color,opacity] duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none starting:opacity-0",
+    "relative inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg font-semibold whitespace-nowrap transition-[background-color,color,opacity] duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:duration-150 starting:opacity-0",
     sizes[size],
   );
 

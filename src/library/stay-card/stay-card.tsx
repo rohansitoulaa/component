@@ -232,7 +232,7 @@ export function StayCard({
   }
 
   const arrow =
-    "pointer-events-auto grid size-10 cursor-pointer touch-manipulation place-items-center rounded-full bg-card text-card-foreground opacity-0 shadow-base transition-[opacity,background-color,scale] duration-(--duration) ease-(--ease) group-hover/stay:opacity-100 hover:bg-accent hover:text-accent-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring not-aria-disabled:active:scale-95 aria-disabled:cursor-default aria-disabled:opacity-0! aria-disabled:focus-visible:opacity-60! motion-reduce:transition-none pointer-coarse:hidden";
+    "pointer-events-auto grid size-10 cursor-pointer touch-manipulation place-items-center rounded-full bg-card text-card-foreground opacity-0 shadow-base transition-[opacity,background-color,scale] duration-(--duration) ease-(--ease) group-hover/stay:opacity-100 hover:bg-accent hover:text-accent-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:not-aria-disabled:active:scale-95 aria-disabled:cursor-default aria-disabled:opacity-0! aria-disabled:focus-visible:opacity-60! motion-reduce:transition-[opacity,background-color] motion-reduce:duration-150 pointer-coarse:hidden";
   const chevron = {
     "aria-hidden": true,
     viewBox: "0 0 16 16",
@@ -308,7 +308,7 @@ export function StayCard({
               setOwnSaved(!on);
               onSavedChange?.(!on);
             }}
-            className="pointer-events-auto ms-auto grid size-11 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-full bg-card transition-[scale,background-color] duration-(--duration) ease-(--ease) hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95 motion-reduce:transition-none"
+            className="pointer-events-auto ms-auto grid size-11 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-full bg-card transition-[scale,background-color] duration-(--duration) ease-(--ease) hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-95 motion-reduce:transition-[background-color] motion-reduce:duration-150"
           >
             <svg
               aria-hidden
@@ -325,7 +325,7 @@ export function StayCard({
               <path
                 d="M12 20S4 15.4 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3C20 15.4 12 20 12 20z"
                 className={cn(
-                  "origin-center fill-primary stroke-primary transition-[scale,opacity] duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+                  "origin-center fill-primary stroke-primary transition-[scale,opacity] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150",
                   !on && "scale-60 opacity-0",
                 )}
               />

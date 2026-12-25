@@ -32,7 +32,7 @@ export default defineComponent({
     "At the bottom of the screen it covers the last 80 pixels of the page. Leave that much room there.",
     "The business is made up.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",

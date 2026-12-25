@@ -191,7 +191,7 @@ export function HeaderSimple({
           }
         }}
         className={cn(
-          "z-40 w-full border-b border-transparent bg-background px-4 text-foreground transition-[border-color] duration-(--duration) ease-(--ease) motion-reduce:transition-none md:px-8 xl:px-20",
+          "z-40 w-full border-b border-transparent bg-background px-4 text-foreground transition-[border-color] duration-(--duration) ease-(--ease) motion-reduce:duration-150 md:px-8 xl:px-20",
           // Without scripts the links are always out, which is a lot to keep.
           sticky ? "sticky top-0 noscript:relative" : "relative",
           (stuck && sticky) || menu.open ? "border-border" : "",
@@ -233,7 +233,7 @@ export function HeaderSimple({
                       href={href}
                       aria-current={current ? "page" : undefined}
                       className={cn(
-                        "flex h-10 items-center rounded-lg px-2 text-base whitespace-nowrap transition-colors xl:px-3 duration-(--duration) ease-(--ease) motion-reduce:transition-none hover:bg-accent hover:text-accent-foreground",
+                        "flex h-10 items-center rounded-lg px-2 text-base whitespace-nowrap transition-colors xl:px-3 duration-(--duration) ease-(--ease) motion-reduce:duration-150 hover:bg-accent hover:text-accent-foreground",
                         focusRing,
                         current && "font-semibold",
                       )}

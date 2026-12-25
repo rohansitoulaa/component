@@ -151,25 +151,26 @@ export function SegmentedControl({
         <label
           key={option.value}
           className={cn(
-            "relative inline-flex cursor-pointer items-center justify-center rounded-lg font-semibold whitespace-nowrap text-muted-foreground transition-colors duration-(--duration) ease-(--ease) select-none hover:text-foreground has-checked:text-card-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-ring has-disabled:cursor-not-allowed has-disabled:hover:text-muted-foreground has-checked:has-disabled:text-card-foreground motion-reduce:transition-none pointer-coarse:min-h-11",
+            "relative inline-flex cursor-pointer items-center justify-center rounded-lg font-semibold whitespace-nowrap text-muted-foreground transition-colors duration-(--duration) ease-(--ease) select-none hover:text-foreground has-checked:text-card-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-ring has-disabled:cursor-not-allowed has-disabled:hover:text-muted-foreground has-checked:has-disabled:text-card-foreground motion-reduce:duration-150 pointer-coarse:min-h-11",
             option.disabled && "opacity-50",
             sizes[size],
           )}
         >
           {chosen === option.value && (
             // One marker, shared by the group. A spring lets a second choice
-            // turn it around halfway without a jump.
+            // turn it around halfway without a jump. With reduced motion each
+            // choice has its own, which fades in.
             <motion.span
               aria-hidden
-              layoutId={`${id}-marker`}
+              layoutId={reducedMotion ? undefined : `${id}-marker`}
               layoutDependency={chosen}
-              transition={
-                reducedMotion
-                  ? { duration: 0 }
-                  : { type: "spring", visualDuration: 0.25, bounce }
-              }
+              transition={{
+                type: "spring",
+                visualDuration: 0.25,
+                bounce: Math.min(0.3, Math.max(0, bounce)),
+              }}
               style={{ borderRadius: "var(--radius)" }}
-              className="absolute inset-0 -z-10 border border-input bg-card shadow-base forced-colors:border-[Highlight]"
+              className="absolute inset-0 -z-10 border border-input bg-card shadow-base motion-reduce:transition-opacity motion-reduce:duration-150 motion-reduce:starting:opacity-0 forced-colors:border-[Highlight]"
             />
           )}
           <input

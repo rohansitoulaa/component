@@ -53,7 +53,7 @@ export function IconButton({
   ...props
 }: IconButtonProps) {
   const swap =
-    "transition-[opacity,scale,rotate] duration-(--duration) ease-(--ease) motion-reduce:transition-none";
+    "transition-[opacity,scale,rotate] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150";
 
   return (
     <>
@@ -70,7 +70,7 @@ export function IconButton({
           else onClick?.(event);
         }}
         className={cn(
-          "group relative inline-grid shrink-0 cursor-pointer place-items-center rounded-lg transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none *:col-start-1 *:row-start-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring not-aria-disabled:active:scale-95 aria-busy:cursor-progress disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "group relative inline-grid shrink-0 cursor-pointer place-items-center rounded-lg transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none *:col-start-1 *:row-start-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:not-aria-disabled:active:scale-95 aria-busy:cursor-progress disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-[background-color,color] motion-reduce:duration-150",
           variants[variant],
           sizes[size],
           className,

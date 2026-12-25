@@ -25,9 +25,9 @@ export default defineComponent({
     "Taking the last one out brings the add button back, and calls onQuantityChange with 0.",
     "The add label stays on one line. On a 280px card it has room for about 20 characters.",
   ],
-  version: "1.1.2",
+  version: "1.1.3",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     imageShape: {
       type: "select",

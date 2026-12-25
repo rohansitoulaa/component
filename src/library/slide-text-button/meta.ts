@@ -19,9 +19,9 @@ export default defineComponent({
     "A tap shows the second label for about a second, and the click fires at once.",
     "Labels stay on one line. Up to about 30 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     direction: {
       type: "select",

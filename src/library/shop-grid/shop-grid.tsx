@@ -635,7 +635,7 @@ function TextButton({ onClick, children }: ComponentProps<"button">) {
     <button
       type="button"
       onClick={onClick}
-      className="min-h-11 cursor-pointer rounded-sm text-base font-semibold underline decoration-1 underline-offset-4 transition-opacity duration-(--duration) ease-(--ease) hover:decoration-2 focus-visible:outline-2 focus-visible:outline-ring active:opacity-70 motion-reduce:transition-none md:text-lg"
+      className="min-h-11 cursor-pointer rounded-sm text-base font-semibold underline decoration-1 underline-offset-4 transition-opacity duration-(--duration) ease-(--ease) hover:decoration-2 focus-visible:outline-2 focus-visible:outline-ring active:opacity-70 motion-reduce:duration-150 md:text-lg"
     >
       {children}
     </button>

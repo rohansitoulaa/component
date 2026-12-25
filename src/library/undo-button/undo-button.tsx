@@ -147,7 +147,7 @@ export function UndoButton({
   }
 
   const label =
-    "inline-flex items-center justify-center gap-2 transition-[opacity,visibility] duration-(--duration) ease-(--ease) motion-reduce:transition-none";
+    "inline-flex items-center justify-center gap-2 transition-[opacity,visibility] duration-(--duration) ease-(--ease) motion-reduce:duration-150";
   const hidden = "invisible opacity-0";
 
   return (
@@ -167,7 +167,7 @@ export function UndoButton({
           if (event.repeat && event.key === "Enter") event.preventDefault();
         }}
         className={cn(
-          "relative inline-grid h-10 cursor-pointer items-center rounded-lg bg-secondary px-4 text-sm font-semibold whitespace-nowrap text-secondary-foreground transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none *:row-start-1 not-aria-disabled:hover:bg-accent not-aria-disabled:hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:not-aria-disabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-default motion-reduce:transition-none",
+          "relative inline-grid h-10 cursor-pointer items-center rounded-lg bg-secondary px-4 text-sm font-semibold whitespace-nowrap text-secondary-foreground transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none *:row-start-1 not-aria-disabled:hover:bg-accent not-aria-disabled:hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:not-aria-disabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-default motion-reduce:transition-[background-color,border-color,color] motion-reduce:duration-150",
           className,
         )}
       >

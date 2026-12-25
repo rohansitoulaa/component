@@ -493,7 +493,7 @@ function Row({
       {hasPhoto && (
         <div
           className={cn(
-            "relative size-24 shrink-0 overflow-hidden rounded-xl bg-muted transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover",
+            "relative size-24 shrink-0 overflow-hidden rounded-xl bg-muted transition-opacity duration-(--duration) ease-(--ease) motion-reduce:duration-150 [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover",
             out && "opacity-40",
           )}
         >
@@ -564,7 +564,7 @@ function Row({
               else onTake();
             }}
             className={cn(
-              "relative min-h-11 cursor-pointer rounded-lg text-base whitespace-nowrap transition-[background-color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-ring motion-safe:active:scale-[0.97] motion-reduce:transition-none",
+              "relative min-h-11 cursor-pointer rounded-lg text-base whitespace-nowrap transition-[background-color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-ring motion-safe:active:scale-[0.97] motion-reduce:transition-[background-color] motion-reduce:duration-150",
               out
                 ? "bg-secondary px-4 font-semibold text-secondary-foreground hover:bg-secondary/70"
                 : "-mr-2 px-2 underline decoration-1 underline-offset-4 hover:decoration-2",

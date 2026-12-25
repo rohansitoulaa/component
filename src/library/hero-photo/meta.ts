@@ -33,7 +33,7 @@ export default defineComponent({
     "HeroBookingBar is in the same file. Give it to children, or leave it out and use actions.",
     "The business, people and prices are made up.",
   ],
-  version: "1.1.1",
+  version: "1.1.2",
   added: "2026-12-25",
   updated: "2026-12-26",
   preview: "page",

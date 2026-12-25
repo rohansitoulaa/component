@@ -15,8 +15,8 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 
-const spring = { type: "spring", stiffness: 260, damping: 18 } as const;
-const snap = { type: "spring", stiffness: 700, damping: 30 } as const;
+const spring = { type: "spring", stiffness: 260, damping: 23 } as const;
+const snap = { type: "spring", stiffness: 700, damping: 38 } as const;
 
 export interface TiltButtonProps extends ComponentProps<"button"> {
   /** The steepest angle, reached at the edges, in degrees. */

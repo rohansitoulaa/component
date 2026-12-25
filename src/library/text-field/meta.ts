@@ -31,9 +31,9 @@ export default defineComponent({
     "With required alone, the browser shows its own message. Add noValidate to the form to use error instead.",
     "Set type and autoComplete, so phones show the right keyboard and browsers can fill it in.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     labelPosition: {
       type: "select",

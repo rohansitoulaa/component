@@ -76,7 +76,8 @@ export function MagneticButton({
       const spring = {
         type: "spring",
         stiffness,
-        damping: 15,
+        // Stiffer springs need more, or they bounce.
+        damping: 1.4 * Math.sqrt(stiffness * 0.6),
         mass: 0.6,
       } as const;
       animate(x, nextX, spring);
@@ -141,18 +142,18 @@ export function MagneticButton({
       ref={button}
       type={type}
       disabled={disabled}
-      className="group inline-flex has-[>.w-full]:w-full cursor-pointer transition-[scale] duration-(--duration) ease-(--ease) outline-none select-none enabled:active:scale-[0.97] motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
+      className="group inline-flex has-[>.w-full]:w-full cursor-pointer transition-[scale] duration-(--duration) ease-(--ease) outline-none select-none motion-safe:enabled:active:scale-[0.97] motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
     >
       <motion.span
         style={{ x, y }}
         className={cn(
-          "relative inline-flex h-12 items-center justify-center overflow-hidden rounded-lg bg-primary px-6 text-base font-semibold whitespace-nowrap text-primary-foreground transition-colors duration-(--duration) ease-(--ease) group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring group-enabled:group-hover:text-background motion-reduce:transition-none",
+          "relative inline-flex h-12 items-center justify-center overflow-hidden rounded-lg bg-primary px-6 text-base font-semibold whitespace-nowrap text-primary-foreground transition-colors duration-(--duration) ease-(--ease) group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring group-enabled:group-hover:text-background motion-reduce:duration-150",
           className,
         )}
       >
         <span
           aria-hidden
-          className="absolute inset-0 origin-left scale-x-0 bg-foreground transition-transform duration-(--duration) ease-(--ease) group-enabled:group-hover:scale-x-100 motion-reduce:transition-none"
+          className="absolute inset-0 origin-left scale-x-0 bg-foreground transition-transform duration-(--duration) ease-(--ease) group-enabled:group-hover:scale-x-100 motion-reduce:scale-x-100 motion-reduce:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-150 motion-reduce:group-enabled:group-hover:opacity-100"
         />
         <motion.span
           style={{ x: labelX, y: labelY }}

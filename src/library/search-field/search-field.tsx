@@ -135,7 +135,7 @@ export function SearchField({
     <div className={cn("w-full", className)}>
       <div
         className={cn(
-          "relative h-11 rounded-lg border border-input bg-card text-card-foreground transition-[width,border-color] duration-(--duration) ease-(--ease) has-[input:disabled]:opacity-50 has-[input:focus]:border-foreground motion-reduce:transition-none forced-colors:has-[input:focus]:outline-2",
+          "relative h-11 rounded-lg border border-input bg-card text-card-foreground transition-[width,border-color] duration-(--duration) ease-(--ease) has-[input:disabled]:opacity-50 has-[input:focus]:border-foreground motion-reduce:transition-[border-color] motion-reduce:duration-150 forced-colors:has-[input:focus]:outline-2",
           open ? "w-full" : "w-11 overflow-hidden",
           instant && "transition-none",
           !open && shortcut === "/" && "pointer-fine:w-19",
@@ -211,7 +211,7 @@ export function SearchField({
                 aria-label="Clear search"
                 disabled={disabled}
                 onClick={clear}
-                className="absolute top-1 right-1 grid size-[34px] pointer-coarse:after:absolute pointer-coarse:after:-inset-[5px] cursor-pointer place-items-center rounded-md text-muted-foreground transition-[scale,opacity,color,background-color] duration-150 ease-(--ease) hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed motion-safe:enabled:active:scale-95 motion-reduce:transition-none starting:scale-90 starting:opacity-0"
+                className="absolute top-1 right-1 grid size-[34px] pointer-coarse:after:absolute pointer-coarse:after:-inset-[5px] cursor-pointer place-items-center rounded-md text-muted-foreground transition-[scale,opacity,color,background-color] duration-150 ease-(--ease) hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed motion-safe:enabled:active:scale-95 motion-reduce:transition-[opacity,color,background-color] motion-reduce:duration-150 starting:scale-90 starting:opacity-0"
               >
                 <svg aria-hidden viewBox="0 0 16 16" className="size-4">
                   <path
@@ -233,7 +233,7 @@ export function SearchField({
             disabled={disabled}
             // A click without a count comes from Enter or Space.
             onClick={(event) => expand(event.detail === 0)}
-            className="absolute inset-0 flex cursor-pointer items-center justify-end rounded-[inherit] pr-2.5 transition-colors duration-(--duration) ease-(--ease) hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed motion-reduce:transition-none"
+            className="absolute inset-0 flex cursor-pointer items-center justify-end rounded-[inherit] pr-2.5 transition-colors duration-(--duration) ease-(--ease) hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed motion-reduce:duration-150"
           >
             <Glass />
             {hint}

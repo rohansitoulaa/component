@@ -96,7 +96,7 @@ export function PropertyCard({
       className={cn(
         "group relative flex w-full min-w-0 flex-col rounded-2xl border border-border bg-card text-card-foreground shadow-base",
         href &&
-          "transition-[border-color] duration-(--duration) ease-(--ease) has-focus-visible:border-input hover:border-input motion-reduce:transition-none",
+          "transition-[border-color] duration-(--duration) ease-(--ease) has-focus-visible:border-input hover:border-input motion-reduce:duration-150",
         className,
       )}
     >

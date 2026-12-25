@@ -62,6 +62,8 @@ export interface ChoiceChipsProps extends Omit<
   hint?: ReactNode;
   /** What's wrong. */
   error?: string;
+  /** Shows a star after the label when `required` is set. Turn it off where `required` comes and goes. */
+  requiredMark?: boolean;
   /** Asks for an answer before the form can be sent. */
   required?: boolean;
   /** What the browser says when an answer is required and none can be sent. */
@@ -89,6 +91,7 @@ export function ChoiceChips({
   className,
   ref,
   "aria-describedby": describedBy,
+  requiredMark = true,
   ...props
 }: ChoiceChipsProps) {
   const id = useId();
@@ -198,7 +201,7 @@ export function ChoiceChips({
       {label && (
         <legend className="mb-3 text-base font-semibold text-pretty">
           {label}
-          {required && <span aria-hidden> *</span>}
+          {required && requiredMark && <span aria-hidden> *</span>}
           {/* Checkboxes have no other way to say the group needs an answer. */}
           {required && multiple && <span className="sr-only">, required</span>}
         </legend>
@@ -212,7 +215,7 @@ export function ChoiceChips({
               key={option.value}
               data-chosen={on || undefined}
               style={{ borderRadius: radius }}
-              className="group relative inline-flex min-h-11 max-w-full cursor-pointer items-center justify-center border border-input bg-card px-6 py-2 text-sm font-semibold text-card-foreground transition-colors duration-(--duration) ease-(--ease) select-none hover:bg-accent hover:text-accent-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:cursor-not-allowed has-disabled:opacity-50 has-aria-disabled:cursor-not-allowed has-aria-disabled:opacity-50 motion-reduce:transition-none"
+              className="group relative inline-flex min-h-11 max-w-full cursor-pointer items-center justify-center border border-input bg-card px-6 py-2 text-sm font-semibold text-card-foreground transition-colors duration-(--duration) ease-(--ease) select-none hover:bg-accent hover:text-accent-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:cursor-not-allowed has-disabled:opacity-50 has-aria-disabled:cursor-not-allowed has-aria-disabled:opacity-50 motion-reduce:duration-150"
             >
               <input
                 type={multiple ? "checkbox" : "radio"}
@@ -234,7 +237,7 @@ export function ChoiceChips({
                   point, so the label changes colour exactly at the edge. */}
               <span
                 aria-hidden
-                className="choice-chips-fill pointer-events-none absolute -inset-px flex items-center justify-center rounded-[inherit] bg-primary px-[calc(1.5rem+1px)] py-[calc(0.5rem+1px)] text-primary-foreground transition-[--choice-chips-spread] duration-200 ease-(--ease) group-data-chosen:[--choice-chips-spread:1] motion-reduce:transition-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]"
+                className="choice-chips-fill pointer-events-none absolute -inset-px flex items-center justify-center rounded-[inherit] bg-primary px-[calc(1.5rem+1px)] py-[calc(0.5rem+1px)] text-primary-foreground transition-[--choice-chips-spread] duration-200 ease-(--ease) group-data-chosen:[--choice-chips-spread:1] motion-reduce:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-150 motion-reduce:[--choice-chips-spread:1] motion-reduce:group-data-chosen:opacity-100 forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]"
               >
                 <svg
                   viewBox="0 0 16 16"

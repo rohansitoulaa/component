@@ -45,7 +45,8 @@ const first = {
   sparkline: "stat-card",
   "shop product": "product-card",
   "add to cart": "product-card",
-  testimonials: "testimonial-card",
+  testimonials: "testimonials",
+  testimonial: "testimonial-card",
   "customer review with stars": "testimonial-card",
   "blog post": "article-card",
   "deck of cards": "card-stack",
@@ -58,6 +59,12 @@ for (const [query, name] of Object.entries(first)) {
     assert.equal(find(query)[0], name);
   });
 }
+
+test("an exact title finds its own component first", () => {
+  for (const { name, title } of entries) {
+    assert.equal(find(title)[0], name, title);
+  }
+});
 
 test("parallax finds the effect first, then the card that has it", () => {
   assert.deepEqual(find("parallax").slice(0, 2), ["parallax", "tilt-card"]);

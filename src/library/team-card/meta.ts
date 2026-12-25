@@ -28,9 +28,9 @@ export default defineComponent({
     "Escape shuts it and puts focus back on the button.",
     "With many contacts the list scrolls and the name stays in sight.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     shape: {
       type: "select",

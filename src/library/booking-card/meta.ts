@@ -29,7 +29,7 @@ export default defineComponent({
     "The card keeps the height of its fullest day, so the button never moves.",
     "Labels stay on one line. On a 280px card the button has room for about 25 characters.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
   updated: "2026-12-26",
   options: {

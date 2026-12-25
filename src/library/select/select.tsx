@@ -37,6 +37,8 @@ export interface SelectProps extends Omit<
   hint?: ReactNode;
   /** What's wrong. A new one shakes the field once. */
   error?: string;
+  /** Shows a star after the label when `required` is set. Turn it off where `required` comes and goes. */
+  requiredMark?: boolean;
   /** Shown until something is chosen. */
   placeholder?: string;
   /** The chosen value, when the parent keeps the state. Null means none. */
@@ -72,6 +74,7 @@ export function Select({
   form,
   disabled,
   "aria-describedby": describedBy,
+  requiredMark = true,
   ...props
 }: SelectProps) {
   const messageId = `${useId()}-message`;
@@ -129,7 +132,7 @@ export function Select({
         {label && (
           <Base.Label className="mb-1.5 block w-fit cursor-default text-sm font-medium">
             {label}
-            {required && <span aria-hidden> *</span>}
+            {required && requiredMark && <span aria-hidden> *</span>}
           </Base.Label>
         )}
         <div ref={box} className="relative">
@@ -141,7 +144,7 @@ export function Select({
               (error || hint) && messageId,
             )}
             className={cn(
-              "group flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-card-foreground transition-colors duration-(--duration) ease-(--ease) select-none focus:border-foreground focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:not-focus:border-destructive data-popup-open:border-foreground motion-reduce:transition-none",
+              "group flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-card-foreground transition-colors duration-(--duration) ease-(--ease) select-none focus:border-foreground focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:not-focus:border-destructive data-popup-open:border-foreground motion-reduce:duration-150",
               sizes[size],
             )}
           >
@@ -171,7 +174,7 @@ export function Select({
             alignItemWithTrigger={false}
             className="z-50 outline-none select-none"
           >
-            <Base.Popup className="max-h-(--available-height) w-(--anchor-width) origin-(--transform-origin) overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-base outline-none transition-[scale,opacity] duration-150 ease-(--ease) data-instant:transition-none data-ending-style:scale-95 data-ending-style:duration-100 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none">
+            <Base.Popup className="max-h-(--available-height) w-(--anchor-width) origin-(--transform-origin) overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-base outline-none transition-[scale,opacity] duration-150 ease-(--ease) data-instant:transition-none motion-safe:data-ending-style:scale-95 data-ending-style:duration-100 data-ending-style:opacity-0 motion-safe:data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-150">
               {options.length > 0 ? (
                 <Options options={options} size={size} />
               ) : (
@@ -194,7 +197,7 @@ export function Select({
         className="text-sm text-pretty wrap-anywhere"
       >
         {error ? (
-          <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
+          <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150 starting:-translate-y-1 starting:opacity-0">
             {error}
           </p>
         ) : (

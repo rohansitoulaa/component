@@ -13,9 +13,9 @@ export default defineComponent({
     "Give it a label: a label element pointing at its id, or aria-label.",
     "With a name set it works in a form like a checkbox, reset included.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     stretch: {
       type: "slider",

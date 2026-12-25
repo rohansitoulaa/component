@@ -32,9 +32,9 @@ export default defineComponent({
     "Reduced motion shows the field at rest.",
     "Labels stay on one line. Up to about 20 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     spacing: {
       type: "slider",

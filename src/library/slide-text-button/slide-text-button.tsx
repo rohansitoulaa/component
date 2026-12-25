@@ -30,7 +30,7 @@ export function SlideTextButton({
   const [taps, setTaps] = useState(0);
   const up = direction === "up";
   const slide =
-    "col-start-1 row-start-1 inline-flex h-full items-center justify-center gap-2 transition-[translate] duration-[var(--swap-time,var(--duration))] ease-(--ease) motion-reduce:transition-none";
+    "col-start-1 row-start-1 inline-flex h-full items-center justify-center gap-2 transition-[translate] duration-[var(--swap-time,var(--duration))] ease-(--ease) motion-reduce:translate-none! motion-reduce:transition-opacity motion-reduce:duration-150";
 
   // Touch has no hover, so a tap shows the second label for a moment.
   useEffect(() => {
@@ -60,7 +60,7 @@ export function SlideTextButton({
         onPointerCancel?.(event);
       }}
       className={cn(
-        "group inline-flex h-12 cursor-pointer items-center justify-center rounded-lg bg-primary px-6 text-base font-semibold whitespace-nowrap text-primary-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+        "group inline-flex h-12 cursor-pointer items-center justify-center rounded-lg bg-primary px-6 text-base font-semibold whitespace-nowrap text-primary-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
         className,
       )}
     >
@@ -68,6 +68,8 @@ export function SlideTextButton({
         <span
           className={cn(
             slide,
+            // With reduced motion the labels change places with a fade.
+            "motion-reduce:group-focus-visible:opacity-0 motion-reduce:group-enabled:group-hover:opacity-0 motion-reduce:group-data-tapped:opacity-0",
             up
               ? "group-focus-visible:-translate-y-full group-enabled:group-hover:-translate-y-full group-data-tapped:-translate-y-full"
               : "group-focus-visible:translate-y-full group-enabled:group-hover:translate-y-full group-data-tapped:translate-y-full",
@@ -80,6 +82,7 @@ export function SlideTextButton({
           className={cn(
             slide,
             up ? "translate-y-full" : "-translate-y-full",
+            "motion-reduce:opacity-0 motion-reduce:group-focus-visible:opacity-100 motion-reduce:group-enabled:group-hover:opacity-100 motion-reduce:group-data-tapped:opacity-100",
             "group-focus-visible:translate-y-0 group-enabled:group-hover:translate-y-0 group-data-tapped:translate-y-0",
           )}
         >

@@ -60,7 +60,7 @@ const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring";
 
 const bar =
-  "mx-auto flex h-18 w-full max-w-7xl items-center justify-between gap-4 lg:h-20";
+  "mx-auto flex min-h-18 w-full max-w-7xl items-center justify-between gap-4 py-2 lg:min-h-20";
 
 export function HeaderFullscreen({
   logo,
@@ -124,7 +124,7 @@ export function HeaderFullscreen({
         focusRing,
       )}
     >
-      <span className="line-clamp-2">{logo}</span>
+      <span className="min-w-0">{logo}</span>
     </Link>
   );
   const book = action && (
@@ -230,7 +230,7 @@ export function HeaderFullscreen({
                     <div
                       key={index}
                       className={cn(
-                        "absolute inset-0 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+                        "absolute inset-0 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:duration-150",
                         index !== shown && "opacity-0",
                       )}
                     >
@@ -274,7 +274,7 @@ export function HeaderFullscreen({
                       style={
                         { "--late": `${80 + index * 40}ms` } as CSSProperties
                       }
-                      className="transition-[opacity,translate] delay-(--late) duration-300 ease-(--ease) group-data-ending-style:delay-0 group-data-starting-style:translate-y-4 group-data-starting-style:opacity-0 motion-reduce:transition-none"
+                      className="transition-[opacity,translate] delay-(--late) duration-300 ease-(--ease) group-data-ending-style:delay-0 group-data-starting-style:translate-y-4 group-data-starting-style:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-150"
                     >
                       <Link
                         href={href}

@@ -173,7 +173,7 @@ export function LightGlassButton({
           } as CSSProperties
         }
         className={cn(
-          "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-[color-mix(in_oklab,var(--card)_var(--glass-frost),transparent)] px-7 text-base font-semibold whitespace-nowrap text-card-foreground shadow-base transition-[scale,--glass-x,--glass-y,--glass-near] [transition-duration:150ms,300ms,300ms,300ms] ease-out select-none [backdrop-filter:blur(var(--glass-blur))_saturate(1.4)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-[color-mix(in_oklab,var(--card)_var(--glass-frost),transparent)] px-7 text-base font-semibold whitespace-nowrap text-card-foreground shadow-base transition-[scale,--glass-x,--glass-y,--glass-near] [transition-duration:150ms,300ms,300ms,300ms] ease-out select-none [backdrop-filter:blur(var(--glass-blur))_saturate(1.4)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
           className,
         )}
       >

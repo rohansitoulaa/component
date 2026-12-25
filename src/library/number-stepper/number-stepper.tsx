@@ -64,6 +64,8 @@ export interface NumberStepperProps extends Omit<
   size?: "sm" | "md" | "lg";
   /** What's wrong. A new one shakes the field once. */
   error?: string;
+  /** Shows a star after the label when `required` is set. Turn it off where `required` comes and goes. */
+  requiredMark?: boolean;
   /** Styles the outer element. The rest of the props go to the input. */
   className?: string;
 }
@@ -87,6 +89,7 @@ export function NumberStepper({
   onBlur,
   onKeyDown,
   "aria-describedby": describedBy,
+  requiredMark = true,
   ...props
 }: NumberStepperProps) {
   const ownId = useId();
@@ -180,13 +183,13 @@ export function NumberStepper({
       {label && (
         <label htmlFor={inputId} className="mb-1.5 block text-sm font-medium">
           {label}
-          {props.required && <span aria-hidden> *</span>}
+          {props.required && requiredMark && <span aria-hidden> *</span>}
         </label>
       )}
       <div
         ref={box}
         className={cn(
-          "flex w-fit max-w-full items-center rounded-lg border border-input bg-card p-1 text-card-foreground transition-colors duration-(--duration) ease-(--ease) has-[input:disabled]:opacity-50 has-[input:focus]:border-foreground motion-reduce:transition-none",
+          "flex w-fit max-w-full items-center rounded-lg border border-input bg-card p-1 text-card-foreground transition-colors duration-(--duration) ease-(--ease) has-[input:disabled]:opacity-50 has-[input:focus]:border-foreground motion-reduce:duration-150",
           sizes[size].box,
           error && "not-has-[input:focus]:border-destructive",
         )}
@@ -291,7 +294,7 @@ export function NumberStepper({
         className="text-sm text-pretty wrap-anywhere"
       >
         {error ? (
-          <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
+          <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150 starting:-translate-y-1 starting:opacity-0">
             {error}
           </p>
         ) : (
@@ -379,7 +382,7 @@ function StepButton({
       onMouseDown={(event) => event.preventDefault()}
       onContextMenu={(event) => event.preventDefault()}
       className={cn(
-        "relative pointer-coarse:after:absolute pointer-coarse:after:top-1/2 pointer-coarse:after:left-1/2 pointer-coarse:after:size-11 pointer-coarse:after:-translate-1/2 grid h-full shrink-0 cursor-pointer touch-manipulation place-items-center rounded-md text-foreground transition-[scale,background-color,color] duration-150 ease-(--ease) select-none [-webkit-touch-callout:none] not-aria-disabled:hover:bg-muted not-aria-disabled:active:scale-90 disabled:pointer-events-none aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:opacity-50 motion-reduce:transition-none",
+        "relative pointer-coarse:after:absolute pointer-coarse:after:top-1/2 pointer-coarse:after:left-1/2 pointer-coarse:after:size-11 pointer-coarse:after:-translate-1/2 grid h-full shrink-0 cursor-pointer touch-manipulation place-items-center rounded-md text-foreground transition-[scale,background-color,color] duration-150 ease-(--ease) select-none [-webkit-touch-callout:none] not-aria-disabled:hover:bg-muted motion-safe:not-aria-disabled:active:scale-90 disabled:pointer-events-none aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:opacity-50 motion-reduce:transition-[background-color,color] motion-reduce:duration-150",
         className,
       )}
     >
@@ -400,6 +403,7 @@ function StepButton({
  * wheels are at 1, 12 and 128. So 9 to 10 rolls on, and never back to 0.
  */
 function Digits({ text, rolls }: { text: string; rolls: boolean }) {
+  const reducedMotion = useReducedMotion();
   const point = text.includes(".") ? text.indexOf(".") : text.length;
   let turns = 0;
   return [...text].map((char, index) => {
@@ -407,7 +411,9 @@ function Digits({ text, rolls }: { text: string; rolls: boolean }) {
     const place = point - index;
     if (!/\d/.test(char)) return <span key={`${char}${place}`}>{char}</span>;
     turns = turns * 10 + Number(char);
-    return <Wheel key={`digit${place}`} turns={turns} rolls={rolls} />;
+    // With reduced motion a digit that changes is a new one, which fades in.
+    const key = reducedMotion ? `digit${place} ${char}` : `digit${place}`;
+    return <Wheel key={key} turns={turns} rolls={rolls} />;
   });
 }
 
@@ -433,7 +439,7 @@ function Wheel({ turns, rolls }: { turns: number; rolls: boolean }) {
   }, [turns, rolls, reducedMotion, position]);
 
   return (
-    <span className="relative inline-block h-[1lh] overflow-hidden">
+    <span className="relative inline-block h-[1lh] overflow-hidden motion-reduce:transition-opacity motion-reduce:duration-150 motion-reduce:starting:opacity-0">
       <span className="invisible">0</span>
       {Array.from({ length: 10 }, (_, digit) => (
         <WheelDigit key={digit} digit={digit} position={position} />

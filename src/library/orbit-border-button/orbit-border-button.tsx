@@ -191,7 +191,7 @@ export function OrbitBorderButton({
           } as CSSProperties
         }
         className={cn(
-          "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-card px-6 text-base font-semibold whitespace-nowrap text-card-foreground [transition:scale_var(--duration)_var(--ease),--orbit-fill_calc(var(--duration)*3)_var(--ease)] select-none enabled:hover:[--orbit-fill:1] motion-reduce:[--orbit-fill:1] pointer-coarse:[--orbit-fill:1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-card px-6 text-base font-semibold whitespace-nowrap text-card-foreground [transition:scale_var(--duration)_var(--ease),--orbit-fill_calc(var(--duration)*3)_var(--ease)] select-none enabled:hover:[--orbit-fill:1] motion-reduce:[--orbit-fill:1] pointer-coarse:[--orbit-fill:1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
           className,
         )}
       >

@@ -31,6 +31,8 @@ export interface TagInputProps extends Omit<
   hint?: ReactNode;
   /** What's wrong. A new one shakes the field once. */
   error?: string;
+  /** Shows a star after the label when `required` is set. Turn it off where `required` comes and goes. */
+  requiredMark?: boolean;
   /** Styles the outer element. The rest of the props go to the input. */
   className?: string;
 }
@@ -57,6 +59,7 @@ export function TagInput({
   onPaste,
   onBlur,
   "aria-describedby": describedBy,
+  requiredMark = true,
   ...props
 }: TagInputProps) {
   const ownId = useId();
@@ -147,7 +150,7 @@ export function TagInput({
       {label && (
         <label htmlFor={inputId} className="mb-1.5 block text-sm font-medium">
           {label}
-          {required && <span aria-hidden> *</span>}
+          {required && requiredMark && <span aria-hidden> *</span>}
         </label>
       )}
       <div
@@ -160,7 +163,7 @@ export function TagInput({
           if (!onButton) input.current?.focus();
         }}
         className={cn(
-          "relative flex min-h-11 cursor-text flex-wrap gap-1.5 rounded-lg border border-input bg-card p-1.5 text-base text-card-foreground transition-colors duration-(--duration) ease-(--ease) has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-50 has-[input:focus]:border-foreground motion-reduce:transition-none",
+          "relative flex min-h-11 cursor-text flex-wrap gap-1.5 rounded-lg border border-input bg-card p-1.5 text-base text-card-foreground transition-colors duration-(--duration) ease-(--ease) has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-50 has-[input:focus]:border-foreground motion-reduce:duration-150",
           error && "not-has-[input:focus]:border-destructive",
         )}
       >
@@ -168,24 +171,28 @@ export function TagInput({
           aria-label="Added"
           className={cn("contents", tags.length === 0 && "hidden")}
         >
-          <AnimatePresence initial={false} mode="popLayout">
+          <AnimatePresence
+            initial={false}
+            // With reduced motion the others wait until a removed chip has faded.
+            mode={reducedMotion ? "sync" : "popLayout"}
+          >
             {tags.map((tag, index) => (
               <motion.li
                 key={tag}
                 data-tag={tag}
                 layout={reducedMotion ? false : "position"}
-                initial={reducedMotion ? false : { opacity: 0, scale: 0.9 }}
+                initial={{ opacity: 0, scale: reducedMotion ? 1 : 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{
                   opacity: 0,
                   scale: reducedMotion ? 1 : 0.9,
-                  transition: { duration: reducedMotion ? 0 : 0.1 },
+                  transition: { duration: reducedMotion ? 0.15 : 0.1 },
                 }}
-                transition={{
-                  type: "spring",
-                  visualDuration: 0.18,
-                  bounce: 0.4,
-                }}
+                transition={
+                  reducedMotion
+                    ? { duration: 0.15 }
+                    : { type: "spring", visualDuration: 0.18, bounce: 0.3 }
+                }
                 className="flex h-[30px] max-w-full items-center rounded-md bg-secondary pl-2.5 text-sm text-secondary-foreground"
               >
                 <span title={tag} className="truncate">
@@ -196,7 +203,7 @@ export function TagInput({
                   aria-label={`Remove ${tag}`}
                   disabled={disabled || readOnly}
                   onClick={() => remove(index)}
-                  className="relative grid h-full w-7 shrink-0 cursor-pointer place-items-center rounded-md transition-[color,scale] duration-(--duration) ease-(--ease) motion-safe:enabled:active:scale-95 after:absolute after:-inset-y-1.5 after:inset-x-0 hover:text-destructive focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed motion-reduce:transition-none"
+                  className="relative grid h-full w-7 shrink-0 cursor-pointer place-items-center rounded-md transition-[color,scale] duration-(--duration) ease-(--ease) motion-safe:enabled:active:scale-95 after:absolute after:-inset-y-1.5 after:inset-x-0 hover:text-destructive focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed motion-reduce:transition-[color] motion-reduce:duration-150"
                 >
                   <svg aria-hidden viewBox="0 0 16 16" className="size-3.5">
                     <path
@@ -298,7 +305,7 @@ export function TagInput({
           className="min-w-0 text-pretty wrap-anywhere"
         >
           {error ? (
-            <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
+            <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150 starting:-translate-y-1 starting:opacity-0">
               {error}
             </p>
           ) : (

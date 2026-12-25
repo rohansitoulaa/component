@@ -25,7 +25,7 @@ const styles = `
 .animated-icon .held {
   transition-property: rotate, scale, translate, opacity;
   transition-duration: calc(350ms / var(--speed)), calc(350ms / var(--speed)), calc(350ms / var(--speed)), calc(200ms / var(--speed));
-  transition-timing-function: cubic-bezier(0.34, 1.5, 0.64, 1);
+  transition-timing-function: cubic-bezier(0.34, 1.35, 0.64, 1);
 }
 @media (prefers-reduced-motion: no-preference) {
   .animated-icon[data-playing],

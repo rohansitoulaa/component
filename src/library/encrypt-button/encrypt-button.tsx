@@ -235,7 +235,7 @@ export function EncryptButton({
       type={type}
       disabled={disabled}
       className={cn(
-        "relative isolate inline-flex h-12 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-input bg-secondary px-6 text-base font-semibold whitespace-nowrap text-secondary-foreground transition-[scale,border-color] duration-(--duration) ease-(--ease) select-none enabled:hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+        "relative isolate inline-flex h-12 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-input bg-secondary px-6 text-base font-semibold whitespace-nowrap text-secondary-foreground transition-[scale,border-color] duration-(--duration) ease-(--ease) select-none enabled:hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-[border-color] motion-reduce:duration-150",
         className,
       )}
     >

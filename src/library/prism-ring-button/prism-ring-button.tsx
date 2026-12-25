@@ -211,7 +211,7 @@ export function PrismRingButton({
           } as CSSProperties
         }
         className={cn(
-          "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-card px-7 text-base font-semibold whitespace-nowrap text-card-foreground [transition:scale_var(--duration)_var(--ease),--prism-fill_var(--fill-time)_linear] select-none focus-visible:[--prism-fill:1] enabled:hover:[--prism-fill:1] data-tapped:[--prism-fill:1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-card px-7 text-base font-semibold whitespace-nowrap text-card-foreground [transition:scale_var(--duration)_var(--ease),--prism-fill_var(--fill-time)_linear] select-none focus-visible:[--prism-fill:1] enabled:hover:[--prism-fill:1] data-tapped:[--prism-fill:1] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
           className,
         )}
       >
@@ -220,7 +220,7 @@ export function PrismRingButton({
         {glow > 0 && (
           <span
             aria-hidden
-            className="pointer-events-none invisible absolute inset-0 -z-10 opacity-0 transition-[opacity,visibility] duration-500 ease-(--ease) group-focus-visible:visible group-focus-visible:opacity-80 group-enabled:group-hover:visible group-enabled:group-hover:opacity-80 group-data-tapped:visible group-data-tapped:opacity-80 motion-reduce:transition-none rounded-[inherit]"
+            className="pointer-events-none invisible absolute inset-0 -z-10 opacity-0 transition-[opacity,visibility] duration-500 ease-(--ease) group-focus-visible:visible group-focus-visible:opacity-80 group-enabled:group-hover:visible group-enabled:group-hover:opacity-80 group-data-tapped:visible group-data-tapped:opacity-80 motion-reduce:duration-150 rounded-[inherit]"
             style={{ filter: `blur(${glow}px)` }}
           >
             <span className="absolute inset-0 overflow-hidden rounded-[inherit]">

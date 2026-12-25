@@ -28,9 +28,9 @@ export default defineComponent({
     "Pausing leaves the record where it was. It stays still for people who ask for less motion.",
     "Without a duration, such as for live radio, the bar and the side buttons are left out.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     skip: {
       type: "slider",

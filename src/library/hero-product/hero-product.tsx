@@ -157,7 +157,7 @@ export function HeroProduct({
                         onOpenChange?.(index, item.id);
                       }}
                       className={cn(
-                        "grid w-full cursor-pointer grid-cols-[3.25rem_minmax(0,1fr)] rounded-lg p-3 text-left text-base leading-snug transition-colors duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none xl:p-4",
+                        "grid w-full cursor-pointer grid-cols-[3.25rem_minmax(0,1fr)] rounded-lg p-3 text-left text-base leading-snug transition-colors duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:duration-150 xl:p-4",
                         index === open
                           ? "bg-secondary text-secondary-foreground"
                           : "hover:bg-muted",
@@ -238,7 +238,7 @@ export function HeroProduct({
                     aria-hidden
                     className={cn(
                       line,
-                      "items-baseline transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none max-md:justify-end starting:translate-y-1 starting:opacity-0",
+                      "items-baseline transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150 max-md:justify-end starting:translate-y-1 starting:opacity-0",
                     )}
                   >
                     <span className={clock}>{seenBy.time}</span>

@@ -59,6 +59,8 @@ export interface FileUploadProps extends Omit<
   hint?: ReactNode;
   /** What's wrong with the field as a whole. Problems with one file show on that file. */
   error?: string;
+  /** Shows a star after the label when `required` is set. Turn it off where `required` comes and goes. */
+  requiredMark?: boolean;
   /** Styles the outer element. The rest of the props go to the input. */
   className?: string;
 }
@@ -80,6 +82,7 @@ export function FileUpload({
   accept,
   disabled,
   "aria-describedby": describedBy,
+  requiredMark = true,
   ...props
 }: FileUploadProps) {
   const ownId = useId();
@@ -302,7 +305,7 @@ export function FileUpload({
       {label && (
         <label htmlFor={inputId} className="mb-1.5 block text-sm font-medium">
           {label}
-          {props.required && <span aria-hidden> *</span>}
+          {props.required && requiredMark && <span aria-hidden> *</span>}
         </label>
       )}
       <div
@@ -323,7 +326,7 @@ export function FileUpload({
           add([...event.dataTransfer.files]);
         }}
         className={cn(
-          "relative flex flex-col items-center gap-1 rounded-lg border border-dashed border-input bg-card p-5 text-center text-card-foreground transition-colors duration-(--duration) ease-(--ease) not-has-[input:disabled]:hover:border-foreground has-[input:disabled]:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-0 has-focus-visible:outline-foreground motion-reduce:transition-none",
+          "relative flex flex-col items-center gap-1 rounded-lg border border-dashed border-input bg-card p-5 text-center text-card-foreground transition-colors duration-(--duration) ease-(--ease) not-has-[input:disabled]:hover:border-foreground has-[input:disabled]:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-0 has-focus-visible:outline-foreground motion-reduce:duration-150",
           error && "border-destructive",
           over && "border-solid border-foreground bg-muted",
         )}
@@ -397,7 +400,7 @@ export function FileUpload({
         className="text-sm text-pretty wrap-anywhere"
       >
         {error && (
-          <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
+          <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150 starting:-translate-y-1 starting:opacity-0">
             {error}
           </p>
         )}
@@ -412,11 +415,17 @@ export function FileUpload({
               exit={{
                 height: 0,
                 opacity: 0,
-                transition: { duration: reducedMotion ? 0 : 0.15 },
+                transition: reducedMotion
+                  ? {
+                      opacity: { duration: 0.15 },
+                      height: { duration: 0, delay: 0.15 },
+                    }
+                  : { duration: 0.15 },
               }}
               transition={{
-                duration: reducedMotion ? 0 : 0.2,
+                duration: 0.2,
                 ease: [0.22, 1, 0.36, 1],
+                ...(reducedMotion && { height: { duration: 0 } }),
               }}
               className="overflow-hidden"
             >
@@ -467,10 +476,11 @@ function Row({
   const [, ending = ""] = /^.+(\.[^\s.]{1,8})$/.exec(file.name) ?? [];
   const split = file.name.length - ending.length;
   const buttonClass =
-    "cursor-pointer rounded-md transition-[color,background-color,scale] duration-(--duration) ease-(--ease) motion-safe:enabled:active:scale-95 hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed motion-reduce:transition-none";
+    "cursor-pointer rounded-md transition-[color,background-color,scale] duration-(--duration) ease-(--ease) motion-safe:enabled:active:scale-95 hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed motion-reduce:transition-[color,background-color] motion-reduce:duration-150";
 
   return (
-    <div className="flex items-center gap-2 pt-2">
+    // As tall in every step: a name with a line under it.
+    <div className="flex min-h-12 items-center gap-2 pt-2">
       <div className="min-w-0 grow">
         <div className="flex items-baseline gap-2 text-sm">
           {/* A long name is cut in the middle, so its ending stays readable. */}
@@ -541,7 +551,7 @@ function Row({
             strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="transition-[stroke-dashoffset] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:[stroke-dashoffset:1]"
+            className="transition-[stroke-dashoffset] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150 starting:[stroke-dashoffset:1] motion-reduce:starting:opacity-0 motion-reduce:starting:[stroke-dashoffset:0]"
           />
         </svg>
       )}

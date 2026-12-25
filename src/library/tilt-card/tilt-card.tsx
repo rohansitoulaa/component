@@ -11,7 +11,7 @@ import type { ComponentProps, PointerEvent, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 const follow = { type: "spring", stiffness: 220, damping: 24 } as const;
-const settle = { type: "spring", stiffness: 160, damping: 16 } as const;
+const settle = { type: "spring", stiffness: 160, damping: 18 } as const;
 
 /** A round glow with its middle on the corner, so moving it needs no repaint. */
 const light =

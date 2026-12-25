@@ -26,9 +26,9 @@ export default defineComponent({
     "By keyboard, the slider opens with focus. After Escape, the up or down arrow on the button brings it back.",
     "Pulling the slider to zero counts as muted. Unmuting brings back the level from before the slider was moved.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     size: {
       type: "select",

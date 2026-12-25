@@ -28,6 +28,8 @@ export interface TextAreaProps extends Omit<
   hint?: ReactNode;
   /** What's wrong. A new one shakes the field once. */
   error?: string;
+  /** Shows a star after the label when `required` is set. Turn it off where `required` comes and goes. */
+  requiredMark?: boolean;
   /** How many lines tall it is when empty. */
   minRows?: number;
   /** How many lines tall it gets before it scrolls. */
@@ -53,6 +55,7 @@ export function TextArea({
   maxLength,
   onChange,
   "aria-describedby": describedBy,
+  requiredMark = true,
   ...props
 }: TextAreaProps) {
   const ownId = useId();
@@ -133,12 +136,12 @@ export function TextArea({
       {label && (
         <label htmlFor={inputId} className="mb-1.5 block text-sm font-medium">
           {label}
-          {props.required && <span aria-hidden> *</span>}
+          {props.required && requiredMark && <span aria-hidden> *</span>}
         </label>
       )}
       <div
         ref={box}
-        className="overflow-clip rounded-lg border border-input bg-card text-card-foreground transition-colors duration-(--duration) ease-(--ease) has-[textarea:disabled]:opacity-50 has-[textarea:focus]:border-foreground has-[textarea[aria-invalid=true]:not(:focus)]:border-destructive motion-reduce:transition-none forced-colors:has-[textarea:focus]:outline-2"
+        className="overflow-clip rounded-lg border border-input bg-card text-card-foreground transition-colors duration-(--duration) ease-(--ease) has-[textarea:disabled]:opacity-50 has-[textarea:focus]:border-foreground has-[textarea[aria-invalid=true]:not(:focus)]:border-destructive motion-reduce:duration-150 forced-colors:has-[textarea:focus]:outline-2"
       >
         <textarea
           {...props}
@@ -169,7 +172,7 @@ export function TextArea({
           className="min-w-0 text-pretty wrap-anywhere"
         >
           {error ? (
-            <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
+            <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150 starting:-translate-y-1 starting:opacity-0">
               {error}
             </p>
           ) : (
@@ -180,7 +183,7 @@ export function TextArea({
           <p
             aria-hidden
             className={cn(
-              "mt-1.5 shrink-0 text-muted-foreground tabular-nums transition-colors duration-(--duration) motion-reduce:transition-none",
+              "mt-1.5 shrink-0 text-muted-foreground tabular-nums transition-colors duration-(--duration) motion-reduce:duration-150",
               left === 0 && "text-foreground",
             )}
           >

@@ -450,7 +450,7 @@ export function VenomButton({
       disabled={disabled}
       style={{ borderRadius: radius, ...style }}
       className={cn(
-        "relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-foreground fill-foreground px-7 text-base font-semibold whitespace-nowrap text-background transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+        "relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-foreground fill-foreground px-7 text-base font-semibold whitespace-nowrap text-background transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
         className,
       )}
     >

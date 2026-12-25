@@ -144,7 +144,7 @@ export function NeonGlowButton({
           } as CSSProperties
         }
         className={cn(
-          "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-card px-6 text-base font-semibold whitespace-nowrap text-card-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-card px-6 text-base font-semibold whitespace-nowrap text-card-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
           className,
         )}
       >
@@ -152,14 +152,14 @@ export function NeonGlowButton({
             covers the middle, so nothing needs a mask. */}
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] opacity-70 transition-opacity duration-(--fade) ease-(--ease) group-focus-visible:opacity-100 group-focus-visible:duration-500 group-enabled:group-hover:opacity-100 group-enabled:group-hover:duration-500 group-data-tapped:opacity-100 group-data-tapped:duration-500 motion-reduce:transition-none"
+          className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] opacity-70 transition-opacity duration-(--fade) ease-(--ease) group-focus-visible:opacity-100 group-focus-visible:duration-500 group-enabled:group-hover:opacity-100 group-enabled:group-hover:duration-500 group-data-tapped:opacity-100 group-data-tapped:duration-500 motion-reduce:duration-150"
         >
           <Ring {...rings[0]} glow={glow} speed={speed} />
         </span>
         {/* The blurred ones share one fade, so none shows through another. */}
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] opacity-0 transition-opacity duration-(--fade) ease-(--ease) group-focus-visible:opacity-100 group-focus-visible:duration-500 group-enabled:group-hover:opacity-100 group-enabled:group-hover:duration-500 group-data-tapped:opacity-100 group-data-tapped:duration-500 motion-reduce:transition-none"
+          className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] opacity-0 transition-opacity duration-(--fade) ease-(--ease) group-focus-visible:opacity-100 group-focus-visible:duration-500 group-enabled:group-hover:opacity-100 group-enabled:group-hover:duration-500 group-data-tapped:opacity-100 group-data-tapped:duration-500 motion-reduce:duration-150"
         >
           {rings.slice(1).map((ring) => (
             <Ring key={ring.blur} {...ring} glow={glow} speed={speed} />

@@ -41,7 +41,7 @@ export function Card({
         "@container flex w-full min-w-0 flex-col rounded-2xl border border-border bg-card text-card-foreground shadow-base",
         // The strip under a lifted card holds the pointer that was on its edge.
         lift &&
-          "relative transition-[translate,box-shadow,border-color] duration-(--duration) ease-(--ease) has-focus-visible:-translate-y-1 has-focus-visible:border-input has-focus-visible:shadow-[0_18px_32px_-16px_oklch(from_var(--foreground)_0.2_0.02_h/0.35)] hover:-translate-y-1 hover:border-input hover:after:absolute hover:after:inset-x-0 hover:after:top-full hover:after:h-[5px] hover:shadow-[0_18px_32px_-16px_oklch(from_var(--foreground)_0.2_0.02_h/0.35)] motion-reduce:translate-y-0! motion-reduce:transition-none",
+          "relative transition-[translate,box-shadow,border-color] duration-(--duration) ease-(--ease) has-focus-visible:-translate-y-1 has-focus-visible:border-input has-focus-visible:shadow-[0_18px_32px_-16px_oklch(from_var(--foreground)_0.2_0.02_h/0.35)] hover:-translate-y-1 hover:border-input hover:after:absolute hover:after:inset-x-0 hover:after:top-full hover:after:h-[5px] hover:shadow-[0_18px_32px_-16px_oklch(from_var(--foreground)_0.2_0.02_h/0.35)] motion-reduce:translate-y-0! motion-reduce:transition-[box-shadow,border-color] motion-reduce:duration-150",
         className,
       )}
     >

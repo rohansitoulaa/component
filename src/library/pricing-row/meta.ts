@@ -30,7 +30,7 @@ export default defineComponent({
     "Every word is a prop. Those with a number in them are functions.",
     "The business and prices are made up.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",

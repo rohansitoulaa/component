@@ -280,7 +280,7 @@ export function PricingRow({
                 <li
                   key={name}
                   className={cn(
-                    "min-w-0 p-4 transition-colors duration-(--duration) ease-(--ease) motion-reduce:transition-none md:max-lg:grid md:max-lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] md:max-lg:gap-x-6 md:p-6 xl:p-8",
+                    "min-w-0 p-4 transition-colors duration-(--duration) ease-(--ease) motion-reduce:duration-150 md:max-lg:grid md:max-lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] md:max-lg:gap-x-6 md:p-6 xl:p-8",
                     // The plan that fits is the brightest of them, in both modes.
                     fits
                       ? "bg-[light-dark(var(--card),var(--secondary))]"

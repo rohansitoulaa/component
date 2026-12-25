@@ -290,7 +290,7 @@ export function WaterButton({
       ref={button}
       type={type}
       className={cn(
-        "relative isolate inline-flex h-12 cursor-pointer touch-pan-y items-center justify-center gap-2 overflow-hidden rounded-lg border border-primary/50 px-7 text-base font-semibold whitespace-nowrap text-foreground transition-[scale,border-color] duration-(--duration) ease-(--ease) select-none enabled:hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+        "relative isolate inline-flex h-12 cursor-pointer touch-pan-y items-center justify-center gap-2 overflow-hidden rounded-lg border border-primary/50 px-7 text-base font-semibold whitespace-nowrap text-foreground transition-[scale,border-color] duration-(--duration) ease-(--ease) select-none enabled:hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-[border-color] motion-reduce:duration-150",
         className,
       )}
     >

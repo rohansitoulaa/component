@@ -29,9 +29,9 @@ export default defineComponent({
     "Nothing should come after it. The end of the page is what cuts the letters.",
     "The business, people and prices are made up.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   preview: "page",
   options: {
     line: {

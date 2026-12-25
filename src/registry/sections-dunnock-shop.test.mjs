@@ -270,6 +270,10 @@ test("another product starts over, a new price doesn't", () => {
   const bowl = getKey({ title: "Bowl" });
   assert.notEqual(getKey({ title: "Jug" }), bowl);
   assert.equal(getKey({ title: createElement("b", null, "Bowl") }), bowl);
+  // Another title is the same product when its id says so.
+  const five = getKey({ title: "Bowl, 5 left", productId: "bowl" });
+  assert.equal(getKey({ title: "Bowl, 4 left", productId: "bowl" }), five);
+  assert.notEqual(getKey({ title: "Bowl, 5 left", productId: "jug" }), five);
   const dearer = [{ ...sizes[0], price: 120 }];
   assert.equal(getKey({ title: "Bowl", sizes: dearer }), bowl);
 });
@@ -292,4 +296,71 @@ test("null is no size, and the bag of the parent decides what still fits", () =>
   assert.doesNotMatch(show({ size: null }), / checked=""/);
   assert.match(show({ inBag: { s: 3 } }), /In the bag, 3/);
   assert.doesNotMatch(show({ inBag: { s: 2 } }), /In the bag/);
+});
+
+const getTags = (page, name) =>
+  page.match(new RegExp(`<(input|textarea)[^>]* name="${name}"[^>]*>`, "g")) ??
+  [];
+
+test("before the scripts, every time says its own day and no day can be picked apart from it", () => {
+  const days = [
+    { date: "2027-01-28", times: ["09:30"] },
+    { date: "2027-01-29", times: [] },
+    { date: "2027-01-30", times: ["10:00", "10:45"] },
+  ];
+  const posting = html(BookingCard, { title: "Cut", days, action: "/post" });
+  assert.deepEqual(
+    getTags(posting, "when").map((tag) => /value="([^"]*)"/.exec(tag)[1]),
+    ["2027-01-28T09:30", "2027-01-30T10:00", "2027-01-30T10:45"],
+  );
+  assert.equal(getTags(posting, "day").length, 0);
+  // With nowhere to post to, nothing can be pressed yet.
+  const waiting = html(BookingCard, { title: "Cut", days });
+  assert.equal(waiting.match(/<fieldset disabled=""/g).length, 2);
+});
+
+test("before the scripts, an empty form isn't sent", () => {
+  const asks = (page, name) => {
+    const tags = getTags(page, name);
+    assert.ok(tags.length > 0, name);
+    return tags.every((tag) => / required=""/.test(tag));
+  };
+  const show = (name, more) => {
+    const [component, props] = forms[name];
+    const page = html(component, { ...props, action: "/post", ...more });
+    assert.doesNotMatch(page, /<form[^>]* novalidate/i, name);
+    return page;
+  };
+  const checkout = show("checkout");
+  for (const name of ["email", "name", "street", "town", "postcode"]) {
+    assert.ok(asks(checkout, name), name);
+  }
+  for (const name of ["extra", "phone", "billing-name"]) {
+    assert.ok(!asks(checkout, name), name);
+  }
+  assert.ok(asks(show("order-summary"), "code"));
+  assert.ok(asks(show("product-detail"), "email"));
+
+  const topic = (value, ...fields) => ({
+    value,
+    label: value,
+    submitLabel: "Send it",
+    fields: fields.map(([name, required]) => ({ name, label: name, required })),
+  });
+  const one = show("contact-simple", {
+    topics: [topic("other", ["message", "Write it"], ["phone"])],
+  });
+  assert.ok(asks(one, "message"));
+  assert.ok(!asks(one, "phone"));
+  // Every topic's fields are there, and only the shared one has to be filled in.
+  const two = show("contact-simple", {
+    topics: [
+      topic("broken", ["email", "We answer here"], ["order", "Which one?"]),
+      topic("other", ["email", "We answer here"], ["message", "Write it"]),
+    ],
+  });
+  assert.ok(asks(two, "email"));
+  assert.ok(!asks(two, "order"));
+  assert.ok(!asks(two, "message"));
+  assert.doesNotMatch(two, /<noscript>/);
 });

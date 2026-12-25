@@ -208,7 +208,7 @@ export function Slider<T extends SliderValue = number>({
   function release() {
     held.current = undefined;
     setDragging(false);
-    animate(pull, 0, { type: "spring", visualDuration: 0.2, bounce: 0.5 });
+    animate(pull, 0, { type: "spring", visualDuration: 0.2, bounce: 0.3 });
   }
 
   const share = (number: number) =>

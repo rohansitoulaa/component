@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type CSSProperties,
   type MouseEvent,
 } from "react";
 import { cn } from "@/lib/utils";
@@ -198,7 +199,7 @@ export function HoldButton({
         onClick={click}
         className={cn(
           "relative inline-flex h-12 cursor-pointer touch-manipulation items-center justify-center overflow-hidden rounded-lg bg-secondary px-6 text-base font-semibold whitespace-nowrap text-secondary-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
-          holding && "scale-[0.98]",
+          holding && "motion-safe:scale-[0.98]",
           className,
         )}
       >
@@ -225,16 +226,25 @@ export function HoldButton({
           aria-hidden
           className={cn(
             "absolute inset-0 flex [align-items:inherit] [justify-content:inherit] p-[inherit] text-center transition-[clip-path]",
+            // With reduced motion it fades in for as long as the hold takes. It is
+            // quick past the middle, where neither label can be read.
+            "motion-reduce:transition-opacity motion-reduce:[clip-path:none]!",
+            holding || status === "done"
+              ? "motion-reduce:opacity-(--full) motion-reduce:ease-[linear(0,0.2_12%,0.25_45%,0.75_55%,0.85_90%,1)]!"
+              : "motion-reduce:opacity-0",
             tones[tone],
           )}
-          style={{
-            clipPath:
-              holding || status === "done"
-                ? `inset(${end})`
-                : emptyFrom[fillFrom],
-            transitionDuration: `${holding ? duration : 250}ms`,
-            transitionTimingFunction: holding ? "linear" : "var(--ease)",
-          }}
+          style={
+            {
+              "--full": end === "0px" ? 1 : 0.999,
+              clipPath:
+                holding || status === "done"
+                  ? `inset(${end})`
+                  : emptyFrom[fillFrom],
+              transitionDuration: `${holding ? duration : 250}ms`,
+              transitionTimingFunction: holding ? "linear" : "var(--ease)",
+            } as CSSProperties
+          }
         >
           {/* The same cell again, so both labels fall on the same spot. */}
           <span className="inline-grid justify-items-center *:col-start-1 *:row-start-1">
@@ -250,7 +260,7 @@ export function HoldButton({
                     strokeWidth="2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    className="transition-[stroke-dashoffset] duration-300 ease-(--ease) motion-reduce:transition-none starting:[stroke-dashoffset:1]"
+                    className="transition-[stroke-dashoffset] duration-300 ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150 starting:[stroke-dashoffset:1] motion-reduce:starting:opacity-0 motion-reduce:starting:[stroke-dashoffset:0]"
                   />
                 </svg>
                 {doneLabel}

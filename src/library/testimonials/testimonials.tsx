@@ -123,7 +123,7 @@ export function Testimonials({
                 )}
                 <figure
                   className={cn(
-                    "min-w-0 transition-colors duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+                    "min-w-0 transition-colors duration-(--duration) ease-(--ease) motion-reduce:duration-150",
                     hasImages && index !== shown && "lg:text-muted-foreground",
                   )}
                 >
@@ -166,7 +166,7 @@ export function Testimonials({
                       key={index}
                       aria-hidden={index !== visible}
                       className={cn(
-                        "absolute inset-0 transition-opacity duration-300 ease-(--ease) motion-reduce:transition-none",
+                        "absolute inset-0 transition-opacity duration-300 ease-(--ease) motion-reduce:duration-150",
                         index !== visible && "opacity-0",
                       )}
                     >

@@ -62,7 +62,7 @@ export interface OrderSummaryProps extends Omit<
   onCode?: (
     code: string,
   ) => void | OrderSummaryCodeProblem | Promise<void | OrderSummaryCodeProblem>;
-  /** A URL that takes the code as a POST with `code`, so it also works before the scripts load or without them. Without `onCode` it always goes there. Without `action`, the button waits for the scripts. */
+  /** The address the form posts to. A server action can't be passed here. It gets `code`, so it also works before the scripts load or without them. Without `onCode` it always goes there. Without `action`, the button waits for the scripts. */
   action?: string;
   /** The code in use, such as "SECONDS, £16.00 off". */
   code?: ReactNode;
@@ -144,7 +144,7 @@ export function OrderSummary({
 
   /** Goes, but keeps its room. Nothing that's hidden can be copied or read out. */
   const price = cn(
-    "transition-[opacity,visibility] duration-300 ease-(--ease) motion-reduce:transition-none",
+    "transition-[opacity,visibility] duration-300 ease-(--ease) motion-reduce:duration-150",
     present && "invisible opacity-0",
   );
 
@@ -264,7 +264,7 @@ export function OrderSummary({
                 showCount
                 minRows={3}
                 onChange={(event) => changeNote(event.target.value)}
-                className="transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:opacity-0"
+                className="transition-opacity duration-(--duration) ease-(--ease) motion-reduce:duration-150 starting:opacity-0"
               />
             )}
           </div>
@@ -285,7 +285,7 @@ function Note({ text }: { text: string }) {
           key={index}
           className={cn(
             isNew &&
-              "transition-opacity duration-200 ease-(--ease) motion-reduce:transition-none starting:opacity-0",
+              "transition-opacity duration-200 ease-(--ease) motion-reduce:duration-150 starting:opacity-0",
           )}
           style={
             isNew ? { transitionDelay: `${150 + index * 20}ms` } : undefined
@@ -404,7 +404,8 @@ function Code({
         </div>
       ) : (
         <form
-          noValidate
+          // The browser asks for a code until this does.
+          noValidate={ready}
           method="post"
           action={action}
           onSubmit={(event: FormEvent) => {
@@ -417,6 +418,8 @@ function Code({
           <div className="flex items-start gap-2">
             <TextField
               name="code"
+              required={!ready}
+              requiredMark={false}
               label={label}
               value={typed}
               readOnly={checking}

@@ -33,9 +33,9 @@ export default defineComponent({
     "A tap opens it for a moment, and keyboard focus sends it across once. Reduced motion keeps the button solid.",
     "Labels stay on one line. Up to about 25 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     fill: {
       type: "select",

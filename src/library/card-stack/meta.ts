@@ -26,9 +26,9 @@ export default defineComponent({
     "Give it a wide container, so a thrown card has room to leave.",
     "Only the front card can be reached by keyboard and screen readers.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     visible: {
       type: "slider",

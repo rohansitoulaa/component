@@ -113,13 +113,15 @@ export function DownloadButton({
       >
         {status === "done" ? (
           <path
+            // A new path, so the tick draws itself.
+            key="check"
             d={check}
             pathLength={1}
             strokeDasharray={1}
-            className="transition-[stroke-dashoffset] duration-300 ease-(--ease) motion-reduce:transition-none starting:[stroke-dashoffset:1]"
+            className="transition-[stroke-dashoffset] duration-300 ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150 starting:[stroke-dashoffset:1] motion-reduce:starting:opacity-0 motion-reduce:starting:[stroke-dashoffset:0]"
           />
         ) : (
-          <path d={arrow} />
+          <path key="arrow" d={arrow} />
         )}
       </svg>
       {/* The labels share one cell, so the button is as wide as the longest. */}
@@ -153,7 +155,7 @@ export function DownloadButton({
           if (event.repeat && event.key === "Enter") event.preventDefault();
         }}
         className={cn(
-          "relative inline-flex cursor-pointer overflow-hidden rounded-lg border border-border bg-card text-sm font-semibold whitespace-nowrap text-card-foreground transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none not-aria-disabled:hover:bg-accent not-aria-disabled:hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:not-aria-disabled:active:scale-[0.97] aria-busy:cursor-progress disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "relative inline-flex cursor-pointer overflow-hidden rounded-lg border border-border bg-card text-sm font-semibold whitespace-nowrap text-card-foreground transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none not-aria-disabled:hover:bg-accent not-aria-disabled:hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:not-aria-disabled:active:scale-[0.97] aria-busy:cursor-progress disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-[background-color,border-color,color] motion-reduce:duration-150",
           sizes[size].button,
           className,
         )}

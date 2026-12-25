@@ -31,7 +31,7 @@ export default defineComponent({
     "On a phone only the open note shows, without the list.",
     "The business, people and notes are made up.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",

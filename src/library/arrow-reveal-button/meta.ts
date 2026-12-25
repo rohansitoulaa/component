@@ -18,9 +18,9 @@ export default defineComponent({
     "Keyboard focus only straightens the arrow, so the label stays readable.",
     "Labels stay on one line. Up to about 25 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.2.0",
+  version: "1.2.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     radius: {
       type: "slider",

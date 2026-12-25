@@ -49,7 +49,7 @@ const manyLetters = 120;
 const longestWait = 1500;
 
 const settle = "cubic-bezier(0.22, 1, 0.36, 1)";
-const overshoot = "cubic-bezier(0.34, 1.56, 0.64, 1)";
+const overshoot = "cubic-bezier(0.34, 1.35, 0.64, 1)";
 
 type Movement = "flip" | "spin" | "scatter";
 type Order = "start" | "end" | "center" | "random";

@@ -12,7 +12,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const face =
-  "col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-base backface-hidden";
+  "col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-base backface-hidden motion-reduce:transition-opacity motion-reduce:duration-150";
 
 /** Presses on these do their own job and don't turn the card. */
 const interactive =
@@ -41,7 +41,7 @@ export interface FlipCardProps extends Omit<ComponentProps<"div">, "title"> {
   onFlippedChange?: (flipped: boolean) => void;
   /** Turns the card sideways like a page, or over its top edge. */
   direction?: "horizontal" | "vertical";
-  /** How far it swings past before it settles. 0 is not at all, and 0.6 is a lot. */
+  /** How far it swings past before it settles. 0 is not at all, and 0.3 is the most. */
   bounce?: number;
   /** How fast it turns. 2 is twice as fast. */
   speed?: number;
@@ -98,7 +98,7 @@ export function FlipCard({
       ref={side === "front" ? frontButton : backButton}
       type="button"
       onClick={flip}
-      className="mt-auto shrink-0 -mb-2 -ml-3 inline-flex min-h-10 cursor-pointer items-center gap-2 self-start rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap transition-colors duration-(--duration) ease-(--ease) hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+      className="mt-auto shrink-0 -mb-2 -ml-3 inline-flex min-h-10 cursor-pointer items-center gap-2 self-start rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap transition-colors duration-(--duration) ease-(--ease) hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring motion-reduce:duration-150"
     >
       {side === "front" ? flipLabel : returnLabel}
       <svg
@@ -155,12 +155,18 @@ export function FlipCard({
             : {
                 type: "spring",
                 stiffness,
-                damping: 2 * (1 - bounce) * Math.sqrt(stiffness),
+                damping:
+                  2 *
+                  (1 - Math.min(0.3, Math.max(0, bounce))) *
+                  Math.sqrt(stiffness),
               }
         }
         className="grid h-full grid-rows-[minmax(0,1fr)] transform-3d"
       >
-        <div inert={turned} className={face}>
+        <div
+          inert={turned}
+          className={cn(face, turned && "motion-reduce:opacity-0")}
+        >
           {image && (
             <div className="aspect-4/3 shrink-0 overflow-hidden bg-muted [&_img]:size-full [&_img]:object-cover">
               {image}
@@ -182,7 +188,11 @@ export function FlipCard({
         </div>
         <div
           inert={!turned}
-          className={cn(face, vertical ? "rotate-x-180" : "rotate-y-180")}
+          className={cn(
+            face,
+            vertical ? "rotate-x-180" : "rotate-y-180",
+            !turned && "motion-reduce:opacity-0",
+          )}
         >
           <div className="flex min-h-0 grow flex-col gap-4 p-5 @md:p-6">
             {/* The margin and padding cancel out, and leave room for focus outlines. */}

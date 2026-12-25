@@ -102,6 +102,13 @@ function hasPhrase({ title, tags }: Searchable, phrase: string | undefined) {
   return [title, ...tags].some((text) => toWords(text).join(" ") === phrase);
 }
 
+/** Whether the query is this title, or more than one of it: "switches". */
+function isTitle({ title }: Searchable, query: string) {
+  return [query, query.replace(/s$/, ""), query.replace(/es$/, "")].includes(
+    toWords(title).join(" "),
+  );
+}
+
 /** Whether the words name a kind of section, or a page. */
 function asksForSection(entries: readonly Searchable[], words: string[]) {
   const categories = new Set(entries.map(({ category }) => category as string));
@@ -200,6 +207,7 @@ export function search<T extends Searchable>(
       : 0;
     return {
       entry,
+      isNamed: isTitle(entry, words.join(" ")),
       inside,
       score,
       isPart,
@@ -210,12 +218,13 @@ export function search<T extends Searchable>(
   /* A section only leads when no single component answers as much of the
      query: "meet the team" is more than a card for one of them. One that was
      asked for leads unless a component answers more: a "contact person" is a
-     person. */
+     person. Its exact title always asks for it. */
   const singles = results.filter(
     ({ entry, score }) => entry.category !== composites && score > 0,
   );
   const isBehind = (section: (typeof results)[number]) =>
     section.entry.category === composites &&
+    !section.isNamed &&
     singles.some(({ told, matched }) =>
       section.isPart
         ? told >= section.told && matched >= section.matched
@@ -234,7 +243,9 @@ export function search<T extends Searchable>(
         ({ inside, score }) =>
           score > 0 && score >= (inside ? bestInside : best) * weakest,
       )
-      .sort((a, b) => b.score - a.score)
+      .sort(
+        (a, b) => Number(b.isNamed) - Number(a.isNamed) || b.score - a.score,
+      )
       .map(({ entry }) => entry);
   }
   const matches = [
@@ -244,7 +255,8 @@ export function search<T extends Searchable>(
   if (bestInside > 0) return matches;
 
   /* "icon button" only names categories, Icons and Buttons, so nothing is left
-     to rank by. The entry with that title is what was asked for. */
+     to rank by. The entry with that title is what was asked for, and so is
+     Button for "button". */
   const titled = entries.filter(({ title }) => {
     const stems = toWords(title).map(toStem);
     return (
@@ -256,6 +268,7 @@ export function search<T extends Searchable>(
   const isWrapper = ({ category }: T) => category === wrappers;
   return [
     ...new Set([
+      ...results.filter(({ isNamed }) => isNamed).map(({ entry }) => entry),
       ...titled,
       ...matches.filter((entry) => named.size === 0 || !isWrapper(entry)),
       ...[...named].flatMap((name) =>

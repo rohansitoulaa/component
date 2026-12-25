@@ -32,7 +32,7 @@ function SkipButton({
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="grid size-12 cursor-pointer touch-manipulation place-items-center rounded-full transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.96] motion-reduce:transition-none"
+      className="grid size-12 cursor-pointer touch-manipulation place-items-center rounded-full transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-[0.96] motion-reduce:transition-[background-color,color] motion-reduce:duration-150"
     >
       <span aria-hidden className="relative grid size-9 place-items-center">
         <svg
@@ -288,13 +288,13 @@ export function PlayerCard({
               aria-label={playing ? pauseLabel : playLabel}
               aria-busy={loading}
               onClick={() => onPlayingChange(!playing)}
-              className="grid size-14 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-full bg-primary text-primary-foreground transition-[background-color,scale] duration-(--duration) ease-(--ease) select-none *:col-start-1 *:row-start-1 hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.96] motion-reduce:transition-none"
+              className="grid size-14 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-full bg-primary text-primary-foreground transition-[background-color,scale] duration-(--duration) ease-(--ease) select-none *:col-start-1 *:row-start-1 hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-[0.96] motion-reduce:transition-[background-color] motion-reduce:duration-150"
             >
               <svg
                 aria-hidden
                 viewBox="0 0 24 24"
                 fill="currentColor"
-                className="size-6 *:transition-opacity *:duration-(--duration) *:ease-(--ease) motion-reduce:*:transition-none"
+                className="size-6 *:transition-opacity *:duration-(--duration) *:ease-(--ease) motion-reduce:*:duration-150"
               >
                 <path
                   d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8a.8.8 0 0 0-1.2.7Z"

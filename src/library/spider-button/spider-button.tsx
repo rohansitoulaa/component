@@ -490,7 +490,7 @@ export function SpiderButton({
       disabled={disabled}
       style={{ borderRadius: radius, ...style }}
       className={cn(
-        "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-destructive px-9 text-base font-semibold whitespace-nowrap text-destructive-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+        "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-destructive px-9 text-base font-semibold whitespace-nowrap text-destructive-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
         className,
       )}
     >
@@ -505,7 +505,7 @@ export function SpiderButton({
             fill="none"
             stroke="currentColor"
             className={cn(
-              "absolute size-11 opacity-20 transition-opacity duration-(--duration) ease-(--ease) group-focus-visible:opacity-45 group-enabled:group-hover:opacity-45 motion-reduce:transition-none",
+              "absolute size-11 opacity-20 transition-opacity duration-(--duration) ease-(--ease) group-focus-visible:opacity-45 group-enabled:group-hover:opacity-45 motion-reduce:duration-150",
               corner,
             )}
           >

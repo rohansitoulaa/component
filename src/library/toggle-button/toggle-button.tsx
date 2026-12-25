@@ -45,7 +45,7 @@ export function ToggleButton({
         onPressedChange?.(!on);
       }}
       className={cn(
-        "relative inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border text-sm font-semibold whitespace-nowrap transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none [&_svg]:size-4",
+        "relative inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border text-sm font-semibold whitespace-nowrap transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-[background-color,border-color,color] motion-reduce:duration-150 [&_svg]:size-4",
         on
           ? "border-primary bg-primary text-primary-foreground enabled:hover:bg-primary/85"
           : "border-border bg-card text-card-foreground enabled:hover:bg-accent enabled:hover:text-accent-foreground",

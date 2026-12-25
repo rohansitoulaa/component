@@ -186,11 +186,20 @@ function StackCard({
         zIndex,
         transformOrigin: "50% 100%",
       }}
+      // With reduced motion x still runs, for the fade, but nobody sees it move.
+      transformTemplate={
+        reducedMotion
+          ? (_, whole) =>
+              trip || !dragged.current
+                ? whole.replace(/translateX\([^)]*\) ?/, "") || "none"
+                : whole
+          : undefined
+      }
       initial={false}
       animate={{ x: exit, y: place * 12, scale: 1 - place * 0.06 }}
       transition={
         reducedMotion
-          ? { duration: 0 }
+          ? { duration: 0, x: { duration: 0.15 } }
           : { default: settle, x: trip ? getLeave(trip) : settle }
       }
       // Motion keeps up and down swipes for scrolling the page.
@@ -227,7 +236,7 @@ function StackCard({
     >
       <div
         className={cn(
-          "h-full overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-base transition-opacity duration-(--duration) ease-(--ease) select-none [&_img]:pointer-events-none",
+          "h-full overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-base transition-opacity duration-(--duration) ease-(--ease) select-none motion-reduce:duration-150 [&_img]:pointer-events-none",
           // A card on its way out fades with the distance instead.
           depth >= visible && trip?.kind !== "next" && "opacity-0",
         )}
@@ -306,7 +315,7 @@ export function CardStack({
 
   const width = () => list.current?.offsetWidth ?? 400;
   const round =
-    "relative grid size-10 cursor-pointer touch-manipulation place-items-center rounded-full border border-border bg-card text-card-foreground transition-[background-color,scale] duration-(--duration) ease-(--ease) hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:-inset-1";
+    "relative grid size-10 cursor-pointer touch-manipulation place-items-center rounded-full border border-border bg-card text-card-foreground transition-[background-color,scale] duration-(--duration) ease-(--ease) hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-95 motion-reduce:transition-[background-color] motion-reduce:duration-150 pointer-coarse:after:absolute pointer-coarse:after:-inset-1";
   const chevron = {
     "aria-hidden": true,
     viewBox: "0 0 16 16",

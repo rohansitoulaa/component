@@ -32,7 +32,7 @@ export default defineComponent({
     "The switch hides the prices on this page. Leave them out of the printed slip as well.",
     "The business, people and prices are made up.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",

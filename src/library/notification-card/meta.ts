@@ -30,9 +30,9 @@ export default defineComponent({
     "A swipe leaves either way. A flick is enough, and the button on each message does the same.",
     "More than limit stay back and come up as others go.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     limit: {
       type: "slider",

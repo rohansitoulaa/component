@@ -34,9 +34,9 @@ export default defineComponent({
     "If returning chips bring the total over max, nothing is removed. New picks wait until it is below max again.",
     "A chip keeps its width when chosen, so the row never moves.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     radius: {
       type: "slider",

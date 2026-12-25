@@ -62,7 +62,7 @@ export interface HeaderMegaProps extends ComponentProps<"header"> {
   bagHref?: string;
   /** Called with the words when someone searches. Without this and `action` there is no search. */
   onSearch?: (query: string) => void;
-  /** The page with the results. It gets `q` in its address, so searching also works without scripts. Without `onSearch` it always goes there. */
+  /** The address of the page with the results. A server action can't be passed here. It gets `q` in its address, so searching also works without scripts. Without `onSearch` it always goes there. */
   action?: string;
   /** Groups side by side in the panel. */
   columns?: 2 | 3;
@@ -97,7 +97,7 @@ const focusRing =
 
 /** A link in the bar, and the inside of a button that opens a panel. */
 const barItem =
-  "flex h-11 items-center gap-1.5 rounded-lg px-3 text-base whitespace-nowrap transition-colors duration-(--duration) ease-(--ease) motion-reduce:transition-none";
+  "flex h-11 items-center gap-1.5 rounded-lg px-3 text-base whitespace-nowrap transition-colors duration-(--duration) ease-(--ease) motion-reduce:duration-150";
 
 /** A key press opens and closes at once. */
 function isFromKeyboard(event: Event | undefined) {
@@ -167,6 +167,14 @@ export function HeaderMega({
     observer.observe(row);
     return () => observer.disconnect();
   }, []);
+
+  // The browser's Back changes the page under it.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const close = () => setDrawerOpen(false);
+    addEventListener("popstate", close);
+    return () => removeEventListener("popstate", close);
+  }, [drawerOpen]);
 
   // A wider window can have room for the links again.
   useEffect(() => {
@@ -277,7 +285,7 @@ export function HeaderMega({
                   <NavigationMenu.Popup
                     render={<div />}
                     className={cn(
-                      "max-h-[calc(100svh-5rem)] w-full overflow-y-auto overscroll-contain border-b border-border bg-background px-8 text-foreground outline-none transition-[opacity,translate] duration-200 ease-(--ease) motion-reduce:translate-y-0! xl:px-20 data-ending-style:-translate-y-2 data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:-translate-y-2 data-starting-style:opacity-0",
+                      "max-h-[calc(100svh-5rem)] w-full overflow-y-auto overscroll-contain border-b border-border bg-background px-8 text-foreground outline-none transition-[opacity,translate] duration-200 ease-(--ease) motion-reduce:translate-y-0! xl:px-20 motion-safe:data-ending-style:-translate-y-2 data-ending-style:opacity-0 data-ending-style:duration-150 motion-safe:data-starting-style:-translate-y-2 data-starting-style:opacity-0",
                       instant && "transition-none",
                     )}
                   >
@@ -600,7 +608,7 @@ function Panel({
   }
 
   const row =
-    "-mx-2 flex flex-wrap items-baseline gap-x-2 rounded-lg px-2 py-1.5 wrap-anywhere transition-colors duration-(--duration) ease-(--ease) motion-reduce:transition-none hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
+    "-mx-2 flex flex-wrap items-baseline gap-x-2 rounded-lg px-2 py-1.5 wrap-anywhere transition-colors duration-(--duration) ease-(--ease) motion-reduce:duration-150 hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
 
   return (
     <div className="mx-auto grid w-full max-w-7xl grid-cols-12 gap-x-6 pt-6 pb-10 xl:gap-x-8 xl:pb-12">
@@ -709,7 +717,7 @@ function Panel({
                 <div
                   key={key}
                   className={cn(
-                    "absolute inset-0 mix-blend-plus-lighter transition-opacity duration-200 ease-linear motion-reduce:transition-none [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover",
+                    "absolute inset-0 mix-blend-plus-lighter transition-opacity duration-200 ease-linear motion-reduce:duration-150 [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover",
                     key !== shot.key && "opacity-0",
                   )}
                 >
@@ -809,7 +817,7 @@ function DrawerGroup({
       <ul
         id={id}
         hidden={!open}
-        className="pb-3 transition-opacity duration-150 motion-reduce:transition-none starting:opacity-0"
+        className="pb-3 transition-opacity duration-150 motion-reduce:duration-150 starting:opacity-0"
       >
         {links.map((item, index) => (
           <li key={index}>

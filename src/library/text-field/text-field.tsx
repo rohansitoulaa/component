@@ -37,6 +37,8 @@ export interface TextFieldProps extends Omit<ComponentProps<"input">, "size"> {
   hint?: ReactNode;
   /** What's wrong. A new one shakes the field once. */
   error?: string;
+  /** Shows a star after the label when `required` is set. Turn it off where `required` comes and goes. */
+  requiredMark?: boolean;
   /** A decorative icon before the text. */
   startIcon?: ReactNode;
   /** A decorative icon after the text. */
@@ -59,6 +61,7 @@ export function TextField({
   id,
   placeholder,
   "aria-describedby": describedBy,
+  requiredMark = true,
   ...props
 }: TextFieldProps) {
   const ownId = useId();
@@ -77,7 +80,7 @@ export function TextField({
   const labelText = (
     <>
       {label}
-      {props.required && <span aria-hidden> *</span>}
+      {props.required && requiredMark && <span aria-hidden> *</span>}
     </>
   );
 
@@ -97,7 +100,7 @@ export function TextField({
           aria-invalid={error ? true : props["aria-invalid"]}
           aria-describedby={joinIds(describedBy, (error || hint) && messageId)}
           className={cn(
-            "peer block w-full min-w-0 rounded-lg border border-input bg-card px-3 text-card-foreground transition-colors duration-(--duration) ease-(--ease) placeholder:text-muted-foreground focus:border-foreground focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:not-focus:border-destructive motion-reduce:transition-none",
+            "peer block w-full min-w-0 rounded-lg border border-input bg-card px-3 text-card-foreground transition-colors duration-(--duration) ease-(--ease) placeholder:text-muted-foreground focus:border-foreground focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:not-focus:border-destructive motion-reduce:duration-150",
             // Browsers tint a field they filled in. This keeps the theme's colours.
             "autofill:shadow-[inset_0_0_0_100px_var(--card)] autofill:[-webkit-text-fill-color:var(--card-foreground)]",
             floating ? floatingSizes[size] : sizes[size],
@@ -127,7 +130,7 @@ export function TextField({
         className="text-sm text-pretty wrap-anywhere"
       >
         {error ? (
-          <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
+          <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150 starting:-translate-y-1 starting:opacity-0">
             {error}
           </p>
         ) : (

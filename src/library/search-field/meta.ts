@@ -30,9 +30,9 @@ export default defineComponent({
     "It shows no results by itself. Listen to onChange, or put it in a form with role search.",
     "Use a shortcut on one field per page.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     collapsible: { type: "switch", label: "Start as an icon", default: true },
   },

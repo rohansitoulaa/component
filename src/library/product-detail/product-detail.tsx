@@ -62,8 +62,10 @@ export interface ProductDetailProps extends Omit<
   ComponentProps<"section">,
   "title" | "children"
 > {
-  /** The product's name. Another name is another product, so the size, the number and the photo start over. */
+  /** The product's name. Without `productId`, another name is another product. */
   title: ReactNode;
+  /** What tells this product from the others, such as its number in the shop. Another one starts the size, the number and the photo over. Without it the title does, so pass it when the title can change for the same product, such as "Bowl, 5 left". */
+  productId?: string;
   headingLevel?: 1 | 2;
   /** One sentence under the name. */
   headline?: ReactNode;
@@ -90,7 +92,7 @@ export interface ProductDetailProps extends Omit<
   inBag?: Readonly<Record<string, number>>;
   /** Called with an address when everything is sold out. Without this and `action` there is no field. */
   onNotify?: (email: string) => unknown;
-  /** A URL that takes the address as a POST with `email`, so asking also works before the scripts load or without them. Without `onNotify` it always goes there. Without `action`, the button waits for the scripts. */
+  /** The address the form posts to. A server action can't be passed here. It gets `email`, so asking also works before the scripts load or without them. Without `onNotify` it always goes there. Without `action`, the button waits for the scripts. */
   action?: string;
   /** Where scripts are off and there is no `action`: how else to ask, such as an address to write to. */
   noScript?: ReactNode;
@@ -122,11 +124,13 @@ export interface ProductDetailProps extends Omit<
 
 const subscribeToNothing = () => () => {};
 
-export function ProductDetail(props: ProductDetailProps) {
+export function ProductDetail({ productId, ...props }: ProductDetailProps) {
   // What someone picked was for the product before. A name that can't be read
   // is told apart by its sizes.
   const product =
-    getText(props.title) || props.sizes.map(({ value }) => value).join();
+    productId ||
+    getText(props.title) ||
+    props.sizes.map(({ value }) => value).join();
   return <Product key={product} {...props} />;
 }
 
@@ -170,7 +174,7 @@ function Product({
   nextPhotoLabel = "next photo",
   className,
   ...props
-}: ProductDetailProps) {
+}: Omit<ProductDetailProps, "productId">) {
   const Heading = `h${headingLevel}` as const;
   const headingId = useId();
   const [ownSize, setOwnSize] = useState(
@@ -628,7 +632,7 @@ function Drawing({
             transform: `scale(${getScale(chosen?.across ? chosen : drawn[0])})`,
           }}
           className={cn(
-            "fill-card stroke-foreground transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.77,0,0.175,1)] motion-reduce:transition-[opacity]",
+            "fill-card stroke-foreground transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.77,0,0.175,1)] motion-reduce:transition-[opacity] motion-reduce:duration-150",
             !chosen?.across && "opacity-0",
           )}
         />
@@ -641,7 +645,7 @@ function Drawing({
             transform={`scale(${getScale(size)})`}
             strokeWidth={1.25}
             className={cn(
-              "stroke-muted-foreground transition-opacity duration-300 ease-(--ease) motion-reduce:transition-none",
+              "stroke-muted-foreground transition-opacity duration-300 ease-(--ease) motion-reduce:duration-150",
               size === chosen && "opacity-0",
             )}
           />

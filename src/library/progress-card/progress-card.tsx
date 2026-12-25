@@ -131,7 +131,7 @@ export function ProgressCard({
                   >
                     <div
                       className={cn(
-                        "relative grid size-8 shrink-0 place-items-center overflow-hidden rounded-full border-2 bg-secondary transition-[border-color] duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+                        "relative grid size-8 shrink-0 place-items-center overflow-hidden rounded-full border-2 bg-secondary transition-[border-color] duration-(--duration) ease-(--ease) motion-reduce:duration-150",
                         finished || current
                           ? "border-primary"
                           : "border-transparent",
@@ -153,7 +153,7 @@ export function ProgressCard({
                         strokeLinejoin="round"
                         style={{ transitionDelay: getDelay(index + 0.25) }}
                         className={cn(
-                          "relative size-4 text-primary-foreground transition-[opacity,scale] duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+                          "relative size-4 text-primary-foreground transition-[opacity,scale] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150",
                           !finished && "scale-75 opacity-0",
                         )}
                       >

@@ -36,6 +36,8 @@ export interface PasswordFieldProps extends Omit<
   hint?: ReactNode;
   /** What's wrong. A new one shakes the field once. */
   error?: string;
+  /** Shows a star after the label when `required` is set. Turn it off where `required` comes and goes. */
+  requiredMark?: boolean;
   /** A checklist under the field. Each line ticks itself as the password meets it. */
   rules?: readonly PasswordRule[];
   /** How tall the field is. */
@@ -61,6 +63,7 @@ export function PasswordField({
   autoComplete = rules ? "new-password" : "current-password",
   onChange,
   "aria-describedby": describedBy,
+  requiredMark = true,
   ...props
 }: PasswordFieldProps) {
   const ownId = useId();
@@ -161,7 +164,7 @@ export function PasswordField({
       {label && (
         <label htmlFor={inputId} className="mb-1.5 block text-sm font-medium">
           {label}
-          {props.required && <span aria-hidden> *</span>}
+          {props.required && requiredMark && <span aria-hidden> *</span>}
         </label>
       )}
       <div ref={box} className="relative">
@@ -188,7 +191,7 @@ export function PasswordField({
             rules && rulesId,
           )}
           className={cn(
-            "block w-full min-w-0 rounded-lg border border-input bg-card pr-12 pl-3 text-card-foreground transition-[border-color] duration-(--duration) ease-(--ease) placeholder:text-muted-foreground focus:border-foreground focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:not-focus:border-destructive motion-reduce:transition-none [&::-ms-reveal]:hidden",
+            "block w-full min-w-0 rounded-lg border border-input bg-card pr-12 pl-3 text-card-foreground transition-[border-color] duration-(--duration) ease-(--ease) placeholder:text-muted-foreground focus:border-foreground focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:not-focus:border-destructive motion-reduce:duration-150 [&::-ms-reveal]:hidden",
             sizes[size].box,
             sizes[size].text,
             // Browsers tint a field they filled in. This keeps the theme's colours.
@@ -221,7 +224,7 @@ export function PasswordField({
           // The caret stays in the field when the button is clicked.
           onMouseDown={(event) => event.preventDefault()}
           onClick={toggle}
-          className="absolute inset-y-1 right-1 grid w-9 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors duration-(--duration) ease-(--ease) hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:top-1/2 pointer-coarse:after:left-1/2 pointer-coarse:after:size-11 pointer-coarse:after:-translate-1/2"
+          className="absolute inset-y-1 right-1 grid w-9 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors duration-(--duration) ease-(--ease) hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:duration-150 pointer-coarse:after:absolute pointer-coarse:after:top-1/2 pointer-coarse:after:left-1/2 pointer-coarse:after:size-11 pointer-coarse:after:-translate-1/2"
         >
           <svg
             aria-hidden
@@ -240,7 +243,7 @@ export function PasswordField({
               pathLength={1}
               strokeDasharray="1 2"
               className={cn(
-                "transition-[stroke-dashoffset,opacity] duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+                "transition-[stroke-dashoffset,opacity] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150",
                 shown
                   ? "opacity-0 [stroke-dashoffset:1]"
                   : "[stroke-dashoffset:0]",
@@ -255,7 +258,7 @@ export function PasswordField({
         className="text-sm text-pretty wrap-anywhere"
       >
         {error ? (
-          <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
+          <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150 starting:-translate-y-1 starting:opacity-0">
             {error}
           </p>
         ) : (
@@ -284,7 +287,7 @@ function Rule({ met, children }: { met: boolean; children: string }) {
   return (
     <li
       className={cn(
-        "flex items-center gap-2 transition-colors duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+        "flex items-center gap-2 transition-colors duration-(--duration) ease-(--ease) motion-reduce:duration-150",
         met ? "text-foreground" : "text-muted-foreground",
       )}
     >
@@ -311,7 +314,7 @@ function Rule({ met, children }: { met: boolean; children: string }) {
             strokeLinecap="round"
             strokeLinejoin="round"
             className={cn(
-              "transition-[stroke-dashoffset,opacity] duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+              "transition-[stroke-dashoffset,opacity] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150",
               met ? "[stroke-dashoffset:0]" : "opacity-0 [stroke-dashoffset:1]",
             )}
           />

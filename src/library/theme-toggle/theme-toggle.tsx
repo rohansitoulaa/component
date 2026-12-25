@@ -144,7 +144,7 @@ export function ThemeToggle({
         aria-label={label}
         onClick={toggle}
         className={cn(
-          "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:bg-accent enabled:hover:text-accent-foreground motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:bg-accent enabled:hover:text-accent-foreground motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-[background-color,border-color,color] motion-reduce:duration-150",
           className,
         )}
       >
@@ -182,7 +182,7 @@ export function ThemeToggle({
             strokeLinecap="round"
             style={{ transitionDuration: `${duration}ms` }}
             className={cn(
-              "origin-center transition-[opacity,scale,rotate] ease-(--ease) motion-reduce:transition-none",
+              "origin-center transition-[opacity,scale,rotate] ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150",
               dark && "scale-50 rotate-45 opacity-0",
             )}
           />

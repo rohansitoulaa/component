@@ -32,9 +32,9 @@ export default defineComponent({
     "Touch and keyboard focus cast the web once in every direction. Reduced motion shows only the web drawn in the corners.",
     "Labels stay on one line. Up to about 25 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.1.1",
+  version: "1.1.2",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     radius: {
       type: "slider",

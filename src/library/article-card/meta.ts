@@ -23,9 +23,9 @@ export default defineComponent({
     "In Next.js, pass Link as linkComponent to change pages without a reload.",
     "The picture moves beside the text when the card is wide.",
   ],
-  version: "1.1.1",
+  version: "1.1.2",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     layout: {
       type: "select",

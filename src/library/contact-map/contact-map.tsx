@@ -442,6 +442,7 @@ export function ContactMap({
               <TextField
                 name="name"
                 required={!ready}
+                requiredMark={false}
                 label={words.name}
                 autoComplete="name"
                 value={name}
@@ -452,6 +453,7 @@ export function ContactMap({
               <TextField
                 name="phone"
                 required={!ready}
+                requiredMark={false}
                 type="tel"
                 label={words.phone}
                 autoComplete="tel"

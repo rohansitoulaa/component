@@ -18,6 +18,10 @@ const sizes = {
 
 const labels = { copied: "Copied", failed: "Failed" };
 
+/** With reduced motion a new picture fades in. Each has a key, so it is new. */
+const fadeIn =
+  "motion-reduce:transition-opacity motion-reduce:duration-150 motion-reduce:starting:opacity-0";
+
 export interface CopyButtonProps extends Omit<
   ComponentProps<"button">,
   "value" | "onClick"
@@ -71,7 +75,7 @@ export function CopyButton({
         type="button"
         onClick={copy}
         className={cn(
-          "relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-[background-color,border-color,color] motion-reduce:duration-150",
           variants[variant],
           sizes[size],
           className,
@@ -97,15 +101,20 @@ export function CopyButton({
         >
           {status === "copied" ? (
             <path
+              key="copied"
               d="m3 8.5 3.5 3.5L13 5"
               pathLength={1}
               strokeDasharray={1}
-              className="transition-[stroke-dashoffset] duration-300 ease-(--ease) motion-reduce:transition-none starting:[stroke-dashoffset:1]"
+              className="transition-[stroke-dashoffset] duration-300 ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150 starting:[stroke-dashoffset:1] motion-reduce:starting:opacity-0 motion-reduce:starting:[stroke-dashoffset:0]"
             />
           ) : status === "failed" ? (
-            <path d="m4 4 8 8M12 4l-8 8" />
+            <path key="failed" d="m4 4 8 8M12 4l-8 8" className={fadeIn} />
           ) : (
-            <path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2m1-5h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z" />
+            <path
+              key="copy"
+              className={fadeIn}
+              d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2m1-5h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"
+            />
           )}
         </svg>
         {/* The labels share one cell, so the button is as wide as the longest. */}

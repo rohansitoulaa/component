@@ -31,7 +31,7 @@ const flick = 500;
 const closeDelay = 180;
 
 const textButton =
-  "min-h-11 cursor-pointer touch-manipulation rounded-lg px-3 text-sm font-semibold whitespace-nowrap transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring active:scale-[0.98] motion-reduce:transition-none";
+  "min-h-11 cursor-pointer touch-manipulation rounded-lg px-3 text-sm font-semibold whitespace-nowrap transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-[0.98] motion-reduce:transition-[background-color,color] motion-reduce:duration-150";
 
 export type Notification = {
   id: string;
@@ -116,7 +116,11 @@ function Message({
   const hidden = !open && index > behind;
   // Stacked, only the lower edge shows, so a tall one is cut off at the top.
   const cut = open ? 0 : Math.max(ownHeight - level, 0);
-  const move = reducedMotion || !ready ? { duration: 0 } : spring;
+  const move = !ready
+    ? { duration: 0 }
+    : reducedMotion
+      ? { duration: 0, opacity: { duration: 0.15 } }
+      : spring;
 
   return (
     <motion.li
@@ -141,7 +145,7 @@ function Message({
       variants={{
         gone: () => ({
           opacity: 0,
-          transition: { duration: reducedMotion ? 0 : 0.2 },
+          transition: { duration: reducedMotion ? 0.15 : 0.2 },
         }),
       }}
       transition={move}
@@ -245,7 +249,7 @@ function Message({
             way.current = rtl ? -1 : 1;
             onDismiss(id);
           }}
-          className="absolute end-1.5 top-1.5 grid size-11 cursor-pointer touch-manipulation place-items-center rounded-xl text-muted-foreground transition-[background-color,color,scale] duration-(--duration) ease-(--ease) hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring active:scale-[0.96] motion-reduce:transition-none"
+          className="absolute end-1.5 top-1.5 grid size-11 cursor-pointer touch-manipulation place-items-center rounded-xl text-muted-foreground transition-[background-color,color,scale] duration-(--duration) ease-(--ease) hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-[0.96] motion-reduce:transition-[background-color,color] motion-reduce:duration-150"
         >
           <svg
             aria-hidden
@@ -459,7 +463,7 @@ export function NotificationCard({
           </AnimatePresence>
         </ul>
         {items.length === 0 && (
-          <p className="rounded-2xl border border-dashed border-border p-5 text-muted-foreground starting:opacity-0 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none">
+          <p className="rounded-2xl border border-dashed border-border p-5 text-muted-foreground starting:opacity-0 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:duration-150">
             {emptyLabel}
           </p>
         )}

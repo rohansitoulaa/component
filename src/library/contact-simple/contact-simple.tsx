@@ -68,11 +68,11 @@ export interface ContactSimpleProps extends Omit<
   image?: ReactNode;
   /** Sends the message. The button waits for the promise. When it fails, everything typed stays. */
   onSend: (message: ContactSimpleMessage) => void | Promise<unknown>;
-  /** A URL that takes the form as a POST with `topic` and the fields by their names, so it also works before the scripts load or without them. Without `action`, the button waits for the scripts. */
+  /** The address the form posts to. A server action can't be passed here. It gets `topic` and the fields by their names, so it also works before the scripts load or without them. Without `action`, the button waits for the scripts. */
   action?: string;
   /** Where scripts are off and there is no `action`: how else to reach you, such as an address to write to. */
   noScript?: ReactNode;
-  /** The button without scripts, when it is one button for every topic. */
+  /** The button before the scripts load or without them, when it is one button for every topic. */
   plainSubmitLabel?: string;
   /** Shown in the form's place once it's sent. */
   sentTitle?: ReactNode;
@@ -125,6 +125,7 @@ export function ContactSimple({
   const thanks = useRef<HTMLParagraphElement>(null);
   const group = useRef<HTMLFieldSetElement>(null);
   const isSending = useRef(false);
+  const hadFocus = useRef(false);
   const cameBack = useRef(false);
   /** False in the server's HTML, and until the scripts have taken over. */
   const ready = useSyncExternalStore(
@@ -133,23 +134,43 @@ export function ContactSimple({
     () => false,
   );
 
+  // Nothing can swap the fields until the scripts are here, so all of them are.
+  const others = topics
+    .flatMap(({ fields }) => fields)
+    .filter(
+      ({ name }, index, all) =>
+        all.findIndex((field) => field.name === name) === index &&
+        !topic.fields.some((field) => field.name === name),
+    );
+  const isPlain = Boolean(action) && !ready && topics.length > 1;
+
   // What was typed before the scripts came is in the fields, but not here.
   const readFields = useEffectEvent(() => {
     if (!form.current) return;
     const early = new FormData(form.current);
     const chosen = early.get("topic");
     if (typeof chosen === "string" && chosen !== topic.value) setPicked(chosen);
-    const typed = topic.fields.flatMap(({ name }) => {
+    // Every topic's, as the one picked early isn't the one drawn here.
+    const typed = [...topic.fields, ...others].flatMap(({ name }) => {
       const value = early.get(name);
       return typeof value === "string" && value ? [[name, value]] : [];
     });
     if (typed.length > 0) setValues(Object.fromEntries(typed));
+    hadFocus.current = form.current.contains(document.activeElement);
   });
   useLayoutEffect(() => readFields(), []);
   useEffect(() => {
-    const file = form.current?.querySelector<HTMLInputElement>("[type=file]");
-    if (ready && file?.files?.length) {
-      file.dispatchEvent(new Event("change", { bubbles: true }));
+    if (!ready) return;
+    form.current
+      ?.querySelectorAll<HTMLInputElement>("[type=file]")
+      .forEach((file) => {
+        if (file.files?.length) {
+          file.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      });
+    // The field that had focus belonged to another topic and is gone.
+    if (hadFocus.current && !form.current?.contains(document.activeElement)) {
+      group.current?.querySelector<HTMLElement>("input:checked")?.focus();
     }
   }, [ready]);
 
@@ -251,6 +272,15 @@ export function ContactSimple({
       hint,
       error: errors[name],
       "aria-required": Boolean(required) || undefined,
+      // The browser asks for it until the scripts can. With several topics,
+      // only for what every one of them needs.
+      required:
+        !ready &&
+        topics.every(({ fields }) =>
+          fields.some((each) => each.name === name && each.required),
+        ),
+      // The star would go again once the scripts are here.
+      requiredMark: false,
     };
     if (type === "photo") {
       return (
@@ -298,16 +328,6 @@ export function ContactSimple({
     );
   }
 
-  // Without scripts nothing can swap the fields, so all of them are there.
-  const others = topics
-    .flatMap(({ fields }) => fields)
-    .filter(
-      ({ name }, index, all) =>
-        all.findIndex((field) => field.name === name) === index &&
-        !topic.fields.some((field) => field.name === name),
-    );
-  const isPlain = Boolean(action) && !ready && topics.length > 1;
-
   return (
     <section
       {...props}
@@ -332,7 +352,7 @@ export function ContactSimple({
           {sent ? (
             <div
               style={{ minHeight: sent.height }}
-              className="mt-6 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none md:mt-8 starting:opacity-0"
+              className="mt-6 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:duration-150 md:mt-8 starting:opacity-0"
             >
               <p
                 ref={thanks}
@@ -376,16 +396,15 @@ export function ContactSimple({
                 onValueChange={([value]) => {
                   if (status !== "sending") pick(value);
                 }}
-                // Without scripts the chosen chip follows the browser.
-                className="noscript:[&_label:has(:checked)_path]:[stroke-dashoffset:0]! noscript:[&_label:has(:checked)>.choice-chips-fill]:[--choice-chips-spread:1]! noscript:[&_label:not(:has(:checked))>.choice-chips-fill]:[--choice-chips-spread:0]! noscript:[&_label:has(:checked)_span:not([aria-hidden])]:translate-x-2.5! noscript:[&_label:not(:has(:checked))_span:not([aria-hidden])]:translate-x-0!"
+                // Until the scripts are here the chosen chip follows the browser.
+                className={
+                  ready
+                    ? undefined
+                    : "[&_label:has(:checked)_path]:[stroke-dashoffset:0]! [&_label:has(:checked)>.choice-chips-fill]:opacity-100! [&_label:has(:checked)>.choice-chips-fill]:[--choice-chips-spread:1]! [&_label:not(:has(:checked))>.choice-chips-fill]:opacity-0! [&_label:not(:has(:checked))>.choice-chips-fill]:[--choice-chips-spread:0]! [&_label:has(:checked)_span:not([aria-hidden])]:translate-x-2.5! [&_label:not(:has(:checked))_span:not([aria-hidden])]:translate-x-0!"
+                }
               />
-              {topic.fields.map(getField)}
-              {action && others.length > 0 && (
-                <noscript>
-                  <div className="flex flex-col gap-6">
-                    {others.map(getField)}
-                  </div>
-                </noscript>
+              {(isPlain ? [...topic.fields, ...others] : topic.fields).map(
+                getField,
               )}
               <div>
                 <p
@@ -404,14 +423,7 @@ export function ContactSimple({
                   disabled={!ready && !action}
                   className="w-full px-4 disabled:cursor-pointer disabled:opacity-100 md:w-auto md:px-6"
                 >
-                  <span className={cn(isPlain && "noscript:hidden")}>
-                    {topic.submitLabel}
-                  </span>
-                  {isPlain && (
-                    <span className="hidden noscript:inline">
-                      {plainSubmitLabel}
-                    </span>
-                  )}
+                  {isPlain ? plainSubmitLabel : topic.submitLabel}
                 </Button>
                 {!action && noScript && (
                   <noscript>

@@ -15,7 +15,7 @@ export default defineComponent({
     "Keep the label the same in both states. The pressed look and aria-pressed say which one it is.",
     "Labels stay on one line. Up to about 35 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
 });

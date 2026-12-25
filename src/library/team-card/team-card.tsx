@@ -62,7 +62,7 @@ function CopyButton({
         type="button"
         aria-label={`${copyLabel}: ${value}`}
         onClick={copy}
-        className="relative -me-3 grid size-11 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-lg text-muted-foreground transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring active:scale-[0.96] motion-reduce:transition-none"
+        className="relative -me-3 grid size-11 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-lg text-muted-foreground transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-[0.96] motion-reduce:transition-[background-color,color] motion-reduce:duration-150"
       >
         <svg
           aria-hidden
@@ -72,7 +72,7 @@ function CopyButton({
           strokeWidth="1.75"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="size-5 *:transition-opacity *:duration-(--duration) *:ease-(--ease) motion-reduce:*:transition-none"
+          className="size-5 *:transition-opacity *:duration-(--duration) *:ease-(--ease) motion-reduce:*:duration-150"
         >
           <path
             d="M9 9h11v11H9zM15 5V4H4v11h1"
@@ -255,7 +255,7 @@ export function TeamCard({
                   // The second press of a double click would shut it again.
                   if (event.detail < 2) change(!shown);
                 }}
-                className="grid min-h-11 cursor-pointer touch-manipulation place-items-center rounded-lg border border-input bg-card px-4 font-semibold whitespace-nowrap transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none *:col-start-1 *:row-start-1 hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.98] motion-reduce:transition-none"
+                className="grid min-h-11 cursor-pointer touch-manipulation place-items-center rounded-lg border border-input bg-card px-4 font-semibold whitespace-nowrap transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none *:col-start-1 *:row-start-1 hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-[0.98] motion-reduce:transition-[background-color,color] motion-reduce:duration-150"
               >
                 <span className={cn(shown && "invisible")}>{openLabel}</span>
                 <span className={cn(!shown && "invisible")}>{closeLabel}</span>
@@ -269,7 +269,10 @@ export function TeamCard({
               id={panelId}
               inert={!shown}
               // Never taller than the photo, so the name stays in sight.
-              className="absolute inset-x-0 top-full max-h-[calc(var(--photo)-1rem)] overflow-y-auto overscroll-contain bg-card pb-3"
+              className={cn(
+                "absolute inset-x-0 top-full max-h-[calc(var(--photo)-1rem)] overflow-y-auto overscroll-contain bg-card pb-3 *:transition-opacity *:duration-150",
+                !shown && "motion-reduce:*:opacity-0",
+              )}
             >
               <ul className="mx-5 border-t border-border pt-2">
                 {contacts.map(({ label, value, href, copy }, index) => (
@@ -284,7 +287,7 @@ export function TeamCard({
                       {href ? (
                         <a
                           href={href}
-                          className="rounded-sm font-medium wrap-anywhere underline decoration-transparent underline-offset-4 transition-colors duration-(--duration) ease-(--ease) before:absolute before:inset-0 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
+                          className="rounded-sm font-medium wrap-anywhere underline decoration-transparent underline-offset-4 transition-colors duration-(--duration) ease-(--ease) before:absolute before:inset-0 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:duration-150"
                         >
                           {value}
                         </a>

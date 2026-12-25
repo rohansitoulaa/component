@@ -38,6 +38,8 @@ export interface RadioGroupProps extends Omit<
   hint?: ReactNode;
   /** What's wrong. */
   error?: string;
+  /** Shows a star after the label when `required` is set. Turn it off where `required` comes and goes. */
+  requiredMark?: boolean;
   /** Asks for a choice before the form can be sent. */
   required?: boolean;
   /** What the browser says when an answer is required, but the chosen one is disabled. */
@@ -62,6 +64,7 @@ export function RadioGroup({
   className,
   ref,
   "aria-describedby": describedBy,
+  requiredMark = true,
   ...props
 }: RadioGroupProps) {
   const id = useId();
@@ -132,7 +135,7 @@ export function RadioGroup({
       {label && (
         <legend className="mb-2 text-sm font-medium">
           {label}
-          {required && <span aria-hidden> *</span>}
+          {required && requiredMark && <span aria-hidden> *</span>}
         </legend>
       )}
       <div
@@ -168,22 +171,23 @@ export function RadioGroup({
                     option.hint ? `${optionId}-hint` : undefined
                   }
                   className={cn(
-                    "peer absolute inset-0 cursor-pointer appearance-none rounded-full border border-muted-foreground bg-card transition-colors duration-(--duration) ease-(--ease) after:absolute after:-inset-2 checked:border-primary hover:border-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-foreground disabled:cursor-not-allowed motion-reduce:transition-none",
+                    "peer absolute inset-0 cursor-pointer appearance-none rounded-full border border-muted-foreground bg-card transition-colors duration-(--duration) ease-(--ease) after:absolute after:-inset-2 checked:border-primary hover:border-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-foreground disabled:cursor-not-allowed motion-reduce:duration-150",
                     error && "border-destructive",
                   )}
                 />
                 {chosen === option.value && (
                   // One dot, shared by the group, so it travels between options.
+                  // With reduced motion each option has its own, which fades in.
                   <motion.span
                     aria-hidden
-                    layoutId={`${id}-dot`}
+                    layoutId={reducedMotion ? undefined : `${id}-dot`}
                     layoutDependency={chosen}
-                    transition={
-                      reducedMotion
-                        ? { duration: 0 }
-                        : { type: "spring", visualDuration: 0.18, bounce: 0.35 }
-                    }
-                    className="pointer-events-none relative size-2.5 rounded-full bg-primary forced-colors:bg-[Highlight]"
+                    transition={{
+                      type: "spring",
+                      visualDuration: 0.18,
+                      bounce: 0.3,
+                    }}
+                    className="pointer-events-none relative size-2.5 rounded-full bg-primary motion-reduce:transition-opacity motion-reduce:duration-150 motion-reduce:starting:opacity-0 forced-colors:bg-[Highlight]"
                   />
                 )}
               </span>
@@ -210,7 +214,7 @@ export function RadioGroup({
         className="text-sm text-pretty wrap-anywhere"
       >
         {error ? (
-          <p className="mt-2 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
+          <p className="mt-2 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150 starting:-translate-y-1 starting:opacity-0">
             {error}
           </p>
         ) : (

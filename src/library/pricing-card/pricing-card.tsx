@@ -35,8 +35,10 @@ function RollingPrice({ parts }: { parts: Intl.NumberFormatPart[] }) {
 
   return (
     <span
+      // With reduced motion a new price fades in, and no digit rolls.
+      key={reducedMotion ? parts.map(({ value }) => value).join("") : undefined}
       aria-hidden
-      className="inline-flex whitespace-pre select-none tabular-nums"
+      className="inline-flex whitespace-pre select-none tabular-nums motion-reduce:transition-opacity motion-reduce:duration-150 motion-reduce:starting:opacity-0"
     >
       <AnimatePresence initial={false}>
         {toCharacters(parts).map(({ key, text }) => (
@@ -142,7 +144,7 @@ export function PricingCard({
   );
   const quiet = highlighted ? "text-background/75" : "text-muted-foreground";
   const action = cn(
-    "inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg px-4 py-2 text-center text-base font-semibold whitespace-nowrap transition-[background-color,scale] duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.98] motion-reduce:transition-none",
+    "inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg px-4 py-2 text-center text-base font-semibold whitespace-nowrap transition-[background-color,scale] duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 motion-safe:active:scale-[0.98] motion-reduce:transition-[background-color] motion-reduce:duration-150",
     highlighted
       ? "bg-background text-foreground hover:bg-background/85 focus-visible:outline-background"
       : "bg-secondary text-secondary-foreground hover:bg-secondary/70 focus-visible:outline-ring",

@@ -246,6 +246,7 @@ export function FooterNewsletter({
                 autoCapitalize="none"
                 enterKeyHint="send"
                 required={!ready}
+                requiredMark={false}
                 label={emailLabel}
                 value={email}
                 readOnly={sending}

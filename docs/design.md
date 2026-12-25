@@ -375,7 +375,7 @@ Three neighbours, all readable at once. The house beside them changes as you rea
 - **1440:** quotes at 28 on columns 1 to 5, 80 apart, quote marks hanging. One 4:5 house on 7 to 12 stays in view and fades to the house of the quote at the middle of the screen. That quote is in full color, the others are muted.
 - **Uses:** nothing. `testimonial-card` is built round a person's photo, so it doesn't fit.
 - **Remember it by:** the job and the street under each name, not a job title.
-- **States:** two to five quotes, no photos (quotes in two columns), one quote (photo beside it, nothing sticky), reduced motion (swaps at once).
+- **States:** two to five quotes, no photos (quotes in two columns), one quote (photo beside it, nothing sticky), reduced motion (swaps with a 150ms fade).
 - **Options:** `imageSide` end/start, `quoteSize` slider 20 to 30, `photos` switch.
 - **Props:** `title`, `items [{ quote, name, detail, image }]`, `imageSide`, `quoteSize`.
 

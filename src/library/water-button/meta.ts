@@ -34,9 +34,9 @@ export default defineComponent({
     "Keyboard focus tips the pool, and Enter splashes in the middle. Reduced motion shows still water.",
     "Labels stay on one line. Up to about 25 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     level: {
       type: "slider",

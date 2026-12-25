@@ -153,7 +153,7 @@ export function SendButton({
           if (event.repeat && event.key === "Enter") event.preventDefault();
         }}
         className={cn(
-          "group relative inline-grid shrink-0 cursor-pointer place-items-center rounded-full transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "group relative inline-grid shrink-0 cursor-pointer place-items-center rounded-full transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-[background-color,color] motion-reduce:duration-150",
           looks[state],
           sizes[size],
           className,
@@ -180,7 +180,7 @@ export function SendButton({
               strokeLinecap="round"
               strokeLinejoin="round"
               className={cn(
-                "col-start-1 row-start-1 transition-[translate,scale,rotate,opacity] duration-300 ease-[cubic-bezier(0.3,1.4,0.5,1)] motion-reduce:transition-none",
+                "col-start-1 row-start-1 transition-[translate,scale,rotate,opacity] duration-300 ease-[cubic-bezier(0.3,1.35,0.5,1)] motion-reduce:transition-opacity motion-reduce:duration-150",
                 name !== state && ["opacity-0", icons[name].away],
               )}
             >

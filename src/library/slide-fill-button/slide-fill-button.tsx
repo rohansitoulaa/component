@@ -39,7 +39,7 @@ const fills = {
 
 /** Laid out exactly like the button, so both labels fall on the same spot. */
 const water =
-  "slide-fill-water pointer-events-none absolute inset-0 inline-grid [place-content:inherit] [place-items:inherit] p-[inherit] transition-[--slide-fill-rest] duration-[calc(var(--slide-fill-time)*0.5)] ease-[cubic-bezier(0.45,0.05,0.35,1)] group-focus-visible:duration-(--slide-fill-time) group-enabled:group-hover:duration-(--slide-fill-time) group-data-tapped:duration-(--slide-fill-time) [--slide-fill-rest:1] group-focus-visible:[--slide-fill-rest:0] group-enabled:group-hover:[--slide-fill-rest:0] group-data-tapped:[--slide-fill-rest:0] motion-reduce:transition-none";
+  "slide-fill-water pointer-events-none absolute inset-0 inline-grid [place-content:inherit] [place-items:inherit] p-[inherit] transition-[--slide-fill-rest] duration-[calc(var(--slide-fill-time)*0.5)] ease-[cubic-bezier(0.45,0.05,0.35,1)] group-focus-visible:duration-(--slide-fill-time) group-enabled:group-hover:duration-(--slide-fill-time) group-data-tapped:duration-(--slide-fill-time) [--slide-fill-rest:1] group-focus-visible:[--slide-fill-rest:0] group-enabled:group-hover:[--slide-fill-rest:0] group-data-tapped:[--slide-fill-rest:0] motion-reduce:opacity-0 motion-reduce:transition-opacity motion-reduce:duration-150! motion-reduce:[mask:none]! motion-reduce:group-focus-visible:opacity-100 motion-reduce:group-enabled:group-hover:opacity-100 motion-reduce:group-data-tapped:opacity-100";
 
 export interface SlideFillButtonProps extends ComponentProps<"button"> {
   /** The colour of the water. The label changes to match. */
@@ -98,14 +98,18 @@ export function SlideFillButton({
           } as CSSProperties
         }
         className={cn(
-          "group relative inline-grid h-12 cursor-pointer overflow-hidden rounded-lg bg-secondary px-7 text-base font-semibold whitespace-nowrap text-secondary-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "group relative inline-grid h-12 cursor-pointer overflow-hidden rounded-lg bg-secondary px-7 text-base font-semibold whitespace-nowrap text-secondary-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
           className,
         )}
       >
         {/* A paler wave runs just ahead, under the label. */}
         <span
           aria-hidden
-          className={cn(water, fills[fill], "opacity-20 [--lead:5px]")}
+          className={cn(
+            water,
+            fills[fill],
+            "opacity-20 [--lead:5px] motion-reduce:hidden",
+          )}
         />
         <span className="relative inline-flex items-center justify-center gap-2">
           {children}

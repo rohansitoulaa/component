@@ -458,6 +458,7 @@ export function HeroBookingBar({
       <DateField
         name="arrive"
         required={!ready}
+        requiredMark={false}
         label={arriveLabel}
         min={minDate}
         value={booking.arrive}
@@ -468,6 +469,7 @@ export function HeroBookingBar({
       <DateField
         name="leave"
         required={!ready}
+        requiredMark={false}
         label={leaveLabel}
         min={booking.arrive || minDate}
         value={booking.leave}

@@ -70,7 +70,7 @@ export function ArticleCard({
     <article
       {...props}
       className={cn(
-        "group @container relative w-full min-w-0 rounded-2xl border border-border bg-card text-card-foreground shadow-base transition-[border-color] duration-(--duration) ease-(--ease) has-focus-visible:border-input hover:border-input motion-reduce:transition-none",
+        "group @container relative w-full min-w-0 rounded-2xl border border-border bg-card text-card-foreground shadow-base transition-[border-color] duration-(--duration) ease-(--ease) has-focus-visible:border-input hover:border-input motion-reduce:duration-150",
         className,
       )}
     >

@@ -121,7 +121,7 @@ export function LikeButton({
     animate(scale, 1, {
       type: "spring",
       stiffness: 500,
-      damping: liking ? 12 : 25,
+      damping: 32,
       velocity: (liking ? -20 : -10) * Math.min(scale.get(), 1),
     });
   }
@@ -141,7 +141,7 @@ export function LikeButton({
         onLikedChange?.(!on);
       }}
       className={cn(
-        "inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-semibold text-foreground transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:bg-accent enabled:hover:text-accent-foreground motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+        "inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-semibold text-foreground transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:bg-accent enabled:hover:text-accent-foreground motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-[background-color,border-color,color] motion-reduce:duration-150",
         className,
       )}
     >
@@ -168,10 +168,11 @@ export function LikeButton({
         >
           <path
             d={heart}
-            fill={on ? color : "none"}
+            fill={on ? color : "transparent"}
             stroke={on ? color : "currentColor"}
             strokeWidth="1.75"
             strokeLinejoin="round"
+            className="motion-reduce:transition-[fill,stroke] motion-reduce:duration-150"
           />
         </motion.svg>
       </span>
@@ -180,7 +181,7 @@ export function LikeButton({
           <AnimatePresence mode="popLayout" initial={false} custom={on}>
             <motion.span
               key={total}
-              className="inline-block"
+              className="inline-block motion-reduce:transition-opacity motion-reduce:duration-150 motion-reduce:starting:opacity-0"
               custom={on}
               variants={{
                 enter: (up: boolean) => ({ y: up ? "100%" : "-100%" }),
