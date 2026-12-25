@@ -6,12 +6,12 @@ Researched 2026-12-25 from shallow clones and the official licence pages that co
 
 | Library | Copy, change, show, pass on? | Usable entries |
 |---|---|---:|
-| Lucide Animated | **Clearly allowed** (MIT over Lucide ISC and Feather MIT), except 5 drawings that are not Lucide's and carry no stated origin | 464 of 469 |
-| AnimateIcons | **Clearly allowed** (MIT over Lucide ISC, Feather MIT, Hugeicons MIT) | 1,500 |
+| Lucide Animated | **Clearly allowed** (MIT over Lucide ISC and Feather MIT), except 6 drawings that are not Lucide's and carry no stated origin | 463 of 469 |
+| AnimateIcons | **Clearly allowed** (MIT over Lucide ISC, Feather MIT, Hugeicons MIT), except `twitter` in the Lucide set | 1,499 of 1,500 |
 | Titanic | **Unclear, so no** | 0 of 61 |
 | Kubai | **Clearly allowed** (MIT) for all icon definitions, badges and the slash; not for the skill, `packages/style` or the website | 5,453 |
 
-Usable counts include brand logos. The copyright licence covers the drawing, not the trademark.
+Total: 7,415 of 7,483. The 68 left out are in `excluded.json`, and the texts to carry are in `THIRD_PARTY_NOTICES.md`. Usable counts include brand logos. The copyright licence covers the drawing, not the trademark.
 
 ## Clones
 
@@ -46,16 +46,16 @@ For layered, a text scan finds every catalogued name except the badge versions o
 - Lucide's `LICENSE` lists 115 names derived from Feather, under "Copyright (c) 2013-present Cole Bemis" (MIT). 49 Lucide Animated slugs match that list by name. Lucide renames icons, so a name match undercounts. Put the Feather notice on the whole set instead of deciding per icon.
 - No clause limits a competing library, redistribution or commercial use.
 
-**Leave out until redrawn: `flask`, `syringe`, `discord`, `attach-file`, `cart`.** The first two are filled shapes on a 512 canvas and `discord` is on a 44 canvas. `attach-file` and `cart` are on a 24 canvas with path data unlike Lucide's. The repo says it accepts only Lucide-based art and names no other source, so nobody has told us who owns these. The verdict rests on visual form and a path comparison, so it is an inference. Lucide's own `paperclip`, `shopping-cart`, `syringe` and `flask-conical` could stand in.
-
-How that was checked: path strings were compared with `lucide-react` 1.33 and 1.55 already installed in other projects. About 70 icons share no exact path string. The ones opened by hand mostly looked like older or lightly edited Lucide drawings, but not all 70 were opened.
+**Leave out: `alarm-clock`, `attach-file`, `cart`, `discord`, `flask`, `syringe`.** None matches a Lucide or Feather drawing, and the repo names no other source. See "Where the drawings come from" below. Lucide's own `alarm-clock`, `paperclip`, `shopping-cart`, `flask-conical` and `syringe` could stand in.
 
 ### AnimateIcons
 
 - `LICENSE` is MIT, "Copyright (c) 2025 Avijit Dey". Every package folder says MIT.
 - `THIRD_PARTY_NOTICES.md` already holds the Lucide ISC, Feather MIT and Hugeicons MIT texts. Copy those texts across.
-- Hugeicons: the official repo (`hugeicons/hugeicons`, `LICENSE.md`) and the npm package `@hugeicons/core-free-icons` 4.5.1 are both MIT, "Copyright (c) 2025 Hugeicons". The pro set has a different licence. `docs/adding-huge-icons.md` tells contributors to use only the free package. We did not compare all 501 drawings with the free package.
+- Hugeicons: the official repo (`hugeicons/hugeicons`, `LICENSE.md`) and the npm package `@hugeicons/core-free-icons` 4.5.1 are both MIT, "Copyright (c) 2025 Hugeicons". The pro set has a different licence. `docs/adding-huge-icons.md` tells contributors to use only the free package. All 501 drawings are in the free package or are small edits of it.
 - No clause limits a competing library, redistribution or commercial use.
+
+- **Leave out: `twitter` in the Lucide set.** Its path is Font Awesome Free's `x-twitter`, moved 32 units sideways. Font Awesome's icons are CC BY 4.0, which asks for credit, and AnimateIcons gives none. It could go in with that credit, but the Hugeicons set already has two X logos.
 
 ### Titanic: unclear, so not allowed
 
@@ -90,6 +90,27 @@ So the vault note is too cautious in one place: the motion engines in `packages/
 One wrinkle: `line-motion.js` says it is the same engine as the skill's `styles/line/motion.mjs`, and the skill licence (`LICENSE:88-91`) bars code from `styles/line/` in another icon library. The MIT grant on `packages/core` is explicit, and `licenses/LICENSE-ENGINE:50-54` says nothing there limits the MIT packages. Copying from `packages/core` is therefore covered. Never copy the same code from `styles/`. Writing our own small player avoids the question.
 
 MIT line to carry: "Copyright (c) 2026 Kubai087 and the Kubai Icons contributors" (`licenses/LICENSE-ICONS`). The yldm-tech notice is only for the Go packages.
+
+### Where the drawings come from
+
+`scripts/icons/origins.mjs` turns every drawing into points along its lines and compares positions, so rewritten path data still matches. "Same" means at least 97% of each drawing lies within 0.3 units of the other on a 24-unit canvas. References: `lucide-static` in 58 releases from 0.16.23 to 1.96.0, `feather-icons` 4.29.2, and `@hugeicons/core-free-icons` in 10 releases from 1.0.5 to 4.5.1. All are official npm packages, checked against their published hash and read as data. Everything that wasn't the same was drawn beside its nearest match and looked at.
+
+| Set | Same | Clear edit | Left out |
+|---|---:|---:|---|
+| Lucide Animated, 469 | 445 | 18 | 6 |
+| AnimateIcons lucide, 999 | 982 | 16 | 1 (`twitter`) |
+| AnimateIcons huge, 501 | 499 | 2 | 0 |
+
+The edits add or remove strokes, such as speed lines on `truck` or a letter inside `mail-open`. They are listed in the script. About 40 of the Hugeicons drawings match an older free release, not the newest one. The releases they match are MIT too.
+
+The six unknown drawings were also compared with Hugeicons, Tabler, Phosphor, Iconoir, Heroicons, Bootstrap, Octicons, Remix, Font Awesome, Simple Icons, Material Design Icons, Ionicons, css.gg and Majesticons. None matched.
+
+**Kubai.** The line and two-tone sets were compared with Lucide, Feather, Hugeicons, Tabler, Phosphor (regular, fill, duotone), Iconoir, Heroicons, Bootstrap, Octicons and Remix.
+
+- Line: 51 of 1,463 are the same as a Lucide drawing, 28 the same as a Hugeicons one and 14 the same as a Tabler one, with overlap. Most are shapes any set would draw alike (circle, hexagon, chevrons). A few are distinctive and equal to Lucide's: `aperture`, `loader-pinwheel`, `workflow`, `webcam`, `voicemail`, `waypoints`, `search-code`.
+- Two-tone: 7 of 822 match, 36 when size and position are ignored, all of them basic shapes.
+- So neither set is a copy of another set. Kubai's MIT licence applies. Its own notes (`styles/line/CATALOG.md:3`) say the choice of icons came from Lucide, Hugeicons and SF Symbols, and that SF Symbols' shapes were not copied. Because of the few distinctive matches, keep the Lucide and Hugeicons notices beside Kubai's. They are in the collection anyway.
+- Paid sets such as Nucleo, and Apple's SF Symbols, could not be compared. The layered style was not compared.
 
 ### Notices that must travel
 
@@ -126,7 +147,7 @@ Method: `research/survey.mjs` in the scratchpad parses each TSX file with the Ty
 
 ### Lucide Animated: 466 of 469 fit
 
-With the 5 unclear drawings left out, 461 icons are both allowed and convertible.
+With the 6 unknown drawings left out, 460 icons are both allowed and convertible.
 
 **The three that don't fit**
 
@@ -184,7 +205,6 @@ Plain CSS would lose the springs and the path drawing, so the shared runtime sho
 - Median file 3,446 bytes (lucide) and 3,740 (huge). Median record 1,000 and 1,284.
 - `activity-icon` is the only endless loop.
 - `mail-open-icon` and `mail-open-0-1-icon` build a clip id with `useId`, so the record needs a placeholder for it.
-- `twitter-icon` in the lucide set is a 512-canvas filled logo, not a Lucide drawing. Its origin is not stated.
 - Needed: the pilot's script with a second reader for variants defined inside the component. The survey script already reads them.
 
 ### Kubai
@@ -202,13 +222,13 @@ Plain CSS would lose the springs and the path drawing, so the shared runtime sho
 ## What this changes in the plan
 
 1. Titanic's 61 stay in the index but get no copy button unless Icons8 confirms in writing.
-2. The pilot is 461 icons by script, plus 3 by hand, with 5 left out: 464.
+2. The pilot is 460 icons by script, plus 3 by hand, with 6 left out: 463.
 3. Magpie has to add the Lucide and Feather notices itself. Lucide Animated doesn't ship them.
-4. One record format covers Lucide Animated and AnimateIcons: 1,966 icons that fit. Kubai two-tone and line need a second, small player. Kubai layered needs its own approach.
+4. One record format covers Lucide Animated and AnimateIcons: 1,966 icons fit, 1,959 of them allowed. Kubai two-tone and line need a second, small player. Kubai layered needs its own approach.
 
 ## Not checked
 
 - Playback, or how any converted icon looks.
 - Icons8's own licence text.
-- Every Hugeicons drawing against the free package, and every Lucide Animated drawing against older Lucide releases.
+- Kubai against paid sets and SF Symbols, and the layered Kubai style against any set.
 - Lucide Animated on phones or with a screen reader.

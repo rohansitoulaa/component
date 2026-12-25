@@ -1,0 +1,274 @@
+[
+  {
+    "id": "lucide-animated-attach-file",
+    "reason": "Not a Lucide drawing, and the library doesn't say where it comes from"
+  },
+  {
+    "id": "lucide-animated-syringe",
+    "reason": "Not a Lucide drawing, and the library doesn't say where it comes from"
+  },
+  {
+    "id": "lucide-animated-alarm-clock",
+    "reason": "Not a Lucide drawing, and the library doesn't say where it comes from"
+  },
+  {
+    "id": "lucide-animated-cart",
+    "reason": "Not a Lucide drawing, and the library doesn't say where it comes from"
+  },
+  {
+    "id": "lucide-animated-discord",
+    "reason": "Not a Lucide drawing, and the library doesn't say where it comes from"
+  },
+  {
+    "id": "lucide-animated-flask",
+    "reason": "Not a Lucide drawing, and the library doesn't say where it comes from"
+  },
+  {
+    "id": "animateicons-lu-twitter",
+    "reason": "Font Awesome's X logo (CC BY 4.0), used by the library without credit"
+  },
+  {
+    "id": "titanic-broken-link",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-expand-arrow",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-expand",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-forward-arrow",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-menu-arrow",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-menu-close",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-menu-close2",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-menu-minus",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-right-left",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-search-close",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-up-down",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-zoom",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-caps",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-checkbox",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-clear-filters",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-delete",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-eye",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-idea",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-open-closed",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-pin",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-power",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-shield",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-smile",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-sorting-alphabet",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-sorting-numerical",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-switch",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-toggle",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-unlock",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-chat",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-mailbox",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-mic",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-mute",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-no-mic",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-online",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-open-message",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-pause",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-speech",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-stop",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-volume-1",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-volume-2",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-cloud",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-folder",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-hourglass",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-install",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-refresh-wait",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-restart",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-rotate-phone",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-trash",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-buy",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-cheap",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-deposit-withdrawal",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-expensive",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-shipped",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-shopping",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-facebook",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-facebook-like",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-heart",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-star",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-thumb",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-twitter",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  },
+  {
+    "id": "titanic-youtube",
+    "reason": "The repo has no licence file, and its ISC label doesn't clearly cover the artwork"
+  }
+]
