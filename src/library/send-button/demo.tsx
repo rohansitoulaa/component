@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import type { DemoProps } from "@/registry/define";
+import type meta from "./meta";
 import { SendButton } from "./send-button";
 
-export default function Demo() {
+export default function Demo(props: DemoProps<typeof meta>) {
   const [text, setText] = useState("");
   const [recording, setRecording] = useState(false);
   const state = recording ? "stop" : text.trim() ? "send" : "record";
@@ -25,6 +27,7 @@ export default function Demo() {
         className="h-11 min-w-0 grow rounded-full border border-input bg-card px-4 text-base outline-none placeholder:text-muted-foreground focus:border-foreground"
       />
       <SendButton
+        {...props}
         state={state}
         onClick={() => {
           if (state === "send") setText("");

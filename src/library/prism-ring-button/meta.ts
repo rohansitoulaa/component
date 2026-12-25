@@ -32,10 +32,19 @@ export default defineComponent({
     "Leave about twice the glow free on every side, 20 pixels at the default.",
     "The arc stops while the button is off screen. Touch screens and reduced motion show it standing still, and a tap closes the ring for a moment.",
   ],
-  version: "1.0.1",
+  version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {
+    radius: {
+      type: "slider",
+      label: "Corner radius",
+      min: 4,
+      max: 24,
+      step: 1,
+      default: 24,
+      unit: "px",
+    },
     color: { type: "color", label: "Colour", default: "var(--primary)" },
     arc: {
       type: "slider",

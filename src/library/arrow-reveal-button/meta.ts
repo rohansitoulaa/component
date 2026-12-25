@@ -17,7 +17,18 @@ export default defineComponent({
     "A tap plays the fill for about a second, and the click fires at once.",
     "Keyboard focus only straightens the arrow, so the label stays readable.",
   ],
-  version: "1.0.1",
+  version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-25",
+  options: {
+    radius: {
+      type: "slider",
+      label: "Corner radius",
+      min: 4,
+      max: 24,
+      step: 1,
+      default: 24,
+      unit: "px",
+    },
+  },
 });

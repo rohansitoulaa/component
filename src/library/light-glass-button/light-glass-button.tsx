@@ -56,6 +56,8 @@ function watchFieldsets(button: Element, stop: () => void) {
 }
 
 export interface LightGlassButtonProps extends ComponentProps<"button"> {
+  /** Corner radius in pixels. Leave out for fully round ends. */
+  radius?: number;
   /** The colour of the light. Any CSS colour. */
   color?: string;
   /** How close the pointer must come before the edge glint turns to it, in pixels. */
@@ -67,6 +69,7 @@ export interface LightGlassButtonProps extends ComponentProps<"button"> {
 }
 
 export function LightGlassButton({
+  radius,
   color = "var(--primary)",
   reach = 120,
   blur = 12,
@@ -165,6 +168,7 @@ export function LightGlassButton({
             "--glass-tint": color,
             "--glass-blur": `${blur}px`,
             "--glass-frost": `${frost}%`,
+            borderRadius: radius,
             ...style,
           } as CSSProperties
         }

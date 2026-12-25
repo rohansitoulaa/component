@@ -34,10 +34,19 @@ export default defineComponent({
     "Keep the reach free on every side, 56 pixels at the default. The threads don't add to the page's size and never catch clicks, but a parent that hides its overflow cuts them off.",
     "Touch and keyboard focus make the threads lash out once. Reduced motion shows a plain pill.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {
+    radius: {
+      type: "slider",
+      label: "Corner radius",
+      min: 4,
+      max: 24,
+      step: 1,
+      default: 24,
+      unit: "px",
+    },
     reach: {
       type: "slider",
       label: "Reach",

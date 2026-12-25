@@ -31,10 +31,19 @@ export default defineComponent({
     "Keep about 1.4 times the reach free on every side, 64 pixels at the default. The web doesn't add to the page's size and never catches clicks, but a parent that hides its overflow cuts it off.",
     "Touch and keyboard focus cast the web once in every direction. Reduced motion shows only the web drawn in the corners.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {
+    radius: {
+      type: "slider",
+      label: "Corner radius",
+      min: 4,
+      max: 24,
+      step: 1,
+      default: 24,
+      unit: "px",
+    },
     reach: {
       type: "slider",
       label: "Reach",

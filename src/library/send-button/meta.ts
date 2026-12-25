@@ -27,7 +27,18 @@ export default defineComponent({
     "The name changes with the state, so a screen reader always hears what a press will do.",
     "The ring while recording reaches 11 pixels past the button on each side.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-25",
+  options: {
+    radius: {
+      type: "slider",
+      label: "Corner radius",
+      min: 4,
+      max: 22,
+      step: 1,
+      default: 22,
+      unit: "px",
+    },
+  },
 });

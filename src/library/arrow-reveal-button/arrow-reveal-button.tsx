@@ -4,17 +4,21 @@ import { useEffect, useState, type ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 export interface ArrowRevealButtonProps extends ComponentProps<"button"> {
+  /** Corner radius in pixels. Leave out for fully round ends. */
+  radius?: number;
   /** Replaces the arrow. Draw it pointing right. */
   icon?: React.ReactNode;
 }
 
 export function ArrowRevealButton({
+  radius,
   icon,
   type = "button",
   className,
   children,
   onPointerDown,
   onPointerCancel,
+  style,
   ...props
 }: ArrowRevealButtonProps) {
   // Counts taps, so a second one starts the time again.
@@ -43,6 +47,7 @@ export function ArrowRevealButton({
         setTaps(0);
         onPointerCancel?.(event);
       }}
+      style={{ borderRadius: radius, ...style }}
       className={cn(
         "group relative inline-flex h-12 cursor-pointer items-center overflow-hidden rounded-full bg-secondary pr-14 pl-6 text-base font-semibold whitespace-nowrap text-secondary-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
         className,

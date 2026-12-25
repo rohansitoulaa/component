@@ -24,6 +24,37 @@ export async function readUsage(name: string) {
   return usage.replaceAll(`"./${name}"`, `"@/components/ui/${name}"`);
 }
 
+export function readDemo(name: string) {
+  return read(`${name}/demo.tsx`);
+}
+
+export type ThemeUse = {
+  /** The token its main colour comes from. */
+  accent?: "primary" | "secondary" | "destructive" | "foreground";
+  /** Whether its corners follow --radius. */
+  radius: boolean;
+};
+
+/** Which shared controls have something to change, read from the classes. */
+export function getThemeUse(source: string, demo: string): ThemeUse {
+  const [own, shown] = [source, demo].map((code) =>
+    code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, ""),
+  );
+  const find = (code: string) => {
+    if (/-primary(?![-\w])/.test(code)) return "primary";
+    return (["foreground", "secondary", "destructive"] as const).find((token) =>
+      new RegExp(`\\bbg-${token}(?![-\\w/])`).test(code),
+    );
+  };
+  return {
+    // Some components only hold what the demo puts in them.
+    accent: find(own) ?? find(shown),
+    radius: /\brounded-(?:\w+-)?(?:sm|md|lg|xl|\dxl)\b|var\(--radius\)/.test(
+      own,
+    ),
+  };
+}
+
 export function readUtils() {
   return readFile(path.join(process.cwd(), "src", "lib", "utils.ts"), "utf8");
 }

@@ -160,6 +160,8 @@ function watchFieldsets(button: Element, stop: () => void) {
 }
 
 export interface SpiderButtonProps extends ComponentProps<"button"> {
+  /** Corner radius in pixels. Leave out for fully round ends. */
+  radius?: number;
   /** How close the pointer must come before it is caught, in pixels. */
   reach?: number;
   /** How many strands are cast, from 1 to 6. */
@@ -167,6 +169,7 @@ export interface SpiderButtonProps extends ComponentProps<"button"> {
 }
 
 export function SpiderButton({
+  radius,
   reach = 46,
   strands = 6,
   type = "button",
@@ -174,6 +177,7 @@ export function SpiderButton({
   className,
   children,
   ref,
+  style,
   ...props
 }: SpiderButtonProps) {
   const button = useRef<HTMLButtonElement>(null);
@@ -469,7 +473,7 @@ export function SpiderButton({
       element.removeEventListener("focus", focus);
       for (const path of [rungs, splats, ...paths]) path.setAttribute("d", "");
     };
-  }, [reach, strands, disabled]);
+  }, [reach, strands, radius, disabled]);
 
   return (
     <button
@@ -477,6 +481,7 @@ export function SpiderButton({
       ref={button}
       type={type}
       disabled={disabled}
+      style={{ borderRadius: radius, ...style }}
       className={cn(
         "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-destructive px-9 text-base font-semibold whitespace-nowrap text-destructive-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
         className,

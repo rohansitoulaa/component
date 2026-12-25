@@ -1,29 +1,57 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { CopyButton } from "@/library/copy-button/copy-button";
+import { SegmentedControl } from "@/library/segmented-control/segmented-control";
 import type { Options } from "@/registry/define";
-import { Customize, type Values } from "./customize";
+import type { ThemeUse } from "@/registry/source";
+import { Customize, isCustomColor, type Values } from "./customize";
 import { Demo } from "./demo";
-import { Segmented } from "./segmented";
+import { Panels } from "./panels";
 
 export type CodeFile = { name: string; code: string; html: string };
 export type Language = "ts" | "js";
+type View = "preview" | "code";
 
 const views = [
   { value: "preview", label: "Preview" },
   { value: "code", label: "Code" },
-] as const;
+] satisfies { value: View; label: string }[];
 
 const languages = [
-  { value: "ts", label: "TS + Tailwind" },
-  { value: "js", label: "JS + Tailwind" },
-] as const;
+  { value: "ts", label: <LanguageLabel name="TS" /> },
+  { value: "js", label: <LanguageLabel name="JS" /> },
+] satisfies { value: Language; label: ReactNode }[];
 
-function getDefaults(options: Options): Values {
-  return Object.fromEntries(
-    Object.entries(options).map(([key, option]) => [key, option.default]),
+/** Short on a phone, so both switches fit in one row. */
+function LanguageLabel({ name }: { name: string }) {
+  return (
+    <span>
+      {name}
+      <span className="max-sm:sr-only"> + Tailwind</span>
+    </span>
   );
+}
+
+/** Our own control in the quieter colours of this row. */
+const switchClass =
+  "border border-border bg-card [&_label]:min-h-8 [&_label>[aria-hidden]]:border-transparent [&_label>[aria-hidden]]:bg-secondary [&_label>[aria-hidden]]:shadow-none";
+
+/** Today's --radius, in pixels. */
+const themeRadius = 6;
+
+const tokenNames = ["primary", "secondary", "destructive", "foreground"];
+const isToken = (value: string) => tokenNames.includes(value);
+
+/** Black or white, whichever stands out more. One of them always reaches 4.5:1. */
+function getTextOn(color: string) {
+  const [red, green, blue] = [1, 3, 5].map((start) => {
+    const part = parseInt(color.slice(start, start + 2), 16) / 255;
+    return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+  });
+  const light = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  return (light + 0.05) ** 2 > 1.05 * 0.05 ? "#000000" : "#ffffff";
 }
 
 export function CodeBlock({ file }: { file: CodeFile }) {
@@ -46,54 +74,166 @@ export function CodeBlock({ file }: { file: CodeFile }) {
 
 export function Workbench({
   name,
-  options = {},
+  options: own = {},
+  theme,
   code,
+  usage,
 }: {
   name: string;
   options?: Options;
+  theme: ThemeUse;
   code: Record<Language, CodeFile[]>;
+  /** Shown under the code. */
+  usage: Record<Language, ReactNode>;
 }) {
-  const [view, setView] = useState<"preview" | "code">("preview");
+  const [view, setView] = useState<View>("preview");
   const [language, setLanguage] = useState<Language>("ts");
-  const [values, setValues] = useState(() => getDefaults(options));
+  /** Only what was changed. */
+  const [changes, setChanges] = useState<Values>({});
+
+  // A choice between theme colours becomes part of the colour control.
+  const fill = Object.keys(own).find((key) => {
+    const option = own[key];
+    return option.type === "select" && option.values.every(isToken);
+  });
+  const { color: ownColor, ...rest } = own;
+  const others = Object.fromEntries(
+    Object.entries(rest).filter(([key]) => key !== fill),
+  );
+  const custom = isCustomColor(changes.color) ? changes.color : undefined;
+  const ownValues: Values = Object.fromEntries(
+    Object.entries(own).map(([key, option]) => [
+      key,
+      changes[key] ?? option.default,
+    ]),
+  );
+  if (fill && changes.color && !custom) {
+    ownValues[fill] = String(changes.color).slice("var(--".length, -1);
+  }
+
+  // The colour goes to the look or the fill that is chosen.
+  const looks = Object.values(ownValues);
+  const accent = looks.includes("outline")
+    ? "card"
+    : (tokenNames.find((token) => looks.includes(token)) ?? theme.accent);
+  // A component's own colour or radius takes the place of the shared one.
+  const sharesColor = !!accent && !!theme.accent && !("color" in own);
+  const sharesRadius = theme.radius && !("radius" in own);
+  const options: Options = {
+    ...(ownColor && { color: ownColor }),
+    ...(sharesColor && {
+      color: { type: "color", label: "Colour", default: `var(--${accent})` },
+    }),
+    ...(sharesRadius && {
+      radius: {
+        type: "slider",
+        label: "Corner radius",
+        min: 4,
+        max: 24,
+        step: 1,
+        default: themeRadius,
+        unit: "px",
+      },
+    }),
+    ...others,
+  };
+  const fillOption = fill ? own[fill] : undefined;
+  const themeColors =
+    fillOption?.type === "select"
+      ? [
+          fillOption.default,
+          ...fillOption.values.filter((value) => value !== fillOption.default),
+        ].map((token) => `var(--${token})`)
+      : undefined;
+
+  const tokens: Record<string, string> = {};
+  if (sharesColor && custom) {
+    const text =
+      accent === "foreground" ? "--background" : `--${accent}-foreground`;
+    tokens[`--${accent}`] = custom;
+    tokens[text] = getTextOn(custom);
+    tokens["--accent"] = `color-mix(in oklab, ${custom} 16%, var(--card))`;
+  }
+  if (sharesRadius && changes.radius !== undefined) {
+    tokens["--radius"] = `${changes.radius}px`;
+  }
+  const defaults = Object.fromEntries(
+    Object.entries(options).map(([key, option]) => [key, option.default]),
+  );
+  const css = Object.entries(tokens)
+    .map(([token, value]) => `${token}:${value}`)
+    .join(";");
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Segmented
+      <div className="flex items-center justify-between gap-2">
+        <SegmentedControl
           label="View"
+          options={views}
           value={view}
-          choices={views}
-          onChange={setView}
+          onValueChange={(next) => setView(next as View)}
+          bounce={0}
+          className={switchClass}
         />
-        {view === "code" && (
-          <Segmented
-            label="Language"
-            value={language}
-            choices={languages}
-            onChange={setLanguage}
-          />
-        )}
-      </div>
-      {view === "preview" ? (
-        <>
-          <div className="flex min-h-80 items-center justify-center overflow-hidden rounded-xl border border-border bg-card p-4 text-card-foreground">
-            <Demo name={name} values={values} />
-          </div>
-          {Object.keys(options).length > 0 && (
-            <Customize
-              options={options}
-              values={values}
-              onChange={(key, value) =>
-                setValues((current) => ({ ...current, [key]: value }))
-              }
-              onReset={() => setValues(getDefaults(options))}
-            />
+        {/* Always in the row, so the row keeps its height. */}
+        <SegmentedControl
+          label="Language"
+          options={languages}
+          value={language}
+          onValueChange={(next) => setLanguage(next as Language)}
+          bounce={0}
+          className={cn(
+            switchClass,
+            "transition-[opacity,visibility] duration-180 ease-out motion-reduce:transition-none",
+            view !== "code" && "invisible opacity-0",
           )}
-        </>
-      ) : (
-        code[language].map((file) => <CodeBlock key={file.name} file={file} />)
-      )}
+        />
+      </div>
+      <Panels
+        shown={view}
+        panels={{
+          preview: (
+            <>
+              <div className="flex min-h-80 items-center justify-center overflow-hidden rounded-xl border border-border bg-card p-4 text-card-foreground">
+                {/* Lists that open outside the preview follow too. */}
+                {css && (
+                  <style>{`[data-preview],[data-base-ui-portal]{${css}}`}</style>
+                )}
+                <div data-preview className="contents">
+                  <Demo name={name} values={ownValues} />
+                </div>
+              </div>
+              {Object.keys(options).length > 0 && (
+                <Customize
+                  options={options}
+                  themeColors={themeColors}
+                  values={{ ...defaults, ...changes }}
+                  onChange={(key, value) =>
+                    setChanges((current) => ({ ...current, [key]: value }))
+                  }
+                  onReset={() => setChanges({})}
+                />
+              )}
+            </>
+          ),
+          code: (
+            <Panels
+              shown={language}
+              panels={Object.fromEntries(
+                languages.map(({ value }) => [
+                  value,
+                  <>
+                    {code[value].map((file) => (
+                      <CodeBlock key={file.name} file={file} />
+                    ))}
+                    <div className="pt-6">{usage[value]}</div>
+                  </>,
+                ]),
+              )}
+            />
+          ),
+        }}
+      />
     </div>
   );
 }

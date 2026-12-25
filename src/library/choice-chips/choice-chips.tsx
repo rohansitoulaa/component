@@ -46,6 +46,8 @@ export interface ChoiceChipsProps extends Omit<
   label?: ReactNode;
   /** The answers, in order. */
   options: readonly ChoiceChip[];
+  /** Corner radius of the chips in pixels. */
+  radius?: number;
   /** Lets people choose several answers instead of one. */
   multiple?: boolean;
   /** The most answers people can choose. Only used with `multiple`, and only counts chips on show. */
@@ -71,6 +73,7 @@ export interface ChoiceChipsProps extends Omit<
 export function ChoiceChips({
   label,
   options,
+  radius = 22,
   multiple = false,
   max = Infinity,
   value,
@@ -208,7 +211,8 @@ export function ChoiceChips({
             <label
               key={option.value}
               data-chosen={on || undefined}
-              className="group relative inline-flex min-h-11 max-w-full cursor-pointer items-center justify-center rounded-[1.375rem] border border-input bg-card px-6 py-2 text-sm font-semibold text-card-foreground transition-colors duration-(--duration) ease-(--ease) select-none hover:bg-accent hover:text-accent-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:cursor-not-allowed has-disabled:opacity-50 has-aria-disabled:cursor-not-allowed has-aria-disabled:opacity-50 motion-reduce:transition-none"
+              style={{ borderRadius: radius }}
+              className="group relative inline-flex min-h-11 max-w-full cursor-pointer items-center justify-center border border-input bg-card px-6 py-2 text-sm font-semibold text-card-foreground transition-colors duration-(--duration) ease-(--ease) select-none hover:bg-accent hover:text-accent-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:cursor-not-allowed has-disabled:opacity-50 has-aria-disabled:cursor-not-allowed has-aria-disabled:opacity-50 motion-reduce:transition-none"
             >
               <input
                 type={multiple ? "checkbox" : "radio"}

@@ -33,10 +33,19 @@ export default defineComponent({
     "The edge glint turns to the pointer before it arrives, within the reach.",
     "Touch lights the glass under the finger. Reduced motion lights it on hover without following.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {
+    radius: {
+      type: "slider",
+      label: "Corner radius",
+      min: 4,
+      max: 24,
+      step: 1,
+      default: 24,
+      unit: "px",
+    },
     color: { type: "color", label: "Colour", default: "var(--primary)" },
     reach: {
       type: "slider",

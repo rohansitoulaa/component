@@ -45,6 +45,8 @@ export interface SegmentedControlProps extends Omit<
   requiredText?: string;
   /** Height and padding. */
   size?: "sm" | "md";
+  /** How far the marker swings past its place. 0 glides, 1 is very springy. */
+  bounce?: number;
 }
 
 export function SegmentedControl({
@@ -56,6 +58,7 @@ export function SegmentedControl({
   required,
   requiredText = "Choose another one.",
   size = "md",
+  bounce = 0.2,
   name,
   form,
   className,
@@ -163,7 +166,7 @@ export function SegmentedControl({
               transition={
                 reducedMotion
                   ? { duration: 0 }
-                  : { type: "spring", visualDuration: 0.25, bounce: 0.2 }
+                  : { type: "spring", visualDuration: 0.25, bounce }
               }
               style={{ borderRadius: "var(--radius-lg)" }}
               className="absolute inset-0 -z-10 border border-input bg-card shadow-base forced-colors:border-[Highlight]"

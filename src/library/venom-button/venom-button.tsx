@@ -210,6 +210,8 @@ function watchFieldsets(button: Element, stop: () => void) {
 }
 
 export interface VenomButtonProps extends ComponentProps<"button"> {
+  /** Corner radius in pixels. Leave out for fully round ends. */
+  radius?: number;
   /** How far the threads stretch before they let go, in pixels. */
   reach?: number;
   /** How many threads reach out, from 1 to 5. */
@@ -219,6 +221,7 @@ export interface VenomButtonProps extends ComponentProps<"button"> {
 }
 
 export function VenomButton({
+  radius,
   reach = 56,
   threads = 5,
   type = "button",
@@ -226,6 +229,7 @@ export function VenomButton({
   className,
   children,
   ref,
+  style,
   ...props
 }: VenomButtonProps) {
   const button = useRef<HTMLButtonElement>(null);
@@ -432,7 +436,7 @@ export function VenomButton({
       element.removeEventListener("focus", focus);
       path.setAttribute("d", "");
     };
-  }, [reach, threads, disabled]);
+  }, [reach, threads, radius, disabled]);
 
   return (
     <button
@@ -440,6 +444,7 @@ export function VenomButton({
       ref={button}
       type={type}
       disabled={disabled}
+      style={{ borderRadius: radius, ...style }}
       className={cn(
         "relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-foreground fill-foreground px-7 text-base font-semibold whitespace-nowrap text-background transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
         className,

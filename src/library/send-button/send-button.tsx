@@ -53,6 +53,8 @@ const defaultLabels: Record<State, string> = {
 };
 
 export interface SendButtonProps extends ComponentProps<"button"> {
+  /** Corner radius in pixels. Leave out for fully round ends. */
+  radius?: number;
   /** What pressing does now: start recording, send, or stop recording. */
   state?: "record" | "send" | "stop";
   /** Names for the states, for screen readers and the hover text. */
@@ -62,12 +64,14 @@ export interface SendButtonProps extends ComponentProps<"button"> {
 }
 
 export function SendButton({
+  radius,
   state = "send",
   labels,
   recordingLabel = "Recording",
   type = "button",
   className,
   ref,
+  style,
   ...props
 }: SendButtonProps) {
   const button = useRef<HTMLButtonElement>(null);
@@ -101,6 +105,7 @@ export function SendButton({
         type={type}
         aria-label={label}
         data-state={state}
+        style={{ borderRadius: radius, ...style }}
         className={cn(
           "group relative inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-full transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-90 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
           looks[state],

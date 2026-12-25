@@ -8,11 +8,17 @@ import { focusRing, inputClass } from "./styles";
 
 export type Values = Record<string, OptionValue>;
 
-const swatches = [
-  { name: "Primary", value: "var(--primary)" },
-  { name: "Foreground", value: "var(--foreground)" },
-  { name: "Destructive", value: "var(--destructive)" },
+const presets = [
+  { name: "Orange", value: "#c2410c" },
+  { name: "Yellow", value: "#facc15" },
+  { name: "Green", value: "#15803d" },
+  { name: "Violet", value: "#7c3aed" },
 ];
+
+/** Picked by hand, and not one of the theme's own. */
+export function isCustomColor(value: unknown): value is string {
+  return typeof value === "string" && value.startsWith("#");
+}
 
 function toLabel(value: string) {
   return value[0].toUpperCase() + value.slice(1);
@@ -21,29 +27,42 @@ function toLabel(value: string) {
 function ColorControl({
   id,
   label,
+  themeColors,
   value,
   onChange,
 }: {
   id: string;
   label: string;
+  /** The first one is the colour before any change. */
+  themeColors: string[];
   value: string;
   onChange: (value: string) => void;
 }) {
-  const custom = value.startsWith("#");
+  const custom = isCustomColor(value);
+  const swatches = [
+    ...themeColors.map((color) => ({
+      name: toLabel(color.replace(/var\(--|\)/g, "")),
+      value: color,
+    })),
+    ...presets,
+  ];
+  const chosen = swatches.some((swatch) => swatch.value === value)
+    ? value
+    : themeColors[0];
 
   return (
-    <div role="group" aria-label={label} className="flex items-center gap-2">
+    <div role="group" aria-label={label} className="flex items-center gap-1.5">
       {swatches.map((swatch) => (
         <button
           key={swatch.value}
           type="button"
           aria-label={swatch.name}
           title={swatch.name}
-          aria-pressed={swatch.value === value}
+          aria-pressed={swatch.value === (custom ? value : chosen)}
           onClick={() => onChange(swatch.value)}
           style={{ backgroundColor: swatch.value }}
           className={cn(
-            "size-8 cursor-pointer rounded-full border-4 border-card aria-pressed:border-2 aria-pressed:ring-2 aria-pressed:ring-foreground",
+            "size-7 shrink-0 cursor-pointer rounded-full border-4 border-card aria-pressed:border-2 aria-pressed:ring-2 aria-pressed:ring-foreground",
             focusRing,
           )}
         />
@@ -55,7 +74,7 @@ function ColorControl({
         title="Custom colour"
         value={custom ? value : "#888888"}
         onChange={(event) => onChange(event.target.value)}
-        className="h-8 w-12 cursor-pointer rounded-md border border-input bg-card p-1 outline-none focus:border-foreground"
+        className="size-7 shrink-0 cursor-pointer rounded-full border border-input bg-card p-1 outline-none focus:border-foreground"
       />
     </div>
   );
@@ -63,10 +82,12 @@ function ColorControl({
 
 function Control({
   option,
+  themeColors,
   value,
   onChange,
 }: {
   option: Option;
+  themeColors?: string[];
   value: OptionValue;
   onChange: (value: OptionValue) => void;
 }) {
@@ -104,7 +125,7 @@ function Control({
   }
 
   return (
-    <div className="flex min-h-10 items-center justify-between gap-4">
+    <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <label htmlFor={id} className={labelClass}>
         {option.label}
       </label>
@@ -129,6 +150,7 @@ function Control({
         <ColorControl
           id={id}
           label={option.label}
+          themeColors={themeColors ?? [option.default]}
           value={String(value)}
           onChange={onChange}
         />
@@ -139,11 +161,14 @@ function Control({
 
 export function Customize({
   options,
+  themeColors,
   values,
   onChange,
   onReset,
 }: {
   options: Options;
+  /** Offered next to the ready colours, when there is more than one. */
+  themeColors?: string[];
   values: Values;
   onChange: (key: string, value: OptionValue) => void;
   onReset: () => void;
@@ -173,6 +198,7 @@ export function Customize({
           <Control
             key={key}
             option={option}
+            themeColors={themeColors}
             value={values[key]}
             onChange={(value) => onChange(key, value)}
           />

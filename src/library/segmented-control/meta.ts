@@ -29,7 +29,7 @@ export default defineComponent({
     "Real radio inputs, so arrow keys, required, reset and a disabled fieldset work as people expect.",
     "With a name set, a form receives the chosen value. Without one it sends nothing.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-25",
 });

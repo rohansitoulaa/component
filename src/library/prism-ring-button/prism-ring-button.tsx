@@ -33,6 +33,8 @@ const ringShape =
   "pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] bg-border [mask:linear-gradient(#000_0_0)_content-box_exclude,linear-gradient(#000_0_0)]";
 
 export interface PrismRingButtonProps extends ComponentProps<"button"> {
+  /** Corner radius in pixels. Leave out for fully round ends. */
+  radius?: number;
   /** The hue the rainbow starts from. Any CSS colour. */
   color?: string;
   /** Length of the arc at rest, as a percentage of the ring. */
@@ -46,6 +48,7 @@ export interface PrismRingButtonProps extends ComponentProps<"button"> {
 }
 
 export function PrismRingButton({
+  radius,
   color = "var(--primary)",
   arc = 40,
   speed = 7,
@@ -135,7 +138,12 @@ export function PrismRingButton({
           onPointerCancel?.(event);
         }}
         style={
-          { "--prism": color, "--lap": `${speed}s`, ...style } as CSSProperties
+          {
+            "--prism": color,
+            "--lap": `${speed}s`,
+            borderRadius: radius,
+            ...style,
+          } as CSSProperties
         }
         className={cn(
           "group relative isolate inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-card px-7 text-base font-semibold whitespace-nowrap text-card-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",

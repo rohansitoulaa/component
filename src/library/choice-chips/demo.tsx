@@ -11,7 +11,7 @@ const jobs = [
   { value: "clear-out", label: "Clear-out" },
 ];
 
-export default function Demo({ multiple }: DemoProps<typeof meta>) {
+export default function Demo({ multiple, radius }: DemoProps<typeof meta>) {
   return (
     <ChoiceChips
       // Starts again when the mode changes.
@@ -19,6 +19,7 @@ export default function Demo({ multiple }: DemoProps<typeof meta>) {
       label="What does the garden need?"
       hint={multiple ? "Choose up to three." : undefined}
       multiple={multiple}
+      radius={radius}
       max={3}
       defaultValue={["hedges"]}
       options={jobs}

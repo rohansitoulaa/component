@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Fragment } from "react";
 import { CodeBlock, Workbench, type CodeFile } from "@/gallery/workbench";
-import { CopyButton } from "@/library/copy-button/copy-button";
 import { catalog, findEntry } from "@/registry/catalog";
 import { highlight } from "@/registry/highlight";
-import { getInstallCommand } from "@/registry/item";
 import {
   getPackages,
   getProps,
+  getThemeUse,
+  readDemo,
   readSource,
   readUsage,
   readUtils,
@@ -72,24 +71,40 @@ export default async function ComponentPage({
   if (!entry) notFound();
 
   const { name } = entry;
-  const [source, usage, utils] = await Promise.all([
+  const [source, demo, usage, utils] = await Promise.all([
     readSource(name),
+    readDemo(name),
     readUsage(name),
     readUtils(),
   ]);
   const { props, element, omitted } = getProps(name, source);
   const packages = getPackages(source);
-  const install = getInstallCommand(name);
   const usesUtils = source.includes('"@/lib/utils"');
 
   const component = `components/ui/${name}`;
-  const [ts, js, utilsTs, utilsJs, usageFile] = await Promise.all([
+  const [ts, js, utilsTs, utilsJs, usageTs, usageJs] = await Promise.all([
     toFile(component, source, "tsx"),
     toJavaScript(source).then((code) => toFile(component, code, "jsx")),
     toFile("lib/utils", utils, "ts"),
     toJavaScript(utils).then((code) => toFile("lib/utils", code, "js")),
     toFile("example", usage, "tsx"),
+    toJavaScript(usage).then((code) => toFile("example", code, "jsx")),
   ]);
+
+  const showUsage = (file: CodeFile) => (
+    <Section id={file.name.replace(".", "-")} title="Usage">
+      <CodeBlock file={file} />
+      {packages.length > 0 && (
+        <p className="text-muted-foreground">
+          Needs{" "}
+          <code className="font-mono text-sm text-foreground">
+            {packages.join(", ")}
+          </code>
+        </p>
+      )}
+      {entry.notes && <List items={entry.notes} />}
+    </Section>
+  );
 
   return (
     <article className="mx-auto flex max-w-5xl flex-col gap-10">
@@ -100,26 +115,17 @@ export default async function ComponentPage({
         <p className="max-w-2xl text-base text-pretty text-muted-foreground">
           {entry.description}
         </p>
-        <div className="flex max-w-2xl items-center gap-2 rounded-lg border border-border bg-card py-1 pr-1 pl-4">
-          <code className="min-w-0 grow py-2 font-mono text-sm wrap-break-word">
-            {install.split(/(?<=[^/]\/)(?!\/)/).map((part, index) => (
-              <Fragment key={index}>
-                {part}
-                <wbr />
-              </Fragment>
-            ))}
-          </code>
-          <CopyButton value={install} size="sm" variant="ghost" />
-        </div>
       </header>
 
       <Workbench
         name={name}
         options={entry.options}
+        theme={getThemeUse(source, demo)}
         code={{
           ts: usesUtils ? [ts, utilsTs] : [ts],
           js: usesUtils ? [js, utilsJs] : [js],
         }}
+        usage={{ ts: showUsage(usageTs), js: showUsage(usageJs) }}
       />
 
       <div className="grid gap-10 md:grid-cols-2">
@@ -130,19 +136,6 @@ export default async function ComponentPage({
           <List items={entry.whenNotToUse} />
         </Section>
       </div>
-
-      <Section id="usage" title="Usage">
-        <CodeBlock file={usageFile} />
-        {packages.length > 0 && (
-          <p className="text-muted-foreground">
-            Needs{" "}
-            <code className="font-mono text-sm text-foreground">
-              {packages.join(", ")}
-            </code>
-          </p>
-        )}
-        {entry.notes && <List items={entry.notes} />}
-      </Section>
 
       <Section id="props" title="Props">
         <dl className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card text-card-foreground">
