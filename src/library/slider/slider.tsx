@@ -25,12 +25,25 @@ import { cn } from "@/lib/utils";
 const knob = 20;
 /** The most the track stretches past an end, in pixels. */
 const maxPull = 10;
+/** How far from its centre a finger can take hold of a knob, in pixels. */
+const fingerReach = 22;
 /** How far a finger moves sideways before it drags, in pixels. */
 const dragStart = 4;
 /** The space kept between two value labels, in pixels. */
 const labelGap = 8;
 
 type SliderValue = number | [low: number, high: number];
+type Held = {
+  id: number;
+  /** Unknown while two knobs share the spot it pressed. */
+  index?: number;
+  /** Where it pressed, and the middle of the knob nearest to that. */
+  x: number;
+  center: number;
+  /** How far from the middle it holds the knob. */
+  offset: number;
+  dragging: boolean;
+};
 /** Keeps `value={40}` from meaning only ever 40. */
 type Widen<T extends SliderValue> = T extends number
   ? number
@@ -101,8 +114,10 @@ export function Slider<T extends SliderValue = number>({
   /** The knob that moved last, which is the one that stretches. */
   const [active, setActive] = useState(0);
   const [dragging, setDragging] = useState(false);
-  /** A finger that is down, but may still be scrolling the page. */
-  const touch = useRef<{ index: number; x: number }>(undefined);
+  /** Moved with the keyboard, a knob is there at once. */
+  const [keyed, setKeyed] = useState(false);
+  /** The one mouse or finger that has hold of the slider. */
+  const held = useRef<Held>(undefined);
   const reducedMotion = useReducedMotion();
 
   useImperativeHandle(ref, () => root.current as HTMLDivElement, []);
@@ -146,11 +161,12 @@ export function Slider<T extends SliderValue = number>({
   const scaleY = useTransform(() => 1 - Math.abs(pull.get()) / (maxPull * 3));
   const originX = useTransform(() => (pull.get() < 0 ? 1 : 0));
 
-  function drag(event: PointerEvent, index: number) {
-    if (!area.current) return;
+  function drag(event: PointerEvent) {
+    if (!area.current || held.current?.index === undefined) return;
+    const { index, offset } = held.current;
     const rect = area.current.getBoundingClientRect();
     const reach = rect.width - knob;
-    const x = event.clientX - rect.left - knob / 2;
+    const x = event.clientX - offset - rect.left - knob / 2;
     const inside = Math.min(Math.max(x, 0), reach);
     const [low, high = low] = values;
     let next = min + (inside / reach) * (max - min);
@@ -167,18 +183,30 @@ export function Slider<T extends SliderValue = number>({
     pull.set(Math.sign(past) * maxPull * (1 - Math.exp(-Math.abs(past) / 60)));
   }
 
-  function grab(event: PointerEvent<HTMLDivElement>, index: number) {
-    touch.current = undefined;
+  /** Takes a knob. It follows from where it was held, without a jump. */
+  function grab(event: PointerEvent<HTMLDivElement>, reach: number) {
+    if (!held.current) return;
+    const { x, center } = held.current;
+    // Two knobs on one spot part in the direction of the drag.
+    const index = held.current.index ?? (event.clientX < x ? 0 : 1);
+    const onKnob = Math.abs(x - center) <= reach;
+    held.current = {
+      ...held.current,
+      index,
+      offset: onKnob ? x - center : 0,
+      dragging: true,
+    };
     event.currentTarget.setPointerCapture(event.pointerId);
     getInput(root.current, index)?.focus({ preventScroll: true });
     pull.stop();
     setActive(index);
     setDragging(true);
-    drag(event, index);
+    setKeyed(false);
+    if (!onKnob || event.clientX !== x) drag(event);
   }
 
   function release() {
-    touch.current = undefined;
+    held.current = undefined;
     setDragging(false);
     animate(pull, 0, { type: "spring", visualDuration: 0.2, bounce: 0.5 });
   }
@@ -244,41 +272,66 @@ export function Slider<T extends SliderValue = number>({
         if (event.defaultPrevented || event.button !== 0) return;
         if (getInput(root.current, 0)?.matches(":disabled")) return;
         if (!inside || !area.current) return;
-
-        // Take the nearest knob. When they share a spot, go by the side.
-        const rect = area.current.getBoundingClientRect();
-        const at =
-          min +
-          ((event.clientX - rect.left - knob / 2) / (rect.width - knob)) *
-            (max - min);
-        const nearHigh =
-          Math.abs(at - last) < Math.abs(at - first) ||
-          (first === last && at > last);
-        const index = values.length === 2 && nearHigh ? 1 : 0;
-
-        if (event.pointerType === "touch") {
-          touch.current = { index, x: event.clientX };
+        // Another finger doesn't take over. One that got lost doesn't block.
+        if (
+          held.current &&
+          (!event.isPrimary ||
+            event.currentTarget.hasPointerCapture(held.current.id))
+        ) {
           return;
         }
+
+        // Take the nearest knob. When they share a spot, the drag decides.
+        const rect = area.current.getBoundingClientRect();
+        const x = event.clientX;
+        const [low, high] = [first, last].map(
+          (number) =>
+            rect.left + knob / 2 + share(number) * (rect.width - knob),
+        );
+        const index = Math.abs(x - high) < Math.abs(x - low) ? 1 : 0;
+        const shared = values.length === 2 && low === high;
+        held.current = {
+          id: event.pointerId,
+          index: shared ? undefined : index,
+          x,
+          center: index === 1 ? high : low,
+          offset: 0,
+          dragging: false,
+        };
+
+        // A finger may still be scrolling the page.
+        if (event.pointerType === "touch") return;
         event.preventDefault();
-        grab(event, index);
+        event.currentTarget.setPointerCapture(event.pointerId);
+        if (!shared) grab(event, knob / 2);
+        else if (Math.abs(x - low) > knob / 2) {
+          held.current.index = x > low ? 1 : 0;
+          grab(event, knob / 2);
+        }
       }}
       onPointerMove={(event) => {
         onPointerMove?.(event);
-        if (dragging) return drag(event, active);
-        const { index, x } = touch.current ?? {};
-        if (index === undefined || x === undefined) return;
-        if (Math.abs(event.clientX - x) >= dragStart) grab(event, index);
+        if (event.pointerId !== held.current?.id) return;
+        if (held.current.dragging) return drag(event);
+        const isTouch = event.pointerType === "touch";
+        const moved = Math.abs(event.clientX - held.current.x);
+        if (moved >= (isTouch ? dragStart : 1)) {
+          grab(event, isTouch ? fingerReach : knob / 2);
+        }
       }}
       onPointerUp={(event) => {
         onPointerUp?.(event);
+        if (event.pointerId !== held.current?.id) return;
         // A tap: it never moved, so the page didn't scroll either.
-        if (touch.current) grab(event, touch.current.index);
+        if (!held.current.dragging) {
+          held.current.index ??= event.clientX > held.current.center ? 1 : 0;
+          grab(event, knob / 2);
+        }
         release();
       }}
       onPointerCancel={(event) => {
         onPointerCancel?.(event);
-        release();
+        if (event.pointerId === held.current?.id) release();
       }}
     >
       {label && (
@@ -301,7 +354,7 @@ export function Slider<T extends SliderValue = number>({
           <div
             className={cn(
               "absolute inset-y-0 rounded-full bg-primary forced-colors:bg-[Highlight]",
-              !dragging && cn("transition-[left,width]", glide),
+              !dragging && !keyed && cn("transition-[left,width]", glide),
             )}
             style={{
               left: start,
@@ -314,7 +367,9 @@ export function Slider<T extends SliderValue = number>({
             key={index}
             className={cn(
               "absolute top-1/2 -mt-2.5 size-5",
-              !(dragging && index === active) && cn("transition-[left]", glide),
+              !keyed &&
+                !(dragging && index === active) &&
+                cn("transition-[left]", glide),
               index === active && "z-10",
             )}
             style={{
@@ -333,6 +388,7 @@ export function Slider<T extends SliderValue = number>({
               step={step}
               value={number}
               disabled={disabled}
+              onKeyDown={() => setKeyed(true)}
               onChange={(event) => {
                 setActive(index);
                 changeKnob(index, event.target.valueAsNumber);
@@ -359,8 +415,8 @@ export function Slider<T extends SliderValue = number>({
               data-value
               aria-hidden
               className={cn(
-                "pointer-events-none absolute -top-5 text-sm font-medium whitespace-nowrap tabular-nums transition-[left]",
-                glide,
+                "pointer-events-none absolute -top-5 text-sm font-medium whitespace-nowrap tabular-nums",
+                !keyed && cn("transition-[left]", glide),
               )}
               style={{
                 left: `var(--x, calc(${toLeft(number)} + ${knob / 2}px))`,

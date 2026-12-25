@@ -34,7 +34,7 @@ export default defineComponent({
     "It doesn't send anything by itself, and fetch can't report upload progress. Use XMLHttpRequest or your storage provider's library for that.",
     "accept and maxSize are checked in the browser only. Check them again on the server.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

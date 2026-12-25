@@ -121,7 +121,11 @@ export function TextField({
         {startIcon && <Icon className="left-3">{startIcon}</Icon>}
         {endIcon && <Icon className="right-3">{endIcon}</Icon>}
       </div>
-      <div id={messageId} aria-live="polite" className="text-sm text-pretty">
+      <div
+        id={messageId}
+        aria-live="polite"
+        className="text-sm text-pretty wrap-anywhere"
+      >
         {error ? (
           <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
             {error}

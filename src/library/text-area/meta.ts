@@ -30,7 +30,7 @@ export default defineComponent({
     "maxLength stops typing at the limit and cuts off a longer paste, as every browser does.",
     "It grows by itself in browsers with field-sizing and is measured with JavaScript in the others.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

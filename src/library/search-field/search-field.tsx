@@ -50,6 +50,8 @@ export function SearchField({
   const [typed, setTyped] = useState(String(defaultValue ?? ""));
   const text = value === undefined ? typed : String(value);
   const [wanted, setWanted] = useState(false);
+  /** Opened or closed from the keyboard, it moves at once. */
+  const [instant, setInstant] = useState(false);
   // A field with something in it never hides it.
   const open = !collapsible || wanted || text !== "";
   const apple = useSyncExternalStore(
@@ -76,10 +78,18 @@ export function SearchField({
     };
   }, []);
 
-  function expand() {
+  function expand(byKeyboard: boolean) {
     // The field has to be on show before it can take focus.
-    flushSync(() => setWanted(true));
+    flushSync(() => {
+      setWanted(true);
+      if (!open) setInstant(byKeyboard);
+    });
     input.current?.focus();
+  }
+
+  function collapse(byKeyboard: boolean) {
+    setWanted(false);
+    setInstant(byKeyboard);
   }
 
   const jump = useEffectEvent((event: KeyboardEvent) => {
@@ -94,7 +104,7 @@ export function SearchField({
       return;
     }
     event.preventDefault();
-    expand();
+    expand(true);
     input.current?.select();
   });
   useEffect(() => {
@@ -125,8 +135,9 @@ export function SearchField({
     <div className={cn("w-full", className)}>
       <div
         className={cn(
-          "relative h-11 overflow-hidden rounded-lg border border-input bg-card text-card-foreground transition-[width,border-color] duration-(--duration) ease-(--ease) has-[input:disabled]:opacity-50 has-[input:focus]:border-foreground motion-reduce:transition-none forced-colors:has-[input:focus]:outline-2",
-          open ? "w-full" : "w-11",
+          "relative h-11 rounded-lg border border-input bg-card text-card-foreground transition-[width,border-color] duration-(--duration) ease-(--ease) has-[input:disabled]:opacity-50 has-[input:focus]:border-foreground motion-reduce:transition-none forced-colors:has-[input:focus]:outline-2",
+          open ? "w-full" : "w-11 overflow-hidden",
+          instant && "transition-none",
           !open && shortcut === "/" && "pointer-fine:w-19",
           !open && shortcut === "mod+k" && "pointer-fine:w-26",
         )}
@@ -157,7 +168,7 @@ export function SearchField({
               clear();
             } else if (collapsible) {
               event.preventDefault();
-              flushSync(() => setWanted(false));
+              flushSync(() => collapse(true));
               opener.current?.focus();
             }
           }}
@@ -173,10 +184,10 @@ export function SearchField({
           onBlur={(event) => {
             onBlur?.(event);
             // Switching to another window blurs it too, but it keeps its place.
-            if (document.activeElement !== input.current) setWanted(false);
+            if (document.activeElement !== input.current) collapse(false);
           }}
           className={cn(
-            "h-full w-full min-w-0 bg-transparent pr-11 pl-11 text-base placeholder:text-muted-foreground focus:outline-hidden disabled:cursor-not-allowed [&::-webkit-search-cancel-button]:hidden",
+            "h-full w-full min-w-0 rounded-[inherit] bg-transparent pr-11 pl-11 text-base placeholder:text-muted-foreground focus:outline-hidden disabled:cursor-not-allowed [&::-webkit-search-cancel-button]:hidden",
             !open && "invisible",
           )}
         />
@@ -200,7 +211,7 @@ export function SearchField({
                 aria-label="Clear search"
                 disabled={disabled}
                 onClick={clear}
-                className="absolute top-1 right-1 grid size-[34px] cursor-pointer place-items-center rounded-md text-muted-foreground transition-[scale,opacity,color,background-color] duration-150 ease-(--ease) hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed motion-reduce:transition-none starting:scale-50 starting:opacity-0"
+                className="absolute top-1 right-1 grid size-[34px] pointer-coarse:after:absolute pointer-coarse:after:-inset-[5px] cursor-pointer place-items-center rounded-md text-muted-foreground transition-[scale,opacity,color,background-color] duration-150 ease-(--ease) hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed motion-safe:enabled:active:scale-95 motion-reduce:transition-none starting:scale-90 starting:opacity-0"
               >
                 <svg aria-hidden viewBox="0 0 16 16" className="size-4">
                   <path
@@ -220,7 +231,8 @@ export function SearchField({
             aria-label={ariaLabel}
             aria-expanded={false}
             disabled={disabled}
-            onClick={expand}
+            // A click without a count comes from Enter or Space.
+            onClick={(event) => expand(event.detail === 0)}
             className="absolute inset-0 flex cursor-pointer items-center justify-end rounded-[inherit] pr-2.5 transition-colors duration-(--duration) ease-(--ease) hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed motion-reduce:transition-none"
           >
             <Glass />

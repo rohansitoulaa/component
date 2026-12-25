@@ -214,6 +214,14 @@ export function FileUpload({
     );
   }
 
+  function retry(item: Item) {
+    // A removed row can still be pressed while it closes.
+    if (!latest.current.some(({ id }) => id === item.id)) return;
+    // Retry goes away once it's pressed.
+    getRemoveButton(item)?.focus();
+    start(item);
+  }
+
   function remove(item: Item) {
     // The button that was pressed goes away, so focus moves to a neighbour.
     if (getRemoveButton(item)?.contains(document.activeElement)) {
@@ -256,9 +264,16 @@ export function FileUpload({
   }, []);
 
   // The input holds the same files as the list, so a plain form sends them and
-  // `required` knows whether there are any.
+  // `required` knows whether there are any. Progress leaves them as they are.
+  const held = useRef<File[]>([]);
   useEffect(() => {
-    if (input.current) setFiles(input.current, items);
+    const files = items.filter(isTaken).map(({ file }) => file);
+    const same =
+      files.length === held.current.length &&
+      files.every((file, index) => file === held.current[index]);
+    if (same || !input.current) return;
+    held.current = files;
+    setFiles(input.current, items);
   }, [items]);
 
   // The form waits for the uploads, or it would be sent without them.
@@ -343,7 +358,7 @@ export function FileUpload({
         {hint && (
           <span
             id={hintId}
-            className="text-sm text-pretty text-muted-foreground"
+            className="max-w-full text-sm text-pretty wrap-anywhere text-muted-foreground"
           >
             {hint}
           </span>
@@ -376,7 +391,11 @@ export function FileUpload({
           className="absolute inset-0 size-full cursor-pointer text-base opacity-0 disabled:cursor-not-allowed"
         />
       </div>
-      <div id={messageId} aria-live="polite" className="text-sm text-pretty">
+      <div
+        id={messageId}
+        aria-live="polite"
+        className="text-sm text-pretty wrap-anywhere"
+      >
         {error && (
           <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
             {error}
@@ -390,7 +409,11 @@ export function FileUpload({
               key={item.id}
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
+              exit={{
+                height: 0,
+                opacity: 0,
+                transition: { duration: reducedMotion ? 0 : 0.15 },
+              }}
               transition={{
                 duration: reducedMotion ? 0 : 0.2,
                 ease: [0.22, 1, 0.36, 1],
@@ -401,11 +424,7 @@ export function FileUpload({
                 item={item}
                 disabled={disabled}
                 onRemove={() => remove(item)}
-                onRetry={() => {
-                  // Retry goes away once it's pressed.
-                  getRemoveButton(item)?.focus();
-                  start(item);
-                }}
+                onRetry={() => retry(item)}
               />
             </motion.li>
           ))}
@@ -444,10 +463,11 @@ function Row({
   onRemove: () => void;
   onRetry: () => void;
 }) {
-  const dot = file.name.lastIndexOf(".");
-  const split = dot > 0 ? dot : file.name.length;
+  // Short and without spaces, or it's just a name with a dot in it.
+  const [, ending = ""] = /^.+(\.[^\s.]{1,8})$/.exec(file.name) ?? [];
+  const split = file.name.length - ending.length;
   const buttonClass =
-    "cursor-pointer rounded-md transition-colors duration-(--duration) ease-(--ease) hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed motion-reduce:transition-none";
+    "cursor-pointer rounded-md transition-[color,background-color,scale] duration-(--duration) ease-(--ease) motion-safe:enabled:active:scale-95 hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed motion-reduce:transition-none";
 
   return (
     <div className="flex items-center gap-2 pt-2">
@@ -456,30 +476,36 @@ function Row({
           {/* A long name is cut in the middle, so its ending stays readable. */}
           <span title={file.name} className="flex min-w-0 grow font-medium">
             <span className="truncate">{file.name.slice(0, split)}</span>
-            <span className="shrink-0">{file.name.slice(split)}</span>
+            <span className="shrink-0">{ending}</span>
           </span>
-          <span className="shrink-0 text-muted-foreground tabular-nums">
+          {/* Wide enough for both, so the name keeps its width. */}
+          <span className="min-w-14 shrink-0 text-right text-muted-foreground tabular-nums">
             {status === "uploading"
               ? `${Math.round(progress * 100)}%`
               : toSize(file.size)}
           </span>
         </div>
         {problem ? (
-          <p className="text-sm text-pretty text-destructive">{problem}</p>
+          <p className="text-sm text-pretty wrap-anywhere text-destructive">
+            {problem}
+          </p>
         ) : (
           status !== "ready" && (
-            <div
-              role="progressbar"
-              aria-label={file.name}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(progress * 100)}
-              className="mt-1.5 h-1 overflow-hidden rounded-full bg-secondary forced-colors:border"
-            >
+            // As tall as a line of text, so a problem fits in its place.
+            <div className="flex h-5 items-center">
               <div
-                className="h-full origin-left bg-primary transition-[scale] duration-(--duration) ease-(--ease) motion-reduce:transition-none forced-colors:bg-[Highlight]"
-                style={{ scale: `${progress} 1` }}
-              />
+                role="progressbar"
+                aria-label={file.name}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(progress * 100)}
+                className="h-1 w-full overflow-hidden rounded-full bg-secondary forced-colors:border"
+              >
+                <div
+                  className="h-full origin-left bg-primary transition-[scale] duration-(--duration) ease-(--ease) motion-reduce:transition-none forced-colors:bg-[Highlight]"
+                  style={{ scale: `${progress} 1` }}
+                />
+              </div>
             </div>
           )
         )}
@@ -489,11 +515,16 @@ function Row({
           type="button"
           disabled={disabled}
           onClick={onRetry}
-          className={cn(buttonClass, "h-9 px-2.5 text-sm font-semibold")}
+          className={cn(
+            buttonClass,
+            "h-9 shrink-0 px-2.5 text-sm font-semibold whitespace-nowrap pointer-coarse:h-11",
+          )}
         >
           Retry
         </button>
       )}
+      {/* The place of the tick is there before it is. */}
+      {status === "uploading" && <span className="size-4 shrink-0" />}
       {status === "done" && (
         <svg
           aria-label="Uploaded"
@@ -522,7 +553,7 @@ function Row({
         onClick={onRemove}
         className={cn(
           buttonClass,
-          "grid size-9 shrink-0 place-items-center text-muted-foreground hover:text-foreground",
+          "grid size-9 shrink-0 place-items-center pointer-coarse:size-11 text-muted-foreground hover:text-foreground",
         )}
       >
         <svg aria-hidden viewBox="0 0 16 16" className="size-4">

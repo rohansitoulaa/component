@@ -31,7 +31,7 @@ export default defineComponent({
     "Built on Base UI, which the installer adds.",
     "With a name set it works in a form, required and reset included.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

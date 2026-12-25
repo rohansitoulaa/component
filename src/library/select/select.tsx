@@ -171,13 +171,28 @@ export function Select({
             alignItemWithTrigger={false}
             className="z-50 outline-none select-none"
           >
-            <Base.Popup className="max-h-(--available-height) w-(--anchor-width) origin-(--transform-origin) overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-base outline-none transition-[scale,opacity] duration-150 ease-(--ease) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none">
-              <Options options={options} size={size} />
+            <Base.Popup className="max-h-(--available-height) w-(--anchor-width) origin-(--transform-origin) overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-base outline-none transition-[scale,opacity] duration-150 ease-(--ease) data-instant:transition-none data-ending-style:scale-95 data-ending-style:duration-100 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none">
+              {options.length > 0 ? (
+                <Options options={options} size={size} />
+              ) : (
+                <p
+                  className={cn(
+                    "px-2 py-1.5 text-muted-foreground",
+                    size === "sm" ? "text-sm" : "text-base",
+                  )}
+                >
+                  No options
+                </p>
+              )}
             </Base.Popup>
           </Base.Positioner>
         </Base.Portal>
       </Base.Root>
-      <div id={messageId} aria-live="polite" className="text-sm text-pretty">
+      <div
+        id={messageId}
+        aria-live="polite"
+        className="text-sm text-pretty wrap-anywhere"
+      >
         {error ? (
           <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
             {error}
@@ -199,15 +214,24 @@ function Options({
   options: readonly SelectOption[];
   size: keyof typeof sizes;
 }) {
-  /** Where the highlight is. It starts on the first one, without a glide. */
+  /** Where the highlight is, if any. It appears in place and then glides. */
   const [place, setPlace] = useState<Place>();
+  /** Arrow keys move the highlight at once. The mouse makes it glide. */
+  const [keyed, setKeyed] = useState(false);
 
   return (
-    <Base.List className="relative outline-none">
+    <Base.List
+      onKeyDownCapture={() => setKeyed(true)}
+      onPointerMoveCapture={() => setKeyed(false)}
+      className="relative outline-none"
+    >
       {place && (
         <span
           aria-hidden
-          className="absolute inset-x-0 top-0 rounded-md bg-foreground/10 transition-[translate,height] duration-150 ease-(--ease) motion-reduce:transition-none forced-colors:bg-[Highlight]"
+          className={cn(
+            "absolute inset-x-0 top-0 rounded-md bg-foreground/10 transition-[translate,height] duration-150 ease-(--ease) motion-reduce:transition-none forced-colors:bg-[Highlight]",
+            keyed && "transition-none",
+          )}
           style={{ translate: `0 ${place.top}px`, height: place.height }}
         />
       )}
@@ -254,7 +278,7 @@ function Row({
   ...props
 }: ComponentProps<"div"> & {
   highlighted: boolean;
-  onHighlight: (place: Place) => void;
+  onHighlight: (place: Place | undefined) => void;
 }) {
   const row = useRef<HTMLDivElement>(null);
 
@@ -264,6 +288,8 @@ function Row({
       top: row.current.offsetTop,
       height: row.current.offsetHeight,
     });
+    // The next row sets its own place before this shows.
+    return () => onHighlight(undefined);
   }, [highlighted, onHighlight]);
 
   return (

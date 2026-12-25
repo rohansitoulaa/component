@@ -163,7 +163,11 @@ export function TextArea({
         />
       </div>
       <div className="flex justify-between gap-4 text-sm">
-        <div id={messageId} aria-live="polite" className="text-pretty">
+        <div
+          id={messageId}
+          aria-live="polite"
+          className="min-w-0 text-pretty wrap-anywhere"
+        >
           {error ? (
             <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
               {error}

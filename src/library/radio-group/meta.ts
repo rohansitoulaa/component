@@ -26,7 +26,7 @@ export default defineComponent({
   notes: [
     "Real radio inputs, so arrow keys, forms, required and reset work as people expect.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

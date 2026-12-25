@@ -31,7 +31,7 @@ export default defineComponent({
     "Real range inputs sit under the knobs, so arrow keys, Home, End, forms and reset work. A form gets both values of a pair under the same name.",
     "onValueChange runs on every move. Wait a moment before sending each value to a server.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

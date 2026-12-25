@@ -171,7 +171,7 @@ export function CodeInput({
                 {digit ? (
                   <span
                     key={digit}
-                    className="transition-[scale,opacity] duration-150 ease-(--ease) motion-reduce:transition-none starting:scale-50 starting:opacity-0"
+                    className="transition-[scale,opacity] duration-150 ease-(--ease) motion-reduce:transition-none starting:scale-90 starting:opacity-0"
                   >
                     {digit}
                   </span>
@@ -244,7 +244,11 @@ export function CodeInput({
           className="absolute inset-0 size-full cursor-text bg-transparent text-base text-transparent caret-transparent opacity-0 focus:outline-hidden disabled:cursor-not-allowed"
         />
       </div>
-      <div id={messageId} aria-live="polite" className="text-sm text-pretty">
+      <div
+        id={messageId}
+        aria-live="polite"
+        className="text-sm text-pretty wrap-anywhere"
+      >
         {confirmed ? (
           <p className="mt-1.5 flex items-center gap-1.5 text-primary">
             <svg aria-hidden viewBox="0 0 16 16" className="size-4 shrink-0">

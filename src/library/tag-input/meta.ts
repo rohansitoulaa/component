@@ -30,7 +30,7 @@ export default defineComponent({
     "The same item is added once. Capital letters make no difference.",
     "With a name set, a form gets every item under that name. Read them with formData.getAll(name).",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

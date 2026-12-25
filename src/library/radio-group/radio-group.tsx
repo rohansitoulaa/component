@@ -187,7 +187,7 @@ export function RadioGroup({
                   />
                 )}
               </span>
-              <span className="min-w-0 text-pretty">
+              <span className="min-w-0 text-pretty wrap-anywhere">
                 <span id={`${optionId}-label`} className="text-base">
                   {option.label}
                 </span>
@@ -204,7 +204,11 @@ export function RadioGroup({
           );
         })}
       </div>
-      <div id={messageId} aria-live="polite" className="text-sm text-pretty">
+      <div
+        id={messageId}
+        aria-live="polite"
+        className="text-sm text-pretty wrap-anywhere"
+      >
         {error ? (
           <p className="mt-2 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
             {error}

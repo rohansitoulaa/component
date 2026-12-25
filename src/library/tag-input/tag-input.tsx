@@ -174,11 +174,11 @@ export function TagInput({
                 key={tag}
                 data-tag={tag}
                 layout={reducedMotion ? false : "position"}
-                initial={reducedMotion ? false : { opacity: 0, scale: 0.6 }}
+                initial={reducedMotion ? false : { opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{
                   opacity: 0,
-                  scale: reducedMotion ? 1 : 0.6,
+                  scale: reducedMotion ? 1 : 0.9,
                   transition: { duration: reducedMotion ? 0 : 0.1 },
                 }}
                 transition={{
@@ -188,13 +188,15 @@ export function TagInput({
                 }}
                 className="flex h-[30px] max-w-full items-center rounded-md bg-secondary pl-2.5 text-sm text-secondary-foreground"
               >
-                <span className="truncate">{tag}</span>
+                <span title={tag} className="truncate">
+                  {tag}
+                </span>
                 <button
                   type="button"
                   aria-label={`Remove ${tag}`}
                   disabled={disabled || readOnly}
                   onClick={() => remove(index)}
-                  className="relative grid h-full w-7 shrink-0 cursor-pointer place-items-center rounded-md transition-colors duration-(--duration) ease-(--ease) after:absolute after:-inset-y-1.5 after:inset-x-0 hover:text-destructive focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed motion-reduce:transition-none"
+                  className="relative grid h-full w-7 shrink-0 cursor-pointer place-items-center rounded-md transition-[color,scale] duration-(--duration) ease-(--ease) motion-safe:enabled:active:scale-95 after:absolute after:-inset-y-1.5 after:inset-x-0 hover:text-destructive focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed motion-reduce:transition-none"
                 >
                   <svg aria-hidden viewBox="0 0 16 16" className="size-3.5">
                     <path
@@ -290,7 +292,11 @@ export function TagInput({
           />
         ))}
       <div className="flex justify-between gap-4 text-sm">
-        <div id={messageId} aria-live="polite" className="text-pretty">
+        <div
+          id={messageId}
+          aria-live="polite"
+          className="min-w-0 text-pretty wrap-anywhere"
+        >
           {error ? (
             <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
               {error}

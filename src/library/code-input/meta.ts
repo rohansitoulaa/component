@@ -30,7 +30,7 @@ export default defineComponent({
     "It is one real input under the boxes, so pasting 418-902 works, and phones offer the code from a text message.",
     "Check the code in onComplete, then set error or confirmed. Clear error in onValueChange, so the same message can show again.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {
