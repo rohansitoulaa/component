@@ -5,6 +5,7 @@ import {
   useContext,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -107,6 +108,12 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const drawerId = useId();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // One object for good. A new one would draw the page beside it again while
+  // that still waits for its scripts, and empty what was typed in it.
+  const menu = useMemo(
+    () => ({ id: drawerId, open: () => setDrawerOpen(true) }),
+    [drawerId],
+  );
   const page = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLElement>(null);
   const slide = useRef<Animation>(undefined);
@@ -194,7 +201,7 @@ export function AppSidebar({
   );
 
   return (
-    <Menu value={{ id: drawerId, open: () => setDrawerOpen(true) }}>
+    <Menu value={menu}>
       <div
         {...props}
         // The script below may have changed it already.

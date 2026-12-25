@@ -28,7 +28,7 @@ export default defineComponent({
     "A name that is still too long is cut short, and shows in full on hover and once unfolded.",
     "With scripts off, the whole path wraps.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

@@ -32,7 +32,7 @@ export default defineComponent({
     "To put the menu button in your own header, turn phoneBar off and use AppSidebarButton, from the same file.",
     "The people and places are made up.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",

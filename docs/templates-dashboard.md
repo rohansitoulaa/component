@@ -74,7 +74,7 @@ Looked at on 2026-12-26: the public demo of [Plausible](https://plausible.io/pla
 
 Nine, and each has a person who comes for it. Held back on purpose: a calendar, messages, a page for notifications, export, a plan and payment page, a switch for light and dark (it follows the device).
 
-The frame on all of them except `/sign-in`: `app-sidebar` with `app-header` on top. On a phone there is one bar, with `AppSidebarButton` in it. Groups: Last night (4), All notes, To fix (2), Who's on, The week. At the end Settings, and Help, which writes to hello@leftnote.example. One kitchen only: "Other kitchens" from the demo would need a switch between places in every question, and most first versions don't have one. **"To fix" isn't a page.** It is `/notes?kind=broken&state=open`, which shows a builder how to add a view without building one.
+The frame on all of them except `/sign-in`: `app-sidebar` with `app-header` on top. On a phone there is one bar, with `AppSidebarButton` in it. Groups: Last night (4), All notes, To fix (2), Who's on, The week. At the end Settings, and Help, which writes to hello@leftnote.example. One kitchen only: "Other kitchens" from the demo would need a switch between places in every question, and most first versions don't have one. **"To fix" isn't a page.** It is `/notes?kind=broken&status=open`, which shows a builder how to add a view without building one.
 
 The clock of the example stands at Monday 14 June 2027, 05:55, in Portland (`2027-06-14T05:55-07:00`). Marcus Bell is signed in.
 
@@ -102,11 +102,11 @@ The clock of the example stands at Monday 14 June 2027, 05:55, in Portland (`202
 | Part              | Content                                                                                                                                                                                      |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `app-header`      | "All notes". Detail: "72 at Alder Street."                                                                                                                                                   |
-| `filter-bar`, new | Search "Search notes". Then Kind (Broken 11, To do 21, To know 40), State (Open, Done, Thrown away), By (a person). Chosen ones say so: "Broken, open". "Clear" when anything is chosen      |
+| `filter-bar`, new | Search "Search notes". Then Kind (Broken 11, To do 21, To know 40), Status (Open, Done, Thrown away), By (a person). Chosen ones say so: "Broken, open". "Clear" when anything is chosen     |
 | `table`           | Note (the title is a link, the first line of the text under it), Kind, By, For, Written. Rows can be chosen: "Mark as read", "Throw away". `sortRows={false}`, because the data comes sorted |
 | `pagination`      | 25 a page. Before it "26 to 50 of 72"                                                                                                                                                        |
 
-- **The address:** `?q=freezer&kind=broken&state=open&by=p2&sort=-written&page=2`. Anything unknown in it is dropped, a page after the last one becomes the last one. A new filter goes back to page 1. Typing replaces the entry in the history after 300 ms, everything else adds one, so Back does what people think.
+- **The address:** `?q=freezer&kind=broken&status=open&by=p2&sort=-written&page=2`. It is `status` and not `state`, because `?state=` belongs to the gallery's preview. Anything unknown in it is dropped, a page after the last one becomes the last one. A new filter goes back to page 1. Typing replaces the entry in the history after 300 ms, everything else adds one, so Back does what people think.
 - **1440:** table over the whole width, up to 1200, `density="compact"`.
 - **375:** `inbox-list` without paper, with a dot in `primary` for what isn't read, because pale yellow can't be seen that small. The table is there from 768. Choosing many at once is for a computer. The filters are one button, "Filter, 2 chosen", that opens a `drawer`.
 - While new rows come, the old ones stay and are dimmed. That is what `table` does already.
@@ -115,14 +115,16 @@ The clock of the example stands at Monday 14 June 2027, 05:55, in Portland (`202
 
 **Came for:** what happened, and what do I do with it. **First:** the title, then who has it.
 
-| Part                 | Content                                                                                                                                                                                                                                        |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app-header`         | Way back "All notes". "Freezer two is acting up again." Detail "Third time since October. It was the door seal both times before." Buttons "Ring Reyes" and "It's fixed". In a `menu`: "Give it to somebody", "Change the words", "Throw away" |
-| `history`, new       | 23:40 Odile "26°F and climbing. Moved the dough to one." 23:52 Reyes "Keep it shut till I'm there." 02:15 Odile "28°F. I put a chair in front of the door." 05:55 "Marcus read it." At the end a field: "Tell the others", button "Add"        |
-| Beside it            | Kind, state, for whom, written, read by (a group of `avatar`). As a `<dl>`, changed with a small `select` that saves at once                                                                                                                   |
-| "It was here before" | The other notes about freezer two: 9 March, 21 October. Only if there are any                                                                                                                                                                  |
+| Part                 | Content                                                                                                                                                                                                                                 |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app-header`         | Way back "All notes". "Freezer two is acting up again." Detail "Third time since October. It was the door seal both times before." Buttons "Ring Reyes" and "It's fixed". In a `menu`: "Change the words", "Throw away"                 |
+| `history`, new       | 23:40 Odile "26°F and climbing. Moved the dough to one." 23:52 Reyes "Keep it shut till I'm there." 02:15 Odile "28°F. I put a chair in front of the door." 05:55 "Marcus read it." At the end a field: "Tell the others", button "Add" |
+| Beside it            | Kind, status, for whom, written, read by (a group of `avatar`). As a `<dl>`, changed with a small `select` that saves at once                                                                                                           |
+| "It was here before" | The other notes about freezer two: 9 March, 21 October. Only if there are any                                                                                                                                                           |
 
-- **1440:** history on 680, details on 300. **375:** title, the two buttons, for whom and state in one line, history, field. The rest of the details at the end.
+- **1440:** history on 680, details on 300. **375:** title, the two buttons, for whom and status in one line, history, field. The rest of the details at the end.
+- "Give it to somebody" isn't in the menu, because the select "For" is right there.
+- A note that is only to know is done from the start, so it shows no status.
 - Opening a note counts as reading it. In the example Marcus does it at 05:55.
 - "It's fixed" adds a line to the history and offers "Undo" in a `toast`. No question first, because it can be taken back.
 - What the app writes by itself ("Marcus read it") is quieter than what a person wrote, and has no paper.
@@ -133,7 +135,7 @@ The clock of the example stands at Monday 14 June 2027, 05:55, in Portland (`202
 
 One `text-area`, "What happened?". The first line becomes the title. Then three `choice-chips`, "Something's broken", "Somebody has to do it", "Just so you know", a `select` "For", a `switch` "It can't wait". Button "Leave it for the morning".
 
-- A page and not a dialog: it has an address, works without scripts, and the keyboard of a phone has room.
+- A page and not a dialog: it has an address, can be sent before the scripts have loaded, and the keyboard of a phone has room. With scripts turned off the app only says that it needs them, because its pages come in piece by piece.
 - `?to=p3` fills in the person, from the page of somebody.
 - Nothing is lost when it fails: the words stay, the line says "That didn't get through. It's all still here." Leaving with words in it asks first.
 
@@ -212,32 +214,40 @@ install/
   app/
     layout.tsx  page.tsx  icon.tsx  not-found.tsx
     (app)/layout.tsx  error.tsx
-    (app)/today/  notes/  notes/new/  notes/[id]/  people/  people/[id]/  week/  settings/
+    (app)/today/  notes/(list)/  notes/new/  notes/[id]/  people/  people/[id]/  week/  settings/
                           each with page.tsx and loading.tsx
     sign-in/page.tsx
   components/app/
     app-frame.tsx  app-context.tsx  example-bar.tsx  not-allowed.tsx  connection-line.tsx
+    page-problem.tsx  note-words.ts  icons.tsx  ring-link.tsx  use-leave-guard.tsx
     today-page.tsx  notes-page.tsx  note-page.tsx  note-form.tsx  people-page.tsx
     person-page.tsx  week-page.tsx  settings-page.tsx  sign-in-page.tsx
   lib/
     app.ts                the name, the words, the menu, the time zone
     app-type.ts
     setup.ts              data: "example" | "own", signIn: "none" | "own" | "elsewhere"
-    actions.ts            "use server". One function per thing that can be done
+    actions.ts            "use server". One function per thing that can be done, and thin
+    changes.ts            the checks of every change. The gallery's preview uses it too
     query.ts              reads and writes the address of the list
     may.ts                who may do what
     data/types.ts         what a note and a person are
     data/api.ts           every question and every change, as one type
     data/index.ts         the door. "server-only"
+    data/door.ts          which data is behind it, without "server-only" so tests can ask
     data/example.ts       the only place with made-up data
     data/own.ts           yours, with every function there and saying "not built yet"
-    leftovers.ts  fonts.ts  dates.ts
+    leftovers.ts  fonts.ts  dates.ts  words.ts
   next.config.ts
 ```
 
 ```ts
 export type Problem =
-  "not-found" | "not-allowed" | "signed-out" | "read-only" | "failed";
+  | "not-found"
+  | "not-allowed"
+  | "signed-out"
+  | "read-only"
+  | "invalid"
+  | "failed";
 
 /** Everything that can go wrong comes back as a value. Nothing is thrown. */
 export type Result<T> =
@@ -250,11 +260,15 @@ export type Note = {
   title: string;
   text: string;
   kind: "broken" | "to-do" | "to-know";
-  state: "open" | "done";
+  status: "open" | "done";
   /** It can't wait. */
   urgent: boolean;
   /** What it is about, such as "Freezer two". The page of the week counts by this. */
   thing?: string;
+  /** What happens now, such as "Reyes comes at seven". */
+  next?: string;
+  /** What it turned out to be, such as "the door seal". */
+  cause?: string;
   by: PersonId;
   for?: PersonId;
   /** With its offset, such as "2027-06-13T23:40-07:00". */
@@ -266,14 +280,15 @@ export type Note = {
 export type NoteQuery = {
   q?: string;
   kind?: Note["kind"];
-  state?: Note["state"] | "thrown-away";
+  status?: Note["status"] | "thrown-away";
   by?: PersonId;
-  sort: "-written" | "written" | "title";
+  sort: "-written" | "written" | "title" | "-title";
   page: number;
 };
 
 export type Api = {
   getMe(): Promise<Result<Me>>;
+  getCounts(): Promise<Result<Counts>>;
   getToday(): Promise<Result<Today>>;
   /** One page of them, how many there are, and how many each filter would show. */
   getNotes(query: NoteQuery): Promise<Result<NotePage>>;
@@ -284,7 +299,7 @@ export type Api = {
   getSettings(): Promise<Result<Settings>>;
 
   addNote(note: NewNote): Promise<Result<{ id: string }>>;
-  addAnswer(id: string, text: string): Promise<Result<void>>;
+  addAnswer(id: string, text: string): Promise<Result<HistoryItem>>;
   markRead(ids: string[]): Promise<Result<void>>;
   change(id: string, change: NoteChange): Promise<Result<void>>;
   throwAway(ids: string[]): Promise<Result<void>>;
@@ -298,12 +313,12 @@ export type Api = {
 - **Why values and not errors:** in production Next.js replaces the message of an error from the server with a general one, so a page could never say "that's Odile's address". `error.tsx` is only for broken code.
 - **Pages** in `app/` are short. They read the address, ask the door, and hand the result to a function in `components/app/`: `<NotesPage result={await api.getNotes(query)} query={query} />`. The same functions are drawn by Magpie's preview, in the browser, with the same example behind them.
 - **Actions** check three things in this order: who is it, may they, is what they sent all right. Then they ask the door, then call `refresh()`. An action is an address that anybody can post to, so nothing counts that was only checked in the page. Next.js sends them one after another, so four quick presses on "Got it" wait in line. The rows change at once all the same.
-- **The frame** asks for `getMe` and the counts inside `<Suspense>`, or the page would wait for them. It doesn't decide who may see a page: a layout isn't drawn again when somebody moves on, so that check belongs to every question at the door.
-- **Nothing is cached** that belongs to a person. A builder who wants a cache adds it in `own.ts`.
+- **The frame** asks for `getMe` and the counts inside `<Suspense>`, or the page would wait for them. The menu lists only pages that exist. Its context objects have to stay the same from one drawing to the next: a new one draws a page again that still waits for its scripts, and what was typed in it is gone. It doesn't decide who may see a page: a layout isn't drawn again when somebody moves on, so that check belongs to every question at the door.
+- **Nothing is cached** that belongs to a person, and Cache Components are off, because they keep what was typed and opened on a page after somebody has left it. A builder who wants a cache adds it in `own.ts`.
 - **Actions reach the pages through `app-context`.** In the app the frame puts the server's actions into it, in the gallery the preview puts the example's functions there. So no page imports `actions.ts`, and `example.ts` doesn't import `server-only`; `index.ts` does.
 - **The example** is a list in memory, made once: 72 notes. Five from last night with their answers, 65 from the thirteen nights before, and two older ones about freezer two, from 21 October and 9 March. The plain ones come from twenty short sentences in a fixed order. No chance in it, so pictures and tests are always the same. Notes a night, from Monday 31 May: 5, 4, 4, 3, 5, 6, 5, then 4, 6, 5, 3, 7, 8, 5.
 - **"A live address" means a production build**, so `npm start` on your own computer counts too.
-- **In development** changes stay until the server starts again. **On a live address the example can only be read:** every change comes back as `read-only`, and the toast says "This is example data, so nothing was saved." Otherwise strangers would write on the same board.
+- **In development** changes stay until the server starts again. The clock moves on a minute with each one, so the first answer is from 05:56. **On a live address the example can only be read:** every change comes back as `read-only`, and the toast says "This is example data, so nothing was saved." Otherwise strangers would write on the same board.
 - **In the preview** the page is there at once, and changes, filters and page numbers take 400 ms. `?state=slow` makes it 9 seconds.
 
 ### Who may do what

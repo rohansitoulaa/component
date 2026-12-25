@@ -130,7 +130,13 @@ export function Breadcrumbs({
               className={cn(
                 "flex min-w-0 items-center",
                 // A long name of this page gives way before the way back does.
-                isLast ? "shrink" : isFolded ? "max-w-[45%] shrink-0" : "",
+                isLast
+                  ? "shrink"
+                  : isFolded
+                    ? "max-w-[45%] shrink-0"
+                    : items.length === 2 && !isWhole
+                      ? "max-w-[60%] shrink-0"
+                      : "",
               )}
             >
               {isLast ? (

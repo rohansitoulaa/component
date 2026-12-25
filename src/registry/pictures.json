@@ -476,5 +476,11 @@
       "fine": { "phone": 988, "tablet": 674, "desktop": 674 },
       "coarse": { "phone": 1020, "tablet": 682, "desktop": 682 }
     }
+  },
+  "dashboard": {
+    "state": "b246c43b3a66",
+    "light": "dashboard-light-a64983fdf6eb.webp",
+    "height": 750,
+    "dark": "dashboard-dark-e376bf63c99a.webp"
   }
 }

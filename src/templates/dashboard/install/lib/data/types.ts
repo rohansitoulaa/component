@@ -1,0 +1,152 @@
+/* What a note and a person are. Change this file first: the compiler then
+   shows every place that has to follow. */
+
+export type Problem =
+  | "not-found"
+  | "not-allowed"
+  | "signed-out"
+  /** The example on a live address: everybody would write on the same board. */
+  | "read-only"
+  /** What was sent can't be right. `fields` says why, by the name of the field. */
+  | "invalid"
+  | "failed";
+
+/** Everything that can go wrong comes back as a value. Nothing is thrown. */
+export type Result<T> =
+  | { ok: true; data: T }
+  | { ok: false; problem: Problem; fields?: Record<string, string> };
+
+/** Never a name: it stands in the address. */
+export type PersonId = string;
+
+export type Role = "owner" | "lead" | "member";
+
+export type Person = {
+  id: PersonId;
+  name: string;
+  role: Role;
+  /** What they do, in a word or two, such as "Mornings". */
+  does: string;
+  phone?: string;
+};
+
+/** Who is signed in. */
+export type Me = Person;
+
+/** As much of a person as a note has to show. */
+export type PersonRef = Pick<Person, "id" | "name" | "phone">;
+
+export type NoteKind = "broken" | "to-do" | "to-know";
+
+export type Note = {
+  /** Never a name or a title: it stands in the address. */
+  id: string;
+  title: string;
+  text: string;
+  kind: NoteKind;
+  /** What is only good to know has nothing left to do, so it is done from the start. */
+  status: "open" | "done";
+  /** It can't wait. */
+  urgent: boolean;
+  /** What it is about, such as "Freezer two". Notes about the same thing are listed together. */
+  thing?: string;
+  /** What happens now, such as "Reyes comes at seven". */
+  next?: string;
+  /** What it turned out to be, such as "the door seal". */
+  cause?: string;
+  by: PersonId;
+  for?: PersonId;
+  /** With its offset, such as "2027-06-13T23:40-07:00". */
+  writtenAt: string;
+  readBy: { person: PersonId; at: string }[];
+  thrownAwayAt?: string;
+};
+
+/** A note in a list, for the one who asks. */
+export type NoteRow = Omit<Note, "by" | "for" | "readBy"> & {
+  by: PersonRef;
+  for?: PersonRef;
+  /** When the one who asks read it. Your own note is read from the start. */
+  readAt?: string;
+  answers: number;
+  lastAnswerAt?: string;
+};
+
+export type HistoryItem = {
+  id: string;
+  at: string;
+  /** Who wrote it. */
+  by?: PersonRef;
+  text: string;
+  /** The app wrote it, such as "Marcus read it." */
+  isSystem?: boolean;
+};
+
+export type NoteWithHistory = {
+  note: NoteRow & { readBy: { person: PersonRef; at: string }[] };
+  /** The oldest first. The note itself is the first one. */
+  history: HistoryItem[];
+  /** Earlier notes about the same thing, the newest first. */
+  before: Pick<Note, "id" | "title" | "writtenAt" | "cause">[];
+  /** Whom it can be given to. */
+  people: PersonRef[];
+  /** The time at the door when it was opened. */
+  now: string;
+};
+
+export type Today = {
+  /** The day the night began on, such as "2027-06-13". */
+  night: string;
+  /** Every note from it, the newest first. */
+  notes: NoteRow[];
+  /** What is broken and not fixed, from any night. */
+  broken: NoteRow[];
+  on: { person: PersonRef; from: string; until: string }[];
+};
+
+/** What the menu shows beside its pages. */
+export type Counts = { unread: number; broken: number };
+
+export type NoteQuery = {
+  q?: string;
+  kind?: NoteKind;
+  status?: Note["status"] | "thrown-away";
+  by?: PersonId;
+  sort: "-written" | "written" | "title" | "-title";
+  page: number;
+};
+
+export type NotePage = {
+  /** What was really asked: a page after the last one is the last one. */
+  query: NoteQuery;
+  notes: NoteRow[];
+  /** How many match. */
+  found: number;
+  /** How many there are without any filter. */
+  total: number;
+  pages: number;
+  perPage: number;
+  /** How many each choice would show, with the other filters as they are. */
+  counts: {
+    kind: Record<NoteKind, number>;
+    status: Record<NonNullable<NoteQuery["status"]>, number>;
+    by: Record<PersonId, number>;
+  };
+  people: PersonRef[];
+};
+
+export type NewNote = {
+  /** The first line becomes the title. */
+  words: string;
+  kind: NoteKind;
+  for?: PersonId;
+  urgent: boolean;
+};
+
+export type NoteChange = {
+  words?: string;
+  kind?: NoteKind;
+  status?: Note["status"];
+  /** Null takes it from everybody. */
+  for?: PersonId | null;
+};

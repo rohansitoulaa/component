@@ -1,0 +1,50 @@
+import type { NoteQuery } from "./data/types";
+
+/* The address of the list. What it says is what the page shows, so a link to a
+   filtered list opens the same one. */
+
+type Search = Record<string, string | string[] | undefined>;
+
+const kinds = ["broken", "to-do", "to-know"] as const;
+const statuses = ["open", "done", "thrown-away"] as const;
+const sorts = ["-written", "written", "title", "-title"] as const;
+
+export const isId = (text: unknown): text is string =>
+  typeof text === "string" && /^[\w-]{1,64}$/.test(text);
+
+function pick<const T extends string>(from: readonly T[], text: unknown) {
+  return from.find((one) => one === text);
+}
+
+export const readKind = (text: unknown) => pick(kinds, text);
+
+/** Leaves out whatever it doesn't know. */
+export function readQuery(search: Search): NoteQuery {
+  const get = (name: string) => {
+    const value = search[name];
+    return Array.isArray(value) ? value[0] : value;
+  };
+  const q = get("q")?.trim().slice(0, 100);
+  const by = get("by");
+  const page = /^\d{1,6}$/.test(get("page") ?? "") ? Number(get("page")) : 1;
+  return {
+    q: q || undefined,
+    kind: readKind(get("kind")),
+    status: pick(statuses, get("status")),
+    by: isId(by) ? by : undefined,
+    sort: pick(sorts, get("sort")) ?? "-written",
+    page: Math.max(page, 1),
+  };
+}
+
+/** The path of the list, without what is normal anyway. */
+export function getNotesPath({ q, kind, status, by, sort, page }: NoteQuery) {
+  const search = new URLSearchParams();
+  if (q) search.set("q", q);
+  if (kind) search.set("kind", kind);
+  if (status) search.set("status", status);
+  if (by) search.set("by", by);
+  if (sort !== "-written") search.set("sort", sort);
+  if (page > 1) search.set("page", String(page));
+  return `/notes${search.size > 0 ? `?${search}` : ""}`;
+}
