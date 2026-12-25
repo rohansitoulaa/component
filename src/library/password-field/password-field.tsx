@@ -1,0 +1,307 @@
+"use client";
+
+import { animate } from "motion/react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
+import { cn } from "@/lib/utils";
+
+/** How long all the characters take together, in seconds. */
+const revealTime = 0.2;
+
+export interface PasswordRule {
+  /** What the password needs, such as "A number". */
+  label: string;
+  test: (password: string) => boolean;
+}
+
+export interface PasswordFieldProps extends Omit<
+  ComponentProps<"input">,
+  "type" | "size"
+> {
+  /** What the field is for. */
+  label?: ReactNode;
+  /** Help shown under the field. An error takes its place. */
+  hint?: ReactNode;
+  /** What's wrong. A new one shakes the field once. */
+  error?: string;
+  /** A checklist under the field. Each line ticks itself as the password meets it. */
+  rules?: readonly PasswordRule[];
+  /** Styles the outer element. The rest of the props go to the input. */
+  className?: string;
+}
+
+export function PasswordField({
+  label = "Password",
+  hint,
+  error,
+  rules,
+  className,
+  id,
+  ref,
+  value,
+  defaultValue,
+  autoComplete = rules ? "new-password" : "current-password",
+  onChange,
+  "aria-describedby": describedBy,
+  ...props
+}: PasswordFieldProps) {
+  const ownId = useId();
+  const inputId = id ?? ownId;
+  const messageId = `${ownId}-message`;
+  const rulesId = `${ownId}-rules`;
+  const box = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const [typed, setTyped] = useState(String(defaultValue ?? ""));
+  const text = value === undefined ? typed : String(value);
+  const [shown, setShown] = useState(false);
+  /** How many characters are readable, while they turn over one by one. */
+  const [turned, setTurned] = useState<number>();
+  const [scrolled, setScrolled] = useState(0);
+  const turning = useRef<{ stop: () => void }>(undefined);
+
+  useImperativeHandle(ref, () => input.current as HTMLInputElement);
+
+  // An error that is there from the start doesn't shake.
+  const lastError = useRef(error);
+  useEffect(() => {
+    if (error && error !== lastError.current) shake(box.current);
+    lastError.current = error;
+  }, [error]);
+
+  function settle() {
+    turning.current?.stop();
+    setTurned(undefined);
+  }
+
+  const onReset = useEffectEvent(() => {
+    settle();
+    setShown(false);
+    setTyped(input.current?.value ?? "");
+  });
+  // A sent password is hidden, so the browser doesn't remember it as text.
+  const onSubmit = useEffectEvent(() => {
+    settle();
+    setShown(false);
+  });
+  useEffect(() => {
+    const form = input.current?.form;
+    let timer: ReturnType<typeof setTimeout>;
+    // The browser empties the field just after the reset event.
+    function reset() {
+      timer = setTimeout(() => onReset());
+    }
+    const submit = () => onSubmit();
+    form?.addEventListener("reset", reset);
+    form?.addEventListener("submit", submit);
+    return () => {
+      clearTimeout(timer);
+      form?.removeEventListener("reset", reset);
+      form?.removeEventListener("submit", submit);
+    };
+  }, []);
+  useEffect(() => () => turning.current?.stop(), []);
+
+  function toggle() {
+    const field = input.current;
+    if (!field) return;
+    const next = !shown;
+    turning.current?.stop();
+
+    // Changing the type moves the caret to the start, so put it back.
+    const { selectionStart, selectionEnd } = field;
+    setShown(next);
+    if (document.activeElement === field) {
+      requestAnimationFrame(() =>
+        field.setSelectionRange(selectionStart, selectionEnd),
+      );
+    }
+
+    if (text === "" || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setTurned(undefined);
+      return;
+    }
+    setScrolled(field.scrollLeft);
+    const from = turned ?? (shown ? text.length : 0);
+    turning.current = animate(from, next ? text.length : 0, {
+      duration: revealTime,
+      ease: "linear",
+      onUpdate: (count) => setTurned(Math.round(count)),
+      onComplete: () => setTurned(undefined),
+    });
+  }
+
+  const met = rules?.filter((rule) => rule.test(text)).length ?? 0;
+
+  return (
+    <div className={cn("w-full text-left", className)}>
+      {label && (
+        <label htmlFor={inputId} className="mb-1.5 block text-sm font-medium">
+          {label}
+          {props.required && <span aria-hidden> *</span>}
+        </label>
+      )}
+      <div ref={box} className="relative">
+        <input
+          {...props}
+          ref={input}
+          id={inputId}
+          type={shown ? "text" : "password"}
+          value={value}
+          defaultValue={defaultValue}
+          autoComplete={autoComplete}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          onChange={(event) => {
+            settle();
+            setTyped(event.target.value);
+            onChange?.(event);
+          }}
+          aria-invalid={error ? true : props["aria-invalid"]}
+          aria-describedby={cn(
+            describedBy,
+            (error || hint) && messageId,
+            rules && rulesId,
+          )}
+          className={cn(
+            "block h-11 w-full min-w-0 rounded-lg border border-input bg-card pr-12 pl-3 text-base text-card-foreground outline-none transition-[border-color] duration-(--duration) ease-(--ease) placeholder:text-muted-foreground focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:not-focus:border-destructive motion-reduce:transition-none [&::-ms-reveal]:hidden",
+            // Browsers tint a field they filled in. This keeps the theme's colours.
+            "autofill:shadow-[inset_0_0_0_100px_var(--card)] autofill:[-webkit-text-fill-color:var(--card-foreground)]",
+            turned !== undefined &&
+              "[-webkit-text-fill-color:transparent] autofill:[-webkit-text-fill-color:transparent]",
+          )}
+        />
+        {turned !== undefined && (
+          // A password field shows all of its text or none, so this
+          // stands in for it while the characters turn over.
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-y-px right-12 left-[13px] flex items-center overflow-hidden text-base whitespace-pre text-card-foreground"
+          >
+            <span style={{ translate: `${-scrolled}px 0` }}>
+              {text.slice(0, turned)}
+              {"•".repeat(text.length - turned)}
+            </span>
+          </span>
+        )}
+        <button
+          type="button"
+          aria-label={shown ? "Hide password" : "Show password"}
+          aria-controls={inputId}
+          disabled={props.disabled}
+          // The caret stays in the field when the button is clicked.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={toggle}
+          className="absolute inset-y-1 right-1 grid w-9 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors duration-(--duration) ease-(--ease) hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+        >
+          <svg
+            aria-hidden
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="size-5"
+          >
+            <path d="M2.5 10S5 4.75 10 4.75 17.5 10 17.5 10 15 15.25 10 15.25 2.5 10 2.5 10Z" />
+            <circle cx="10" cy="10" r="2.25" />
+            <path
+              d="m4 16.5 12-13"
+              pathLength={1}
+              strokeDasharray="1 2"
+              className={cn(
+                "transition-[stroke-dashoffset,opacity] duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+                shown
+                  ? "opacity-0 [stroke-dashoffset:1]"
+                  : "[stroke-dashoffset:0]",
+              )}
+            />
+          </svg>
+        </button>
+      </div>
+      <div id={messageId} aria-live="polite" className="text-sm text-pretty">
+        {error ? (
+          <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
+            {error}
+          </p>
+        ) : (
+          hint && <p className="mt-1.5 text-muted-foreground">{hint}</p>
+        )}
+      </div>
+      {rules && (
+        <>
+          <ul id={rulesId} className="mt-2 flex flex-col gap-1 text-sm">
+            {rules.map((rule) => (
+              <Rule key={rule.label} met={rule.test(text)}>
+                {rule.label}
+              </Rule>
+            ))}
+          </ul>
+          <p role="status" className="sr-only">
+            {text !== "" && `${met} of ${rules.length} met`}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Rule({ met, children }: { met: boolean; children: string }) {
+  return (
+    <li
+      className={cn(
+        "flex items-center gap-2 transition-colors duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+        met ? "text-foreground" : "text-muted-foreground",
+      )}
+    >
+      <span className="relative grid size-4 shrink-0 place-items-center">
+        <span
+          aria-hidden
+          className={cn(
+            "size-1.5 rounded-full bg-current transition-[scale] duration-150 ease-(--ease) motion-reduce:transition-none",
+            met && "scale-0",
+          )}
+        />
+        <svg
+          aria-hidden
+          viewBox="0 0 16 16"
+          className="absolute inset-0 text-primary"
+        >
+          <path
+            d="m3 8.5 3.5 3.5L13 5"
+            pathLength={1}
+            strokeDasharray="1 2"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={cn(
+              "transition-[stroke-dashoffset,opacity] duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+              met ? "[stroke-dashoffset:0]" : "opacity-0 [stroke-dashoffset:1]",
+            )}
+          />
+        </svg>
+      </span>
+      {children}
+      <span className="sr-only">{met ? "(met)" : "(not met)"}</span>
+    </li>
+  );
+}
+
+function shake(element: HTMLElement | null) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  element?.animate(
+    { translate: ["0", "-5px", "5px", "-3px", "2px", "0"] },
+    { duration: 200, easing: "ease-out" },
+  );
+}

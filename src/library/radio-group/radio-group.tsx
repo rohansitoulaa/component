@@ -1,0 +1,189 @@
+"use client";
+
+import { motion, useReducedMotion } from "motion/react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
+import { cn } from "@/lib/utils";
+
+export interface RadioOption {
+  value: string;
+  label: ReactNode;
+  hint?: ReactNode;
+  disabled?: boolean;
+}
+
+export interface RadioGroupProps extends Omit<
+  ComponentProps<"fieldset">,
+  "onChange" | "defaultValue" | "children"
+> {
+  /** The question being answered. Without one, pass `aria-label`. */
+  label?: ReactNode;
+  /** The choices, in order. */
+  options: readonly RadioOption[];
+  /** The chosen value, when the parent keeps the state. Null means none. */
+  value?: string | null;
+  /** The starting value, when the group keeps its own. */
+  defaultValue?: string | null;
+  /** Called with the new value. Null after a form reset to nothing. */
+  onValueChange?: (value: string | null) => void;
+  /** Help shown under the group. An error takes its place. */
+  hint?: ReactNode;
+  /** What's wrong. */
+  error?: string;
+  /** Asks for a choice before the form can be sent. */
+  required?: boolean;
+  /** Which way the options run. A row wraps when it's out of room. */
+  orientation?: "vertical" | "horizontal";
+}
+
+export function RadioGroup({
+  label,
+  options,
+  value,
+  defaultValue = null,
+  onValueChange,
+  hint,
+  error,
+  required,
+  orientation = "vertical",
+  name,
+  form,
+  className,
+  ref,
+  "aria-describedby": describedBy,
+  ...props
+}: RadioGroupProps) {
+  const id = useId();
+  const messageId = `${id}-message`;
+  const [ownValue, setOwnValue] = useState(defaultValue);
+  const chosen = value === undefined ? ownValue : value;
+  const [initial] = useState(chosen);
+  const group = useRef<HTMLFieldSetElement>(null);
+  const reducedMotion = useReducedMotion();
+
+  useImperativeHandle(ref, () => group.current as HTMLFieldSetElement);
+
+  function change(next: string | null) {
+    setOwnValue(next);
+    onValueChange?.(next);
+  }
+
+  // Resetting the form puts the first choice back.
+  const reset = useEffectEvent(() => {
+    if (chosen !== initial) change(initial);
+  });
+  useEffect(() => {
+    const owner = group.current?.form;
+    const onReset = () => reset();
+    owner?.addEventListener("reset", onReset);
+    return () => owner?.removeEventListener("reset", onReset);
+  }, [form]);
+
+  return (
+    <fieldset
+      {...props}
+      ref={group}
+      form={form}
+      role="radiogroup"
+      aria-required={required}
+      aria-invalid={error ? true : props["aria-invalid"]}
+      aria-describedby={cn(describedBy, (error || hint) && messageId)}
+      className={cn("min-w-0 text-left disabled:opacity-50", className)}
+    >
+      {label && (
+        <legend className="mb-2 text-sm font-medium">
+          {label}
+          {required && <span aria-hidden> *</span>}
+        </legend>
+      )}
+      <div
+        className={cn(
+          "flex gap-3 pointer-coarse:gap-y-0",
+          orientation === "vertical" ? "flex-col" : "flex-wrap gap-x-6",
+        )}
+      >
+        {options.map((option) => {
+          const optionId = `${id}-${option.value}`;
+          return (
+            <div
+              key={option.value}
+              className={cn(
+                "group flex min-h-6 items-start gap-3 pointer-coarse:min-h-11 pointer-coarse:py-2.5",
+                option.disabled && "opacity-50",
+              )}
+            >
+              <span className="relative my-0.5 grid size-5 shrink-0 place-items-center">
+                <input
+                  id={optionId}
+                  type="radio"
+                  // Without a name, the browser wouldn't treat them as a group.
+                  name={name ?? id}
+                  form={form}
+                  value={option.value}
+                  checked={chosen === option.value}
+                  disabled={option.disabled}
+                  required={required}
+                  onChange={() => change(option.value)}
+                  aria-describedby={
+                    option.hint ? `${optionId}-hint` : undefined
+                  }
+                  className={cn(
+                    "peer absolute inset-0 cursor-pointer appearance-none rounded-full border border-muted-foreground bg-card transition-colors duration-(--duration) ease-(--ease) after:absolute after:-inset-2 checked:border-primary hover:border-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-foreground disabled:cursor-not-allowed motion-reduce:transition-none",
+                    error && "border-destructive",
+                  )}
+                />
+                {chosen === option.value && (
+                  // One dot, shared by the group, so it travels between options.
+                  <motion.span
+                    aria-hidden
+                    layoutId={`${id}-dot`}
+                    layoutDependency={chosen}
+                    transition={
+                      reducedMotion
+                        ? { duration: 0 }
+                        : { type: "spring", visualDuration: 0.18, bounce: 0.35 }
+                    }
+                    className="pointer-events-none relative size-2.5 rounded-full bg-primary forced-colors:bg-[Highlight]"
+                  />
+                )}
+              </span>
+              <span className="min-w-0 text-pretty">
+                <label
+                  htmlFor={optionId}
+                  className="cursor-pointer text-base group-has-disabled:cursor-not-allowed"
+                >
+                  {option.label}
+                </label>
+                {option.hint && (
+                  <span
+                    id={`${optionId}-hint`}
+                    className="block text-sm text-muted-foreground"
+                  >
+                    {option.hint}
+                  </span>
+                )}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <div id={messageId} aria-live="polite" className="text-sm text-pretty">
+        {error ? (
+          <p className="mt-2 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
+            {error}
+          </p>
+        ) : (
+          hint && <p className="mt-2 text-muted-foreground">{hint}</p>
+        )}
+      </div>
+    </fieldset>
+  );
+}

@@ -1,0 +1,252 @@
+"use client";
+
+import {
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentProps,
+} from "react";
+import { flushSync } from "react-dom";
+import { cn } from "@/lib/utils";
+
+export interface SearchFieldProps extends Omit<
+  ComponentProps<"input">,
+  "type" | "size"
+> {
+  /** What is being searched, for screen readers. */
+  label?: string;
+  /** Starts as an icon and opens out when it's needed. Off, it is always open. */
+  collapsible?: boolean;
+  /** A key that jumps to the field from anywhere on the page, shown as a hint. */
+  shortcut?: "/" | "mod+k";
+  /** Styles the outer element. The rest of the props go to the input. */
+  className?: string;
+}
+
+export function SearchField({
+  label = "Search",
+  collapsible = true,
+  shortcut,
+  className,
+  ref,
+  value,
+  defaultValue,
+  disabled,
+  placeholder = "Search",
+  onChange,
+  onKeyDown,
+  onBlur,
+  ...props
+}: SearchFieldProps) {
+  const input = useRef<HTMLInputElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const [typed, setTyped] = useState(String(defaultValue ?? ""));
+  const text = value === undefined ? typed : String(value);
+  const [wanted, setWanted] = useState(false);
+  // A field with something in it never hides it.
+  const open = !collapsible || wanted || text !== "";
+  const apple = useSyncExternalStore(
+    noChanges,
+    () => /Mac|iPhone|iPad/.test(navigator.platform),
+    () => false,
+  );
+
+  useImperativeHandle(ref, () => input.current as HTMLInputElement);
+
+  // The browser empties the field just after the reset event.
+  const read = useEffectEvent(() => setTyped(input.current?.value ?? ""));
+  useEffect(() => {
+    const form = input.current?.form;
+    let timer: ReturnType<typeof setTimeout>;
+    function onReset() {
+      timer = setTimeout(() => read());
+    }
+    form?.addEventListener("reset", onReset);
+    return () => {
+      clearTimeout(timer);
+      form?.removeEventListener("reset", onReset);
+    };
+  }, []);
+
+  function expand() {
+    // The field has to be on show before it can take focus.
+    flushSync(() => setWanted(true));
+    input.current?.focus();
+  }
+
+  const jump = useEffectEvent((event: KeyboardEvent) => {
+    if (disabled || event.defaultPrevented || event.repeat) return;
+    const mod = event.metaKey || event.ctrlKey;
+    if (shortcut === "/") {
+      if (event.key !== "/" || mod || event.altKey) return;
+      if (isEditable(event.target)) return;
+    } else if (event.key.toLowerCase() !== "k" || !mod) {
+      return;
+    }
+    event.preventDefault();
+    expand();
+    input.current?.select();
+  });
+  useEffect(() => {
+    if (!shortcut) return;
+    const listen = (event: KeyboardEvent) => jump(event);
+    window.addEventListener("keydown", listen);
+    return () => window.removeEventListener("keydown", listen);
+  }, [shortcut]);
+
+  function clear() {
+    if (input.current) type(input.current, "");
+    input.current?.focus();
+  }
+
+  const keys = shortcut === "/" ? "/" : apple ? "⌘K" : "Ctrl K";
+  const hint = shortcut && (
+    <kbd
+      aria-hidden
+      className="pointer-events-none rounded-sm border border-border bg-muted px-1.5 font-base text-sm whitespace-nowrap text-muted-foreground pointer-coarse:hidden"
+    >
+      {keys}
+    </kbd>
+  );
+
+  return (
+    <div className={cn("w-full", className)}>
+      <div
+        className={cn(
+          "relative h-11 overflow-hidden rounded-lg border border-input bg-card text-card-foreground transition-[width,border-color] duration-(--duration) ease-(--ease) has-[input:focus]:border-foreground motion-reduce:transition-none",
+          open ? "w-full" : "w-11",
+          !open && shortcut === "/" && "pointer-fine:w-19",
+          !open && shortcut === "mod+k" && "pointer-fine:w-26",
+          disabled && "opacity-50",
+        )}
+      >
+        <input
+          {...props}
+          ref={input}
+          type="search"
+          aria-label={label}
+          aria-keyshortcuts={
+            shortcut === "mod+k" ? "Control+K Meta+K" : shortcut
+          }
+          placeholder={placeholder}
+          value={value}
+          defaultValue={defaultValue}
+          disabled={disabled}
+          onChange={(event) => {
+            setTyped(event.target.value);
+            onChange?.(event);
+          }}
+          onKeyDown={(event) => {
+            onKeyDown?.(event);
+            if (event.defaultPrevented || event.key !== "Escape") return;
+            if (text !== "") {
+              event.preventDefault();
+              clear();
+            } else if (collapsible) {
+              event.preventDefault();
+              flushSync(() => setWanted(false));
+              opener.current?.focus();
+            }
+          }}
+          onBlur={(event) => {
+            onBlur?.(event);
+            // Switching to another window blurs it too, but it keeps its place.
+            if (document.activeElement !== input.current) setWanted(false);
+          }}
+          className={cn(
+            "h-full w-full min-w-0 bg-transparent pr-11 pl-11 text-base outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed [&::-webkit-search-cancel-button]:hidden",
+            !open && "invisible",
+          )}
+        />
+        {open ? (
+          <>
+            <Glass />
+            {text === "" ? (
+              hint && (
+                <span
+                  className={cn(
+                    "pointer-events-none absolute inset-y-0 right-2.5 flex items-center",
+                    wanted && "hidden",
+                  )}
+                >
+                  {hint}
+                </span>
+              )
+            ) : (
+              <button
+                type="button"
+                aria-label="Clear search"
+                disabled={disabled}
+                onClick={clear}
+                className="absolute top-1 right-1 grid size-[34px] cursor-pointer place-items-center rounded-md text-muted-foreground transition-[scale,opacity,color,background-color] duration-150 ease-(--ease) hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed motion-reduce:transition-none starting:scale-50 starting:opacity-0"
+              >
+                <svg aria-hidden viewBox="0 0 16 16" className="size-4">
+                  <path
+                    d="m4 4 8 8M12 4l-8 8"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
+            )}
+          </>
+        ) : (
+          <button
+            ref={opener}
+            type="button"
+            aria-label={label}
+            aria-expanded={false}
+            disabled={disabled}
+            onClick={expand}
+            className="absolute inset-0 flex cursor-pointer items-center justify-end rounded-[inherit] pr-2.5 transition-colors duration-(--duration) ease-(--ease) hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed motion-reduce:transition-none"
+          >
+            <Glass />
+            {hint}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Glass() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 20 20"
+      className="pointer-events-none absolute top-[11px] left-[11px] size-5 text-muted-foreground"
+    >
+      <path
+        d="M9 15A6 6 0 1 0 9 3a6 6 0 0 0 0 12Zm4.5-1.5L17 17"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function noChanges() {
+  return () => {};
+}
+
+function isEditable(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || target.matches("input, textarea, select"))
+  );
+}
+
+/** Changes the text as typing would, so onChange and the form hear about it. */
+function type(input: HTMLInputElement, text: string) {
+  Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    "value",
+  )?.set?.call(input, text);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}

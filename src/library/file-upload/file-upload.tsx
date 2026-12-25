@@ -1,0 +1,523 @@
+"use client";
+
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ComponentProps,
+  type DragEvent,
+  type ReactNode,
+} from "react";
+import { cn } from "@/lib/utils";
+
+type Item = {
+  id: number;
+  file: File;
+  /** Refused files are shown with the reason, but never uploaded or sent. */
+  status: "ready" | "uploading" | "done" | "failed" | "refused";
+  /** From 0 to 1. */
+  progress: number;
+  problem?: string;
+  /** What `upload` returned. */
+  result?: string;
+};
+
+export interface UploadControls {
+  /** Aborted when the file is removed or the form is reset. */
+  signal: AbortSignal;
+  /** Moves the file's bar. Takes a number from 0 to 1. */
+  onProgress: (progress: number) => void;
+}
+
+export interface FileUploadProps extends Omit<
+  ComponentProps<"input">,
+  "type" | "size" | "value" | "defaultValue" | "onChange"
+> {
+  /** What the files are for. Without one, pass `aria-label`. */
+  label?: ReactNode;
+  /** Sends one file as soon as it's added. What it returns goes into the form under `name`. Throw an Error with a message people can read when it fails. */
+  upload?: (file: File, controls: UploadControls) => Promise<string | void>;
+  /** Called with the accepted files after one is added or removed. */
+  onFilesChange?: (files: File[]) => void;
+  /** Takes more than one file. */
+  multiple?: boolean;
+  /** The most files allowed. */
+  maxFiles?: number;
+  /** The largest file allowed, in bytes. */
+  maxSize?: number;
+  /** Help shown inside the drop area, such as the types and sizes allowed. */
+  hint?: ReactNode;
+  /** What's wrong with the field as a whole. Problems with one file show on that file. */
+  error?: string;
+  /** Styles the outer element. The rest of the props go to the input. */
+  className?: string;
+}
+
+export function FileUpload({
+  label,
+  upload,
+  onFilesChange,
+  multiple = true,
+  maxFiles = Infinity,
+  maxSize = Infinity,
+  hint,
+  error,
+  className,
+  id,
+  ref,
+  name,
+  form,
+  accept,
+  disabled,
+  "aria-describedby": describedBy,
+  ...props
+}: FileUploadProps) {
+  const ownId = useId();
+  const inputId = id ?? ownId;
+  const hintId = `${ownId}-hint`;
+  const messageId = `${ownId}-message`;
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const [items, setItems] = useState<Item[]>([]);
+  /** The same list, for code that runs between two renders. */
+  const latest = useRef(items);
+  const lastId = useRef(0);
+  /** The upload each file is on. An older one no longer counts. */
+  const uploads = useRef(new Map<number, AbortController>());
+  const [over, setOver] = useState(false);
+  /** Said by screen readers. */
+  const [news, setNews] = useState("");
+  const reducedMotion = useReducedMotion();
+
+  useImperativeHandle(ref, () => input.current as HTMLInputElement);
+
+  function save(next: Item[]) {
+    latest.current = next;
+    setItems(next);
+  }
+
+  /** Saves a list with files added or removed. */
+  function change(next: Item[]) {
+    save(next);
+    onFilesChange?.(getAccepted(next));
+  }
+
+  function patch(id: number, changes: Partial<Item>) {
+    save(
+      latest.current.map((item) =>
+        item.id === id ? { ...item, ...changes } : item,
+      ),
+    );
+  }
+
+  async function start({ id, file }: Item) {
+    if (!upload) return;
+    const controller = new AbortController();
+    uploads.current.set(id, controller);
+    const isCurrent = () => uploads.current.get(id) === controller;
+
+    patch(id, { status: "uploading", progress: 0, problem: undefined });
+    try {
+      const result = await upload(file, {
+        signal: controller.signal,
+        onProgress: (progress) => {
+          if (!isCurrent()) return;
+          patch(id, { progress: Math.min(Math.max(progress, 0), 1) });
+        },
+      });
+      if (!isCurrent()) return;
+      patch(id, { status: "done", progress: 1, result: result ?? undefined });
+      setNews(`${file.name} uploaded`);
+    } catch (reason) {
+      if (!isCurrent()) return;
+      const problem =
+        reason instanceof Error && reason.message
+          ? reason.message
+          : "Upload failed";
+      patch(id, { status: "failed", problem });
+      setNews(`${file.name}: ${problem}`);
+    }
+    uploads.current.delete(id);
+  }
+
+  function stop(id: number) {
+    const controller = uploads.current.get(id);
+    // Forget it first, so that aborting it isn't shown as a failure.
+    uploads.current.delete(id);
+    controller?.abort();
+  }
+
+  function add(files: File[]) {
+    if (files.length === 0) return;
+    // A single file takes the place of the one before it.
+    const kept = multiple ? latest.current : [];
+    if (!multiple) latest.current.forEach((item) => stop(item.id));
+
+    const limit = multiple ? maxFiles : 1;
+    let room = limit - getAccepted(kept).length;
+    const added = files.map((file): Item => {
+      const problem =
+        accept && !isAccepted(file, accept)
+          ? "This type of file isn't accepted"
+          : file.size > maxSize
+            ? `Larger than ${toSize(maxSize)}`
+            : room <= 0
+              ? `Only ${limit} ${limit === 1 ? "file" : "files"} allowed`
+              : undefined;
+      if (!problem) room--;
+      return {
+        id: ++lastId.current,
+        file,
+        status: problem ? "refused" : "ready",
+        progress: 0,
+        problem,
+      };
+    });
+    change([...kept, ...added]);
+    setNews(
+      added
+        .map(({ file, problem }) => `${file.name}: ${problem ?? "added"}`)
+        .join(". "),
+    );
+    added.filter((item) => item.status === "ready").forEach(start);
+  }
+
+  /** Found by its id, because a removed row stays while it closes. */
+  function getRemoveButton(item: Item | undefined) {
+    return list.current?.querySelector<HTMLElement>(
+      `[data-remove="${item?.id}"]`,
+    );
+  }
+
+  function remove(item: Item) {
+    // The button that was pressed goes away, so focus moves to a neighbour.
+    if (getRemoveButton(item)?.contains(document.activeElement)) {
+      const index = latest.current.findIndex(({ id }) => id === item.id);
+      const neighbour = latest.current[index + 1] ?? latest.current[index - 1];
+      (getRemoveButton(neighbour) ?? input.current)?.focus();
+    }
+    stop(item.id);
+    change(latest.current.filter(({ id }) => id !== item.id));
+    setNews(`${item.file.name} removed`);
+  }
+
+  const reset = useEffectEvent(() => {
+    latest.current.forEach((item) => stop(item.id));
+    if (latest.current.length > 0) change([]);
+    setNews("");
+  });
+  useEffect(() => {
+    const owner = input.current?.form;
+    const onReset = () => reset();
+    owner?.addEventListener("reset", onReset);
+    return () => owner?.removeEventListener("reset", onReset);
+  }, [form]);
+
+  useEffect(() => {
+    const running = uploads.current;
+    return () => {
+      running.forEach((controller) => controller.abort());
+      running.clear();
+    };
+  }, []);
+
+  // The input holds the same files as the list, so a plain form sends them and
+  // `required` knows whether there are any.
+  useEffect(() => {
+    if (input.current) setFiles(input.current, getAccepted(items));
+  }, [items]);
+
+  function hasFiles(event: DragEvent) {
+    return !disabled && event.dataTransfer.types.includes("Files");
+  }
+
+  return (
+    <div className={cn("w-full text-left", className)}>
+      {label && (
+        <label htmlFor={inputId} className="mb-1.5 block text-sm font-medium">
+          {label}
+          {props.required && <span aria-hidden> *</span>}
+        </label>
+      )}
+      <div
+        onDragOver={(event) => {
+          if (!hasFiles(event)) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "copy";
+          setOver(true);
+        }}
+        onDragLeave={(event) => {
+          if (event.currentTarget.contains(event.relatedTarget as Node)) return;
+          setOver(false);
+        }}
+        onDrop={(event) => {
+          if (!hasFiles(event)) return;
+          event.preventDefault();
+          setOver(false);
+          add([...event.dataTransfer.files]);
+        }}
+        className={cn(
+          "relative flex flex-col items-center gap-1 rounded-lg border border-dashed border-input bg-card p-5 text-center text-card-foreground transition-colors duration-(--duration) ease-(--ease) hover:border-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-0 has-focus-visible:outline-foreground motion-reduce:transition-none",
+          error && "border-destructive",
+          over && "border-solid border-foreground bg-muted",
+          disabled && "border-input opacity-50",
+        )}
+      >
+        <svg
+          aria-hidden
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="mb-1 size-6 text-muted-foreground"
+        >
+          <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+          <path
+            d="M12 15V4m-4 4 4-4 4 4"
+            className={cn(
+              "transition-[translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+              over && "-translate-y-0.5",
+            )}
+          />
+        </svg>
+        <span aria-hidden className="text-base font-medium">
+          <span className="pointer-coarse:hidden">
+            Drop {multiple ? "files" : "a file"} here or browse
+          </span>
+          <span className="hidden pointer-coarse:inline">
+            Choose {multiple ? "files" : "a file"}
+          </span>
+        </span>
+        {hint && (
+          <span
+            id={hintId}
+            className="text-sm text-pretty text-muted-foreground"
+          >
+            {hint}
+          </span>
+        )}
+        {/* The real input covers the area, so clicking and the keyboard work
+            as in any file input. */}
+        <input
+          {...props}
+          ref={input}
+          id={inputId}
+          form={form}
+          type="file"
+          // Uploaded files are sent as what `upload` returned.
+          name={upload ? undefined : name}
+          accept={accept}
+          multiple={multiple}
+          disabled={disabled}
+          onChange={(event) => {
+            const chosen = [...(event.target.files ?? [])];
+            // Choosing again replaces the input's files, so put them back.
+            setFiles(event.target, getAccepted(latest.current));
+            add(chosen);
+          }}
+          aria-invalid={error ? true : props["aria-invalid"]}
+          aria-describedby={cn(describedBy, hint && hintId, error && messageId)}
+          className="absolute inset-0 size-full cursor-pointer text-base opacity-0 disabled:cursor-not-allowed"
+        />
+      </div>
+      <div id={messageId} aria-live="polite" className="text-sm text-pretty">
+        {error && (
+          <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
+            {error}
+          </p>
+        )}
+      </div>
+      <ul ref={list} aria-label="Files">
+        <AnimatePresence initial={false}>
+          {items.map((item) => (
+            <motion.li
+              key={item.id}
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{
+                duration: reducedMotion ? 0 : 0.2,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+              className="overflow-hidden"
+            >
+              <Row
+                item={item}
+                disabled={disabled}
+                onRemove={() => remove(item)}
+                onRetry={() => {
+                  // Retry goes away once it's pressed.
+                  getRemoveButton(item)?.focus();
+                  start(item);
+                }}
+              />
+            </motion.li>
+          ))}
+        </AnimatePresence>
+      </ul>
+      {upload &&
+        name &&
+        items.map(
+          ({ id, result }) =>
+            result !== undefined && (
+              <input
+                key={id}
+                type="hidden"
+                name={name}
+                value={result}
+                form={form}
+                disabled={disabled}
+              />
+            ),
+        )}
+      <p role="status" className="sr-only">
+        {news}
+      </p>
+    </div>
+  );
+}
+
+function Row({
+  item: { id, file, status, progress, problem },
+  disabled,
+  onRemove,
+  onRetry,
+}: {
+  item: Item;
+  disabled?: boolean;
+  onRemove: () => void;
+  onRetry: () => void;
+}) {
+  const dot = file.name.lastIndexOf(".");
+  const split = dot > 0 ? dot : file.name.length;
+  const buttonClass =
+    "cursor-pointer rounded-md transition-colors duration-(--duration) ease-(--ease) hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed motion-reduce:transition-none";
+
+  return (
+    <div className="flex items-center gap-2 pt-2">
+      <div className="min-w-0 grow">
+        <div className="flex items-baseline gap-2 text-sm">
+          {/* A long name is cut in the middle, so its ending stays readable. */}
+          <span title={file.name} className="flex min-w-0 grow font-medium">
+            <span className="truncate">{file.name.slice(0, split)}</span>
+            <span className="shrink-0">{file.name.slice(split)}</span>
+          </span>
+          <span className="shrink-0 text-muted-foreground tabular-nums">
+            {status === "uploading"
+              ? `${Math.round(progress * 100)}%`
+              : toSize(file.size)}
+          </span>
+        </div>
+        {problem ? (
+          <p className="text-sm text-pretty text-destructive">{problem}</p>
+        ) : (
+          status !== "ready" && (
+            <div
+              role="progressbar"
+              aria-label={file.name}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(progress * 100)}
+              className="mt-1.5 h-1 overflow-hidden rounded-full bg-secondary forced-colors:border"
+            >
+              <div
+                className="h-full origin-left bg-primary transition-[scale] duration-(--duration) ease-(--ease) motion-reduce:transition-none forced-colors:bg-[Highlight]"
+                style={{ scale: `${progress} 1` }}
+              />
+            </div>
+          )
+        )}
+      </div>
+      {status === "failed" && (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={onRetry}
+          className={cn(buttonClass, "h-9 px-2.5 text-sm font-semibold")}
+        >
+          Retry
+        </button>
+      )}
+      {status === "done" && (
+        <svg
+          aria-label="Uploaded"
+          role="img"
+          viewBox="0 0 16 16"
+          className="size-4 shrink-0 text-primary"
+        >
+          <path
+            d="m3 8.5 3.5 3.5L13 5"
+            pathLength={1}
+            strokeDasharray={1}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="transition-[stroke-dashoffset] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:[stroke-dashoffset:1]"
+          />
+        </svg>
+      )}
+      <button
+        type="button"
+        data-remove={id}
+        aria-label={`Remove ${file.name}`}
+        disabled={disabled}
+        onClick={onRemove}
+        className={cn(
+          buttonClass,
+          "grid size-9 shrink-0 place-items-center text-muted-foreground hover:text-foreground",
+        )}
+      >
+        <svg aria-hidden viewBox="0 0 16 16" className="size-4">
+          <path
+            d="m4 4 8 8M12 4l-8 8"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
+function getAccepted(items: Item[]) {
+  return items
+    .filter(({ status }) => status !== "refused")
+    .map(({ file }) => file);
+}
+
+function setFiles(input: HTMLInputElement, files: File[]) {
+  const transfer = new DataTransfer();
+  files.forEach((file) => transfer.items.add(file));
+  input.files = transfer.files;
+}
+
+/** The file picker filters by itself, but a dropped file can be anything. */
+function isAccepted(file: File, accept: string) {
+  return accept.split(",").some((entry) => {
+    const rule = entry.trim().toLowerCase();
+    if (rule.startsWith(".")) return file.name.toLowerCase().endsWith(rule);
+    if (rule.endsWith("/*")) return file.type.startsWith(rule.slice(0, -1));
+    return file.type === rule;
+  });
+}
+
+function toSize(bytes: number) {
+  if (bytes < 1000) return `${bytes} B`;
+  const units = ["KB", "MB", "GB"];
+  let size = bytes / 1000;
+  let unit = 0;
+  while (size >= 999.5 && unit < units.length - 1) {
+    size /= 1000;
+    unit++;
+  }
+  return `${Number(size.toFixed(size < 10 ? 1 : 0))} ${units[unit]}`;
+}
