@@ -29,9 +29,9 @@ export const CATEGORIES = {
   "Tools": "Hand tools, building work, craft, drawing and design tools",
   "Development": "Code, Git, databases, terminals, components, workflows",
   "Science & Math": "Laboratory, space, physics, mathematical signs",
-  "Education": "School, books, learning, awards",
+  "Education": "School, books, learning",
   "Health": "Medicine, hospital care, body health",
-  "Sports & Games": "Sports, fitness, board games, video games, prizes",
+  "Sports & Games": "Sports, fitness, board games, video games, toys, prizes",
   "Shapes": "Plain geometric shapes",
   "Brands": "Trademark logos only",
 };
@@ -44,12 +44,13 @@ export const RENAMED = {
   "Science": "Science & Math",
 };
 
-/** One licence per library, as the notes state it. A separate check owns the final answer. */
+/** Licence per library, or per library/style where families differ. From docs/icons/licences.md. */
 export const LICENCES = {
-  "lucide-animated": "MIT",
-  "animateicons": "MIT, with third-party notices",
-  "titanic": "ISC (package metadata; asset terms unverified)",
-  "kubai": "MIT icon definitions; style engine licensed separately",
+  "lucide-animated": "MIT, ISC",
+  "animateicons/lucide-line": "MIT, ISC",
+  "animateicons/hugeicons-line": "MIT",
+  "titanic": "Unclear",
+  "kubai": "MIT",
 };
 
 /** Kubai's own heading is overruled for these base icons: [category, reason, icons]. */
@@ -82,6 +83,12 @@ export const OVERRULED = [
   ["Media", "music and cameras, kept with headphones, turntable and camera", words("disc cd-player music-player earbuds action-camera")],
   ["Security", "same strongbox as vault", words("safe")],
   ["Transport", "a bus", words("school-bus")],
+  ["Home & Buildings", "a household item, like candle and lightbulb", words("matchbox")],
+  ["Sports & Games", "toys and play, with yo-yo and toy-robot", words("seesaw alphabet-blocks stacking-rings")],
+  ["Sports & Games", "a prize, with medal and trophy", words("award")],
+  ["Clothing & Beauty", "a shoe", words("hiking-boot")],
+  ["Media", "a pause sign, with circle-pause and square-pause", words("octagon-pause")],
+  ["Text & Editing", "typed characters", words("ampersand asterisk")],
   ["Travel & Maps", "a map pin", words("map-pin-house")],
   ["Files & Documents", "a cloud with a badge means cloud storage", words("cloud-alert cloud-backup cloud-check cloud-cog cloud-down cloud-lock cloud-minus cloud-off cloud-plus cloud-search cloud-sync cloud-up cloud-x")],
 ];

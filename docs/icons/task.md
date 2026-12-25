@@ -55,9 +55,15 @@ Said on 2026-12-25 with four counts pasted above it: Lucide Animated 469, Animat
 - 2026-12-25: the fixed questions for a new page were skipped, because the request and Project.md already answer them (lead).
 - 2026-12-25: overnight, the wait for Rohan's reaction to the pilot is dropped, and notes, scheme and index live in `docs/icons/`. Relayed by the component library session, which quoted him: "i approve for everything, don't edit anything outside of this project and don't stay stuck". The first version of this note is in the vault as T-006 and stays as it was.
 
+- 2026-12-25: Titanic stays out: no licence file, and Icons8's own terms seem to say the opposite of the package's ISC field (lead, from licences.md).
+- 2026-12-25: every copied icon file ends with the licence texts it needs, so a copy is complete without a second file (lead).
+- 2026-12-25: icons are data with one shared player; the copied file is generated from the same data (lead).
+
 ## Progress
 
 - 2026-12-25 · lead: task written; licence check, sorting and page design started.
+- 2026-12-25 · sorting: 7,483 entries in 29 categories, committed as 3f33561. Lead checked totals against the notes and read about 640 entries; `matchbox` and `seesaw` are misplaced and still to fix.
+- 2026-12-25 · licences: Lucide Animated, AnimateIcons and Kubai allowed, Titanic not. A comparison of drawings with their originals is running. Next: engine, then the page.
 
 ## Trail
 

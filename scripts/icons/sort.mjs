@@ -134,7 +134,7 @@ const entries = rows.map((row) => {
   entry.keywords = cleanWords(row.words);
   if (row.purpose) entry.purpose = row.purpose;
   entry.motion = row.motion.trim();
-  entry.licence = LICENCES[library];
+  entry.licence = LICENCES[`${library}/${style}`] ?? LICENCES[library];
   entry.source = row.source;
   if (row.addonSource) entry.badgeSource = row.addonSource;
   if (row.registry) entry.registry = row.registry;
@@ -201,7 +201,7 @@ if (problems.length) {
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, `[\n${entries.map((e) => JSON.stringify(e)).join(",\n")}\n]\n`);
 
-const libraries = Object.keys(LICENCES);
+const libraries = [...new Set(NOTES.map((n) => n.library))];
 console.log(`| Category | ${libraries.join(" | ")} | Total |`);
 console.log(`| --- | ${libraries.map(() => "---: |").join(" ")} ---: |`);
 const count = (list) => libraries.map((l) => list.filter((e) => e.library === l).length);
