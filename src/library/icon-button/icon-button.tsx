@@ -15,7 +15,8 @@ const variants = {
 };
 
 const sizes = {
-  sm: "size-8 [&_svg]:size-4",
+  // Small on screen, but a finger gets a taller area to hit.
+  sm: "size-8 [&_svg]:size-4 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:top-1/2 pointer-coarse:after:h-11 pointer-coarse:after:-translate-y-1/2",
   md: "size-10 [&_svg]:size-5",
   lg: "size-12 [&_svg]:size-6",
 };
@@ -69,7 +70,7 @@ export function IconButton({
           else onClick?.(event);
         }}
         className={cn(
-          "group inline-grid shrink-0 cursor-pointer place-items-center rounded-lg transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none *:col-start-1 *:row-start-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring not-aria-disabled:active:scale-95 aria-busy:cursor-progress disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "group relative inline-grid shrink-0 cursor-pointer place-items-center rounded-lg transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none *:col-start-1 *:row-start-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring not-aria-disabled:active:scale-95 aria-busy:cursor-progress disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
           variants[variant],
           sizes[size],
           className,

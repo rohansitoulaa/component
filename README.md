@@ -43,7 +43,8 @@ Rules the pages rely on:
 - Import only `react`, npm packages listed in `package.json`, and `@/lib/utils`.
 - Put keyframes in a `<style href="<name>" precedence="component">` inside the component, so they travel with it.
 - Write `duration-(--duration) ease-(--ease)` on transitions, because other projects don't have this site's defaults.
-- Add `options` only when a component has enough of them to be worth a panel. Each key is a prop name.
+- Give every component `options`, two to five that change how it looks or moves. Each key is a prop name, and the defaults give the component's normal look. Colour and corner radius are added by themselves when the component uses them.
+- Animate only `translate`, `rotate`, `scale` or `opacity` in an endless loop. One loop that repaints slows down every other one on the page.
 
 When you change a component, raise `version` and `updated`. New shows for the first 2 days, whatever the version. After that, Updated shows for 2 days after each new version. Both are counted from the viewer's own date.
 

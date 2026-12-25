@@ -21,7 +21,7 @@ export default defineComponent({
   notes: [
     "Pass the likes from other people as count. This person's like is added on top.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

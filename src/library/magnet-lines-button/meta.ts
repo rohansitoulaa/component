@@ -30,8 +30,9 @@ export default defineComponent({
     "To have the button itself pulled toward the pointer, use Magnetic Button.",
     "A press gives the lines a short tug. Touch does the same around the finger, and keyboard focus turns them toward the label.",
     "Reduced motion shows the field at rest.",
+    "Labels stay on one line. Up to about 20 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

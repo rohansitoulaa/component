@@ -1,10 +1,12 @@
 "use client";
 
+import type { DemoProps } from "@/registry/define";
+import type meta from "./meta";
 import { UndoButton } from "./undo-button";
 
-export default function Demo() {
+export default function Demo(props: DemoProps<typeof meta>) {
   return (
-    <UndoButton doneLabel="Archived" resetAfter={1500} onCommit={() => {}}>
+    <UndoButton {...props} doneLabel="Archived" onCommit={() => {}}>
       Archive
     </UndoButton>
   );

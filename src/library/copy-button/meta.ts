@@ -17,8 +17,32 @@ export default defineComponent({
   ],
   notes: [
     "Browsers allow copying only on https pages and localhost. Anywhere else the button says Failed.",
+    "Labels stay on one line. Up to about 30 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
+  options: {
+    variant: {
+      type: "select",
+      label: "Look",
+      values: ["outline", "ghost"],
+      default: "outline",
+    },
+    size: {
+      type: "select",
+      label: "Size",
+      values: ["sm", "md"],
+      default: "md",
+    },
+    resetAfter: {
+      type: "slider",
+      label: "Result stays",
+      min: 500,
+      max: 5000,
+      step: 250,
+      default: 1500,
+      unit: "ms",
+    },
+  },
 });

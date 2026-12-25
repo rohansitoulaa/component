@@ -21,12 +21,16 @@ const fills = {
 export interface RadialRevealButtonProps extends ComponentProps<"button"> {
   /** The colour that spreads. The label changes to match. */
   fill?: "primary" | "foreground" | "destructive";
+  /** How long the colour takes to spread, in milliseconds. */
+  duration?: number;
 }
 
 export function RadialRevealButton({
   fill = "primary",
+  duration,
   type = "button",
   className,
+  style,
   children,
   onPointerEnter,
   onPointerLeave,
@@ -46,7 +50,12 @@ export function RadialRevealButton({
   }, [taps]);
 
   function placeAtPointer(event: React.PointerEvent<HTMLButtonElement>) {
-    const { style } = event.currentTarget;
+    const { style, lastElementChild } = event.currentTarget;
+    // Half spread, the circle turns around where it is. 142% covers the button.
+    const size = parseFloat(
+      getComputedStyle(lastElementChild!).getPropertyValue("--radial-size"),
+    );
+    if (size > 5 && size < 142) return;
     const box = event.currentTarget.getBoundingClientRect();
     style.setProperty("--radial-x", `${event.clientX - box.left}px`);
     style.setProperty("--radial-y", `${event.clientY - box.top}px`);
@@ -61,6 +70,13 @@ export function RadialRevealButton({
         {...props}
         type={type}
         data-tapped={taps > 0 || undefined}
+        style={
+          {
+            "--spread-time":
+              duration === undefined ? undefined : `${duration}ms`,
+            ...style,
+          } as React.CSSProperties
+        }
         onPointerEnter={(event) => {
           placeAtPointer(event);
           onPointerEnter?.(event);
@@ -102,7 +118,7 @@ export function RadialRevealButton({
         <span
           aria-hidden
           className={cn(
-            "absolute inset-0 inline-grid [place-content:inherit] [place-items:inherit] p-[inherit] [clip-path:circle(var(--radial-size,0%)_at_var(--radial-x,50%)_var(--radial-y,50%))] transition-[--radial-size] duration-[calc(var(--duration)*2)] ease-(--ease) group-focus-visible:[--radial-size:150%] group-enabled:group-hover:[--radial-size:150%] group-data-tapped:[--radial-size:150%] motion-reduce:transition-none",
+            "absolute inset-0 inline-grid [place-content:inherit] [place-items:inherit] p-[inherit] [clip-path:circle(var(--radial-size,0%)_at_var(--radial-x,50%)_var(--radial-y,50%))] transition-[--radial-size] duration-[var(--spread-time,calc(var(--duration)*2))] ease-(--ease) group-focus-visible:[--radial-size:150%] group-enabled:group-hover:[--radial-size:150%] group-data-tapped:[--radial-size:150%] motion-reduce:transition-none",
             fills[fill],
           )}
         >

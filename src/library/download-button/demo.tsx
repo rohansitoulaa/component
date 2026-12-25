@@ -1,6 +1,8 @@
 "use client";
 
+import type { DemoProps } from "@/registry/define";
 import { DownloadButton } from "./download-button";
+import type meta from "./meta";
 
 async function pretendDownload(report: (share: number) => void) {
   for (const share of [0.08, 0.21, 0.27, 0.46, 0.63, 0.7, 0.88, 1]) {
@@ -9,8 +11,10 @@ async function pretendDownload(report: (share: number) => void) {
   }
 }
 
-export default function Demo() {
+export default function Demo(props: DemoProps<typeof meta>) {
   return (
-    <DownloadButton onDownload={pretendDownload}>Get report</DownloadButton>
+    <DownloadButton {...props} onDownload={pretendDownload}>
+      Get report
+    </DownloadButton>
   );
 }

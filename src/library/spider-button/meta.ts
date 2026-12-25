@@ -30,8 +30,9 @@ export default defineComponent({
   notes: [
     "Keep about 1.4 times the reach free on every side, 64 pixels at the default. The web doesn't add to the page's size and never catches clicks, but a parent that hides its overflow cuts it off.",
     "Touch and keyboard focus cast the web once in every direction. Reduced motion shows only the web drawn in the corners.",
+    "Labels stay on one line. Up to about 25 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

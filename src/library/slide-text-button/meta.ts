@@ -17,8 +17,26 @@ export default defineComponent({
   notes: [
     "Screen readers hear only the first label.",
     "A tap shows the second label for about a second, and the click fires at once.",
+    "Labels stay on one line. Up to about 30 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.0.1",
+  version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-25",
+  options: {
+    direction: {
+      type: "select",
+      label: "Direction",
+      values: ["up", "down"],
+      default: "up",
+    },
+    duration: {
+      type: "slider",
+      label: "Swap time",
+      min: 100,
+      max: 1200,
+      step: 50,
+      default: 200,
+      unit: "ms",
+    },
+  },
 });

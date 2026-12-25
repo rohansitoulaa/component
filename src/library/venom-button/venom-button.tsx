@@ -88,6 +88,7 @@ function createLoop(element: Element, step: (seconds: number) => boolean) {
   document.addEventListener("visibilitychange", update);
 
   return {
+    isOnScreen: () => onScreen,
     start() {
       active = true;
       update();
@@ -386,7 +387,10 @@ export function VenomButton({
 
     function track(event: PointerEvent) {
       if (event.pointerType === "touch" || reducedMotion.matches) return;
-      if (!element || element.matches(":disabled")) return;
+      // Nothing is measured while the button is off screen.
+      if (!element || !loop.isOnScreen() || element.matches(":disabled")) {
+        return lose();
+      }
       const { left, right, top, bottom } = element.getBoundingClientRect();
       const gap = Math.hypot(
         Math.max(left - event.clientX, event.clientX - right, 0),

@@ -28,6 +28,7 @@ export default defineComponent({
   notes: [
     "The ring follows the corners of the button up to a radius of 44px, so a pill can be 88px tall.",
     "Touch screens and reduced motion show the full ring, without movement.",
+    "Labels stay on one line. Up to about 30 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
   version: "1.0.3",
   added: "2026-12-25",

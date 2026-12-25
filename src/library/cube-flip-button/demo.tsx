@@ -1,7 +1,11 @@
+import type { DemoProps } from "@/registry/define";
 import { CubeFlipButton } from "./cube-flip-button";
+import type meta from "./meta";
 
-export default function Demo() {
+export default function Demo(props: DemoProps<typeof meta>) {
   return (
-    <CubeFlipButton flipTo="Saturday, 10am">Join the workshop</CubeFlipButton>
+    <CubeFlipButton {...props} flipTo="Saturday, 10am">
+      Join the workshop
+    </CubeFlipButton>
   );
 }

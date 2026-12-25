@@ -102,12 +102,12 @@ export function TiltButton({
         settle(1);
         onPointerUp?.(event);
       }}
-      className="group inline-flex cursor-pointer outline-none select-none disabled:cursor-not-allowed disabled:opacity-50"
+      className="group inline-flex has-[>.w-full]:w-full cursor-pointer outline-none select-none disabled:cursor-not-allowed disabled:opacity-50"
     >
       <motion.span
         style={{ rotateX, rotateY, scale }}
         className={cn(
-          "relative isolate inline-flex h-12 items-center justify-center gap-2 overflow-hidden rounded-lg bg-primary px-6 text-base font-semibold whitespace-nowrap text-primary-foreground shadow-base group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring",
+          "relative isolate inline-flex h-12 items-center justify-center gap-2 overflow-hidden rounded-lg bg-primary px-6 text-base font-semibold whitespace-nowrap text-primary-foreground shadow-[0_1px_2px_color-mix(in_oklab,color-mix(in_oklab,var(--primary)_40%,black)_40%,transparent)] group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring",
           className,
         )}
       >

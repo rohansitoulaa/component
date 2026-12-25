@@ -14,7 +14,35 @@ export default defineComponent({
     "Quiet, formal screens.",
     "Rows of small actions, because the raised edge takes extra height.",
   ],
-  version: "1.0.0",
+  notes: [
+    "Labels stay on one line. Up to about 30 characters fit on a 320px phone, with the w-full class when it gets tight.",
+  ],
+  version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-25",
+  options: {
+    tone: {
+      type: "select",
+      label: "Tone",
+      values: ["primary", "secondary", "destructive"],
+      default: "primary",
+    },
+    depth: {
+      type: "slider",
+      label: "Depth",
+      min: 2,
+      max: 14,
+      step: 1,
+      default: 6,
+      unit: "px",
+    },
+    bounce: {
+      type: "slider",
+      label: "Bounce",
+      min: 0,
+      max: 2,
+      step: 0.1,
+      default: 0.6,
+    },
+  },
 });

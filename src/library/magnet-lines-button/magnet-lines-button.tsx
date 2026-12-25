@@ -45,6 +45,7 @@ function createLoop(element: Element, step: (seconds: number) => boolean) {
   document.addEventListener("visibilitychange", update);
 
   return {
+    isOnScreen: () => onScreen,
     start() {
       active = true;
       update();
@@ -235,7 +236,8 @@ export function MagnetLinesButton({
     }
     function track(event: PointerEvent) {
       if (event.pointerType === "touch") return;
-      if (!element || isStill()) return release();
+      // Nothing is measured while the button is off screen.
+      if (!element || !loop.isOnScreen() || isStill()) return release();
       const box = element.getBoundingClientRect();
       const x = event.clientX - box.left;
       const y = event.clientY - box.top;

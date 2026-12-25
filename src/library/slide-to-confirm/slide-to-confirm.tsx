@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type CSSProperties,
 } from "react";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +44,8 @@ export interface SlideToConfirmProps extends Omit<
   failedLabel?: string;
   /** How far to drag before the handle finishes by itself, from 0 to 1. */
   threshold?: number;
+  /** Seconds the shimmer takes to cross the label. */
+  shimmer?: number;
   /** Go back to the start this many milliseconds after confirming. */
   resetAfter?: number;
   /** Blocks dragging and pressing. */
@@ -56,9 +59,11 @@ export function SlideToConfirm({
   doneLabel = "Confirmed",
   failedLabel = "Failed, slide to retry",
   threshold = 0.7,
+  shimmer = 3,
   resetAfter,
   disabled,
   className,
+  style,
   ...props
 }: SlideToConfirmProps) {
   const [status, setStatus] = useState<"idle" | "pending" | "done" | "failed">(
@@ -99,6 +104,14 @@ export function SlideToConfirm({
     moveTo(0);
   });
 
+  // Turned off during a drag, which then never ends by itself.
+  const giveUp = useEffectEvent(() => {
+    if (!settled) moveTo(0);
+  });
+  useEffect(() => {
+    if (disabled) giveUp();
+  }, [disabled]);
+
   useEffect(() => {
     if (status !== "done" || resetAfter === undefined) return;
     const timer = setTimeout(() => reset(), resetAfter);
@@ -106,9 +119,9 @@ export function SlideToConfirm({
   }, [status, resetAfter]);
 
   async function confirm() {
-    if (settled || disabled) return;
+    if (settled) return;
     // A fieldset can turn the handle off without changing its props.
-    if (handle.current?.matches(":disabled")) return moveTo(0);
+    if (disabled || handle.current?.matches(":disabled")) return moveTo(0);
     setStatus("pending");
     // The handle travels while the work runs. Neither waits for the other.
     moveTo(getEnd());
@@ -128,6 +141,7 @@ export function SlideToConfirm({
   return (
     <div
       {...props}
+      style={{ "--shimmer": `${shimmer}s`, ...style } as CSSProperties}
       className={cn(
         "relative h-13 w-72 max-w-full rounded-lg bg-secondary p-1 text-secondary-foreground select-none has-disabled:cursor-not-allowed has-disabled:opacity-50",
         className,
@@ -142,21 +156,21 @@ export function SlideToConfirm({
           style={{ opacity: labelOpacity }}
           className="absolute inset-0 flex items-center justify-center pr-3 pl-13 text-sm font-semibold"
         >
-          <span className="relative truncate">
+          <span className="relative whitespace-nowrap">
             {/* Gives the box its width. */}
             <span className="invisible">{shownLabel}</span>
             <span
               className={cn(
                 "absolute inset-y-0 -left-[200%] w-[300%]",
                 shimmers &&
-                  "animate-[slide-to-confirm-shimmer_3s_linear_infinite] [mask:linear-gradient(100deg,#000_35%,#0006_50%,#000_65%)_50%_0/66.6667%_100%] motion-reduce:animate-none motion-reduce:[mask:none] pointer-coarse:animate-none pointer-coarse:[mask:none]",
+                  "animate-[slide-to-confirm-shimmer_var(--shimmer)_linear_infinite] [mask:linear-gradient(100deg,#000_35%,#0006_50%,#000_65%)_50%_0/66.6667%_100%] motion-reduce:animate-none motion-reduce:[mask:none] pointer-coarse:animate-none pointer-coarse:[mask:none]",
               )}
             >
               <span
                 className={cn(
-                  "absolute inset-y-0 right-0 w-1/3 truncate",
+                  "absolute inset-y-0 right-0 w-1/3 whitespace-nowrap",
                   shimmers &&
-                    "animate-[slide-to-confirm-hold_3s_linear_infinite] motion-reduce:animate-none pointer-coarse:animate-none",
+                    "animate-[slide-to-confirm-hold_var(--shimmer)_linear_infinite] motion-reduce:animate-none pointer-coarse:animate-none",
                 )}
               >
                 {shownLabel}
@@ -180,7 +194,7 @@ export function SlideToConfirm({
             status !== "done" && "opacity-0",
           )}
         >
-          <span className="truncate">{doneLabel}</span>
+          <span className="whitespace-nowrap">{doneLabel}</span>
         </span>
         <motion.button
           ref={handle}
@@ -194,8 +208,10 @@ export function SlideToConfirm({
           dragElastic={0}
           dragMomentum={false}
           style={{ x }}
-          onDragEnd={() => {
-            if (x.get() >= getEnd() * threshold) confirm();
+          onDragEnd={(event, { velocity }) => {
+            // Swiping back, or a touch the browser took over, is not a yes.
+            const meant = event.type !== "pointercancel" && velocity.x > -100;
+            if (meant && x.get() >= getEnd() * threshold) confirm();
             else moveTo(0);
           }}
           onClick={(event) => {

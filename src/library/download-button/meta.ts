@@ -15,8 +15,27 @@ export default defineComponent({
   notes: [
     "You do the download and report how much has arrived, so it works with any request or export job.",
     "Pass the signal to fetch, so the download stops if the button leaves the page.",
+    "Labels stay on one line. Up to about 25 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.0.1",
+  version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-25",
+  options: {
+    size: {
+      type: "select",
+      label: "Size",
+      values: ["sm", "md", "lg"],
+      default: "md",
+    },
+    resetAfter: {
+      type: "slider",
+      label: "Result stays",
+      min: 500,
+      max: 6000,
+      step: 250,
+      default: 2000,
+      unit: "ms",
+    },
+    disabled: { type: "switch", label: "Disabled", default: false },
+  },
 });

@@ -27,6 +27,24 @@ const arriving =
 // Splits by what people see as one letter, so accents and emoji stay whole.
 const segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
 
+/* Letters that join, or run from right to left, only read correctly side by
+   side in one piece of text. */
+const joined =
+  /((?:[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Mongolian}\p{Mn}]+[\s\p{P}]*)+)/u;
+
+function split(text: string) {
+  return text
+    .split(joined)
+    .flatMap((part, index) =>
+      index % 2 === 1
+        ? [part]
+        : Array.from(segmenter.segment(part), ({ segment }) => segment),
+    );
+}
+
+/** The last letter starts at most this long after the first, in milliseconds. */
+const longestWave = 300;
+
 function Row({
   text,
   icon,
@@ -36,7 +54,7 @@ function Row({
   icon?: ReactNode;
   className: string;
 }) {
-  const letters = Array.from(segmenter.segment(text), (part) => part.segment);
+  const letters = split(text);
   return (
     <span
       aria-hidden
@@ -106,6 +124,11 @@ export function BlurLiftButton({
 }: BlurLiftButtonProps) {
   // Counts taps, so a second one starts the time again.
   const [taps, setTaps] = useState(0);
+  const last = Math.max(
+    split(label).length - 1,
+    split(hoverLabel).length + (icon ? 1 : -1),
+    1,
+  );
 
   // Touch has no hover, so a tap shows the second label for a moment.
   useEffect(() => {
@@ -130,7 +153,7 @@ export function BlurLiftButton({
       }}
       style={
         {
-          "--blur-lift-stagger": `${stagger}ms`,
+          "--blur-lift-stagger": `${Math.min(stagger, longestWave / last)}ms`,
           "--blur-lift-time": `${duration}ms`,
           "--blur-lift-blur": `${blur}px`,
           ...style,

@@ -79,6 +79,9 @@ export function HoldButton({
   /** When the button was last pressed or released by hand. */
   const touched = useRef(-Infinity);
   const pressed = useRef<HTMLButtonElement>(null);
+  /** Changes with every hold, and moves the end of the fill by nothing visible.
+      Going back to the same end, CSS would shorten the time to get there. */
+  const [end, setEnd] = useState("0px");
   const holding = status === "holding";
 
   // A button disabled during a hold must not finish it.
@@ -107,7 +110,9 @@ export function HoldButton({
     if (button.matches(":disabled")) return;
     pressed.current = button;
     touched.current = performance.now();
-    if (status !== "done") setStatus("holding");
+    if (status === "done") return;
+    setEnd(end === "0px" ? "-0.01px" : "0px");
+    setStatus("holding");
   }
 
   function release() {
@@ -224,7 +229,9 @@ export function HoldButton({
           )}
           style={{
             clipPath:
-              holding || status === "done" ? "inset(0)" : emptyFrom[fillFrom],
+              holding || status === "done"
+                ? `inset(${end})`
+                : emptyFrom[fillFrom],
             transitionDuration: `${holding ? duration : 250}ms`,
             transitionTimingFunction: holding ? "linear" : "var(--ease)",
           }}

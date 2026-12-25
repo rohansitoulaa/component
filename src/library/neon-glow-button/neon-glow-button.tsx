@@ -26,6 +26,40 @@ const rings = [
   { blur: 1, opacity: 0.45, lap: 2, reverse: true },
 ];
 
+/** How long the light takes to go out, in milliseconds. */
+const fadeTime = 250;
+
+function Ring({
+  blur,
+  opacity,
+  lap,
+  reverse,
+  glow,
+  speed,
+}: (typeof rings)[number] & { glow: number; speed: number }) {
+  return (
+    <span
+      style={{
+        opacity,
+        filter: blur ? `blur(${blur * glow}px)` : undefined,
+      }}
+      className={cn(
+        "absolute inset-0 overflow-hidden rounded-[inherit]",
+        blur > 0 &&
+          "group-focus-visible:not-group-hover:animate-[neon-glow-breathe_1.6s_ease-in-out_3] motion-reduce:animate-none!",
+      )}
+    >
+      <span
+        style={{
+          animationDuration: `${speed * lap}s`,
+          animationDirection: reverse ? "reverse" : "normal",
+        }}
+        className="absolute top-1/2 left-1/2 aspect-square w-[150%] -translate-1/2 animate-[neon-glow-spin_linear_infinite] bg-(--neon) bg-[conic-gradient(var(--neon-colors))] [animation-play-state:paused] group-enabled:group-hover:[animation-play-state:running] group-data-fading:[animation-play-state:running] group-data-tapped:[animation-play-state:running] motion-reduce:animate-none"
+      />
+    </span>
+  );
+}
+
 export interface NeonGlowButtonProps extends ComponentProps<"button"> {
   /** The middle hue of the light. Any CSS colour. */
   color?: string;
@@ -47,18 +81,31 @@ export function NeonGlowButton({
   style,
   children,
   onPointerDown,
+  onPointerLeave,
   onPointerCancel,
   ...props
 }: NeonGlowButtonProps) {
   // Counts taps, so a second one starts the time again.
   const [taps, setTaps] = useState(0);
 
+  // The light keeps turning while it fades out.
+  const [fading, setFading] = useState(false);
+
   // Touch has no hover, so a tap lights the button for a moment.
   useEffect(() => {
     if (taps === 0) return;
-    const timer = setTimeout(() => setTaps(0), 1200);
+    const timer = setTimeout(() => {
+      setTaps(0);
+      setFading(true);
+    }, 1200);
     return () => clearTimeout(timer);
   }, [taps]);
+
+  useEffect(() => {
+    if (!fading) return;
+    const timer = setTimeout(() => setFading(false), fadeTime);
+    return () => clearTimeout(timer);
+  }, [fading]);
 
   // Kept bright and saturated enough to glow on a light page and a dark one.
   // Firefox before 128 can't do this and shows the plain colour instead.
@@ -74,6 +121,11 @@ export function NeonGlowButton({
         {...props}
         type={type}
         data-tapped={taps > 0 || undefined}
+        data-fading={fading || undefined}
+        onPointerLeave={(event) => {
+          setFading(true);
+          onPointerLeave?.(event);
+        }}
         onPointerDown={(event) => {
           const off = event.currentTarget.matches(":disabled");
           if (event.pointerType !== "mouse" && !off) setTaps(taps + 1);
@@ -86,6 +138,7 @@ export function NeonGlowButton({
         style={
           {
             "--neon": color,
+            "--fade": `${fadeTime}ms`,
             "--neon-colors": `${hue(0)}, ${hue(hueSpread)}, ${hue(0)}, ${hue(-hueSpread)}, ${hue(0)}`,
             ...style,
           } as CSSProperties
@@ -97,32 +150,21 @@ export function NeonGlowButton({
       >
         {/* Each ring is the button's own shape, filled and blurred. The face
             covers the middle, so nothing needs a mask. */}
-        {rings.map((ring) => (
-          <span
-            key={ring.blur}
-            aria-hidden
-            style={
-              {
-                "--lit": ring.opacity,
-                filter: ring.blur ? `blur(${ring.blur * glow}px)` : undefined,
-              } as CSSProperties
-            }
-            className={cn(
-              "pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] transition-opacity duration-500 ease-(--ease) group-focus-visible:opacity-(--lit) group-enabled:group-hover:opacity-(--lit) group-data-tapped:opacity-(--lit) motion-reduce:transition-none",
-              ring.blur
-                ? "opacity-0 group-focus-visible:not-group-hover:animate-[neon-glow-breathe_1.6s_ease-in-out_3] motion-reduce:animate-none!"
-                : "opacity-70",
-            )}
-          >
-            <span
-              style={{
-                animationDuration: `${speed * ring.lap}s`,
-                animationDirection: ring.reverse ? "reverse" : "normal",
-              }}
-              className="absolute top-1/2 left-1/2 aspect-square w-[150%] -translate-1/2 animate-[neon-glow-spin_linear_infinite] bg-(--neon) bg-[conic-gradient(var(--neon-colors))] [animation-play-state:paused] group-enabled:group-hover:[animation-play-state:running] group-data-tapped:[animation-play-state:running] motion-reduce:animate-none"
-            />
-          </span>
-        ))}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] opacity-70 transition-opacity duration-(--fade) ease-(--ease) group-focus-visible:opacity-100 group-focus-visible:duration-500 group-enabled:group-hover:opacity-100 group-enabled:group-hover:duration-500 group-data-tapped:opacity-100 group-data-tapped:duration-500 motion-reduce:transition-none"
+        >
+          <Ring {...rings[0]} glow={glow} speed={speed} />
+        </span>
+        {/* The blurred ones share one fade, so none shows through another. */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] opacity-0 transition-opacity duration-(--fade) ease-(--ease) group-focus-visible:opacity-100 group-focus-visible:duration-500 group-enabled:group-hover:opacity-100 group-enabled:group-hover:duration-500 group-data-tapped:opacity-100 group-data-tapped:duration-500 motion-reduce:transition-none"
+        >
+          {rings.slice(1).map((ring) => (
+            <Ring key={ring.blur} {...ring} glow={glow} speed={speed} />
+          ))}
+        </span>
         <span
           aria-hidden
           className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] border-2 border-transparent bg-inherit bg-clip-padding"

@@ -9,6 +9,12 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 
+const sizes = {
+  sm: "size-8 [&_svg]:size-5",
+  md: "size-10 [&_svg]:size-6",
+  lg: "size-12 [&_svg]:size-7",
+};
+
 /** Pixels kept between the panel and the edge of the window. */
 const edge = 8;
 
@@ -16,6 +22,12 @@ export interface VolumeButtonProps extends Omit<
   ComponentProps<"button">,
   "value" | "defaultValue" | "children"
 > {
+  /** Width and height of the button. */
+  size?: "sm" | "md" | "lg";
+  /** Length of the slider in pixels. */
+  length?: number;
+  /** How much one arrow key press changes. */
+  step?: number;
   /** The volume from 0 to 100, when the parent keeps it. */
   value?: number;
   /** The starting volume, when the button keeps its own. */
@@ -39,6 +51,9 @@ export interface VolumeButtonProps extends Omit<
 }
 
 export function VolumeButton({
+  size = "md",
+  length = 104,
+  step = 5,
   value,
   defaultValue = 60,
   onValueChange,
@@ -81,6 +96,11 @@ export function VolumeButton({
   function setVolume(next: number) {
     setOwnValue(next);
     onValueChange?.(next);
+  }
+
+  function slide(next: number) {
+    setVolume(next);
+    if (next > 0 && (muted ?? ownMuted)) setMuted(false);
   }
 
   function setMuted(next: boolean) {
@@ -166,6 +186,11 @@ export function VolumeButton({
       setOpen(false);
     }
 
+    // Known before it shows, so it comes in from the button on either side.
+    const tall =
+      parseFloat((element.firstElementChild as HTMLElement).style.height) + 16;
+    const above = anchor.getBoundingClientRect().top - tall >= edge;
+    element.dataset.side = above ? "top" : "bottom";
     element.showPopover();
     place();
     if (toSlider.current) slider.current?.focus();
@@ -228,7 +253,8 @@ export function VolumeButton({
           onClick?.(event);
         }}
         className={cn(
-          "inline-grid size-10 cursor-pointer place-items-center rounded-lg text-foreground transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:bg-accent enabled:hover:text-accent-foreground enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "inline-grid cursor-pointer place-items-center rounded-lg text-foreground transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:bg-accent enabled:hover:text-accent-foreground enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          sizes[size],
           className,
         )}
       >
@@ -240,7 +266,7 @@ export function VolumeButton({
           strokeWidth="1.75"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="size-6 *:transition-[opacity,scale,stroke-dashoffset] *:duration-(--duration) *:ease-(--ease) motion-reduce:*:transition-none"
+          className="*:transition-[opacity,scale,stroke-dashoffset] *:duration-(--duration) *:ease-(--ease) motion-reduce:*:transition-none"
         >
           <path d="M3.5 9.5v5h3.5l4.5 4v-13L7 9.5H3.5Z" fill="currentColor" />
           {/* One wave up to half volume, two above it, a cross at none. */}
@@ -270,24 +296,23 @@ export function VolumeButton({
       <span
         ref={panel}
         popover="manual"
-        className="group/panel inset-auto m-0 overflow-visible bg-transparent p-0 py-2 opacity-0 transition-[opacity,translate,display,overlay] transition-discrete duration-(--duration) ease-(--ease) data-[side=bottom]:-translate-y-1 data-[side=top]:translate-y-1 open:translate-y-0! open:opacity-100 motion-reduce:transition-none starting:open:opacity-0"
+        className="group/panel inset-auto m-0 overflow-visible bg-transparent p-0 py-2 opacity-0 transition-[opacity,translate,display,overlay] transition-discrete duration-(--duration) ease-(--ease) not-open:data-[side=bottom]:-translate-y-1 not-open:data-[side=top]:translate-y-1 open:opacity-100 motion-reduce:transition-none starting:open:opacity-0 starting:data-[side=bottom]:-translate-y-1 starting:data-[side=top]:translate-y-1"
       >
-        <span className="relative flex h-32 w-11 justify-center rounded-xl border border-border bg-popover py-3 shadow-base">
+        <span
+          style={{ height: length + 24 }}
+          className="relative flex w-11 justify-center rounded-xl border border-border bg-popover py-3 shadow-base"
+        >
           <input
             ref={slider}
             type="range"
             min={0}
             max={100}
-            step={5}
+            step={1}
             value={heard}
             disabled={disabled}
             aria-label={sliderLabel}
             aria-valuetext={heard === 0 ? mutedText : `${heard}%`}
-            onChange={(event) => {
-              const next = event.target.valueAsNumber;
-              setVolume(next);
-              if (next > 0 && (muted ?? ownMuted)) setMuted(false);
-            }}
+            onChange={(event) => slide(event.target.valueAsNumber)}
             onPointerDown={() => {
               startMoving();
               const end = new AbortController();
@@ -303,13 +328,21 @@ export function VolumeButton({
               }
             }}
             // Key presses close together are one change.
-            onKeyDown={startMoving}
+            onKeyDown={(event) => {
+              startMoving();
+              // A drag moves by one. The arrow keys take bigger steps.
+              const up = ["ArrowUp", "ArrowRight"].includes(event.key);
+              if (!up && !["ArrowDown", "ArrowLeft"].includes(event.key))
+                return;
+              event.preventDefault();
+              slide(Math.min(100, Math.max(0, heard + (up ? step : -step))));
+            }}
             onKeyUp={() => {
               clearTimeout(settling.current);
               settling.current = setTimeout(stopMoving, 1000);
             }}
             onBlur={stopMoving}
-            className="peer absolute inset-x-0 inset-y-3 m-0 h-26 w-full cursor-pointer touch-none appearance-none opacity-0 [direction:rtl] [writing-mode:vertical-lr] [&::-moz-range-thumb]:size-4 [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none"
+            className="peer absolute inset-x-0 inset-y-3 m-0 h-[calc(100%-1.5rem)] w-full cursor-pointer touch-none appearance-none opacity-0 [direction:rtl] [writing-mode:vertical-lr] [&::-moz-range-thumb]:size-4 [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none"
           />
           <span
             aria-hidden

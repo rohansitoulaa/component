@@ -11,8 +11,11 @@ export default defineComponent({
     "A hero or product card with one button that should feel like an object.",
   ],
   whenNotToUse: ["Lists, forms and toolbars, where buttons should hold still."],
-  notes: ["Touch screens and reduced motion get a flat button."],
-  version: "1.0.1",
+  notes: [
+    "Touch screens and reduced motion get a flat button.",
+    "Labels stay on one line. Up to about 30 characters fit on a 320px phone, with the w-full class when it gets tight.",
+  ],
+  version: "1.0.2",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

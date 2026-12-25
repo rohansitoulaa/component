@@ -11,7 +11,8 @@ const variants = {
 };
 
 const sizes = {
-  sm: "h-8 px-3",
+  // Small on screen, but a finger gets a taller area to hit.
+  sm: "h-8 px-3 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:top-1/2 pointer-coarse:after:h-11 pointer-coarse:after:-translate-y-1/2",
   md: "h-10 px-4",
 };
 
@@ -70,7 +71,7 @@ export function CopyButton({
         type="button"
         onClick={copy}
         className={cn(
-          "relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-lg text-sm font-semibold whitespace-nowrap transition-colors duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
           variants[variant],
           sizes[size],
           className,
@@ -79,8 +80,10 @@ export function CopyButton({
         {status === "copied" && (
           <span
             aria-hidden
-            className="absolute inset-0 translate-x-full bg-primary/25 transition-transform duration-700 ease-(--ease) motion-reduce:hidden starting:-translate-x-full"
-          />
+            className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit] motion-reduce:hidden"
+          >
+            <span className="absolute inset-0 translate-x-full bg-primary/25 transition-transform duration-700 ease-(--ease) starting:-translate-x-full" />
+          </span>
         )}
         <svg
           aria-hidden

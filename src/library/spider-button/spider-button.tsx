@@ -62,6 +62,7 @@ function createLoop(element: Element, step: (seconds: number) => boolean) {
   document.addEventListener("visibilitychange", update);
 
   return {
+    isOnScreen: () => onScreen,
     start() {
       active = true;
       update();
@@ -407,7 +408,10 @@ export function SpiderButton({
     }
     function track(event: PointerEvent) {
       if (event.pointerType === "touch" || reducedMotion.matches) return;
-      if (!element || element.matches(":disabled")) return lose();
+      // Nothing is measured while the button is off screen.
+      if (!element || !loop.isOnScreen() || element.matches(":disabled")) {
+        return lose();
+      }
       const { left, right, top, bottom } = element.getBoundingClientRect();
       const gap = Math.hypot(
         Math.max(left - event.clientX, event.clientX - right, 0),
@@ -420,7 +424,10 @@ export function SpiderButton({
     /** Casts in every direction, with no pointer to catch. */
     function cast() {
       if (reducedMotion.matches || element?.matches(":disabled")) return;
+      // Tapped again while they hold: they just hold on longer.
+      const holding = burst > 0;
       burst = burstTime;
+      if (holding) return;
       lines.forEach((line, index) => {
         const turn = (index / lines.length) * Math.PI * 2 - 1.1;
         const start = findEdge(

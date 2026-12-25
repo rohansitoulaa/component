@@ -30,8 +30,9 @@ export default defineComponent({
   notes: [
     "The clickable area never moves, so the button can't slip away from the pointer.",
     "Touch screens and reduced motion get the colour change without the pull.",
+    "Labels stay on one line. Up to about 30 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

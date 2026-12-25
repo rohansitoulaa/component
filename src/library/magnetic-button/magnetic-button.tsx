@@ -70,6 +70,7 @@ export function MagneticButton({
     if (reducedMotion || disabled) return;
 
     let pulled = false;
+    let onScreen = true;
 
     function moveTo(nextX: number, nextY: number) {
       const spring = {
@@ -91,7 +92,7 @@ export function MagneticButton({
 
     function follow(event: PointerEvent) {
       if (event.pointerType !== "mouse" || !button.current) return;
-      if (button.current.matches(":disabled")) return release();
+      if (!onScreen || button.current.matches(":disabled")) return release();
       const box = button.current.getBoundingClientRect();
       const fromX = event.clientX - (box.left + box.width / 2);
       const fromY = event.clientY - (box.top + box.height / 2);
@@ -99,17 +100,23 @@ export function MagneticButton({
         Math.max(Math.abs(fromX) - box.width / 2, 0),
         Math.max(Math.abs(fromY) - box.height / 2, 0),
       );
-      if (gap >= reach) return release();
+      if (gap > reach) return release();
 
-      const pull = strength * (1 - gap / reach);
+      const pull = strength * (1 - gap / Math.max(reach, 1));
       pulled = true;
       moveTo(fromX * pull, fromY * pull);
     }
 
+    // Nothing is measured while the button is off screen.
+    const view = new IntersectionObserver((entries) => {
+      onScreen = entries[entries.length - 1].isIntersecting;
+    });
+    if (button.current) view.observe(button.current);
     const fieldsets = button.current && watchFieldsets(button.current, release);
     window.addEventListener("pointermove", follow);
     document.documentElement.addEventListener("pointerleave", release);
     return () => {
+      view.disconnect();
       fieldsets?.disconnect();
       window.removeEventListener("pointermove", follow);
       document.documentElement.removeEventListener("pointerleave", release);
@@ -134,7 +141,7 @@ export function MagneticButton({
       ref={button}
       type={type}
       disabled={disabled}
-      className="group inline-flex cursor-pointer transition-[scale] duration-(--duration) ease-(--ease) outline-none select-none enabled:active:scale-[0.97] motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
+      className="group inline-flex has-[>.w-full]:w-full cursor-pointer transition-[scale] duration-(--duration) ease-(--ease) outline-none select-none enabled:active:scale-[0.97] motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
     >
       <motion.span
         style={{ x, y }}
@@ -145,7 +152,7 @@ export function MagneticButton({
       >
         <span
           aria-hidden
-          className="absolute inset-0 origin-right scale-x-0 bg-foreground transition-transform duration-(--duration) ease-(--ease) group-enabled:group-hover:origin-left group-enabled:group-hover:scale-x-100 motion-reduce:transition-none"
+          className="absolute inset-0 origin-left scale-x-0 bg-foreground transition-transform duration-(--duration) ease-(--ease) group-enabled:group-hover:scale-x-100 motion-reduce:transition-none"
         />
         <motion.span
           style={{ x: labelX, y: labelY }}

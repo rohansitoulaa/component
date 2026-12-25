@@ -32,8 +32,9 @@ export default defineComponent({
     "The label's contrast depends on what lies behind the glass. Check it on your own picture and raise the frost if it is hard to read.",
     "The edge glint turns to the pointer before it arrives, within the reach.",
     "Touch lights the glass under the finger. Reduced motion lights it on hover without following.",
+    "Labels stay on one line. Up to about 25 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

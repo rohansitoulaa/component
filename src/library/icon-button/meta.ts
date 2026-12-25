@@ -27,7 +27,18 @@ export default defineComponent({
   notes: [
     "The label is required and becomes both the accessible name and the hover text.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
   updated: "2026-12-25",
+  options: {
+    size: {
+      type: "select",
+      label: "Size",
+      values: ["sm", "md", "lg"],
+      default: "md",
+    },
+    spin: { type: "switch", label: "Turn on hover", default: false },
+    loading: { type: "switch", label: "Loading", default: false },
+    disabled: { type: "switch", label: "Disabled", default: false },
+  },
 });

@@ -45,6 +45,8 @@ export interface UndoButtonProps extends Omit<
   onUndo?: () => void;
   /** How long undo stays available, in milliseconds. */
   duration?: number;
+  /** Width of the ring that shows the time left, in pixels. */
+  thickness?: number;
   /** The label while it can be taken back. */
   undoLabel?: string;
   /** The label once it is final. */
@@ -61,6 +63,7 @@ export function UndoButton({
   onStart,
   onUndo,
   duration = 5000,
+  thickness = 2,
   undoLabel = "Undo",
   doneLabel = "Done",
   resetAfter,
@@ -76,6 +79,8 @@ export function UndoButton({
   const pending = useRef<{ commit: () => void; undo?: () => void } | null>(
     null,
   );
+  // Fixed by the press, so a new duration never moves a clock that runs.
+  const [time, setTime] = useState(duration);
   const pressedAt = useRef(-settleTime);
   const blocked = disabled && status !== "waiting";
 
@@ -87,11 +92,11 @@ export function UndoButton({
 
   useEffect(() => {
     if (status === "waiting") {
-      const end = performance.now() + duration;
+      const end = performance.now() + time;
       const timer = setTimeout(() => {
         setStatus("done");
         commit();
-      }, duration);
+      }, time);
       const countdown = setInterval(
         () => setSecondsLeft(Math.ceil((end - performance.now()) / 1000)),
         250,
@@ -105,7 +110,7 @@ export function UndoButton({
       const timer = setTimeout(() => setStatus("idle"), resetAfter);
       return () => clearTimeout(timer);
     }
-  }, [status, duration, resetAfter]);
+  }, [status, time, resetAfter]);
 
   // Leaving is not an undo, so the action still goes through when the button
   // is removed, or the tab is closed or reloaded.
@@ -134,6 +139,7 @@ export function UndoButton({
       undo?.();
     } else {
       pending.current = { commit: onCommit, undo: onUndo };
+      setTime(duration);
       setSecondsLeft(Math.ceil(duration / 1000));
       setStatus("waiting");
       onStart?.();
@@ -161,7 +167,7 @@ export function UndoButton({
           if (event.repeat && event.key === "Enter") event.preventDefault();
         }}
         className={cn(
-          "relative inline-grid h-10 cursor-pointer items-center rounded-lg bg-secondary px-4 text-sm font-semibold whitespace-nowrap text-secondary-foreground transition-colors duration-(--duration) ease-(--ease) select-none *:row-start-1 not-aria-disabled:hover:bg-accent not-aria-disabled:hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-default motion-reduce:transition-none",
+          "relative inline-grid h-10 cursor-pointer items-center rounded-lg bg-secondary px-4 text-sm font-semibold whitespace-nowrap text-secondary-foreground transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none *:row-start-1 not-aria-disabled:hover:bg-accent not-aria-disabled:hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:not-aria-disabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-default motion-reduce:transition-none",
           className,
         )}
       >
@@ -195,9 +201,10 @@ export function UndoButton({
         {status === "waiting" && (
           <span
             aria-hidden
-            className="absolute inset-0 animate-[undo-drain_linear_forwards] rounded-[inherit] p-0.5 motion-reduce:animate-none"
+            className="absolute inset-0 animate-[undo-drain_linear_forwards] rounded-[inherit] motion-reduce:animate-none"
             style={{
-              animationDuration: `${duration}ms`,
+              padding: thickness,
+              animationDuration: `${time}ms`,
               backgroundImage:
                 "conic-gradient(var(--primary) var(--undo-left, 360deg), transparent 0)",
               mask: borderOnly,

@@ -32,6 +32,7 @@ export default defineComponent({
     "Screen readers always get the real label, and the button's width never changes.",
     "The label must be plain text.",
     "It plays once per hover, focus or tap. Reduced motion leaves the label alone.",
+    "Labels stay on one line. Up to about 30 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
   version: "1.0.0",
   added: "2026-12-25",

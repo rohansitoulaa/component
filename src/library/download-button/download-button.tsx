@@ -12,6 +12,12 @@ import { cn } from "@/lib/utils";
 const arrow = "M8 2.5v7m-3-3 3 3 3-3M3 13h10";
 const check = "m3 8.5 3.5 3.5L13 5";
 
+const sizes = {
+  sm: { button: "h-8", layer: "px-3" },
+  md: { button: "h-10", layer: "px-4" },
+  lg: { button: "h-12 text-base", layer: "px-6" },
+};
+
 export interface DownloadButtonProps extends Omit<
   ComponentProps<"button">,
   "onClick"
@@ -32,6 +38,8 @@ export interface DownloadButtonProps extends Omit<
   doneLabel?: string;
   /** The label when the promise is rejected. Clicking again retries. */
   failedLabel?: string;
+  /** Height, padding and text size. */
+  size?: "sm" | "md" | "lg";
   /** How long the finished state stays, in milliseconds. */
   resetAfter?: number;
 }
@@ -42,6 +50,7 @@ export function DownloadButton({
   children = "Download",
   doneLabel = "Downloaded",
   failedLabel = "Try again",
+  size = "md",
   resetAfter = 2000,
   disabled,
   className,
@@ -86,7 +95,10 @@ export function DownloadButton({
     }
   }
 
-  const layer = "inline-flex items-center justify-center gap-2 px-4";
+  const layer = cn(
+    "inline-flex items-center justify-center gap-2",
+    sizes[size].layer,
+  );
   const content = (
     <>
       <svg
@@ -141,11 +153,12 @@ export function DownloadButton({
           if (event.repeat && event.key === "Enter") event.preventDefault();
         }}
         className={cn(
-          "relative inline-flex h-10 cursor-pointer overflow-hidden rounded-lg border border-border bg-card text-sm font-semibold whitespace-nowrap text-card-foreground transition-colors duration-(--duration) ease-(--ease) select-none not-aria-disabled:hover:bg-accent not-aria-disabled:hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-busy:cursor-progress disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "relative inline-flex cursor-pointer overflow-hidden rounded-lg border border-border bg-card text-sm font-semibold whitespace-nowrap text-card-foreground transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none not-aria-disabled:hover:bg-accent not-aria-disabled:hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:not-aria-disabled:active:scale-[0.97] aria-busy:cursor-progress disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          sizes[size].button,
           className,
         )}
       >
-        <span className={cn(layer, "h-full")}>{content}</span>
+        <span className={cn(layer, "h-full grow")}>{content}</span>
         {/* The same content in the fill colours, uncovered as bytes arrive. */}
         <span
           aria-hidden

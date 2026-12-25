@@ -32,6 +32,7 @@ export default defineComponent({
     "The ring follows the corners of the button up to a radius of 44px, so a pill can be 88px tall.",
     "Stars behind the label are faint, so the label stays easy to read.",
     "The lights stop while the button is off screen, and stand still on touch screens. Reduced motion shows a still sky on hover.",
+    "Labels stay on one line. Up to about 25 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
   version: "1.0.2",
   added: "2026-12-25",

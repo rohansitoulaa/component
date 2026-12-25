@@ -27,7 +27,7 @@ export default defineComponent({
     "The name changes with the state, so a screen reader always hears what a press will do.",
     "The ring while recording reaches 11 pixels past the button on each side.",
   ],
-  version: "1.1.1",
+  version: "1.2.0",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {
@@ -40,5 +40,12 @@ export default defineComponent({
       default: 22,
       unit: "px",
     },
+    size: {
+      type: "select",
+      label: "Size",
+      values: ["sm", "md", "lg"],
+      default: "md",
+    },
+    disabled: { type: "switch", label: "Disabled", default: false },
   },
 });

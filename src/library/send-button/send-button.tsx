@@ -22,6 +22,12 @@ const looks = {
   stop: "bg-destructive text-destructive-foreground enabled:hover:bg-destructive/85",
 };
 
+const sizes = {
+  sm: "size-9 [&_svg]:size-4",
+  md: "size-11 [&_svg]:size-5",
+  lg: "size-13 [&_svg]:size-6",
+};
+
 const icons = {
   record: {
     // The microphone sinks away while the plane comes in from below.
@@ -40,7 +46,7 @@ const icons = {
     ),
   },
   stop: {
-    away: "scale-0 rotate-90",
+    away: "scale-50 rotate-90",
     drawing: <rect x="5.5" y="5.5" width="9" height="9" rx="1.5" />,
   },
 };
@@ -60,6 +66,8 @@ const defaultLabels: Record<State, string> = {
 export interface SendButtonProps extends ComponentProps<"button"> {
   /** Corner radius in pixels. Leave out for fully round ends. */
   radius?: number;
+  /** Width and height. */
+  size?: "sm" | "md" | "lg";
   /** What pressing does now: start recording, send, or stop recording. */
   state?: "record" | "send" | "stop";
   /** Names for the states, for screen readers and the hover text. */
@@ -70,6 +78,7 @@ export interface SendButtonProps extends ComponentProps<"button"> {
 
 export function SendButton({
   radius,
+  size = "md",
   state = "send",
   labels,
   recordingLabel = "Recording",
@@ -144,8 +153,9 @@ export function SendButton({
           if (event.repeat && event.key === "Enter") event.preventDefault();
         }}
         className={cn(
-          "group relative inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-full transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-90 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "group relative inline-grid shrink-0 cursor-pointer place-items-center rounded-full transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
           looks[state],
+          sizes[size],
           className,
         )}
       >
@@ -170,7 +180,7 @@ export function SendButton({
               strokeLinecap="round"
               strokeLinejoin="round"
               className={cn(
-                "col-start-1 row-start-1 size-5 transition-[translate,scale,rotate,opacity] duration-300 ease-[cubic-bezier(0.3,1.4,0.5,1)] motion-reduce:transition-none",
+                "col-start-1 row-start-1 transition-[translate,scale,rotate,opacity] duration-300 ease-[cubic-bezier(0.3,1.4,0.5,1)] motion-reduce:transition-none",
                 name !== state && ["opacity-0", icons[name].away],
               )}
             >

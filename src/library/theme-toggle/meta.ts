@@ -16,7 +16,7 @@ export default defineComponent({
     "Apply the theme inside onDarkChange without waiting for anything, so the circle has something to reveal.",
     "Browsers without view transitions, and reduced motion, switch at once.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-25",
   updated: "2026-12-25",
 });

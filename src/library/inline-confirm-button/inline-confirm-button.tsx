@@ -15,6 +15,12 @@ const styles = `
   to { scale: 0 1; }
 }`;
 
+const sizes = {
+  sm: "h-8 px-3 text-sm",
+  md: "h-10 px-4 text-sm",
+  lg: "h-12 px-6 text-base",
+};
+
 /** How long a new question ignores the confirm button, in milliseconds. */
 const settleTime = 600;
 
@@ -30,6 +36,8 @@ export interface InlineConfirmButtonProps extends Omit<
   confirmLabel?: string;
   /** The label that backs out. */
   cancelLabel?: string;
+  /** Height, padding and text size. */
+  size?: "sm" | "md" | "lg";
   /** How long the question stays, in milliseconds. It waits while in use. */
   timeout?: number;
   /** Blocks the first press. */
@@ -41,6 +49,7 @@ export function InlineConfirmButton({
   onConfirm,
   confirmLabel = "Delete for good",
   cancelLabel = "Keep",
+  size = "md",
   timeout = 5000,
   disabled,
   className,
@@ -60,18 +69,25 @@ export function InlineConfirmButton({
 
   // The box is as wide as what it holds. This plays the change in between.
   useLayoutEffect(() => {
-    if (!box.current) return;
+    const element = box.current;
+    if (!element) return;
     const from = width.current;
-    const to = box.current.offsetWidth;
+    const to = element.offsetWidth;
     width.current = to;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (from === 0 || from === to || still) return;
 
-    const change = box.current.animate(
+    const change = element.animate(
       [{ width: `${from}px` }, { width: `${to}px` }],
       { duration: 300, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
     );
-    return () => change.cancel();
+    return () => {
+      // Interrupted, so the next change starts from the width on screen.
+      if (change.playState === "running") {
+        width.current = element.offsetWidth;
+      }
+      change.cancel();
+    };
   }, [asking]);
 
   // The pressed button is replaced, so focus follows to the safe choice and
@@ -80,6 +96,9 @@ export function InlineConfirmButton({
     if (moveFocus.current) (asking ? cancel : trigger).current?.focus();
     moveFocus.current = false;
   }, [asking]);
+
+  // Fixed by the press, so a new timeout never moves a clock that runs.
+  const [time, setTime] = useState(timeout);
 
   function show(next: boolean) {
     moveFocus.current = box.current?.contains(document.activeElement) ?? false;
@@ -90,12 +109,14 @@ export function InlineConfirmButton({
   // The line only shows it.
   useEffect(() => {
     if (!asking) return;
-    let left = timeout;
+    let left = time;
     let last = performance.now();
     const timer = setInterval(() => {
       const now = performance.now();
       const inUse =
-        box.current?.matches(":hover") ||
+        // A tap leaves :hover behind on a touch screen.
+        (window.matchMedia("(hover: hover)").matches &&
+          box.current?.matches(":hover")) ||
         box.current?.querySelector(":focus-visible");
       if (!inUse) left -= now - last;
       last = now;
@@ -103,7 +124,7 @@ export function InlineConfirmButton({
       if (left <= 0) show(false);
     }, 100);
     return () => clearInterval(timer);
-  }, [asking, timeout]);
+  }, [asking, time]);
 
   // The confirm button can open right under the pointer, so for a moment it
   // takes no clicks.
@@ -130,12 +151,15 @@ export function InlineConfirmButton({
 
   function ask() {
     setReady(false);
+    setTime(timeout);
     setSecondsLeft(Math.ceil(timeout / 1000));
     show(true);
   }
 
-  const button =
-    "relative inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold whitespace-nowrap transition-[background-color,color,opacity] duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none starting:opacity-0";
+  const button = cn(
+    "relative inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg font-semibold whitespace-nowrap transition-[background-color,color,opacity] duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none starting:opacity-0",
+    sizes[size],
+  );
 
   return (
     <>
@@ -146,7 +170,7 @@ export function InlineConfirmButton({
         {...props}
         ref={box}
         className={cn(
-          "inline-flex overflow-hidden rounded-lg bg-secondary text-secondary-foreground select-none",
+          "inline-flex overflow-hidden rounded-lg [&.w-full_button]:grow [&.w-full>div]:grow bg-secondary text-secondary-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none motion-safe:has-[button:enabled:not([aria-disabled=true]):active]:scale-[0.97] motion-reduce:transition-none",
           className,
         )}
       >
@@ -169,7 +193,7 @@ export function InlineConfirmButton({
               {confirmLabel}
               <span
                 aria-hidden
-                style={{ animationDuration: `${timeout}ms` }}
+                style={{ animationDuration: `${time}ms` }}
                 className="absolute inset-x-0 bottom-0 h-1 origin-left animate-[inline-confirm-drain_linear_forwards] bg-current opacity-60 group-hover:[animation-play-state:paused] group-has-focus-visible:[animation-play-state:paused] motion-reduce:hidden"
               />
               <span

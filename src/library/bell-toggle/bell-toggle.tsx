@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  useEffect,
+  useEffectEvent,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
@@ -10,29 +12,29 @@ import {
 import { cn } from "@/lib/utils";
 
 const styles = `
-@keyframes bell-toggle-swing {
-  0%, 100% { rotate: 0deg; }
-  15% { rotate: 22deg; }
-  35% { rotate: -18deg; }
-  55% { rotate: 12deg; }
-  75% { rotate: -6deg; }
-}
-@keyframes bell-toggle-strike {
-  0%, 100% { translate: 0; }
-  20% { translate: -3px; }
-  40% { translate: 3px; }
-  60% { translate: -2px; }
-  80% { translate: 1px; }
-}
 @keyframes bell-toggle-count {
   from { scale: 0.4; }
   60% { scale: 1.15; }
 }`;
 
+/** The bell's swings as shares of the full one, and the clapper's in pixels. */
+const swings = [1, -0.82, 0.55, -0.27, 0];
+const strikes = [-3, 3, -2, 1, 0];
+const swingTimes = [0.15, 0.35, 0.55, 0.75, 1];
+const strikeTimes = [0.2, 0.4, 0.6, 0.8, 1];
+/** How long a bell that is turned off takes to come to rest, in milliseconds. */
+const restTime = 200;
+
 export interface BellToggleProps extends Omit<
   ComponentProps<"button">,
   "onClick" | "children"
 > {
+  /** Corner radius in pixels. Leave out for fully round ends. */
+  radius?: number;
+  /** How far the bell swings, in degrees. */
+  swing?: number;
+  /** How long it rings, in milliseconds. */
+  duration?: number;
   /** On or off, when the parent keeps the state. */
   pressed?: boolean;
   /** The starting state, when the button keeps its own. */
@@ -50,6 +52,9 @@ export interface BellToggleProps extends Omit<
 }
 
 export function BellToggle({
+  radius,
+  swing = 22,
+  duration = 900,
   pressed,
   defaultPressed = false,
   onPressedChange,
@@ -58,23 +63,27 @@ export function BellToggle({
   count: given,
   countLabel = "# unread",
   className,
+  style,
   ref,
   ...props
 }: BellToggleProps) {
   const [ownPressed, setOwnPressed] = useState(defaultPressed);
   const [used, setUsed] = useState(false);
-  // Rises with every ring, so each one starts the animation again.
-  const [rings, setRings] = useState(0);
+  // Changes with every ring, and when turning it off cuts one short.
+  const [ring, setRing] = useState({ times: 0, on: false });
   // Not a number, or endless, is the same as no count.
   const count =
     given !== undefined && Number.isFinite(given) ? given : undefined;
   const [lastCount, setLastCount] = useState(count);
   const button = useRef<HTMLButtonElement>(null);
   const width = useRef(0);
+  const bell = useRef<SVGSVGElement>(null);
+  const clapper = useRef<SVGPathElement>(null);
+  const moves = useRef<Animation[]>([]);
   useImperativeHandle(ref, () => button.current as HTMLButtonElement, []);
 
   const active = pressed ?? ownPressed;
-  const ringing = rings > 0;
+  const ringing = ring.on;
   const badge = !count ? null : count > 9 ? "9+" : String(count);
   const hasBadge = badge !== null;
 
@@ -82,24 +91,72 @@ export function BellToggle({
     setLastCount(count);
     // The first number to load is not news.
     if (lastCount !== undefined && count !== undefined && count > lastCount) {
-      setRings(rings + 1);
+      setRing({ times: ring.times + 1, on: true });
     }
   }
 
+  // Both parts start from where they are, so ringing again or turning it off
+  // halfway never makes the bell jump.
+  const play = useEffectEvent((rings: boolean) => {
+    if (!bell.current || !clapper.current) return;
+    const { rotate } = getComputedStyle(bell.current);
+    const { translate } = getComputedStyle(clapper.current);
+    moves.current.forEach((move) => move.cancel());
+    moves.current = [];
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const easing = "ease-out";
+    const from = { offset: 0, easing };
+    moves.current = [
+      bell.current.animate(
+        [
+          { ...from, rotate: rotate === "none" ? "0deg" : rotate },
+          ...(rings ? swings : [0]).map((share, index) => ({
+            rotate: `${share * swing}deg`,
+            offset: rings ? swingTimes[index] : 1,
+            easing,
+          })),
+        ],
+        rings ? duration : restTime,
+      ),
+      clapper.current.animate(
+        [
+          { ...from, translate: translate === "none" ? "0px" : translate },
+          ...(rings ? strikes : [0]).map((x, index) => ({
+            translate: `${x}px`,
+            offset: rings ? strikeTimes[index] : 1,
+            easing,
+          })),
+        ],
+        rings ? duration : restTime,
+      ),
+    ];
+  });
+  useEffect(() => {
+    if (ring.times > 0) play(ring.on);
+  }, [ring]);
+
   // The pill is as wide as its label. This plays the change in between.
   useLayoutEffect(() => {
-    if (!button.current) return;
+    const element = button.current;
+    if (!element) return;
     const from = width.current;
-    const to = button.current.offsetWidth;
+    const to = element.offsetWidth;
     width.current = to;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (from === 0 || from === to || still) return;
 
-    const change = button.current.animate(
+    const change = element.animate(
       [{ width: `${from}px` }, { width: `${to}px` }],
       { duration: 450, easing: "cubic-bezier(0.3, 1.5, 0.5, 1)" },
     );
-    return () => change.cancel();
+    return () => {
+      // Interrupted, so the next change starts from the width on screen.
+      if (change.playState === "running") {
+        width.current = element.offsetWidth;
+      }
+      change.cancel();
+    };
   }, [active, hasBadge]);
 
   return (
@@ -111,14 +168,15 @@ export function BellToggle({
         {...props}
         ref={button}
         type="button"
+        style={{ borderRadius: radius, ...style }}
         onClick={() => {
           setUsed(true);
-          setRings(active ? 0 : rings + 1);
+          setRing({ times: ring.times + 1, on: !active });
           setOwnPressed(!active);
           onPressedChange?.(!active);
         }}
         className={cn(
-          "inline-flex h-10 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "inline-flex h-10 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
           active
             ? "bg-secondary text-secondary-foreground enabled:hover:bg-secondary/70"
             : "bg-primary text-primary-foreground enabled:hover:bg-primary/85",
@@ -136,7 +194,7 @@ export function BellToggle({
             )}
           >
             <svg
-              key={rings}
+              ref={bell}
               aria-hidden
               viewBox="0 0 20 20"
               fill="none"
@@ -144,20 +202,9 @@ export function BellToggle({
               strokeWidth="1.5"
               strokeLinecap="round"
               strokeLinejoin="round"
-              className={cn(
-                "size-5 origin-[50%_10%]",
-                ringing &&
-                  "animate-[bell-toggle-swing_0.9s_ease-out] motion-reduce:animate-none",
-              )}
+              className="size-5 origin-[50%_10%]"
             >
-              <path
-                d="M8.5 16.5h3"
-                strokeWidth="2.5"
-                className={cn(
-                  ringing &&
-                    "animate-[bell-toggle-strike_0.9s_ease-out] motion-reduce:animate-none",
-                )}
-              />
+              <path ref={clapper} d="M8.5 16.5h3" strokeWidth="2.5" />
               <path
                 d="M10 2.5a5 5 0 0 0-5 5c0 3.5-1.5 5-1.5 6h13c0-1-1.5-2.5-1.5-6a5 5 0 0 0-5-5Z"
                 fill={active ? "currentColor" : "none"}

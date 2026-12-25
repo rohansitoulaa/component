@@ -30,7 +30,17 @@ export default defineComponent({
     "The state shows as a word, a shape and a position, so it never depends on colour.",
     "With a name set, a form receives on, or nothing when it is off, like a checkbox.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-25",
+  options: {
+    size: {
+      type: "select",
+      label: "Size",
+      values: ["sm", "md", "lg"],
+      default: "md",
+    },
+    showState: { type: "switch", label: "Show the word", default: true },
+    disabled: { type: "switch", label: "Disabled", default: false },
+  },
 });

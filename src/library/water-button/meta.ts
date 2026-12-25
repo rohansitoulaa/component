@@ -32,6 +32,7 @@ export default defineComponent({
     "The button has no background of its own, so the label uses the page's text colour. Put it on a plain surface.",
     "The water goes still by itself, and then nothing runs.",
     "Keyboard focus tips the pool, and Enter splashes in the middle. Reduced motion shows still water.",
+    "Labels stay on one line. Up to about 25 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
   version: "1.0.0",
   added: "2026-12-25",

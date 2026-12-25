@@ -143,7 +143,7 @@ export function SegmentedControl({
       role="radiogroup"
       aria-required={required}
       className={cn(
-        "isolate inline-grid max-w-full auto-cols-fr grid-flow-col min-w-0 rounded-xl bg-muted p-1 disabled:opacity-50",
+        "isolate inline-grid auto-cols-[minmax(max-content,1fr)] grid-flow-col rounded-xl bg-muted p-1 disabled:opacity-50",
         className,
       )}
     >
@@ -151,7 +151,7 @@ export function SegmentedControl({
         <label
           key={option.value}
           className={cn(
-            "relative inline-flex min-w-0 cursor-pointer items-center justify-center rounded-lg font-semibold whitespace-nowrap text-muted-foreground transition-colors duration-(--duration) ease-(--ease) select-none hover:text-foreground has-checked:text-card-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-ring has-disabled:cursor-not-allowed has-disabled:hover:text-muted-foreground has-checked:has-disabled:text-card-foreground motion-reduce:transition-none pointer-coarse:min-h-11",
+            "relative inline-flex cursor-pointer items-center justify-center rounded-lg font-semibold whitespace-nowrap text-muted-foreground transition-colors duration-(--duration) ease-(--ease) select-none hover:text-foreground has-checked:text-card-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-ring has-disabled:cursor-not-allowed has-disabled:hover:text-muted-foreground has-checked:has-disabled:text-card-foreground motion-reduce:transition-none pointer-coarse:min-h-11",
             option.disabled && "opacity-50",
             sizes[size],
           )}
@@ -168,7 +168,7 @@ export function SegmentedControl({
                   ? { duration: 0 }
                   : { type: "spring", visualDuration: 0.25, bounce }
               }
-              style={{ borderRadius: "var(--radius-lg)" }}
+              style={{ borderRadius: "var(--radius)" }}
               className="absolute inset-0 -z-10 border border-input bg-card shadow-base forced-colors:border-[Highlight]"
             />
           )}
@@ -183,7 +183,7 @@ export function SegmentedControl({
             onChange={() => change(option.value)}
             className="absolute inset-0 m-0 size-full cursor-[inherit] appearance-none opacity-0"
           />
-          <span className="pointer-events-none inline-flex min-w-0 items-center gap-2 *:min-w-0 [&>span]:truncate [&_svg]:size-4 [&_svg]:shrink-0">
+          <span className="pointer-events-none inline-flex items-center gap-2 [&_svg]:size-4">
             {typeof option.label === "string" ? (
               <span>{option.label}</span>
             ) : (

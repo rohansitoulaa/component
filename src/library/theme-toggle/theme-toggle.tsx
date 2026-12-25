@@ -61,6 +61,17 @@ export function ThemeToggle({
       Math.max(y, window.innerHeight - y),
     );
 
+    const isInside = ({ clientX, clientY }: MouseEvent) => {
+      const now = button.current?.getBoundingClientRect();
+      return (
+        !!now &&
+        clientX >= now.left &&
+        clientX <= now.right &&
+        clientY >= now.top &&
+        clientY <= now.bottom
+      );
+    };
+
     const wipe = ++wipes;
     root.dataset.themeWipe = "";
     const transition = document.startViewTransition(() =>
@@ -84,7 +95,33 @@ export function ThemeToggle({
       )
       // A second press skips the first wipe. The theme still changes.
       .catch(() => {});
+    // The page takes no presses during a wipe, so one ends it. The browser gives
+    // that press to the document, so one on this button is passed on. The wipe
+    // is finished, not skipped: skipTransition() crashes some Chrome versions.
+    const presses = new AbortController();
+    window.addEventListener(
+      "pointerdown",
+      (press) => {
+        for (const animation of document.getAnimations()) {
+          const { pseudoElement } = animation.effect as KeyframeEffect;
+          if (pseudoElement?.startsWith("::view-transition"))
+            animation.finish();
+        }
+        if (press.button !== 0 || !isInside(press)) return;
+        window.addEventListener(
+          "click",
+          (event) => {
+            const missed = !button.current?.contains(event.target as Node);
+            if (!missed || !isInside(event)) return;
+            transition.finished.then(() => button.current?.click());
+          },
+          { capture: true, once: true },
+        );
+      },
+      { capture: true, signal: presses.signal },
+    );
     transition.finished.finally(() => {
+      presses.abort();
       // A newer wipe still needs the attribute.
       if (wipe === wipes) delete root.dataset.themeWipe;
     });
@@ -104,7 +141,7 @@ export function ThemeToggle({
         aria-label={label}
         onClick={toggle}
         className={cn(
-          "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground transition-colors duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:bg-accent enabled:hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:bg-accent enabled:hover:text-accent-foreground motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
           className,
         )}
       >

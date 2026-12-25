@@ -39,7 +39,7 @@ const fills = {
 
 /** Laid out exactly like the button, so both labels fall on the same spot. */
 const water =
-  "slide-fill-water pointer-events-none absolute inset-0 inline-grid [place-content:inherit] [place-items:inherit] p-[inherit] transition-[--slide-fill-rest] duration-(--slide-fill-time) ease-[cubic-bezier(0.45,0.05,0.35,1)] [--slide-fill-rest:1] group-focus-visible:[--slide-fill-rest:0] group-enabled:group-hover:[--slide-fill-rest:0] group-data-tapped:[--slide-fill-rest:0] motion-reduce:transition-none";
+  "slide-fill-water pointer-events-none absolute inset-0 inline-grid [place-content:inherit] [place-items:inherit] p-[inherit] transition-[--slide-fill-rest] duration-[calc(var(--slide-fill-time)*0.5)] ease-[cubic-bezier(0.45,0.05,0.35,1)] group-focus-visible:duration-(--slide-fill-time) group-enabled:group-hover:duration-(--slide-fill-time) group-data-tapped:duration-(--slide-fill-time) [--slide-fill-rest:1] group-focus-visible:[--slide-fill-rest:0] group-enabled:group-hover:[--slide-fill-rest:0] group-data-tapped:[--slide-fill-rest:0] motion-reduce:transition-none";
 
 export interface SlideFillButtonProps extends ComponentProps<"button"> {
   /** The colour of the water. The label changes to match. */

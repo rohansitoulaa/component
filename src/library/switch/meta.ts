@@ -16,7 +16,25 @@ export default defineComponent({
     "Give it a label: a label element pointing at its id, or aria-label.",
     "With a name set, a form receives on, or nothing when it is off, like a checkbox. It follows the form attribute and form reset too.",
   ],
-  version: "1.0.2",
+  version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-25",
+  options: {
+    size: {
+      type: "select",
+      label: "Size",
+      values: ["sm", "md", "lg"],
+      default: "md",
+    },
+    duration: {
+      type: "slider",
+      label: "Travel time",
+      min: 50,
+      max: 1000,
+      step: 50,
+      default: 200,
+      unit: "ms",
+    },
+    disabled: { type: "switch", label: "Disabled", default: false },
+  },
 });

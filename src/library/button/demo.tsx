@@ -1,9 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { DemoProps } from "@/registry/define";
 import { Button } from "./button";
+import type meta from "./meta";
 
-export default function Demo() {
+export default function Demo({
+  size,
+  loading,
+  disabled,
+}: DemoProps<typeof meta>) {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -12,20 +18,32 @@ export default function Demo() {
     return () => clearTimeout(timer);
   }, [saving]);
 
+  const state = { loading, disabled };
+
   return (
     <div className="flex flex-wrap items-center justify-center gap-2">
       <Button
-        loading={saving}
+        size={size}
+        disabled={disabled}
+        loading={loading || saving}
         loadingLabel="Saving"
         onClick={() => setSaving(true)}
       >
         Save changes
       </Button>
-      <Button variant="secondary">Duplicate</Button>
-      <Button variant="outline">Preview</Button>
-      <Button variant="ghost">Cancel</Button>
-      <Button variant="destructive">Delete</Button>
-      <Button variant="outline" size="xs">
+      <Button {...state} size={size} variant="secondary">
+        Duplicate
+      </Button>
+      <Button {...state} size={size} variant="outline">
+        Preview
+      </Button>
+      <Button {...state} size={size} variant="ghost">
+        Cancel
+      </Button>
+      <Button {...state} size={size} variant="destructive">
+        Delete
+      </Button>
+      <Button {...state} variant="outline" size="xs">
         Undo
       </Button>
     </div>

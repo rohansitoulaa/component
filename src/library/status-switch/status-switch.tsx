@@ -12,6 +12,12 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 
+const sizes = {
+  sm: { button: "min-h-9 gap-2 px-3 py-1", detail: "px-3" },
+  md: { button: "min-h-11 gap-3 px-4 py-2", detail: "px-4" },
+  lg: { button: "min-h-13 gap-4 px-5 py-2 text-base", detail: "px-5" },
+};
+
 export interface StatusSwitchProps extends Omit<
   ComponentProps<"button">,
   "value" | "children" | "onClick"
@@ -32,6 +38,10 @@ export interface StatusSwitchProps extends Omit<
   savingLabel?: string;
   /** Shown when saving fails. The switch stays where it was. */
   errorLabel?: string;
+  /** Height, padding and text size. */
+  size?: "sm" | "md" | "lg";
+  /** Shows the word for the state beside the switch. */
+  showState?: boolean;
   /** A line under the switch, such as how long it has been off. */
   detail?: ReactNode;
 }
@@ -45,6 +55,8 @@ export function StatusSwitch({
   offLabel = "Off",
   savingLabel = "Saving",
   errorLabel = "That didn't save. Try again.",
+  size = "md",
+  showState = true,
   detail,
   name,
   disabled,
@@ -143,7 +155,8 @@ export function StatusSwitch({
           if (!saving) void change(!on);
         }}
         className={cn(
-          "inline-flex min-h-11 max-w-full cursor-pointer items-center gap-3 rounded-xl border border-border bg-card px-4 py-2 text-sm font-semibold text-card-foreground transition-colors duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:bg-accent enabled:hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-progress motion-reduce:transition-none",
+          "inline-flex max-w-full cursor-pointer items-center rounded-xl border border-border bg-card text-sm font-semibold text-card-foreground transition-colors duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:bg-accent enabled:hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-progress motion-reduce:transition-none",
+          sizes[size].button,
           className,
         )}
       >
@@ -188,28 +201,33 @@ export function StatusSwitch({
           </svg>
         </span>
         {/* All three words share one cell, so the button keeps its width. */}
-        <span aria-hidden className="grid overflow-hidden text-left">
-          {(["on", "saving", "off"] as const).map((key, index) => (
-            <span
-              key={key}
-              className={cn(
-                "col-start-1 row-start-1 transition-[translate,opacity] duration-(--duration) ease-(--ease) motion-reduce:transition-none",
-                key === "off" && "text-destructive",
-                key !== state && "opacity-0",
-                key !== state &&
-                  (index < ["on", "saving", "off"].indexOf(state)
-                    ? "-translate-y-full"
-                    : "translate-y-full"),
-              )}
-            >
-              {words[key]}
-            </span>
-          ))}
-        </span>
+        {showState && (
+          <span aria-hidden className="grid overflow-hidden text-left">
+            {(["on", "saving", "off"] as const).map((key, index) => (
+              <span
+                key={key}
+                className={cn(
+                  "col-start-1 row-start-1 transition-[translate,opacity] duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+                  key === "off" && "text-destructive",
+                  key !== state && "opacity-0",
+                  key !== state &&
+                    (index < ["on", "saving", "off"].indexOf(state)
+                      ? "-translate-y-full"
+                      : "translate-y-full"),
+                )}
+              >
+                {words[key]}
+              </span>
+            ))}
+          </span>
+        )}
       </button>
       <span
         id={`${id}-detail`}
-        className="px-4 text-sm text-pretty text-muted-foreground empty:hidden"
+        className={cn(
+          "text-sm text-pretty text-muted-foreground empty:hidden",
+          sizes[size].detail,
+        )}
       >
         {failed ? (
           <span className="text-destructive">{errorLabel}</span>

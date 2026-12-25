@@ -40,7 +40,8 @@ export type Meta<O extends Options = Options> = {
   added: string;
   /** YYYY-MM-DD */
   updated: string;
-  /** Fills the Customize panel. Leave out for components with few options. */
+  /** Fills the Customize panel, which every component has. Colour and corner
+      radius come by themselves, so list what else changes its look or motion. */
   options?: O;
 };
 

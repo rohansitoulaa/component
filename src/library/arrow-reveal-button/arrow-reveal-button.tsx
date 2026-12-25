@@ -1,17 +1,28 @@
 "use client";
 
-import { useEffect, useState, type ComponentProps } from "react";
+import {
+  useEffect,
+  useState,
+  type ComponentProps,
+  type CSSProperties,
+} from "react";
 import { cn } from "@/lib/utils";
 
 export interface ArrowRevealButtonProps extends ComponentProps<"button"> {
   /** Corner radius in pixels. Leave out for fully round ends. */
   radius?: number;
+  /** How long the badge takes to fill the button, in milliseconds. */
+  duration?: number;
+  /** How far the arrow is turned up at rest, in degrees. It straightens on hover. */
+  angle?: number;
   /** Replaces the arrow. Draw it pointing right. */
   icon?: React.ReactNode;
 }
 
 export function ArrowRevealButton({
   radius,
+  duration,
+  angle = 45,
   icon,
   type = "button",
   className,
@@ -24,7 +35,7 @@ export function ArrowRevealButton({
   // Counts taps, so a second one starts the time again.
   const [taps, setTaps] = useState(0);
   const motion =
-    "duration-[calc(var(--duration)*2)] ease-(--ease) motion-reduce:transition-none";
+    "duration-[var(--fill-time,calc(var(--duration)*2))] ease-(--ease) motion-reduce:transition-none";
 
   // Touch has no hover, so a tap plays the effect for a moment.
   useEffect(() => {
@@ -47,7 +58,14 @@ export function ArrowRevealButton({
         setTaps(0);
         onPointerCancel?.(event);
       }}
-      style={{ borderRadius: radius, ...style }}
+      style={
+        {
+          "--fill-time": duration === undefined ? undefined : `${duration}ms`,
+          "--arrow-rest": `${-angle}deg`,
+          borderRadius: radius,
+          ...style,
+        } as CSSProperties
+      }
       className={cn(
         "group relative inline-flex h-12 cursor-pointer items-center overflow-hidden rounded-full bg-secondary pr-14 pl-6 text-base font-semibold whitespace-nowrap text-secondary-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
         className,
@@ -81,7 +99,7 @@ export function ArrowRevealButton({
         {/* On keyboard focus only the arrow turns, so the label stays. */}
         <span
           className={cn(
-            "-rotate-45 transition-[rotate] group-focus-visible:rotate-0 group-enabled:group-hover:rotate-0 group-data-tapped:rotate-0 [&_svg]:size-5",
+            "rotate-(--arrow-rest) transition-[rotate] group-focus-visible:rotate-0 group-enabled:group-hover:rotate-0 group-data-tapped:rotate-0 [&_svg]:size-5",
             motion,
           )}
         >

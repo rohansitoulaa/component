@@ -10,6 +10,10 @@ export interface CubeFlipButtonProps extends ComponentProps<"button"> {
   flipTo: React.ReactNode;
   /** Which way the cube rolls. */
   direction?: "up" | "down";
+  /** How long a turn takes, in milliseconds. */
+  duration?: number;
+  /** Viewing distance in pixels. Lower values look deeper. */
+  perspective?: number;
 }
 
 /* A face sits half the button's height from the centre of the cube. CSS can't
@@ -22,6 +26,8 @@ export function CubeFlipButton({
   children,
   flipTo,
   direction = "up",
+  duration,
+  perspective = 640,
   type = "button",
   className,
   style,
@@ -60,15 +66,17 @@ export function CubeFlipButton({
         {
           "--cube-rest": `${back} rotateX(0deg)`,
           "--cube-turned": `${back} rotateX(${turn}deg)`,
+          "--turn-time": duration === undefined ? undefined : `${duration}ms`,
+          perspective,
           ...style,
         } as React.CSSProperties
       }
       className={cn(
-        "group inline-flex h-12 cursor-pointer rounded-[min(var(--radius),0.5rem)] text-base font-semibold whitespace-nowrap transition-[scale] duration-(--duration) ease-(--ease) select-none perspective-[40rem] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+        "group inline-flex h-12 cursor-pointer rounded-[min(var(--radius),0.5rem)] text-base font-semibold whitespace-nowrap transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
         className,
       )}
     >
-      <span className="grid grow [transform:var(--cube-rest)] transition-transform duration-[calc(var(--duration)*2.5)] ease-(--ease) transform-3d group-focus-visible:[transform:var(--cube-turned)] group-enabled:group-hover:[transform:var(--cube-turned)] group-data-tapped:[transform:var(--cube-turned)] motion-reduce:transition-none">
+      <span className="grid grow [transform:var(--cube-rest)] transition-transform duration-[var(--turn-time,calc(var(--duration)*2.5))] ease-(--ease) transform-3d group-focus-visible:[transform:var(--cube-turned)] group-enabled:group-hover:[transform:var(--cube-turned)] group-data-tapped:[transform:var(--cube-turned)] motion-reduce:transition-none">
         <span
           className={cn(face, "bg-secondary text-secondary-foreground")}
           style={{ transform: forward }}

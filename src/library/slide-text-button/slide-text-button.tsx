@@ -10,14 +10,18 @@ export interface SlideTextButtonProps extends ComponentProps<"button"> {
   hoverLabel?: React.ReactNode;
   /** Which way the labels travel. */
   direction?: "up" | "down";
+  /** How long the labels take to swap, in milliseconds. */
+  duration?: number;
 }
 
 export function SlideTextButton({
   children,
   hoverLabel = children,
   direction = "up",
+  duration,
   type = "button",
   className,
+  style,
   onPointerDown,
   onPointerCancel,
   ...props
@@ -26,7 +30,7 @@ export function SlideTextButton({
   const [taps, setTaps] = useState(0);
   const up = direction === "up";
   const slide =
-    "col-start-1 row-start-1 inline-flex h-full items-center justify-center gap-2 transition-[translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none";
+    "col-start-1 row-start-1 inline-flex h-full items-center justify-center gap-2 transition-[translate] duration-[var(--swap-time,var(--duration))] ease-(--ease) motion-reduce:transition-none";
 
   // Touch has no hover, so a tap shows the second label for a moment.
   useEffect(() => {
@@ -40,6 +44,12 @@ export function SlideTextButton({
       {...props}
       type={type}
       data-tapped={taps > 0 || undefined}
+      style={
+        {
+          "--swap-time": duration === undefined ? undefined : `${duration}ms`,
+          ...style,
+        } as React.CSSProperties
+      }
       onPointerDown={(event) => {
         const off = event.currentTarget.matches(":disabled");
         if (event.pointerType !== "mouse" && !off) setTaps(taps + 1);

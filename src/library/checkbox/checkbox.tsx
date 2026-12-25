@@ -71,11 +71,12 @@ export function Checkbox({
               describedBy,
               (error || hint) && messageId,
             )}
-            className="peer absolute inset-0 cursor-pointer appearance-none rounded-sm border border-muted-foreground bg-card transition-colors duration-(--duration) ease-(--ease) after:absolute after:-inset-3 checked:border-primary indeterminate:border-primary hover:border-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-foreground disabled:cursor-not-allowed aria-invalid:border-destructive motion-reduce:transition-none"
+            // At most 30%, because a round box looks like a radio button.
+            className="peer absolute inset-0 cursor-pointer appearance-none rounded-[min(calc(var(--radius)*0.6),30%)] border border-muted-foreground bg-card transition-colors duration-(--duration) ease-(--ease) after:absolute after:-inset-3 checked:border-primary indeterminate:border-primary hover:border-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-foreground disabled:cursor-not-allowed aria-invalid:border-destructive motion-reduce:transition-none"
           />
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-0 scale-50 rounded-sm bg-primary opacity-0 transition-[scale,opacity] duration-150 ease-(--ease) peer-checked:scale-100 peer-checked:opacity-100 peer-indeterminate:scale-100 peer-indeterminate:opacity-100 motion-reduce:transition-none forced-colors:bg-[Highlight]"
+            className="pointer-events-none absolute inset-0 scale-50 rounded-[min(calc(var(--radius)*0.6),30%)] bg-primary opacity-0 transition-[scale,opacity] duration-150 ease-(--ease) peer-checked:scale-100 peer-checked:opacity-100 peer-indeterminate:scale-100 peer-indeterminate:opacity-100 motion-reduce:transition-none forced-colors:bg-[Highlight]"
           />
           <Mark
             d="m4.5 10.5 3.5 3.5 7.5-8"

@@ -28,8 +28,19 @@ export default defineComponent({
   notes: [
     "Submits a form only when you set type to submit.",
     "While loading, the button keeps focus and blocks clicks, so a form can't be sent twice.",
+    "Labels stay on one line. Up to about 25 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
   version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-25",
+  options: {
+    size: {
+      type: "select",
+      label: "Size",
+      values: ["xs", "sm", "md", "lg"],
+      default: "md",
+    },
+    loading: { type: "switch", label: "Loading", default: false },
+    disabled: { type: "switch", label: "Disabled", default: false },
+  },
 });

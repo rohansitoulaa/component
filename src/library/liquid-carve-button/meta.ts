@@ -31,6 +31,7 @@ export default defineComponent({
   notes: [
     "The hole is really open. It shows the page, and the label inside it uses the page's text colour.",
     "A tap opens it for a moment, and keyboard focus sends it across once. Reduced motion keeps the button solid.",
+    "Labels stay on one line. Up to about 25 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
   version: "1.0.0",
   added: "2026-12-25",

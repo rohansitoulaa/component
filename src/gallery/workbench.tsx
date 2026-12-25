@@ -152,7 +152,14 @@ export function Workbench({
       accent === "foreground" ? "--background" : `--${accent}-foreground`;
     tokens[`--${accent}`] = custom;
     tokens[text] = getTextOn(custom);
-    tokens["--accent"] = `color-mix(in oklab, ${custom} 16%, var(--card))`;
+    if (accent === "card") {
+      // The hover fill keeps the label of the card readable.
+      tokens["--accent"] =
+        `color-mix(in oklab, ${custom} 90%, ${tokens[text] === "#ffffff" ? "black" : "white"})`;
+      tokens["--accent-foreground"] = tokens[text];
+    } else {
+      tokens["--accent"] = `color-mix(in oklab, ${custom} 16%, var(--card))`;
+    }
   }
   if (sharesRadius && changes.radius !== undefined) {
     tokens["--radius"] = `${changes.radius}px`;

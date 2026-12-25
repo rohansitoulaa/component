@@ -26,6 +26,7 @@ export default defineComponent({
   notes: [
     "From the keyboard, the ripple starts in the middle.",
     "The ripple darkens or lightens away from the label, so the label stays readable. Reduced motion shows a short flash instead.",
+    "Labels stay on one line. Up to about 30 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
   version: "1.0.0",
   added: "2026-12-25",

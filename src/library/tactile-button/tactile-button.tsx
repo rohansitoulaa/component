@@ -13,11 +13,14 @@ export interface TactileButtonProps extends ComponentProps<"button"> {
   tone?: "primary" | "secondary" | "destructive";
   /** How far the cap stands above its base, in pixels. */
   depth?: number;
+  /** How far the cap overshoots when it comes back up. 0 is not at all. */
+  bounce?: number;
 }
 
 export function TactileButton({
   tone = "primary",
   depth = 6,
+  bounce = 0.6,
   type = "button",
   className,
   style,
@@ -29,15 +32,26 @@ export function TactileButton({
       {...props}
       type={type}
       style={
-        { "--depth": `${depth}px`, marginTop: depth, ...style } as CSSProperties
+        {
+          "--depth": `${depth}px`,
+          "--spring": `cubic-bezier(0.3, ${1 + bounce * 2}, 0.5, 1)`,
+          marginTop: depth,
+          ...style,
+        } as CSSProperties
       }
       className={cn(
-        "group inline-flex h-12 cursor-pointer rounded-lg bg-[color-mix(in_oklab,var(--cap)_60%,black)] text-base font-semibold whitespace-nowrap select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
+        "group relative inline-flex h-12 cursor-pointer rounded-lg bg-[color-mix(in_oklab,var(--cap)_60%,black)] text-base font-semibold whitespace-nowrap select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
         tones[tone],
         className,
       )}
     >
-      <span className="inline-flex h-full w-full -translate-y-(--depth) items-center justify-center gap-2 rounded-[inherit] bg-(--cap) px-6 text-(--on-cap) transition-[translate,background-color] duration-300 ease-[cubic-bezier(0.3,2.2,0.5,1)] group-enabled:group-hover:bg-[color-mix(in_oklab,var(--cap)_88%,var(--on-cap))] group-enabled:group-active:translate-y-0 group-enabled:group-active:duration-75 group-enabled:group-active:ease-out motion-reduce:transition-none">
+      {/* The cap sinks away from under a pointer on its top edge. This part stays
+          and keeps the click. */}
+      <span
+        aria-hidden
+        className="absolute inset-x-0 bottom-full h-(--depth)"
+      />
+      <span className="inline-flex h-full w-full -translate-y-(--depth) items-center justify-center gap-2 rounded-[inherit] bg-(--cap) px-6 text-(--on-cap) transition-[translate,background-color] duration-300 ease-(--spring) group-enabled:group-hover:bg-[color-mix(in_oklab,var(--cap)_88%,var(--on-cap))] group-enabled:group-active:translate-y-0 group-enabled:group-active:duration-75 group-enabled:group-active:ease-out motion-reduce:transition-none">
         {children}
       </span>
     </button>

@@ -32,8 +32,9 @@ export default defineComponent({
     "Keyboard focus shows a different effect: the light breathes three times and then stays on. The focus outline is always there as well.",
     "A tap lights it for a moment. Reduced motion shows the light without the turning.",
     "All three hues are worked out from one colour, so a gray gets a hue of its own. Pass a real colour if your primary is black or gray.",
+    "Labels stay on one line. Up to about 30 characters fit on a 320px phone, with the w-full class when it gets tight.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

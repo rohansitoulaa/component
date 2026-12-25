@@ -24,6 +24,10 @@ export interface LiquidSwitchProps extends Omit<
   ComponentProps<"button">,
   "value" | "onClick"
 > {
+  /** How fast the drop moves. 1 is normal. */
+  speed?: number;
+  /** How far it stretches on the way, as a percentage. 0 keeps it round. */
+  stretch?: number;
   /** On or off, when the parent keeps the state. */
   checked?: boolean;
   /** The starting state, when the switch keeps its own. */
@@ -33,6 +37,8 @@ export interface LiquidSwitchProps extends Omit<
 }
 
 export function LiquidSwitch({
+  speed = 1,
+  stretch = 100,
   checked,
   defaultChecked = false,
   onCheckedChange,
@@ -82,6 +88,24 @@ export function LiquidSwitch({
   const head = useMotionValue(on ? travel : 0);
   const tail = useMotionValue(on ? travel : 0);
 
+  // Reads the settings when it starts, so changing one never restarts a move.
+  const flow = useEffectEvent((target: number) => {
+    const spring = (stiffness: number, damping: number) => ({
+      type: "spring" as const,
+      stiffness: stiffness * speed ** 2,
+      damping: damping * speed,
+    });
+    const late = stretch / 100;
+    return [
+      animate(head, target, spring(380, 30)),
+      animate(
+        tail,
+        target,
+        spring(380 * (130 / 380) ** late, 30 * (20 / 30) ** late),
+      ),
+    ];
+  });
+
   useEffect(() => {
     const target = on ? travel : 0;
     if (reducedMotion) {
@@ -89,10 +113,7 @@ export function LiquidSwitch({
       tail.set(target);
       return;
     }
-    const moves = [
-      animate(head, target, { type: "spring", stiffness: 380, damping: 30 }),
-      animate(tail, target, { type: "spring", stiffness: 130, damping: 20 }),
-    ];
+    const moves = flow(target);
     return () => moves.forEach((move) => move.stop());
   }, [on, reducedMotion, head, tail]);
 
@@ -109,6 +130,8 @@ export function LiquidSwitch({
         onClick={() => change(!on)}
         className={cn(
           "relative inline-flex h-7 w-14 shrink-0 cursor-pointer rounded-full border transition-colors duration-[calc(var(--duration)*2)] ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          // A finger gets a taller area to hit.
+          "pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:top-1/2 pointer-coarse:after:h-11 pointer-coarse:after:-translate-y-1/2",
           on
             ? "border-primary bg-primary forced-colors:bg-[Highlight]"
             : "border-muted-foreground bg-muted",
@@ -119,7 +142,7 @@ export function LiquidSwitch({
           aria-hidden
           viewBox="0 0 56 28"
           className={cn(
-            "absolute -inset-px h-7 w-14",
+            "absolute -inset-px h-7 w-14 transition-[fill] duration-[calc(var(--duration)*2)] ease-(--ease) motion-reduce:transition-none",
             on
               ? "fill-primary-foreground forced-colors:fill-[HighlightText]"
               : "fill-muted-foreground forced-colors:fill-[ButtonText]",
