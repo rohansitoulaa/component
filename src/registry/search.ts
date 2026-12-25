@@ -60,6 +60,10 @@ const pageWords = [
   "checkout",
 ];
 
+/** These kinds of section are everyday words too. A "user profile" can be a
+    card, so they don't ask for a section by themselves. */
+const everydayKinds = ["App", "Profile"];
+
 /** Cuts a word down to what its forms share: sliding, slides and slide. */
 function toStem(word: string) {
   let stem = word
@@ -118,7 +122,10 @@ function asksForSection(entries: readonly Searchable[], words: string[]) {
   const categories = new Set(entries.map(({ category }) => category as string));
   const kinds = entries.flatMap(({ category, subCategory }) =>
     // "Cards" is a kind of section too, but a card is a component.
-    category === composites && subCategory && !categories.has(subCategory)
+    category === composites &&
+    subCategory &&
+    !categories.has(subCategory) &&
+    !everydayKinds.includes(subCategory)
       ? [subCategory.toLowerCase()]
       : [],
   );

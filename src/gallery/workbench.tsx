@@ -62,24 +62,35 @@ function useSteadyControls(
     if (!element) return;
     let width = 0;
     let tallest = 0;
-    const observer = new ResizeObserver(() => {
+    function hold() {
       // Not displayed while the code is shown.
-      if (!element.offsetWidth) return;
+      if (!element?.offsetWidth) return;
       if (element.offsetWidth !== width) {
         width = element.offsetWidth;
         element.style.minHeight = "";
-        tallest = element.offsetHeight;
-        element.style.minHeight = `${tallest}px`;
-        return;
+        tallest = 0;
       }
-      const grown = element.offsetHeight - tallest;
+      // Not offsetHeight, which is rounded: another height than it has would
+      // resize it again, and the observer reports that as an error.
+      const { height } = element.getBoundingClientRect();
+      const grown = height - tallest;
       if (grown <= 0) return;
-      tallest += grown;
+      const isFirst = tallest === 0;
+      tallest = height;
       element.style.minHeight = `${tallest}px`;
-      if (performance.now() - changedAt.current < 500) scrollBy(0, grown);
-    });
+      if (!isFirst && performance.now() - changedAt.current < 500) {
+        scrollBy(0, grown);
+      }
+    }
+    const observer = new ResizeObserver(hold);
     observer.observe(element);
-    return () => observer.disconnect();
+    // This comes before the observer in a frame. A new width can make it
+    // shorter, which the observer may not do to what it observes.
+    addEventListener("resize", hold);
+    return () => {
+      observer.disconnect();
+      removeEventListener("resize", hold);
+    };
   }, [preview, changedAt]);
 }
 

@@ -49,6 +49,7 @@ const ids = {
   "room-bath": "1651925880707-4a97e780acd1",
   "room-stairs": "1763909129409-1a279f92fc6e",
   "room-towel": "1619470107732-778affad97c8",
+  portrait: "1779369495842-7a16b773f4b9",
 };
 
 export type PhotoName = keyof typeof ids;

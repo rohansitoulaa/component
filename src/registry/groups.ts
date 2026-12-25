@@ -28,6 +28,8 @@ const order = [
   "Contact",
   "Footer",
   "Ecommerce",
+  "App",
+  "Profile",
   "Plain",
   "Headlines",
   "Serif",

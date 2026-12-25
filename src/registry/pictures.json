@@ -11,6 +11,32 @@
     "height": 750,
     "dark": "local-business-wrenlow-dark-88a7eed4c01c.webp"
   },
+  "small-hotel": {
+    "state": "36783aaf770f",
+    "light": "small-hotel-light-5d8b4c64de41.webp",
+    "height": 750,
+    "dark": "small-hotel-dark-9101f9a07ad7.webp"
+  },
+  "app-header": {
+    "state": "ca3c0514e959",
+    "light": "app-header-light-f422b570f5ce.webp",
+    "height": 750,
+    "dark": "app-header-dark-b6ab1b8465b9.webp",
+    "heights": {
+      "fine": { "phone": 812, "tablet": 1024, "desktop": 900 },
+      "coarse": { "phone": 812, "tablet": 1024, "desktop": 900 }
+    }
+  },
+  "app-sidebar": {
+    "state": "703230e8c580",
+    "light": "app-sidebar-light-259addb54a5c.webp",
+    "height": 750,
+    "dark": "app-sidebar-dark-0171db15447f.webp",
+    "heights": {
+      "fine": { "phone": 812, "tablet": 1024, "desktop": 900 },
+      "coarse": { "phone": 812, "tablet": 1024, "desktop": 900 }
+    }
+  },
   "article-list": {
     "state": "39edfcd0f795",
     "light": "article-list-light-8f70e9adcaf5.webp",
@@ -291,6 +317,36 @@
       "coarse": { "phone": 812, "tablet": 909, "desktop": 900 }
     }
   },
+  "profile-listing": {
+    "state": "6b04ab102b63",
+    "light": "profile-listing-light-4576f6448595.webp",
+    "height": 750,
+    "dark": "profile-listing-dark-8f3ba521a7f0.webp",
+    "heights": {
+      "fine": { "phone": 2061, "tablet": 1704, "desktop": 1425 },
+      "coarse": { "phone": 2061, "tablet": 1704, "desktop": 1425 }
+    }
+  },
+  "profile-maker": {
+    "state": "aa95c5d48161",
+    "light": "profile-maker-light-915568069140.webp",
+    "height": 750,
+    "dark": "profile-maker-dark-2315fa09d207.webp",
+    "heights": {
+      "fine": { "phone": 812, "tablet": 1024, "desktop": 900 },
+      "coarse": { "phone": 812, "tablet": 1024, "desktop": 900 }
+    }
+  },
+  "profile-member": {
+    "state": "47adf214aa8e",
+    "light": "profile-member-light-c5675654b007.webp",
+    "height": 750,
+    "dark": "profile-member-dark-4c4773ca70a9.webp",
+    "heights": {
+      "fine": { "phone": 812, "tablet": 1024, "desktop": 837 },
+      "coarse": { "phone": 812, "tablet": 1024, "desktop": 837 }
+    }
+  },
   "questions": {
     "state": "b07401d6ae4a",
     "light": "questions-light-f30be7726dfe.webp",
@@ -321,6 +377,16 @@
       "coarse": { "phone": 1965, "tablet": 1363, "desktop": 1028 }
     }
   },
+  "settings-form": {
+    "state": "aeedc3098c82",
+    "light": "settings-form-light-d5ab8319cba7.webp",
+    "height": 750,
+    "dark": "settings-form-dark-ca81cb8e12af.webp",
+    "heights": {
+      "fine": { "phone": 812, "tablet": 1024, "desktop": 900 },
+      "coarse": { "phone": 812, "tablet": 1024, "desktop": 900 }
+    }
+  },
   "shop-grid": {
     "state": "ebe087a91077",
     "light": "shop-grid-light-e85206272bec.webp",
@@ -329,6 +395,16 @@
     "heights": {
       "fine": { "phone": 1641, "tablet": 1618, "desktop": 1291 },
       "coarse": { "phone": 1641, "tablet": 1618, "desktop": 1291 }
+    }
+  },
+  "stats-row": {
+    "state": "dc3293133f38",
+    "light": "stats-row-light-6ae3744a1061.webp",
+    "height": 248,
+    "dark": "stats-row-dark-fc07980d338b.webp",
+    "heights": {
+      "fine": { "phone": 718, "tablet": 606, "desktop": 298 },
+      "coarse": { "phone": 734, "tablet": 606, "desktop": 298 }
     }
   },
   "steps": {
