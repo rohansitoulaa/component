@@ -107,6 +107,72 @@
   }
 }
 
+/* A sidebar row. The light sits at --light-x and --light-y, or the centre. */
+@utility nav-row {
+  position: relative;
+  isolation: isolate;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(
+      4.5rem circle at var(--light-x, 50%) var(--light-y, 50%),
+      light-dark(rgb(47 159 157 / 0.24), rgb(111 214 203 / 0.2)),
+      light-dark(rgb(15 127 147 / 0.18), rgb(38 165 187 / 0.24)) 40%,
+      light-dark(rgb(24 94 200 / 0.12), rgb(77 127 240 / 0.18)) 70%,
+      transparent
+    );
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 260ms var(--ease);
+  }
+
+  &:focus-visible::after {
+    opacity: 1;
+  }
+
+  @media (hover: hover) {
+    &:hover::after {
+      opacity: 1;
+    }
+  }
+
+  /* The open page has a steady highlight of its own. */
+  &[aria-current]::after {
+    content: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::after {
+      background: var(--accent);
+      transition: none;
+    }
+  }
+}
+
+/* Added on a click by row-effects.ts, and kept inside the row. */
+.nav-row-pop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+
+  > span {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    margin: -13px;
+    border-radius: 50%;
+    border: 2.5px solid light-dark(#0f7f93, #6fd6cb);
+    background: light-dark(rgb(24 94 200 / 0.18), rgb(77 127 240 / 0.4));
+  }
+}
+
 /* The open page in the sidebar: the sheen as a tint, so the text stays clear. */
 @utility sheen-fill {
   position: relative;
@@ -119,7 +185,7 @@
     z-index: -1;
     border-radius: inherit;
     background: var(--sheen);
-    opacity: 0.26;
+    opacity: 0.19;
   }
 }
 

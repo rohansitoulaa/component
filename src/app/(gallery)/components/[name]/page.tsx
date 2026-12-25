@@ -94,7 +94,9 @@ export default async function ComponentPage({
   return (
     <article className="mx-auto flex max-w-5xl flex-col gap-10">
       <header className="flex flex-col gap-4">
-        <h1 className="text-4xl font-bold tracking-tight text-balance md:text-5xl">{entry.title}</h1>
+        <h1 className="text-4xl font-bold tracking-tight text-balance md:text-5xl">
+          {entry.title}
+        </h1>
         <p className="max-w-2xl text-base text-pretty text-muted-foreground">
           {entry.description}
         </p>

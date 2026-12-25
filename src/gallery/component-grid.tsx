@@ -119,7 +119,9 @@ export function ComponentGrid({
         <div className="flex flex-col gap-20">
           {groupByCategory(entries).map((category) => (
             <section key={category.name} className="flex flex-col gap-8">
-              <h2 className="text-5xl font-bold tracking-tight">{category.name}</h2>
+              <h2 className="text-5xl font-bold tracking-tight">
+                {category.name}
+              </h2>
               {category.groups.map((group) => (
                 <div key={group.name ?? ""} className="flex flex-col gap-4">
                   {group.name && (

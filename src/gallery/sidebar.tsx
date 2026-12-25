@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import type { Dated } from "@/registry/badge";
 import type { Category } from "@/registry/groups";
 import { Badge } from "./badge";
+import { rowClass, useRowEffects } from "./row-effects";
 import { focusRing } from "./styles";
 
 export type NavEntry = Dated & {
@@ -42,10 +43,11 @@ function NavLink({
       aria-current={current ? "page" : undefined}
       className={cn(
         "flex min-h-9 items-center justify-between gap-2 rounded-md px-3 py-1 text-sm transition-colors",
+        rowClass,
         focusRing,
         current
           ? "sheen-fill font-semibold text-foreground"
-          : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+          : "text-muted-foreground hover:text-foreground focus-visible:text-foreground",
       )}
     >
       {children}
@@ -86,6 +88,7 @@ function EntryList({
 
 const summaryClass = cn(
   "flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-md px-3 py-1 text-sm [&::-webkit-details-marker]:hidden",
+  rowClass,
   focusRing,
 );
 
@@ -116,8 +119,11 @@ export function Sidebar({
   builtOn,
   onNavigate,
 }: NavProps & { onNavigate?: () => void }) {
+  const list = useRef<HTMLElement>(null);
+  useRowEffects(list);
+
   return (
-    <nav aria-label="Components" className="flex flex-col gap-6">
+    <nav ref={list} aria-label="Components" className="flex flex-col gap-6">
       <NavLink href="/" onNavigate={onNavigate}>
         All components
       </NavLink>

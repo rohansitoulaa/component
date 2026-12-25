@@ -66,11 +66,11 @@ export function MobileNav(props: NavProps) {
         onClick={(event) => {
           if (event.target === event.currentTarget) close();
         }}
-        className="h-dvh max-h-none w-80 max-w-[85vw] scroll-py-20 overflow-y-auto overscroll-contain border-r border-border bg-sidebar text-foreground [scrollbar-width:thin] backdrop:bg-background/80"
+        className="h-dvh max-h-none w-80 max-w-[85vw] scroll-py-24 overflow-y-auto overscroll-contain border-r border-border bg-sidebar text-foreground opacity-0 transition-[opacity,display,overlay] transition-discrete duration-350 ease-in [scrollbar-width:thin] not-open:pointer-events-none open:opacity-100 open:duration-0 motion-reduce:transition-none backdrop:bg-background/80"
       >
         <div className="flex flex-col p-4 pt-0">
-          <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-sidebar py-4">
-            <Logo onNavigate={close} className="mt-2" />
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-sidebar pt-6 pb-4">
+            <Logo onNavigate={close} />
             <button
               type="button"
               aria-label="Close menu"
