@@ -1,4 +1,4 @@
-import { defineTemplate } from "@/registry/define-template";
+import { defineTemplate, getWebsiteSteps } from "@/registry/define-template";
 
 export default defineTemplate({
   title: "Small Hotel",
@@ -29,14 +29,15 @@ export default defineTemplate({
     '`booking` is `{ kind: "request" }` when a person answers, and `/book` is then a form. With `kind: "engine"` every "Book" leads to the booking system, with the nights if `withNights` is set. Try one link and look whether the nights arrive.',
     "The form posts to `REQUEST_URL`, the address of any service that turns a form into an email. Without it the form works while developing and fails in production, where the guest sees the number to ring. It never asks for a card.",
     "People walk out by tide times. A production build leaves out every table marked `made-up`, and there is no setting for that. Copy a real one from the harbour office, with its `from` and `until`, or take `tides` out.",
-    "A room gets a page once it has a photo and a `page`. One without is a line in the list, which is better than a borrowed photo.",
+    "A real hotel needs one photo of each room. Ask for them before anything else. A room without one shows its number, which is better than a borrowed photo, and it gets a page once it has a photo and a `page`.",
+    "On `/book` the first choice is any room, with the lowest and the highest price, because nobody on the site knows which one is left. More guests than the largest room takes can ask for two.",
     "Without `dinner` the page about the kitchen is about breakfast.",
-    "The letter in the footer comes with `NEWSLETTER_URL`, the address of the service that keeps the list. Without it the footer is a simple one.",
+    "The letter ends the home page and the kitchen's once `NEWSLETTER_URL` is set, the address of the service that keeps the list. Every other footer is a simple one.",
     "`npm run build` lists what is still from the example. Until it is gone, every page says `noindex`.",
     "Read the answers about cancelling, dogs and stairs aloud to the owner. They are promises, and no test can check them.",
     "The hotel, its people, rooms, prices and tides are made up. The photos are samples from Unsplash.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-26",
   updated: "2026-12-26",
   demos: [
@@ -60,11 +61,12 @@ export default defineTemplate({
   ],
   mainFile: "lib/hotel.ts",
   typeFiles: ["lib/hotel-type.ts", "lib/site-type.ts"],
-  work: {
+  steps: getWebsiteSteps({
+    mainFile: "lib/hotel.ts",
     facts:
       "Replace every fact and sentence. Ask for what you don't know, and never make up a review, a price, a tide or a room.",
     form: "Set `REQUEST_URL` to the address the form goes to. With a booking system, set `booking` to its address instead.",
-  },
+  }),
   nextSteps:
     "Change lib/hotel.ts, then run npm run build. It lists what is still made up. Delete app/favicon.ico.",
 });

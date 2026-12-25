@@ -46,6 +46,9 @@ export default async function TemplatePage(props: Props) {
     !Number.isNaN(Date.parse(asked.now))
       ? asked.now
       : undefined;
+  const { states } = found.template;
+  const state =
+    states && (states.find(({ name }) => name === asked.state) ?? states[0]);
   const search = new URLSearchParams(
     Object.entries(asked).flatMap(([key, value = []]) =>
       [value].flat().map((one) => [key, one]),
@@ -62,6 +65,7 @@ export default async function TemplatePage(props: Props) {
         demo={found.demo.name}
         path={found.path}
         search={search.toString()}
+        state={state?.name}
         mode={mode}
         now={now}
       />

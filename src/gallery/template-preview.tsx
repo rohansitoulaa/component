@@ -1,9 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { lazy, useEffect, type ComponentType } from "react";
-import type { TemplatePreviewProps } from "@/registry/define-template";
-import { keepSettings, type SiteMessage } from "@/registry/preview";
+import { lazy, useCallback, useEffect, type ComponentType } from "react";
+import type {
+  Navigate,
+  TemplatePreviewProps,
+} from "@/registry/define-template";
+import {
+  getOwnSearch,
+  getSiteHref,
+  keepSettings,
+  type SiteMessage,
+} from "@/registry/preview";
 import { frameStyles } from "./frame-styles";
 import type { Mode } from "./mode";
 
@@ -22,12 +30,17 @@ function setMode(mode: Mode) {
   document.documentElement.dataset.mode = mode;
 }
 
+function isInside(base: string, path: string) {
+  return path === base || path.startsWith(`${base}/`);
+}
+
 /** A page of a template. Its links lead to its other pages, and nowhere else. */
 export function TemplatePreview({
   name,
   demo,
   path,
   search,
+  state,
   mode,
   now,
 }: {
@@ -36,11 +49,13 @@ export function TemplatePreview({
   path: string;
   /** What is after the "?" in the address. */
   search: string;
+  /** One of the template's states, if it has any. */
+  state?: string;
   mode?: Mode;
   /** Stops the clock at this time. */
   now?: string;
 }) {
-  const base = `/site/${name}`;
+  const base = getSiteHref(name, "/");
   const router = useRouter();
 
   useEffect(() => {
@@ -50,15 +65,38 @@ export function TemplatePreview({
   // The gallery's list of pages follows a link that is used in here.
   useEffect(() => {
     if (window.parent === window) return;
-    const message: SiteMessage = { type: "magpie:path", path, demo };
+    const message: SiteMessage = {
+      type: "magpie:path",
+      path,
+      demo,
+      state,
+      search: getOwnSearch(search),
+    };
     window.parent.postMessage(message, window.location.origin);
-  }, [path, demo]);
+  }, [path, demo, state, search]);
+
+  const navigate: Navigate = useCallback(
+    (href, { replace = false, scroll = true } = {}) => {
+      const { origin, pathname, search, hash } = new URL(
+        href,
+        window.location.href,
+      );
+      if (origin !== window.location.origin || !isInside(base, pathname)) {
+        return;
+      }
+      const next = keepSettings(
+        pathname + search + hash,
+        window.location.search,
+      );
+      if (replace) router.replace(next, { scroll });
+      else router.push(next, { scroll });
+    },
+    [base, router],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    const go = (href: string) =>
-      router.push(keepSettings(href, window.location.search));
 
     window.addEventListener(
       "message",
@@ -66,8 +104,11 @@ export function TemplatePreview({
         if (origin !== window.location.origin) return;
         if (source !== window.parent) return;
         if (data?.type === "magpie:go") {
-          const at = data.path === "/" ? base : base + data.path;
-          go(`${at}?demo=${data.demo}`);
+          const { path, demo, state, search } = data;
+          const next = new URLSearchParams(search);
+          next.set("demo", demo);
+          if (state) next.set("state", state);
+          navigate(`${getSiteHref(name, path)}?${next}`);
         }
         if (data?.type === "magpie:mode") setMode(data.mode);
       },
@@ -80,13 +121,13 @@ export function TemplatePreview({
       const href = event.target.closest("a[href]")?.getAttribute("href") ?? "";
       if (href === "" || href.startsWith("#")) return;
       const { pathname } = new URL(href, window.location.origin);
-      const isInside = pathname === base || pathname.startsWith(`${base}/`);
-      if (isInside && event.type === "click") {
+      const stays = isInside(base, pathname);
+      if (stays && event.type === "click") {
         const { ctrlKey, metaKey, shiftKey } = event;
         if (ctrlKey || metaKey || shiftKey) return;
         event.preventDefault();
-        go(href);
-      } else if (!isInside) {
+        navigate(href);
+      } else if (!stays) {
         event.preventDefault();
       }
     }
@@ -94,7 +135,7 @@ export function TemplatePreview({
     document.addEventListener("click", follow, options);
     document.addEventListener("auxclick", follow, options);
     return () => controller.abort();
-  }, [base, router]);
+  }, [base, name, navigate]);
 
   const Preview = previews[name];
   if (!Preview) throw new Error(`src/templates/${name} has no preview.tsx`);
@@ -108,6 +149,8 @@ export function TemplatePreview({
           path={path}
           base={base}
           search={search}
+          state={state}
+          navigate={navigate}
           now={now}
         />
       </div>

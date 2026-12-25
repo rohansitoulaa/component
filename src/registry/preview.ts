@@ -131,7 +131,19 @@ export function getPreviewHref(
 }
 
 /** What an address of a template's page may ask of the preview itself. */
-const siteSettings = ["demo", "mode", "now"];
+const siteSettings = ["demo", "mode", "now", "state"];
+
+/** The address of a template's page in the preview. */
+export function getSiteHref(name: string, path: string) {
+  return `/site/${name}${path === "/" ? "" : path}`;
+}
+
+/** What the site itself has after the "?", without the preview's settings. */
+export function getOwnSearch(search: string) {
+  const own = new URLSearchParams(search);
+  for (const name of siteSettings) own.delete(name);
+  return own.toString();
+}
 
 /**
  * The address a link in a template leads to. The settings of the preview go
@@ -153,12 +165,22 @@ export function keepSettings(href: string, search: string) {
   );
 }
 
+/** Where the preview of a template is. */
+export type SitePlace = {
+  demo: string;
+  path: string;
+  /** What the site itself has after the "?", such as a filter. */
+  search: string;
+  /** Only for a template that has states. */
+  state?: string;
+};
+
 /** What a template's page and the gallery tell each other. */
 export type SiteMessage =
   /** The page that shows now, on its way out of the frame. */
-  | { type: "magpie:path"; path: string; demo: string }
+  | ({ type: "magpie:path" } & SitePlace)
   /** The page to go to. */
-  | { type: "magpie:go"; path: string; demo: string }
+  | ({ type: "magpie:go" } & SitePlace)
   | { type: "magpie:mode"; mode: "light" | "dark" };
 
 /** The tokens as a rule. Lists that open outside the section follow too. */

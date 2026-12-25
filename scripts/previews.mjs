@@ -93,7 +93,7 @@ async function getSections() {
 }
 
 /**
- * The home page of each template, once for each business in it. It always shows
+ * The first page of each template, once for each business in it. It always shows
  * a full screen. The names are those of `getPictureName` in pictures.ts.
  */
 async function getTemplates() {
@@ -103,9 +103,9 @@ async function getTemplates() {
       const file = path.join(templates, template, "meta.ts");
       if (!existsSync(file)) return [];
       const { default: meta } = await import(pathToFileURL(file).href);
-      return meta.demos.map(({ name, theme, now }, index) => ({
+      return meta.demos.map(({ name, theme, now, pages }, index) => ({
         name: index === 0 ? template : `${template}-${name}`,
-        address: `/site/${template}?${new URLSearchParams({ demo: name, now })}`,
+        address: `/site/${template}${pages[0].path === "/" ? "" : pages[0].path}?${new URLSearchParams({ demo: name, now })}`,
         template,
         theme,
       }));

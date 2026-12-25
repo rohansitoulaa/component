@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { findMadeUp, findPlaces, type Leftover } from "./find-leftovers";
 import type { Site } from "./site-type";
 
 /* What search engines and assistants read, and what has to go before they may.
@@ -167,47 +168,6 @@ export function toJsonLd(data: object) {
   return JSON.stringify(data).replaceAll("<", "\\u003c");
 }
 
-export type Leftover = {
-  text: string;
-  /** It keeps the site out of search engines until it is gone. */
-  hides: boolean;
-};
-
-/** Numbers that are kept free for films and examples, without separators. */
-const madeUpNumbers = [
-  /(?<!\d)(?:1)?\d{3}55501\d\d(?!\d)/,
-  // British ones, with 0 or the country code: 01632 960, 07700 900,
-  // 020 7946 0 and 0808 157 0.
-  /(?<!\d)(?:44|0)(?:1632960\d{3}|7700900\d{3}|2079460\d{3}|8081570\d{3})(?!\d)/,
-];
-
-const isMadeUpNumber = (text: string) => {
-  const digits = text.replaceAll(/(?<=[\d(+])[\s().\-\u00a0]+(?=[\d(])/g, "");
-  return madeUpNumbers.some((number) => number.test(digits));
-};
-
-/** Every text in the file about the business, with its place in it. */
-function getTexts(value: unknown, place = ""): [place: string, text: string][] {
-  if (typeof value === "string") return [[place, value]];
-  if (typeof value !== "object" || value === null) return [];
-  return Object.entries(value).flatMap(([key, inside]) =>
-    getTexts(inside, place ? `${place}.${key}` : key),
-  );
-}
-
-/**
- * Where a text fits, as "copy.home.title". The first three places, because the
- * others follow from the same edit.
- */
-export function findPlaces(value: unknown, test: (text: string) => boolean) {
-  const places = getTexts(value).flatMap(([place, text]) =>
-    test(text) ? place : [],
-  );
-  if (places.length === 0) return undefined;
-  const more = places.length - 3;
-  return places.slice(0, 3).join(", ") + (more > 0 ? ` and ${more} more` : "");
-}
-
 /** The file without the addresses of photos that somebody picked. */
 function leaveOutChosen(value: unknown): unknown {
   if (typeof value !== "object" || value === null) return value;
@@ -247,22 +207,11 @@ export function getLeftovers(
   const where = (test: (text: string) => boolean) => findPlaces(site, test);
   const whereWord = (word: string) =>
     where((text) => new RegExp(`\\b${word}\\b`, "i").test(text));
-  const isAddress = (text: string) => /^(https?:|tel:|\/)/.test(text);
   const add = (places: string | undefined, text: string): Leftover[] =>
     places ? [{ text: `${text}: ${places}`, hides: true }] : [];
 
   return [
-    ...add(
-      where(
-        (text) =>
-          (!isAddress(text) || text.startsWith("tel:")) && isMadeUpNumber(text),
-      ),
-      "A made-up phone number",
-    ),
-    ...add(
-      where((text) => /\.example(?![\w.-])/.test(text)),
-      "An address that ends in .example",
-    ),
+    ...findMadeUp(site),
     ...add(
       site.address.postalCode === "00000" ? "address.postalCode" : undefined,
       "A made-up postal code",
@@ -308,23 +257,4 @@ export function getLeftovers(
           },
         ]),
   ];
-}
-
-/** Said at the end of a build. */
-export function getReport(leftovers: Leftover[]) {
-  if (leftovers.length === 0) return "Nothing made up is left in this site.";
-  const list = (hides: boolean) =>
-    leftovers
-      .filter((leftover) => leftover.hides === hides)
-      .map(({ text }) => `  - ${text}`);
-  const [made, missing] = [list(true), list(false)];
-  return [
-    ...(made.length > 0
-      ? [
-          "Still from the example, or not agreed. Search engines are told to stay away until it is gone:",
-          ...made,
-        ]
-      : []),
-    ...(missing.length > 0 ? ["Also look at:", ...missing] : []),
-  ].join("\n");
 }

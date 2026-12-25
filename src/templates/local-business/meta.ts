@@ -1,4 +1,4 @@
-import { defineTemplate } from "@/registry/define-template";
+import { defineTemplate, getWebsiteSteps } from "@/registry/define-template";
 
 export default defineTemplate({
   title: "Local Business",
@@ -97,11 +97,12 @@ export default defineTemplate({
   ],
   mainFile: "lib/business.ts",
   typeFiles: ["lib/business-type.ts", "lib/site-type.ts"],
-  work: {
+  steps: getWebsiteSteps({
+    mainFile: "lib/business.ts",
     facts:
       "Replace every fact and sentence. Ask for what you don't know, and never make up a review, a price or a license.",
     form: "Set `REQUEST_URL` to the address the form goes to.",
-  },
+  }),
   nextSteps:
     "Change lib/business.ts, then run npm run build. It lists what is still made up. Delete app/favicon.ico.",
 });

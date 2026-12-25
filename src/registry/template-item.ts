@@ -4,13 +4,18 @@ import path from "node:path";
 import { registryName, siteUrl } from "@/site";
 import { findEntry } from "./catalog";
 import { getFolder } from "./item";
+import { templateKinds } from "./define-template";
+import { getSiteHref } from "./preview";
 import { getImports } from "./source";
 import type { TemplateEntry } from "./templates";
 import { getCssVars, getThemes } from "./tokens";
 
 /** A new project with the template in it. */
-export function getInitCommand(name: string) {
-  return `npx shadcn@latest init ${siteUrl}/r/${name}.json -t next -n client-site -d`;
+export function getInitCommand({
+  name,
+  kind = "website",
+}: Pick<TemplateEntry, "name" | "kind">) {
+  return `npx shadcn@latest init ${siteUrl}/r/${name}.json -t next -n ${templateKinds[kind].folder} -d`;
 }
 
 const library = /@\/library\/([\w-]+)\/\1/g;
@@ -98,6 +103,8 @@ function getUsed(files: TemplateFile[]) {
       const [, name] = /^@\/library\/([\w-]+)\/\1$/.exec(specifier) ?? [];
       if (name) return name;
       if (/^(\.|node:|(next|react)(\/|$))/.test(specifier)) return [];
+      // Next.js brings the mark of a file that has to stay on the server.
+      if (specifier === "server-only") return [];
       if (shared.test(specifier) || specifier === "@/lib/utils") return [];
       throw new Error(`${source}: ${specifier} is not installed with it`);
     }),
@@ -199,12 +206,19 @@ export async function getTemplateSections(template: TemplateEntry) {
 
 /** The page an agent reads before making a site with it. */
 export async function getTemplateMarkdown(template: TemplateEntry) {
-  const { name, title, mainFile, work } = template;
+  const { name, title, mainFile, kind = "website" } = template;
+  const { questions = [], states = [] } = template;
+  const words = templateKinds[kind];
   const [files, types, themes] = await Promise.all([
     readFiles(name),
     readTypeFiles(template),
     getThemes(),
   ]);
+  const steps = template.steps.map((step) =>
+    step
+      .replaceAll("{magpie}", siteUrl)
+      .replaceAll("{themes}", themes.join(", ")),
+  );
   const sections = [
     `# ${title}`,
     template.description,
@@ -214,19 +228,35 @@ export async function getTemplateMarkdown(template: TemplateEntry) {
     "## When not to use",
     list(template.whenNotToUse),
     "## Install",
-    "A new site, from an empty folder:",
-    `\`\`\`bash\n${getInitCommand(name)}\n\`\`\``,
-    `In a project that already exists, \`npx shadcn@latest add ${siteUrl}/r/${name}.json\` asks before it replaces each file. Say no to anything the client has changed. With the \`@${registryName}\` registry in \`components.json\` (see ${siteUrl}/llms.txt), \`@${registryName}/${name}\` is the same.`,
+    words.install,
+    `\`\`\`bash\n${getInitCommand(template)}\n\`\`\``,
+    `In a project that already exists, \`npx shadcn@latest add ${siteUrl}/r/${name}.json\` asks before it replaces each file. Say no to anything ${words.owner} has changed. With the \`@${registryName}\` registry in \`components.json\` (see ${siteUrl}/llms.txt), \`@${registryName}/${name}\` is the same.`,
+    ...(questions.length > 0
+      ? [
+          "## Ask first",
+          "All at once, before the first change. What nobody can answer stays as it is in the example, where the build finds it.",
+          questions
+            .map((question, index) => `${index + 1}. ${question}`)
+            .join("\n"),
+        ]
+      : []),
     "## Order of work",
-    `1. \`${mainFile}\`: ${work.facts}\n2. Photos: put the client's own in \`public/photos\` and use their paths.\n3. Look: \`look\` in \`${mainFile}\`, the fonts in \`lib/fonts.ts\` and not with a font item, the colours in \`app/globals.css\`. For other colours and corners: \`npx shadcn@latest add ${siteUrl}/r/theme-<name>.json\` with ${themes.join(", ")}.\n4. The form: ${work.form}\n5. \`npm run build\`. It lists what is still from the example. Go on until only what the client has to decide is left.\n6. If the install left \`app/favicon.ico\`, delete it. The site draws its own icon.`,
+    steps.map((step, index) => `${index + 1}. ${step}`).join("\n"),
     list(template.notes),
     "## Examples",
     list(
       template.demos.map(
         (demo, index) =>
-          `${demo.title}, theme \`${demo.theme}\`: ${siteUrl}/site/${name}${index === 0 ? "" : `?demo=${demo.name}`}`,
+          `${demo.title}, theme \`${demo.theme}\`: ${siteUrl}${getSiteHref(name, demo.pages[0].path)}${index === 0 ? "" : `?demo=${demo.name}`}`,
       ),
     ),
+    ...(states.length > 0
+      ? [
+          "## States",
+          "Add `?state=` to the address of a page above to see it in one.",
+          list(states.map(({ name, title }) => `\`${name}\` ${title}`)),
+        ]
+      : []),
     "## Pages",
     list(
       template.demos[0].pages.map(({ path, title }) => `\`${path}\` ${title}`),
@@ -235,7 +265,7 @@ export async function getTemplateMarkdown(template: TemplateEntry) {
     ...types.map(
       ({ file, code }) => `\`\`\`ts\n// ${file}\n${code.trim()}\n\`\`\``,
     ),
-    "## Sections in it",
+    `## ${words.parts} in it`,
     list(
       getUsed(files).map(
         (used) => `[${findEntry(used)?.title}](${siteUrl}/r/${used}.md)`,

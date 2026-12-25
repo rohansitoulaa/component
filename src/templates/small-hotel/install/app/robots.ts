@@ -1,4 +1,5 @@
-import { getReport, getRobots } from "@/templates/shared/lib/launch";
+import { getReport } from "@/templates/shared/lib/find-leftovers";
+import { getRobots } from "@/templates/shared/lib/launch";
 import { hotel } from "../lib/hotel";
 import { isReady, leftovers } from "../lib/leftovers";
 

@@ -78,13 +78,13 @@ The registry item is one `registry:block`:
 
 In `src/registry`: a second glob for `src/templates/*/meta.ts`, `getTemplateItem` and its markdown page beside `getRegistryItem`, and templates in `/r/registry.json` and `llms.txt`. `toInstalled` sends everything to `components/ui/` today. For templates it has to look up the category and send sections to `components/sections/`. A test makes sure no template has the name of a component.
 
-The markdown page is for an agent with one line to go on: the command, the whole type from section 2, the order of work (business file, photos, look, build), and the list of leftovers.
+The markdown page is for an agent with one line to go on: the command, the whole type from section 2, the order of work (business file, photos, look, build), and the list of leftovers. The order comes from `steps` in `meta.ts`. `getWebsiteSteps` in `define-template.ts` makes the ones of a website.
 
 ### Clicking through it in Magpie
 
 - **Address:** `src/app/site/[template]/[[...path]]/page.tsx`, outside `(gallery)`, `noindex`. `/site/local-business/services` shows the services page, an unknown path the template's own 404. `?demo=wrenlow` shows the second business.
 - **Links stay inside** because the preview passes `{ ...business, base: "/site/local-business" }`, and every internal link goes through `to(business, "/services")`. An installed site has no `base`. `demo` and `mode` are added to links the same way as in the section preview: the frame catches the click before the router. `tel:` and `mailto:` do nothing there.
-- **Template page:** `(gallery)/templates/[name]/page.tsx`. It reuses the frame of `section-preview.tsx` with fixed screen heights, so sticky parts behave. Above it: Phone, Tablet, Desktop. Beside that a `select` with the pages, which follows when a link in the frame is used (`{ type: "magpie:path", path, demo }`), and a `segmented-control` with the two businesses. "Full screen" opens the current page in a new tab.
+- **Template page:** `(gallery)/templates/[name]/page.tsx`. It reuses the frame of `section-preview.tsx` with fixed screen heights, so sticky parts behave. Above it: Phone, Tablet, Desktop. Beside that a `select` with the pages, which follows when a link in the frame is used (`{ type: "magpie:path", path, demo, search, state }`), and a `segmented-control` with the two businesses. "Full screen" opens the current page in a new tab.
 - **The form** sends nothing. It waits a second and says it was sent.
 - **Below the frame:** the command, "What's in it" (pages and sections, linked), and the type of the business file. There is no Customize panel, because the two businesses show what can change.
 - **The switch** between the businesses goes to the same page of the other one: the page at the same place in `demos[].pages` in `meta.ts`. Each demo has its own theme, fonts and clock there.
@@ -563,7 +563,7 @@ A service page adds a `Service` with its name, summary, the towns and the `@id` 
 - `read-form.ts` stops at 26 MB, before reading when the size is known.
 - `trap.ts` names a hidden field for bots. When it is filled, nothing is sent and the answer is "That didn't send", because a password manager can fill it in for a real customer. There is no rate limit: the service behind `REQUEST_URL` has to have one.
 
-**Built like this:** `lib/launch.ts` has the shared functions. They take the `Site` part of a business, so the hotel can use them. `lib/leftovers.ts` has the names of both examples and what only this trade needs, `lib/pages.ts` the pages. `app/robots.ts` prints the list, because a build makes that file once and the layout many times.
+**Built like this:** `lib/launch.ts` has the shared functions. They take the `Site` part of a business, so the hotel can use them. `lib/find-leftovers.ts` looks for made-up things and prints the list, and knows nothing about a business, so an app can use it. `lib/leftovers.ts` has the names of both examples and what only this trade needs, `lib/pages.ts` the pages. `app/robots.ts` prints the list, because a build makes that file once and the layout many times.
 
 ### Phones and speed
 

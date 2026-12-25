@@ -1,5 +1,6 @@
 import { business } from "../lib/business";
-import { getReport, getRobots } from "@/templates/shared/lib/launch";
+import { getReport } from "@/templates/shared/lib/find-leftovers";
+import { getRobots } from "@/templates/shared/lib/launch";
 import { getAllLeftovers } from "../lib/leftovers";
 
 export default function robots() {

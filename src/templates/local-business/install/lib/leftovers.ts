@@ -2,9 +2,9 @@ import { business } from "./business";
 import { findInFiles } from "@/templates/shared/lib/find-in-files";
 import {
   findPlaces,
-  getLeftovers,
   type Leftover,
-} from "@/templates/shared/lib/launch";
+} from "@/templates/shared/lib/find-leftovers";
+import { getLeftovers } from "@/templates/shared/lib/launch";
 import { getRingBack } from "@/templates/shared/lib/site";
 import type { Business } from "./business-type";
 

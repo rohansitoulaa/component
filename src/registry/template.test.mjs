@@ -535,11 +535,11 @@ const {
   getBusinessData,
   getLeftovers,
   getLlmsText,
-  getReport,
   getServiceData,
   getSitemap,
   toJsonLd,
 } = await import(`${shared}/lib/launch.ts`);
+const { getReport } = await import(`${shared}/lib/find-leftovers.ts`);
 const { getPages } = await import(`${install}/lib/pages.ts`);
 const { keepSettings } = await import("./preview.ts");
 

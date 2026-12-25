@@ -1,4 +1,5 @@
-import { getLeftovers, type Leftover } from "@/templates/shared/lib/launch";
+import type { Leftover } from "@/templates/shared/lib/find-leftovers";
+import { getLeftovers } from "@/templates/shared/lib/launch";
 import { addDays, getToday } from "./dates";
 import { hotel } from "./hotel";
 import type { Hotel } from "./hotel-type";

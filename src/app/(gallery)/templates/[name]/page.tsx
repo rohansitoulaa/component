@@ -7,7 +7,9 @@ import { focusRing } from "@/gallery/styles";
 import { TemplateViewer } from "@/gallery/template-viewer";
 import { cn } from "@/lib/utils";
 import { findEntry } from "@/registry/catalog";
+import { templateKinds } from "@/registry/define-template";
 import { highlight } from "@/registry/highlight";
+import { getSiteHref } from "@/registry/preview";
 import {
   getInitCommand,
   getTemplateSections,
@@ -39,9 +41,10 @@ export default async function TemplatePage({
   const template = findTemplate((await params).name);
   if (!template) notFound();
 
-  const { name, title, description, demos, mainFile, notes } = template;
+  const { name, title, description, demos, mainFile, notes, states } = template;
+  const { parts } = templateKinds[template.kind ?? "website"];
   const { pages } = demos[0];
-  const command = getInitCommand(name);
+  const command = getInitCommand(template);
   const [sections, types, commandHtml] = await Promise.all([
     getTemplateSections(template),
     readTypeFiles(template).then((files) =>
@@ -71,6 +74,7 @@ export default async function TemplatePage({
         name={name}
         title={title}
         demos={demos.map(({ name, title, pages }) => ({ name, title, pages }))}
+        states={states}
       />
 
       <Section id="install" title="Install">
@@ -92,7 +96,7 @@ export default async function TemplatePage({
               {pages.map(({ path, title }) => (
                 <li key={path}>
                   <a
-                    href={`/site/${name}${path === "/" ? "" : path}`}
+                    href={getSiteHref(name, path)}
                     target="_blank"
                     className={linkClass}
                   >
@@ -104,7 +108,7 @@ export default async function TemplatePage({
             </ul>
           </div>
           <div>
-            <h3 className="text-base font-semibold">Sections</h3>
+            <h3 className="text-base font-semibold">{parts}</h3>
             <ul className="mt-2 flex flex-col sm:block sm:columns-2">
               {sections.map((section) => (
                 <li key={section}>
