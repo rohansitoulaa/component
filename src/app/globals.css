@@ -131,7 +131,7 @@
 
   &::before {
     background: var(--sheen);
-    transition: opacity 250ms ease;
+    transition: opacity 150ms ease;
   }
 
   &::after {
@@ -155,6 +155,7 @@
    */
   [data-picking] &::before {
     opacity: 0;
+    transition-duration: 250ms;
   }
 
   &[data-picked]::before {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import type { Dated } from "@/registry/badge";
@@ -30,6 +30,7 @@ function NavLink({
 }) {
   const link = useRef<HTMLAnchorElement>(null);
   const current = usePathname() === href;
+  const router = useRouter();
 
   useEffect(() => {
     // A row that was just clicked is in view, and must not move.
@@ -42,6 +43,12 @@ function NavLink({
       ref={link}
       href={href}
       onClick={onNavigate}
+      onNavigate={(event) => {
+        // Starting on the next page can hold up the first frame of the ripple,
+        // so that frame goes first.
+        event.preventDefault();
+        requestAnimationFrame(() => setTimeout(() => router.push(href)));
+      }}
       aria-current={current ? "page" : undefined}
       className={cn(
         "flex min-h-9 items-center justify-between gap-2 rounded-md px-3 py-1 text-sm transition-colors",
