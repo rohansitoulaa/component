@@ -7,9 +7,11 @@ import "./library.mjs";
 
 const install = "../templates/local-business/install";
 const { business } = await import(`${install}/lib/business.ts`);
-const { getReviews, getRingBack, isOpen } = await import(
-  `${install}/lib/site.ts`
-);
+const { wrenlow } =
+  await import("../templates/local-business/demos/wrenlow.ts");
+const shared = "../templates/shared";
+const { formatPhone, formatPrice, getReviews, getRingBack, isOpen } =
+  await import(`${shared}/lib/site.ts`);
 const { sendRequest } = await import(`${install}/lib/send-request.ts`);
 
 const { NODE_ENV } = process.env;
@@ -163,6 +165,52 @@ test("it checks the town, the name, the number and the photo again", async () =>
   });
 });
 
+test("what was picked in the price list is sent along, by its name", async () => {
+  process.env.NODE_ENV = "production";
+  process.env.REQUEST_URL = "https://forms.example/roof";
+  const fetch = mock.method(globalThis, "fetch", async () => new Response());
+  const post = async (about) => {
+    await sendRequest(makeForm({ about }));
+    return fetch.mock.calls.at(-1).arguments[1].body.get("about");
+  };
+  assert.equal(await post("metal"), "Metal roof");
+  assert.equal(
+    await post("ceiling-stain"),
+    "A brown ring on the bedroom ceiling",
+  );
+  assert.equal(await post("<b>anything</b>"), null);
+  const html = strip(pages.services({ business }));
+  assert.match(html, /href="\/contact\?about=metal#request"/);
+});
+
+test("a photo leads to the form, and the number on the 404 page can be pressed", () => {
+  const home = pages.home({ business });
+  assert.match(home, /<main[^]*href="\/contact#photo"[^]*<\/main>/);
+  const form = pages.contact({ business, onSend: async () => ({}) });
+  for (const id of ["photo", "request"]) assert.ok(form.includes(`id="${id}"`));
+  const [main] = pages.notFound({ business }).match(/<main[^]*<\/main>/);
+  assert.ok(main.includes(`href="${business.phone.href}"`));
+});
+
+test("a visitor's number is written like the number of the business", () => {
+  const write = (number, phone = business.phone) =>
+    formatPhone(phone, number)
+      .replaceAll("\u00a0", " ")
+      .replaceAll("\u2060", "");
+  for (const typed of ["5415550177", "+1 541 555 0177", "541.555.0177"]) {
+    assert.equal(write(typed), "(541) 555-0177");
+  }
+  assert.equal(write("+44 1632 960123"), "+44 1632 960123");
+  const british = { label: "01632 960123", href: "tel:+441632960123" };
+  assert.equal(write("01632960555", british), "01632 960555");
+});
+
+test("the hero doesn't promise a time that the form can't keep", () => {
+  for (const { copy } of [business, wrenlow]) {
+    assert.doesNotMatch(copy.home.description, /same day|today|tonight|hour/i);
+  }
+});
+
 /** In Marrow Creek, where it is winter time. */
 const at = (time) => new Date(`2026-12-${time}:00-08:00`);
 
@@ -189,9 +237,11 @@ test("it is open from seven to five on workdays", () => {
 });
 
 test("the three lines about who picks up are about as long", () => {
-  const { always, open, closed } = business.answers;
-  const lengths = [always, open, closed].map(({ length }) => length);
-  assert.ok(Math.max(...lengths) - Math.min(...lengths) <= 20, `${lengths}`);
+  for (const { answers } of [business, wrenlow]) {
+    const { always, open, closed } = answers;
+    const lengths = [always, open, closed].map(({ length }) => length);
+    assert.ok(Math.max(...lengths) - Math.min(...lengths) <= 20, `${lengths}`);
+  }
 });
 
 test("the form posts, and has its number to ring when it fails", () => {
@@ -247,23 +297,22 @@ const {
   getServiceData,
   getSitemap,
   toJsonLd,
-} = await import(`${install}/lib/launch.ts`);
+} = await import(`${shared}/lib/launch.ts`);
 const { getPages } = await import(`${install}/lib/pages.ts`);
-const { formatPrice } = await import(`${install}/lib/site.ts`);
 const { keepSettings } = await import("./preview.ts");
 
 const withPage = business.services.filter(({ page }) => page);
 
 /** The HTML of every page, as a production build makes it. */
-function renderAll(business) {
+function renderAll(business, demoReviews) {
   process.env.NODE_ENV = "production";
   const { services, service, ...others } = pages;
   return [
     services({ business }),
     ...business.services
       .filter(({ page }) => page)
-      .map((one) => service({ business, service: one })),
-    ...Object.values(others).map((render) => render({ business })),
+      .map((one) => service({ business, service: one, demoReviews })),
+    ...Object.values(others).map((render) => render({ business, demoReviews })),
   ].map(strip);
 }
 
@@ -294,33 +343,71 @@ const ready = {
   reviews: [real],
 };
 ready.address.postalCode = "97701";
+// The owner said yes to them.
+for (const { page } of ready.services) {
+  for (const question of page?.questions ?? []) delete question.promise;
+}
 const words = ["Thackle", "Josie", "Marrow Creek"];
 
-test("the pages in meta.ts are the pages of the site", () => {
-  assert.deepEqual(
-    meta.pages.map(({ path }) => path).filter((path) => path !== "/404"),
-    getPages(business).map(({ path }) => path),
-  );
+const demos = [
+  [business, meta.demos[0]],
+  [wrenlow, meta.demos[1]],
+];
+
+test("the pages in meta.ts are the pages of each business", () => {
+  for (const [business, { pages }] of demos) {
+    assert.deepEqual(
+      pages.map(({ path }) => path).filter((path) => path !== "/404"),
+      getPages(business).map(({ path }) => path),
+    );
+  }
 });
 
 test("titles and descriptions fit in search results", () => {
-  const { services, about, contact } = business.copy;
-  const titles = [
-    `${business.name} | ${business.what}`,
-    ...[services, about, contact].map(
-      ({ metaTitle }) => `${metaTitle} | ${business.name}`,
-    ),
-    ...withPage.map(
-      ({ page, price }) =>
-        `${page.title}, ${formatPrice(business, price)} | ${business.name}`,
-    ),
-  ];
-  for (const title of titles) assert.ok(title.length <= 64, title);
-  for (const { description } of getPages(business)) {
-    assert.ok(
-      description.length >= 70 && description.length <= 160,
-      `${description.length}: ${description}`,
+  for (const [business] of demos) {
+    const { services, about, contact } = business.copy;
+    const titles = [
+      `${business.name} | ${business.what}`,
+      ...[services, about, contact].map(
+        ({ metaTitle }) => `${metaTitle} | ${business.name}`,
+      ),
+      ...business.services.flatMap(({ page, price }) =>
+        page
+          ? `${page.title}, ${formatPrice(business, price)} | ${business.name}`
+          : [],
+      ),
+    ];
+    for (const title of titles) assert.ok(title.length <= 64, title);
+    for (const { description } of getPages(business)) {
+      assert.ok(
+        description.length >= 70 && description.length <= 160,
+        `${description.length}: ${description}`,
+      );
+    }
+  }
+});
+
+test("Wrenlow has no word or photo of Thackle on any page", () => {
+  const photos = new Set(
+    [...JSON.stringify(business).matchAll(/photo-[\da-f]+-[\da-f]+/g)].flat(),
+  );
+  assert.ok(photos.size > 5);
+  for (const html of renderAll(wrenlow, wrenlow.reviews)) {
+    const found = html.match(
+      /thackle|josie|marrow|tilden|sawyer|pine fork|halfway|shingle|flashing|gutter|.{30}0142/i,
     );
+    assert.equal(found?.[0], undefined);
+    for (const photo of photos) assert.ok(!html.includes(photo), photo);
+    assert.equal(html.match(/<h1/g)?.length, 1);
+  }
+});
+
+test("no copy has an em dash or a straight quote", () => {
+  for (const [business] of demos) {
+    mapTexts(business, (text) => {
+      if (!/^(https?|tel):/.test(text)) assert.doesNotMatch(text, /—|['"]/);
+      return text;
+    });
   }
 });
 
@@ -347,6 +434,7 @@ test("the build lists what is still from the example, with its place", () => {
     '"Thackle"',
     '"Josie"',
     '"Marrow Creek"',
+    'say yes to: "How soon can somebody be here tonight?"',
   ]) {
     assert.ok(report.includes(text), `${text} in\n${report}`);
   }

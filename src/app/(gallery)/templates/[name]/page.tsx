@@ -39,7 +39,8 @@ export default async function TemplatePage({
   const template = findTemplate((await params).name);
   if (!template) notFound();
 
-  const { name, title, description, pages, mainFile, notes } = template;
+  const { name, title, description, demos, mainFile, notes } = template;
+  const { pages } = demos[0];
   const command = getInitCommand(name);
   const [sections, types, commandHtml] = await Promise.all([
     getTemplateSections(template),
@@ -66,7 +67,11 @@ export default async function TemplatePage({
         </p>
       </header>
 
-      <TemplateViewer name={name} title={title} pages={pages} />
+      <TemplateViewer
+        name={name}
+        title={title}
+        demos={demos.map(({ name, title, pages }) => ({ name, title, pages }))}
+      />
 
       <Section id="install" title="Install">
         <CodeBlock

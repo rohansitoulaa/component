@@ -15,3 +15,9 @@ type Picture = {
 
 /** Made by `npm run previews`. A new section isn't in it yet. */
 export const pictures: Partial<Record<string, Picture>> = list;
+
+/** The first business of a template has the template's own name. The same rule
+    is in scripts/previews.mjs. */
+export function getPictureName(template: string, demo: string, first: string) {
+  return demo === first ? template : `${template}-${demo}`;
+}

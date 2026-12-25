@@ -1,66 +1,35 @@
-"use client";
-
 import { HeaderSimple } from "@/library/header-simple/header-simple";
-import type { Business, Look } from "../../lib/business-type";
-import { getClosingTime, isOpen, type Clock } from "../../lib/site";
-import { SiteLink } from "./site-link";
-import { useNow } from "./use-now";
+import { HoursLine } from "@/templates/shared/components/site/hours-line";
+import { SiteLink } from "@/templates/shared/components/site/site-link";
+import { getClock, to } from "@/templates/shared/lib/site";
+import type { Business } from "../../lib/business-type";
 
 export function SiteHeader({
-  name,
-  homeHref,
+  business,
   links,
-  phone,
-  clock,
-  hoursLabel,
-  openShort,
-  closedShort,
-  linksAlign,
 }: {
-  name: string;
-  homeHref: string;
+  business: Business;
   links: { label: string; href: string; current: boolean }[];
-  phone: Business["phone"];
-  clock: Clock;
-  hoursLabel: string;
-  openShort: string;
-  closedShort: string;
-  linksAlign: Look["linksAlign"];
 }) {
-  const now = useNow(clock.now);
-  const open = openShort.replace(
-    "{time}",
-    now ? getClosingTime(clock, now) : "",
-  );
-  const label = !now ? hoursLabel : isOpen(clock, now) ? open : closedShort;
+  const { name, phone, hoursLabel, answers, look } = business;
 
   return (
     <HeaderSimple
       logo={name}
-      homeHref={homeHref}
+      homeHref={to(business, "/")}
       links={links}
-      linksAlign={linksAlign}
+      linksAlign={look.linksAlign}
       phone={phone}
       linkComponent={SiteLink}
       // On a phone it scrolls away, and the call bar takes over.
       className="max-lg:relative"
       hoursLabel={
-        // As wide as the longest of the three, so nothing moves.
-        <span className="grid lg:justify-items-end">
-          {[hoursLabel, open, closedShort].map((text) => (
-            <span
-              key={text}
-              aria-hidden={text !== label}
-              className={
-                text === label
-                  ? "col-start-1 row-start-1"
-                  : "invisible col-start-1 row-start-1"
-              }
-            >
-              {text}
-            </span>
-          ))}
-        </span>
+        <HoursLine
+          clock={getClock(business)}
+          hoursLabel={hoursLabel}
+          answers={answers}
+          className="lg:justify-items-end"
+        />
       }
     />
   );

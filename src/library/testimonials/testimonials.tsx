@@ -27,7 +27,7 @@ export interface TestimonialsProps extends Omit<
   title: ReactNode;
   /** The heading's level on the page. */
   headingLevel?: 1 | 2 | 3;
-  /** Two to five. One works too. */
+  /** Two to five. One alone is set larger, across the page. */
   items: readonly TestimonialsItem[];
   /** Which side the picture is on, on wide screens. */
   imageSide?: "end" | "start";
@@ -50,7 +50,9 @@ export function Testimonials({
   const Heading = `h${headingLevel}` as const;
   const list = useRef<HTMLUListElement>(null);
   const [current, setCurrent] = useState(0);
-  const hasImages = items.some(({ image }) => image);
+  const isAlone = items.length === 1;
+  /** Beside the quotes. One quote alone would leave a hole there. */
+  const hasImages = !isAlone && items.some(({ image }) => image);
   const shown = Math.min(current, items.length - 1);
   // Between quotes, or without a picture of its own, the last one stays.
   const picture = items.slice(0, shown + 1).findLastIndex(({ image }) => image);
@@ -59,7 +61,7 @@ export function Testimonials({
 
   useEffect(() => {
     const box = list.current;
-    if (!box || !hasImages || items.length < 2) return;
+    if (!box || !hasImages) return;
     // A line across the middle of the screen. The quote it touches is on.
     const observer = new IntersectionObserver(
       (entries) => {
@@ -102,9 +104,11 @@ export function Testimonials({
             style={{ "--quote": `${quoteSize / 16}rem` } as CSSProperties}
             className={cn(
               "mt-8 grid gap-12 md:mt-10 xl:mt-12",
-              hasImages
-                ? "md:max-lg:gap-16 lg:gap-20"
-                : "md:grid-cols-2 md:gap-x-12 md:gap-y-16 lg:gap-x-16",
+              isAlone
+                ? "md:mt-8 xl:mt-8"
+                : hasImages
+                  ? "md:max-lg:gap-16 lg:gap-20"
+                  : "md:grid-cols-2 md:gap-x-12 md:gap-y-16 lg:gap-x-16",
             )}
           >
             {items.map(({ quote, name, detail, image }, index) => (
@@ -113,11 +117,19 @@ export function Testimonials({
                 className={cn(
                   "min-w-0",
                   image &&
+                    !isAlone &&
                     "md:max-lg:grid md:max-lg:grid-cols-2 md:max-lg:items-center md:max-lg:gap-8",
                 )}
               >
                 {image && (
-                  <div className="relative mb-6 aspect-4/3 overflow-hidden rounded-xl bg-muted md:mb-0 lg:hidden [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover">
+                  <div
+                    className={cn(
+                      "relative mb-6 aspect-4/3 overflow-hidden rounded-xl bg-muted [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover",
+                      isAlone
+                        ? "md:mb-10 md:aspect-5/2 lg:aspect-3/1"
+                        : "md:mb-0 lg:hidden",
+                    )}
+                  >
                     {image}
                   </div>
                 )}
@@ -125,9 +137,18 @@ export function Testimonials({
                   className={cn(
                     "min-w-0 transition-colors duration-(--duration) ease-(--ease) motion-reduce:duration-150",
                     hasImages && index !== shown && "lg:text-muted-foreground",
+                    isAlone &&
+                      "lg:grid lg:grid-cols-12 lg:items-end lg:gap-x-6 xl:gap-x-8",
                   )}
                 >
-                  <blockquote className="relative text-xl leading-snug text-pretty wrap-anywhere lg:text-(length:--quote)">
+                  <blockquote
+                    className={cn(
+                      "relative leading-snug text-pretty wrap-anywhere",
+                      isAlone
+                        ? "text-2xl md:text-3xl md:leading-snug lg:col-span-8 lg:text-[length:calc(var(--quote)*1.4)] lg:leading-tight"
+                        : "text-xl lg:text-(length:--quote)",
+                    )}
+                  >
                     {/* It hangs outside, so the words keep one edge. */}
                     <span className="absolute right-full pr-[0.08em]">
                       {marks[0]}
@@ -135,7 +156,12 @@ export function Testimonials({
                     {quote}
                     {marks[1]}
                   </blockquote>
-                  <figcaption className="mt-4 text-base">
+                  <figcaption
+                    className={cn(
+                      "mt-4 text-base",
+                      isAlone && "lg:col-span-3 lg:col-start-10 lg:mt-0",
+                    )}
+                  >
                     <span className="block font-semibold">{name}</span>
                     {detail && (
                       <span className="block text-muted-foreground">

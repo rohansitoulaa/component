@@ -1,4 +1,4 @@
-import type { Page } from "./launch";
+import type { Page } from "@/templates/shared/lib/launch";
 import type { Business } from "./business-type";
 
 /** Every page for the sitemap and llms.txt. */

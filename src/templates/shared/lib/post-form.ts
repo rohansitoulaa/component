@@ -1,3 +1,6 @@
+/** Whether somebody will read it. */
+export type RequestAnswer = { sent: boolean };
+
 /**
  * Posts a form to REQUEST_URL, the address of any service that turns a form
  * into an email. Without one it fails in production, so the visitor sees the
@@ -8,7 +11,7 @@
  */
 export async function postForm(
   fields: Record<string, string | File | undefined>,
-): Promise<{ sent: boolean }> {
+): Promise<RequestAnswer> {
   const url = process.env.REQUEST_URL;
   if (!url) {
     if (process.env.NODE_ENV === "production") {

@@ -1,10 +1,8 @@
 "use server";
 
+import { getAbout } from "./request-href";
 import { business } from "./business";
-import { postForm } from "./post-form";
-
-/** Whether somebody will read it. */
-export type RequestAnswer = { sent: boolean };
+import { postForm, type RequestAnswer } from "@/templates/shared/lib/post-form";
 
 const maxPhotoSize = 25_000_000;
 
@@ -15,6 +13,7 @@ function readRequest(form: FormData) {
     return typeof value === "string" ? value.trim() : "";
   };
   const [town, name, phone] = ["town", "name", "phone"].map(get);
+  const service = business.services.find(({ slug }) => slug === get("about"));
   const photo = form.get("photo");
   const hasPhoto = photo instanceof File && photo.size > 0;
 
@@ -30,7 +29,13 @@ function readRequest(form: FormData) {
   ) {
     return;
   }
-  return { town, name, phone, photo: hasPhoto ? photo : undefined };
+  return {
+    town,
+    name,
+    phone,
+    about: service && getAbout(service),
+    photo: hasPhoto ? photo : undefined,
+  };
 }
 
 /** Checks the form again, because anybody can send one, and posts it. */

@@ -1,5 +1,5 @@
 import { business } from "../lib/business";
-import { getSitemap } from "../lib/launch";
+import { getSitemap } from "@/templates/shared/lib/launch";
 import { getPages } from "../lib/pages";
 
 export default function sitemap() {

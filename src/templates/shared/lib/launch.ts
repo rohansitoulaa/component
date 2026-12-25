@@ -172,6 +172,13 @@ function getTexts(value: unknown, place = ""): [place: string, text: string][] {
   );
 }
 
+/** The questions somebody marked as a promise. */
+function getPromises(value: unknown): string[] {
+  if (typeof value !== "object" || value === null) return [];
+  if ("promise" in value && "question" in value) return [`${value.question}`];
+  return Object.values(value).flatMap(getPromises);
+}
+
 /**
  * What is still made up or missing, for the one who builds the site. `words`
  * are the names from the example, and `checks` what only this trade needs.
@@ -220,6 +227,10 @@ export function getLeftovers(
         .join(", ") || undefined,
       "A made-up review, which a production build leaves out",
     ),
+    ...getPromises(site).map((question) => ({
+      text: `A promise the owner has to say yes to: "${question}"`,
+      hides: true,
+    })),
     ...words.flatMap((word) =>
       add(
         where((text) => new RegExp(`\\b${word}\\b`, "i").test(text)),
@@ -252,7 +263,7 @@ export function getReport(leftovers: Leftover[]) {
   return [
     ...(made.length > 0
       ? [
-          "Still from the example. Search engines are told to stay away until it is gone:",
+          "Still from the example, or not agreed. Search engines are told to stay away until it is gone:",
           ...made,
         ]
       : []),

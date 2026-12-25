@@ -78,9 +78,10 @@ The sidebar, `/fonts`, the font's page, search, `llms.txt` and the installer rea
 A template is a whole website. The plan is in [docs/templates.md](docs/templates.md).
 
 - `src/templates/<name>/install/` has the files as they are installed. The path is the target. Import sections from `@/library/...`, and other template files by a relative path.
-- `meta.ts` uses `defineTemplate`. `pages` are the paths that `preview.tsx` can show, at `/site/<name>`. `work` is what the page for agents says to do.
+- `src/templates/shared/` has what every template needs, imported as `@/templates/shared/lib/site` and installed as `@/lib/site`.
+- `meta.ts` uses `defineTemplate`. `demos` are the businesses it is shown with, each with a theme from `src/themes/`, a clock and the paths that `preview.tsx` can show, at `/site/<name>`. The theme of the first one is installed. `work` is what the page for agents says to do.
 - `preview.tsx` takes the props of `TemplatePreviewProps`, and shows the site's own 404 for a path it doesn't have.
-- It is in the sidebar, on the home page and at `/templates/<name>`. Run `npm run previews -- <name>` for its tile. The clock is stopped there, so it is the same at any hour.
+- It is in the sidebar, on the home page and at `/templates/<name>`. Run `npm run previews` for its tiles, one for each business. The clock is stopped there, so it is the same at any hour.
 - `/r/<name>.json` and `/r/<name>.md` follow from the folder.
 
 ## Install from another project
@@ -140,7 +141,9 @@ Tailwind's own colours and shadows are turned off, so `bg-blue-500` or `shadow-l
 
 Colours are written `light-dark(<light>, <dark>)`. The installer reads the same file, so projects get the values it holds.
 
-To add a second theme, copy the file, change its selector from `:root` to `[data-theme="<id>"]`, import it after the default in `globals.css`, and set `data-theme` on `<html>`.
+Every file in `src/themes/` is also at `/r/theme-<name>.json`. `npx shadcn@latest add` of it replaces the colours, corners and shadow of a project.
+
+To add a second theme to this site, copy the file, change its selector from `:root` to `[data-theme="<id>"]`, import it after the default in `globals.css`, and set `data-theme` on `<html>`.
 
 ### Light and dark
 

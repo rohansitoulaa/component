@@ -1,10 +1,11 @@
 import type { Business } from "../../lib/business-type";
-import type { RequestAnswer } from "../../lib/send-request";
-import { getClock } from "../../lib/site";
-import { AnswerStrip } from "./answer-strip";
+import type { RequestAnswer } from "@/templates/shared/lib/post-form";
+import { getClock } from "@/templates/shared/lib/site";
+import { AnswerStrip } from "@/templates/shared/components/site/answer-strip";
+import { getAbout } from "../../lib/request-href";
 import { RequestForm } from "./request-form";
 import { SiteFrame } from "./site-frame";
-import { SitePhoto } from "./site-photo";
+import { SitePhoto } from "@/templates/shared/components/site/site-photo";
 import { TownMap } from "./town-map";
 
 export function ContactPage({
@@ -32,6 +33,10 @@ export function ContactPage({
       />
       <RequestForm
         words={copy.contact}
+        subjects={business.services.map((service) => ({
+          slug: service.slug,
+          about: getAbout(service),
+        }))}
         owner={business.owner}
         clock={clock}
         area={{ yard: area.yard, places: area.places }}

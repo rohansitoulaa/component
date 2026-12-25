@@ -2,7 +2,7 @@ import { FeatureGrid } from "@/library/feature-grid/feature-grid";
 import { Story } from "@/library/story/story";
 import type { Business } from "../../lib/business-type";
 import { SiteFrame } from "./site-frame";
-import { SitePhoto } from "./site-photo";
+import { SitePhoto } from "@/templates/shared/components/site/site-photo";
 
 export function AboutPage({ business }: { business: Business }) {
   const { people, photos, copy } = business;

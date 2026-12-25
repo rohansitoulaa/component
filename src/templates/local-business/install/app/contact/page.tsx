@@ -1,7 +1,7 @@
 import { ContactPage } from "../../components/site/contact-page";
 import { business } from "../../lib/business";
 import { sendRequest } from "../../lib/send-request";
-import { getMetadata } from "../../lib/site";
+import { getMetadata } from "@/templates/shared/lib/site";
 
 const { metaTitle, metaDescription } = business.copy.contact;
 

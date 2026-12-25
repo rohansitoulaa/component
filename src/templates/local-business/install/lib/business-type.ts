@@ -1,4 +1,9 @@
-import type { Photo, Question, Site, Step } from "./site-type";
+import type {
+  Photo,
+  Question,
+  Site,
+  Step,
+} from "@/templates/shared/lib/site-type";
 
 export type Service = {
   /** The end of its address: /services/ceiling-stain. */
@@ -7,6 +12,8 @@ export type Service = {
   name: string;
   /** What the customer sees at home. The heading on its page and on the home page. */
   seen?: string;
+  /** What the form says it is about, when the name alone isn't clear: "Metal roof". */
+  about?: string;
   /** What it usually is. One or two sentences. */
   summary: string;
   /** What the price list says it is, when the summary doesn't fit there. */
@@ -110,7 +117,8 @@ export type Look = {
   reviewSide: "start" | "end";
   /** Over the big name in the footer, on 1280 by 160. */
   footerLine: string | null;
-  footerTone: "dark" | "plain";
+  /** "tinted" is the ground of a pressed or chosen thing, pale by day and deep at night. */
+  footerTone: "dark" | "plain" | "tinted";
   mode: "system" | "light" | "dark";
   /** For the picture shown when the link is shared, as hex. */
   share: { background: string; foreground: string };

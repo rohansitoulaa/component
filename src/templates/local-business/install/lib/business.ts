@@ -106,9 +106,9 @@ export const business: Business = {
         intro:
           "It’s usually the metal round a chimney or a vent, not the shingles. That’s one morning’s work.",
         photo: {
-          src: "https://images.unsplash.com/photo-1634853982486-c06f0e17940f?w=2400&q=75&auto=format&fit=crop",
-          alt: "Rain pouring off a gutter onto dark shingles",
-          focus: "70% 45%",
+          src: "https://images.unsplash.com/photo-1660490483750-855f80aa4cf7?w=2400&q=75&auto=format&fit=crop",
+          alt: "An old chimney, with grey metal where it comes out of the slates",
+          focus: "60% 100%",
         },
         tag: "Flashing repair",
         stepsTitle: "How the morning goes",
@@ -207,6 +207,16 @@ export const business: Business = {
             answer:
               "Then you’ve paid $95 to hear it, and we’ll see you in five years.",
           },
+          {
+            question: "Do I have to be home?",
+            answer:
+              "Only for the attic. We can do the outside while you’re at work, and send you the photos.",
+          },
+          {
+            question: "Will you tell me I need a new roof?",
+            answer:
+              "Only if you do. Then you get photos of why, and you can show them to any roofer you like.",
+          },
         ],
       },
     },
@@ -253,6 +263,16 @@ export const business: Business = {
             question: "Do I keep the pieces?",
             answer: "Yes, one whole one. It tells us the make.",
           },
+          {
+            question: "It’s still blowing. Can it wait?",
+            answer:
+              "If it’s dry inside, yes. Nobody goes up a ladder in a storm anyway. If it drips, ask Josie for a tarp.",
+          },
+          {
+            question: "What about my insurance?",
+            answer:
+              "Take your photos before we touch anything, and ring them first. We’ll write down what we counted, so you can send it along.",
+          },
         ],
       },
     },
@@ -272,9 +292,9 @@ export const business: Business = {
           "Daylight through the attic boards means rain gets in too. We tie a tarp over the hole the same day and fix it properly in daylight. $240.",
         intro: "Put a bucket under it and call. There are tarps on the truck.",
         photo: {
-          src: "https://images.unsplash.com/photo-1544805200-b1f763a0d7c4?w=2400&q=75&auto=format&fit=crop",
-          alt: "A roof corner dusted with snow, with string lights under the eave",
-          focus: "60% 55%",
+          src: "https://images.unsplash.com/photo-1553969536-7abe08c6132d?w=2400&q=75&auto=format&fit=crop",
+          alt: "A long attic with old beams, and daylight coming in between the boards",
+          focus: "50% 35%",
         },
         stepsTitle: "Tonight",
         steps: [
@@ -293,9 +313,21 @@ export const business: Business = {
         ],
         questions: [
           {
+            question: "How soon can somebody be here tonight?",
+            answer:
+              "Within an hour of your call the truck leaves the yard. Then it’s ten minutes to Halfway, or forty to Upper Sawyer. If there’s too much wind for a ladder, Josie tells you on the phone.",
+            promise: true,
+          },
+          {
             question: "Does it cost extra at night?",
             answer:
               "No. It’s $240 at three in the afternoon and at three in the morning.",
+            promise: true,
+          },
+          {
+            question: "Can I go up in the attic and look?",
+            answer:
+              "Look from the hatch, with a flashlight. What’s between the beams is your bedroom ceiling, and it won’t hold you.",
           },
         ],
       },
@@ -318,6 +350,7 @@ export const business: Business = {
     },
     {
       slug: "asphalt",
+      about: "Asphalt roof",
       name: "Asphalt",
       summary: "What most houses here have. Quiet and easy to patch.",
       group: "A new roof",
@@ -326,6 +359,7 @@ export const business: Business = {
     },
     {
       slug: "metal",
+      about: "Metal roof",
       name: "Metal",
       summary: "Snow slides off it. So do cats.",
       group: "A new roof",
@@ -334,6 +368,7 @@ export const business: Business = {
     },
     {
       slug: "cedar",
+      about: "Cedar roof",
       name: "Cedar",
       summary: "Smells good for a year and turns grey for thirty.",
       group: "A new roof",
@@ -419,7 +454,7 @@ export const business: Business = {
       // Words that belong together are joined by no-break spaces.
       title: "The rain found a\u00a0way\u00a0in. We’ll\u00a0find\u00a0it.",
       description:
-        "Josie Thackle and her crew fix and replace roofs around Marrow Creek. Send a photo of the ceiling and she’ll call you back the same day.",
+        "Josie Thackle and her crew fix and replace roofs around Marrow Creek. Send a photo of the ceiling and she’ll call you back.",
       metaDescription:
         "Water coming through the ceiling? Ring Josie at (541) 555-0142. Roof repairs and new roofs around Marrow Creek, with the price before the ladder goes up.",
       firstAid: {

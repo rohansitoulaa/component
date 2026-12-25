@@ -1,5 +1,5 @@
 import "server-only";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 /** Replaces each light-dark(a, b) in a value with the side for one mode. */
@@ -29,9 +29,32 @@ function pick(value: string, mode: 0 | 1): string {
   );
 }
 
-async function readTheme() {
-  const file = path.join(process.cwd(), "src", "themes", "default.css");
-  const css = await readFile(file, "utf8");
+const folder = path.join(process.cwd(), "src", "themes");
+
+/** The names of the files in `src/themes`. */
+export async function getThemes() {
+  const files = await readdir(folder);
+  return files
+    .filter((file) => file.endsWith(".css"))
+    .map((file) => path.basename(file, ".css"))
+    .sort();
+}
+
+function readThemeCss(name: string) {
+  return readFile(path.join(folder, `${name}.css`), "utf8");
+}
+
+/**
+ * A theme for a page of this site, over the one in globals.css. Without its
+ * `--font`: that is the system's, and a site brings its own.
+ */
+export async function getPageTheme(name: string) {
+  const css = await readThemeCss(name);
+  return css.replace(":root", ":root:root").replace(/^\s*--font:[^;]*;\n/m, "");
+}
+
+export async function readTheme(name: string) {
+  const css = await readThemeCss(name);
   return [...css.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(
     ([, name, value]) => ({ name, value }),
   );
@@ -56,8 +79,8 @@ function uses(source: string, token: string) {
  * project: values for :root and .dark, and the Tailwind names for them. Without
  * a source it is all of them, for a whole site.
  */
-export async function getCssVars(source?: string) {
-  const used = (await readTheme()).filter(
+export async function getCssVars(source?: string, themeName = "default") {
+  const used = (await readTheme(themeName)).filter(
     ({ name }) => source === undefined || uses(source, name),
   );
   const light: Record<string, string> = {};
@@ -73,4 +96,16 @@ export async function getCssVars(source?: string) {
     }
   }
   return { theme, light, dark };
+}
+
+/** What `shadcn add` puts in place of the colours a project has. */
+export async function getThemeItem(name: string) {
+  return {
+    $schema: "https://ui.shadcn.com/schema/registry-item.json",
+    name: `theme-${name}`,
+    type: "registry:theme",
+    title: `${name[0].toUpperCase()}${name.slice(1)} theme`,
+    description: "Colours for light and dark, corners, shadow and timing.",
+    cssVars: await getCssVars(undefined, name),
+  };
 }

@@ -1,12 +1,15 @@
-import { shareFont } from "./fonts";
-
 /**
  * The font for the icon and the shared picture, as a file. They are made once,
  * by the build, which gets the site's own font from the same place. Without an
  * answer they use the font that comes with Next.
  */
-export async function getShareFonts() {
-  const { family, weight } = shareFont;
+export async function getShareFonts({
+  family,
+  weight,
+}: {
+  family: string;
+  weight: 400 | 500 | 600 | 700 | 800;
+}) {
   try {
     const query = `family=${family.replaceAll(" ", "+")}:wght@${weight}`;
     const signal = AbortSignal.timeout(10_000);

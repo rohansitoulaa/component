@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { business } from "../lib/business";
-import { getShareFonts } from "../lib/share-font";
+import { shareFont } from "../lib/fonts";
+import { getShareFonts } from "@/templates/shared/lib/share-font";
 
 export const alt = `${business.name}: ${business.what}`;
 export const size = { width: 1200, height: 630 };
@@ -35,6 +36,6 @@ export default async function Image() {
       </div>
       <div style={{ display: "flex", fontSize: 40 }}>{business.name}</div>
     </div>,
-    { ...size, fonts: await getShareFonts() },
+    { ...size, fonts: await getShareFonts(shareFont) },
   );
 }

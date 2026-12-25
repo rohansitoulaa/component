@@ -1,6 +1,6 @@
 import { ServicesPage } from "../../components/site/services-page";
 import { business } from "../../lib/business";
-import { getMetadata } from "../../lib/site";
+import { getMetadata } from "@/templates/shared/lib/site";
 
 const { metaTitle, metaDescription } = business.copy.services;
 

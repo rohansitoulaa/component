@@ -12,8 +12,10 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { format } from "prettier";
 import { openChrome } from "./chrome.mjs";
+import "../src/registry/library.mjs";
 
 const site = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3100";
 const root = path.join(import.meta.dirname, "..");
@@ -33,8 +35,6 @@ const nearlyFull = 750;
 /** For a section that isn't there on a computer, at the end of its page. */
 const small = { ...picture, width: 640, height: 400, scale: 1200 / 640 };
 const modes = ["light", "dark"];
-/** The clock of the templates, so a tile is the same at any hour. */
-const stopped = "2026-12-21T14:30-08:00";
 /** The frames of the gallery. The same sizes are in section-preview.tsx. */
 const frames = {
   phone: [375, 812],
@@ -90,20 +90,30 @@ async function getSections() {
   return found.flat();
 }
 
-/** The home page of each template. It always shows a full screen. */
+/**
+ * The home page of each template, once for each business in it. It always shows
+ * a full screen. The names are those of `getPictureName` in pictures.ts.
+ */
 async function getTemplates() {
   const names = await readdir(templates);
-  return names
-    .filter((name) => existsSync(path.join(templates, name, "meta.ts")))
-    .map((name) => ({
-      name,
-      address: `/site/${name}?now=${encodeURIComponent(stopped)}`,
-      isTemplate: true,
-    }));
+  const found = await Promise.all(
+    names.map(async (template) => {
+      const file = path.join(templates, template, "meta.ts");
+      if (!existsSync(file)) return [];
+      const { default: meta } = await import(pathToFileURL(file).href);
+      return meta.demos.map(({ name, theme, now }, index) => ({
+        name: index === 0 ? template : `${template}-${name}`,
+        address: `/site/${template}?${new URLSearchParams({ demo: name, now })}`,
+        template,
+        theme,
+      }));
+    }),
+  );
+  return found.flat();
 }
 
 /** The code of a section and of every component in it. */
-async function getCode({ name, isTemplate }) {
+async function getCode({ name, template }) {
   const seen = new Set();
   const code = [];
   async function add(file) {
@@ -115,10 +125,12 @@ async function getCode({ name, isTemplate }) {
       await add(path.join(library, used, `${used}.tsx`));
     }
   }
-  if (isTemplate) {
-    const folder = path.join(templates, name, "install", "components");
-    for (const file of await readdir(folder, { recursive: true })) {
-      if (file.endsWith(".tsx")) await add(path.join(folder, file));
+  if (template) {
+    for (const place of [`${template}/install`, "shared"]) {
+      const folder = path.join(templates, place, "components");
+      for (const file of await readdir(folder, { recursive: true })) {
+        if (file.endsWith(".tsx")) await add(path.join(folder, file));
+      }
     }
     return code;
   }
@@ -132,13 +144,15 @@ async function getCode({ name, isTemplate }) {
  * photos and sample products too, which the sections share.
  */
 async function getState(section) {
-  const { name, address } = section;
+  const { name, address, theme: themeName = "default" } = section;
   const response = await fetch(site + address);
   if (!response.ok) throw new Error(`${address} answers ${response.status}`);
   const html = await response.text();
   const start = html.indexOf("data-section");
   if (start === -1) throw new Error(`${address} shows no section`);
-  const theme = await read(path.join(root, "src", "themes", "default.css"));
+  const theme = await read(
+    path.join(root, "src", "themes", `${themeName}.css`),
+  );
   return toHash([
     String(version),
     html.slice(start, html.indexOf("<script", start)),
@@ -257,7 +271,7 @@ async function make(page, section) {
   const { name, address } = section;
   // Lines are drawn and nothing is halfway.
   await page.allowMotion(false);
-  const heights = section.isTemplate ? undefined : await measure(page, section);
+  const heights = section.template ? undefined : await measure(page, section);
   const moment = moments[name];
   await page.allowMotion(Boolean(moment));
 

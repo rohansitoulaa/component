@@ -22,7 +22,7 @@ A section is one part of a page, and it doesn't know what stands above or below 
 src/templates/local-business/
   meta.ts                 title, description, tags, notes, version, pages
   preview.tsx             finds the page for a path, only for Magpie
-  demos/wrenlow.ts        the second business, only for Magpie
+  demos/                  the second business and its fonts, only for Magpie
   install/
     app/
       layout.tsx  page.tsx  not-found.tsx  opengraph-image.tsx  icon.tsx
@@ -32,15 +32,21 @@ src/templates/local-business/
     components/site/
       site-frame.tsx      header, footer and call bar round every page
       home-page.tsx  services-page.tsx  service-page.tsx  about-page.tsx  contact-page.tsx
-      request-form.tsx  answer-strip.tsx  site-header.tsx  town-map.tsx  site-link.tsx  use-now.ts
+      request-form.tsx  request-answer-page.tsx  site-header.tsx  hero-text.tsx  town-map.tsx
     lib/
       business.ts         the one file to change
       business-type.ts    its type
-      site.ts             addresses, hours, search data, reviews, the list of leftovers
-      send-request.ts     where a form goes
-      fonts.ts
+      leftovers.ts        what this trade has to replace
+      send-request.ts     checks the form
+      request-href.ts     the address of the form, with what it is about
+      pages.ts  fonts.ts
     next.config.ts
+src/templates/shared/     the same two folders, for every template
+  components/site/        site-link, site-photo, use-now, hours-line, answer-strip, thumb-bar, phone-text, skip-link, request-answer
+  lib/                    site-type, site, launch, post-form, share-font, mode-script
 ```
+
+- **Shared files** are imported as `@/templates/shared/lib/site` and installed as `@/lib/site`. Only those that something imports go along. A shared file imports other shared files by a relative path, and never a file of a template.
 
 - **Pages are plain functions of the business.** `HomePage({ business, onSend })` holds the page. `app/page.tsx` is five lines that pass `lib/business.ts` in and export the metadata. Magpie's preview passes another business to the same function.
 - **Imports between template files are relative.** The folders keep their places when installed, also under `src/`, so nothing has to be rewritten. Only `@/library/...` is.
@@ -78,10 +84,12 @@ The markdown page is for an agent with one line to go on: the command, the whole
 
 - **Address:** `src/app/site/[template]/[[...path]]/page.tsx`, outside `(gallery)`, `noindex`. `/site/local-business/services` shows the services page, an unknown path the template's own 404. `?demo=wrenlow` shows the second business.
 - **Links stay inside** because the preview passes `{ ...business, base: "/site/local-business" }`, and every internal link goes through `to(business, "/services")`. An installed site has no `base`. `demo` and `mode` are added to links the same way as in the section preview: the frame catches the click before the router. `tel:` and `mailto:` do nothing there.
-- **Template page:** `(gallery)/templates/[name]/page.tsx`. It reuses the frame of `section-preview.tsx` with fixed screen heights, so sticky parts behave. Above it: Phone, Tablet, Desktop. Beside that a `select` with the pages, which follows when a link in the frame is used (`{ type: "magpie:path", path }`), and a `segmented-control` with the two businesses. "Full screen" opens the current page in a new tab.
+- **Template page:** `(gallery)/templates/[name]/page.tsx`. It reuses the frame of `section-preview.tsx` with fixed screen heights, so sticky parts behave. Above it: Phone, Tablet, Desktop. Beside that a `select` with the pages, which follows when a link in the frame is used (`{ type: "magpie:path", path, demo }`), and a `segmented-control` with the two businesses. "Full screen" opens the current page in a new tab.
 - **The form** sends nothing. It waits a second and says it was sent.
 - **Below the frame:** the command, "What's in it" (pages and sections, linked), and the type of the business file. There is no Customize panel, because the two businesses show what can change.
-- **Tiles** are stills of the home page, 16:10, light and dark, from the same script as the sections. "Templates" comes first in the sidebar.
+- **The switch** between the businesses goes to the same page of the other one: the page at the same place in `demos[].pages` in `meta.ts`. Each demo has its own theme, fonts and clock there.
+- **The theme of a demo** is put in the page without its `--font`, which is the system's and would hide the site's own.
+- **Tiles** are stills of both home pages in one card, 16:10, light and dark, from the same script as the sections. "Templates" comes first in the sidebar.
 
 ## 2. The business file
 
@@ -289,7 +297,9 @@ Shared by all five, in `site-frame.tsx`:
 - A link to skip to the content, `header-simple`, the page in `<main>`, `footer-wordmark`, `call-bar`.
 - **Links:** "Repairs and prices" to `/services`, "About", "Contact". The name leads home. The current page is marked.
 - **Header label** by the hour: "Open until 5" or "After hours, Josie answers". The first HTML has "Monday to Friday, 7 to 5", in a box wide enough for all three.
-- **On phones** the header scrolls away (`className="max-lg:relative"`, because the open menu is placed against it) and `call-bar` takes over. From 1024 the header stays. So there is one call button in reach, never two.
+- **On phones** the header scrolls away (`className="max-lg:relative"`, because the open menu is placed against it) and `call-bar` takes over. From 1024 the header stays. `thumb-bar.tsx` shows the bar whenever no other call button is on the screen, by watching them, so there is always one in reach and never two.
+- **By the hero buttons on phones** stands the same line about the hour as in the header, because the header has no room for it there.
+- **"Send a photo"** leads to `/contact#photo`: the form, with the photo asked first. Without scripts it is a jump to the form. From a service page, or a row of the price list without a page (`/contact?about=metal#request`), the form says "About: Metal roof" and sends that along.
 - **Footer:** Thackle's demo from the library, with these links and the license number when there is one.
 
 | Page        | Opens with                  | Sections in order                                                                               | Job at 21:00                     |
@@ -304,7 +314,7 @@ Shared by all five, in `site-frame.tsx`:
 
 **Title** "Thackle Roofing | Roof repairs in Marrow Creek". **Description** "Water coming through the ceiling? Ring Josie at (541) 555-0142. Roof repairs and new roofs around Marrow Creek, with the price before the ladder goes up."
 
-1. **`hero-headline`** Copy from design.md: "The rain found a way in. We'll find it." Buttons "Call (541) 555-0142" and "Send a photo", which leads to `/contact`. Photo `roofer-drill`, 21:9.
+1. **`hero-headline`** Copy from design.md: "The rain found a way in. We'll find it." Buttons "Call (541) 555-0142" and "Send a photo". The text promises a call back but no time, because only the form knows the hour. Photo `roofer-drill`, 21:9.
 2. **`steps`** on `muted`, no photo. "Before we get there"
    - "Slide a bucket under it." "Put an old towel in the bottom. You'll want to sleep, and dripping is loud."
    - "Kill the lights in that room." "At the breaker, if water is near a fixture. If the ceiling sags, shut the door and stay out."
@@ -339,7 +349,7 @@ Shared by all five, in `site-frame.tsx`:
 |                   | Metal                       | "Snow slides off it. So do cats."                                                 | From $15,200, three days |
 |                   | Cedar                       | "Smells good for a year and turns grey for thirty."                               | From $17,400, five days  |
 
-\* has a page. The others lead to `/contact`. Under "A new roof": "For a house of about 1,600 square feet." 2. **`steps`** with `roof-metal-hands`. "From your call to the last nail"
+\* has a page. The others lead to the form, which says which one it was. Under "A new roof": "For a house of about 1,600 square feet." 2. **`steps`** with `roof-metal-hands`. "From your call to the last nail"
 
 - "You ring or send a photo." "Josie asks three questions. One of them is about your attic."
 - "She comes to look." "It takes an hour. You get photos of the bits you can't see."
@@ -354,14 +364,14 @@ Shared by all five, in `site-frame.tsx`:
 
 **Title** "Brown ring on the ceiling, from $380 | Thackle Roofing". **Description** "A brown ring on the ceiling is usually the metal round a chimney or vent. We find it, fix it in a morning and hose it down before we leave. From $380."
 
-1. **`hero-split`**, the h1. "A brown ring on the bedroom ceiling". Intro: "It's usually the metal round a chimney or a vent, not the shingles. That's one morning's work." Buttons "Call (541) 555-0142", "Send a photo". Photo `roof-rain`, the one the reader just tapped, with the tag "Flashing repair, from $380" to `/services`.
+1. **`hero-split`**, the h1. "A brown ring on the bedroom ceiling". Intro: "It's usually the metal round a chimney or a vent, not the shingles. That's one morning's work." Buttons "Call (541) 555-0142", "Send a photo". Photo `chimney-flashing`, with the tag "Flashing repair, from $380" to `/services`.
 2. **`steps`** "How the morning goes", with times:
    - 7:30 "Josie knocks." "She wants to see the ceiling first, so don't tidy up for the roof."
    - 7:50 "The ladder goes up." "She follows the water back. It rarely comes in right above the stain."
    - 9:00 "The old metal comes off." "It's loud for about an hour. Cats prefer the basement."
    - 11:00 "We make it rain." "One of us stands on the roof with a hose, one in the attic with a flashlight."
    - Noon "You get the bill." "It has the number on it that you said yes to."
-3. **`testimonials`** with Dana's quote and house. The review whose `service` is this slug, or none.
+3. **`testimonials`** with Dana's quote, large and without her house, which is on the home page. The review whose `service` is this slug, or none.
 4. **`questions`** "Before you ring"
    - "Could it be a pipe instead?" "It could. If the ring grows when it's dry outside, ring a plumber. If it grows after rain, ring us."
    - "Can I just paint over it?" "Painting over it won't help. We've all tried. Fix the leak, let it dry for two weeks, then use a primer that blocks stains."
@@ -375,11 +385,15 @@ The other three pages have the same shape with less on them:
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `wind-damage`, `roof-worn`   | "Shingles on the lawn". "Photograph the lawn and the roof from the ground. Most of it is patched the same week."                      | "How we patch it": "We count what's missing.", "We find the nearest match." ("A new shingle looks new for a summer."), "We press down the neighbors." ("Wind lifts more than it takes.") | "Do I keep the pieces?" "Yes, one whole one. It tells us the make."                                   |
 | `inspection`, `house-dormer` | "Grit in the gutter after rain". "That's the coating washing off old shingles. An hour up there tells you how many winters are left." | "What we look at": "The shingles.", "The metal.", "The attic." ("Bring us a flashlight and an apology for the boxes.")                                                                   | "What if it's fine?" "Then you've paid $95 to hear it, and we'll see you in five years."              |
-| `tarp`, `house-lights`       | "Daylight through the attic boards". "Put a bucket under it and call. There are tarps on the truck."                                  | "Tonight": "We tie it down." ("If the wind is over 30 miles an hour, we come when it drops."), "We come back in daylight.", "The tarp comes off."                                        | "Does it cost extra at night?" "No. It's $240 at three in the afternoon and at three in the morning." |
+| `tarp`, `attic-daylight`     | "Daylight through the attic boards". "Put a bucket under it and call. There are tarps on the truck."                                  | "Tonight": "We tie it down." ("If the wind is over 30 miles an hour, we come when it drops."), "We come back in daylight.", "The tarp comes off."                                        | "Does it cost extra at night?" "No. It's $240 at three in the afternoon and at three in the morning." |
+
+Each has three questions; the table shows the first. "How soon can somebody be here tonight?" on the tarp page is marked `promise: true`, like the price at night. The build lists every promise until the owner agrees and the mark is gone.
+
+No photo is on two pages.
 
 Titles and descriptions follow the first one: what was seen and the price in the title, what the trade calls it in the description. An unknown slug gives the 404 (`dynamicParams = false`).
 
-**At 375:** photo first, then the h1. That puts the buttons lower than on the home page, so `call-bar` counts from the top here (`after={0}`).
+**At 375:** photo first, then the h1. The header has a call button until it is scrolled away, and by then the ones in the hero are there.
 
 ### About, `/about`
 
@@ -407,7 +421,7 @@ No row of portraits: there are no honest photos of these people, and a stranger'
 
 `request-form.tsx` passes every word with a name in it, so none of the section's defaults show. After sending, by the hour:
 
-- Before 4 on a workday: "Josie will ring (541) 555-0177 before 5."
+- Before 4 on a workday: "Josie will ring (541) 555-0177 before 5." The number is written the way the business writes its own.
 - Any other time: "Josie will ring (541) 555-0177 tomorrow before 9.", or "on Monday before 9."
 - Failed: "That didn't send. Ring (541) 555-0142 instead, your number is still here."
 
@@ -577,7 +591,7 @@ Made up, in Coldwater Flat. A web search on 2026-12-26 found no plumber called t
 | `look.homeOrder`           | firstAid, spotted, reviews, answer | spotted, answer, firstAid, reviews     |
 | `linksAlign`, `reviewSide` | start, end                         | end, start                             |
 | `footerLine`               | A roof                             | A pipe with a tap, see below           |
-| `footerTone`               | dark                               | plain                                  |
+| `footerTone`               | dark                               | tinted, see below                      |
 | Ground, button             | Cream, teal                        | Pale grey-green, brick                 |
 | Corners                    | 6                                  | 12                                     |
 | Font                       | Bricolage Grotesque                | Figtree for text, Archivo for headings |
@@ -599,6 +613,10 @@ Made up, in Coldwater Flat. A web search on 2026-12-26 found no plumber called t
 Primary and destructive are both reds here. That is allowed because errors are always said in words.
 
 **Photos for Wrenlow**, all in [photos.md](photos.md): `copper-wall` (4:5, hero), `tap-drip` (4:5), `thread-cutters`, `copper-heater`, `kitchen-tap`, `bathroom-brass`, `cellar-pipes` and `van-brick` (4:3 each). No faces. On a phone the hero takes `phoneShape="4:3"`, or the Call button is below the first screen of a small one.
+
+**The footer** was planned as `plain`. In dark mode both footers were then pale letters on nearly black. `tinted` puts it on `accent`: pale clay by day, deep brown at night.
+
+**The order of the grounds:** the answer strip is `dark` on Wrenlow's home page, because `muted` would run into the steps after it.
 
 **The pipe** rests on the letters, steps over the "l" and has a tap on it: `M6 126H296a26 26 0 0 1 26 26 26 26 0 0 0 26 26H704a26 26 0 0 0 26-26V146a26 26 0 0 1 26-26H842a26 26 0 0 1 26 26v6a26 26 0 0 0 26 26H1274M526 178V128M484 128H568`. It only fits "Wrenlow" in Archivo 800, so another name needs its own drawing or none.
 

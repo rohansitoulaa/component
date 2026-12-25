@@ -25,12 +25,14 @@ function setMode(mode: Mode) {
 /** A page of a template. Its links lead to its other pages, and nowhere else. */
 export function TemplatePreview({
   name,
+  demo,
   path,
   search,
   mode,
   now,
 }: {
   name: string;
+  demo: string;
   path: string;
   /** What is after the "?" in the address. */
   search: string;
@@ -48,9 +50,9 @@ export function TemplatePreview({
   // The gallery's list of pages follows a link that is used in here.
   useEffect(() => {
     if (window.parent === window) return;
-    const message: SiteMessage = { type: "magpie:path", path };
+    const message: SiteMessage = { type: "magpie:path", path, demo };
     window.parent.postMessage(message, window.location.origin);
-  }, [path]);
+  }, [path, demo]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -64,7 +66,8 @@ export function TemplatePreview({
         if (origin !== window.location.origin) return;
         if (source !== window.parent) return;
         if (data?.type === "magpie:go") {
-          go(data.path === "/" ? base : base + data.path);
+          const at = data.path === "/" ? base : base + data.path;
+          go(`${at}?demo=${data.demo}`);
         }
         if (data?.type === "magpie:mode") setMode(data.mode);
       },
@@ -100,7 +103,13 @@ export function TemplatePreview({
       <style>{frameStyles}</style>
       {/* scripts/previews.mjs waits for this one. */}
       <div data-section className="bg-background text-foreground">
-        <Preview path={path} base={base} search={search} now={now} />
+        <Preview
+          demo={demo}
+          path={path}
+          base={base}
+          search={search}
+          now={now}
+        />
       </div>
     </>
   );

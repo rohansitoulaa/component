@@ -1,5 +1,5 @@
 import { business } from "../../lib/business";
-import { getLlmsText } from "../../lib/launch";
+import { getLlmsText } from "@/templates/shared/lib/launch";
 import { getPages } from "../../lib/pages";
 
 export const dynamic = "force-static";

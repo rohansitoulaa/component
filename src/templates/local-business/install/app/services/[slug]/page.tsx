@@ -4,8 +4,8 @@ import {
   ServicePage,
 } from "../../../components/site/service-page";
 import { business } from "../../../lib/business";
-import { getServiceData, toJsonLd } from "../../../lib/launch";
-import { formatPrice, getMetadata } from "../../../lib/site";
+import { getServiceData, toJsonLd } from "@/templates/shared/lib/launch";
+import { formatPrice, getMetadata } from "@/templates/shared/lib/site";
 
 type Props = { params: Promise<{ slug: string }> };
 

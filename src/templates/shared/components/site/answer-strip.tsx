@@ -1,7 +1,7 @@
 "use client";
 
 import { ContactStrip } from "@/library/contact-strip/contact-strip";
-import type { Business } from "../../lib/business-type";
+import type { Site } from "../../lib/site-type";
 import { isOpen, type Clock } from "../../lib/site";
 import { useNow } from "./use-now";
 
@@ -14,8 +14,8 @@ export function AnswerStrip({
   tone,
 }: {
   clock: Clock;
-  answers: Pick<Business["answers"], "always" | "open" | "closed">;
-  phone: Business["phone"];
+  answers: Pick<Site["answers"], "always" | "open" | "closed">;
+  phone: Site["phone"];
   email: string;
   tone: "dark" | "muted";
 }) {

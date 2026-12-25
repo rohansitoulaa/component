@@ -1,6 +1,6 @@
 import { HomePage } from "../components/site/home-page";
 import { business } from "../lib/business";
-import { getMetadata } from "../lib/site";
+import { getMetadata } from "@/templates/shared/lib/site";
 
 export const metadata = getMetadata(business, {
   path: "/",

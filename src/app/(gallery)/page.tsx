@@ -16,6 +16,7 @@ import {
   toSlug,
   type Category,
 } from "@/registry/groups";
+import { getPictureName } from "@/registry/pictures";
 import { templates } from "@/registry/templates";
 
 const headingClass = "min-w-0 text-4xl font-bold tracking-tight";
@@ -70,12 +71,17 @@ const fontTiles = fonts.map(
   }),
 );
 
-const templateTiles = templates.map(({ name, title, description, tags }) => ({
-  name,
-  title,
-  description,
-  tags,
-}));
+const templateTiles = templates.map(
+  ({ name, title, description, tags, demos }) => ({
+    name,
+    title,
+    description,
+    tags,
+    pictures: demos.map((demo) =>
+      getPictureName(name, demo.name, demos[0].name),
+    ),
+  }),
+);
 
 /** Their names only, so the home page doesn't download a font. */
 function FontsRow() {

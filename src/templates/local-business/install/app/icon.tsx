@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { business } from "../lib/business";
-import { getShareFonts } from "../lib/share-font";
+import { shareFont } from "../lib/fonts";
+import { getShareFonts } from "@/templates/shared/lib/share-font";
 
 export const size = { width: 64, height: 64 };
 export const contentType = "image/png";
@@ -25,6 +26,6 @@ export default async function Icon() {
     >
       {business.shortName.slice(0, 1)}
     </div>,
-    { ...size, fonts: await getShareFonts() },
+    { ...size, fonts: await getShareFonts(shareFont) },
   );
 }

@@ -35,9 +35,12 @@ export type ContactMapMessage = {
   name: string;
   phone: string;
   photo?: File;
+  /** What `about` said. */
+  about?: string;
 };
 
 const english = {
+  about: (what: string) => `About: ${what}`,
   town: "Town",
   townPlaceholder: "Pick your town",
   elsewhere: "Somewhere else",
@@ -86,6 +89,10 @@ export interface ContactMapProps extends Omit<
   onSend: (message: ContactMapMessage) => Promise<void> | void;
   /** The address the form posts to. A server action can't be passed here. It gets `town`, `name`, `phone` and `photo`, so the form also works before the scripts load or without them. A town that isn't on the list is `elsewhere`. Without it, the button waits for the scripts. */
   action?: string;
+  /** What the visitor picked on the page before, such as "Metal roof". It stands over the form and goes along with it. */
+  about?: string;
+  /** Asks for the photo first, for people who came to send one. */
+  photoFirst?: boolean;
   /** Which side the map is on, on wide screens. */
   mapSide?: "end" | "start";
   /** Draws the road when a town is picked. Otherwise it is just there. */
@@ -112,6 +119,8 @@ export function ContactMap({
   details,
   onSend,
   action,
+  about,
+  photoFirst = false,
   mapSide = "end",
   drawRoad = true,
   maxPhotoSize = 10_000_000,
@@ -205,6 +214,7 @@ export function ContactMap({
         name: name.trim(),
         phone: phone.trim(),
         photo,
+        about,
       });
       setSent({
         phone: phone.trim(),
@@ -230,6 +240,24 @@ export function ContactMap({
   ];
   const left = mapSide === "start";
   const fields = cn("min-w-0 lg:col-span-4", left && "lg:col-start-9");
+
+  const photoField = (
+    <div
+      inert={status === "sending"}
+      className={cn(photoFirst && "mt-8 md:mt-10")}
+    >
+      <FileUpload
+        name="photo"
+        label={words.photo}
+        multiple={false}
+        accept="image/*"
+        maxSize={maxPhotoSize}
+        onFilesChange={([first]) => setPhoto(first?.file)}
+        // Like the other fields, only the border says it has focus.
+        className="[&>div]:has-[input:focus-visible]:border-solid [&>div]:has-[input:focus-visible]:border-foreground [&>div]:has-[input:focus-visible]:outline-hidden"
+      />
+    </div>
+  );
 
   return (
     <section
@@ -257,6 +285,12 @@ export function ContactMap({
           >
             {title}
           </Heading>
+          {about && (
+            <p className="mt-3 text-lg font-semibold text-pretty wrap-anywhere md:mt-4">
+              {words.about(about)}
+            </p>
+          )}
+          {photoFirst && !sent && photoField}
           {ready ? (
             <Select
               label={words.town}
@@ -265,11 +299,13 @@ export function ContactMap({
               value={town}
               onValueChange={pick}
               error={checked && !town ? words.needsTown : undefined}
-              className="mt-8 md:mt-10"
+              className={photoFirst ? "mt-6" : "mt-8 md:mt-10"}
             />
           ) : (
             // The same list, but one that works without scripts.
-            <label className="mt-8 block md:mt-10">
+            <label
+              className={cn("block", photoFirst ? "mt-6" : "mt-8 md:mt-10")}
+            >
               <span className="mb-1.5 block text-sm font-medium">
                 {words.town}
               </span>
@@ -308,8 +344,10 @@ export function ContactMap({
           <p
             role="status"
             className={cn(
-              "mt-3 min-h-14 text-lg text-pretty",
-              !town && "noscript:invisible",
+              "mt-3 min-h-14 text-pretty",
+              town
+                ? "text-lg"
+                : "text-sm text-muted-foreground noscript:invisible",
             )}
           >
             {line}
@@ -462,18 +500,7 @@ export function ContactMap({
                 onChange={(event) => setPhone(event.target.value)}
                 error={checked && !hasPhone ? words.needsPhone : undefined}
               />
-              <div inert={status === "sending"}>
-                <FileUpload
-                  name="photo"
-                  label={words.photo}
-                  multiple={false}
-                  accept="image/*"
-                  maxSize={maxPhotoSize}
-                  onFilesChange={([first]) => setPhoto(first?.file)}
-                  // Like the other fields, only the border says it has focus.
-                  className="[&>div]:has-[input:focus-visible]:border-solid [&>div]:has-[input:focus-visible]:border-foreground [&>div]:has-[input:focus-visible]:outline-hidden"
-                />
-              </div>
+              {!photoFirst && photoField}
               <div>
                 <p
                   role="alert"

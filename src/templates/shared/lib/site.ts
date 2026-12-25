@@ -150,3 +150,24 @@ export function getRingBack(site: Clock, date: Date) {
   }
   return "soon";
 }
+
+/**
+ * A visitor's number, written like the number of the business, in one piece.
+ * One with another count of digits stays as they wrote it.
+ */
+export function formatPhone({ label, href }: Site["phone"], number: string) {
+  const count = label.replaceAll(/\D/g, "").length;
+  const code = href.replaceAll(/\D/g, "").slice(0, -count);
+  let digits = number.replaceAll(/\D/g, "");
+  if (digits.length === count + code.length && digits.startsWith(code)) {
+    digits = digits.slice(code.length);
+  }
+  let at = 0;
+  const written =
+    digits.length === count
+      ? label.replaceAll(/\d/g, () => digits[at++])
+      : number;
+  return written
+    .replaceAll(" ", "\u00a0")
+    .replaceAll(/\u2060?-\u2060?/g, "\u2060-\u2060");
+}

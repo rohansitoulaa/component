@@ -156,9 +156,9 @@ export function keepSettings(href: string, search: string) {
 /** What a template's page and the gallery tell each other. */
 export type SiteMessage =
   /** The page that shows now, on its way out of the frame. */
-  | { type: "magpie:path"; path: string }
+  | { type: "magpie:path"; path: string; demo: string }
   /** The page to go to. */
-  | { type: "magpie:go"; path: string }
+  | { type: "magpie:go"; path: string; demo: string }
   | { type: "magpie:mode"; mode: "light" | "dark" };
 
 /** The tokens as a rule. Lists that open outside the section follow too. */

@@ -4,6 +4,7 @@ import { findFont, fonts } from "@/registry/fonts";
 import { getMarkdown, getRegistryItem } from "@/registry/item";
 import { getTemplateItem, getTemplateMarkdown } from "@/registry/template-item";
 import { findTemplate, templates } from "@/registry/templates";
+import { getThemeItem, getThemes } from "@/registry/tokens";
 
 export const dynamic = "force-static";
 export const dynamicParams = false;
@@ -11,16 +12,20 @@ export const dynamicParams = false;
 const headers = { "Content-Type": "text/markdown; charset=utf-8" };
 
 /** `button.json` for the shadcn installer, `button.md` for agents to read. */
-export function generateStaticParams() {
+export async function generateStaticParams() {
   const names = [
     ...catalog.map(({ name }) => name),
     ...templates.map(({ name }) => name),
     ...fonts.map(({ name }) => `font-${name}`),
   ];
-  return names.flatMap((name) => [
-    { file: `${name}.json` },
-    { file: `${name}.md` },
-  ]);
+  const themes = await getThemes();
+  return [
+    ...names.flatMap((name) => [
+      { file: `${name}.json` },
+      { file: `${name}.md` },
+    ]),
+    ...themes.map((name) => ({ file: `theme-${name}.json` })),
+  ];
 }
 
 export async function GET(_: Request, { params }: RouteContext<"/r/[file]">) {
@@ -47,6 +52,9 @@ export async function GET(_: Request, { params }: RouteContext<"/r/[file]">) {
   if (font && extension === "json") return Response.json(getFontItem(font));
   if (font && extension === "md") {
     return new Response(getFontMarkdown(font, findFont), { headers });
+  }
+  if (name.startsWith("theme-") && extension === "json") {
+    return Response.json(await getThemeItem(name.slice("theme-".length)));
   }
   return new Response("Not found", { status: 404 });
 }

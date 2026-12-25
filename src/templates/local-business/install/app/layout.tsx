@@ -2,8 +2,9 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { business } from "../lib/business";
 import { fontClass } from "../lib/fonts";
-import { getBusinessData, toJsonLd } from "../lib/launch";
+import { getBusinessData, toJsonLd } from "@/templates/shared/lib/launch";
 import { isReady } from "../lib/leftovers";
+import { getModeScript } from "@/templates/shared/lib/mode-script";
 import "./globals.css";
 
 export const viewport: Viewport = { viewportFit: "cover" };
@@ -15,9 +16,6 @@ export const metadata: Metadata = {
 };
 
 const { mode } = business.look;
-
-/** Runs before the first paint, so the page never flashes in the other mode. */
-const setMode = `(()=>{const r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),s=()=>{const d=${mode === "system" ? "q.matches" : mode === "dark"};r.classList.toggle("dark",d);r.style.colorScheme=d?"dark":"light"};s();q.addEventListener("change",s)})()`;
 
 const businessData = getBusinessData(business, {
   image: business.photos.hero.src,
@@ -32,7 +30,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: setMode }} />
+        <script dangerouslySetInnerHTML={{ __html: getModeScript(mode) }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: toJsonLd(businessData) }}

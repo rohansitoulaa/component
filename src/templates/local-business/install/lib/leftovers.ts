@@ -1,5 +1,5 @@
 import { business } from "./business";
-import { getLeftovers } from "./launch";
+import { getLeftovers } from "@/templates/shared/lib/launch";
 
 /** What has to go or is missing before this site can go live. */
 export const leftovers = getLeftovers(business, {

@@ -10,15 +10,22 @@ export function SectionPicture({
   name,
   title,
   sizes,
+  className,
 }: {
   name: string;
   title: string;
   sizes: string;
+  className?: string;
 }) {
   const picture = pictures[name];
 
   return (
-    <div className="flex aspect-16/10 items-center justify-center overflow-hidden rounded-t-xl bg-muted">
+    <div
+      className={cn(
+        "flex aspect-16/10 items-center justify-center overflow-hidden rounded-t-xl bg-muted",
+        className,
+      )}
+    >
       {picture ? (
         (["light", "dark"] as const).map((mode) => (
           <Image

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getFrameScript } from "@/gallery/frame-styles";
+import { frameScript } from "@/gallery/frame-styles";
 import { findEntry } from "@/registry/catalog";
 import { readSearch } from "@/registry/preview";
 import { PreviewFrame } from "./preview-frame";
@@ -28,9 +28,7 @@ export default async function PreviewPage({
 
   return (
     <>
-      <script
-        dangerouslySetInnerHTML={{ __html: getFrameScript(state.mode) }}
-      />
+      <script dangerouslySetInnerHTML={{ __html: frameScript }} />
       <PreviewFrame
         name={name}
         options={options}

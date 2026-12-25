@@ -1,6 +1,6 @@
 import { AboutPage } from "../../components/site/about-page";
 import { business } from "../../lib/business";
-import { getMetadata } from "../../lib/site";
+import { getMetadata } from "@/templates/shared/lib/site";
 
 const { metaTitle, metaDescription } = business.copy.about;
 

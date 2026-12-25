@@ -1,11 +1,11 @@
 import { PriceList } from "@/library/price-list/price-list";
 import { Steps } from "@/library/steps/steps";
 import type { Business } from "../../lib/business-type";
-import { getClock } from "../../lib/site";
-import { AnswerStrip } from "./answer-strip";
+import { getClock } from "@/templates/shared/lib/site";
+import { AnswerStrip } from "@/templates/shared/components/site/answer-strip";
 import { SiteFrame } from "./site-frame";
-import { SiteLink } from "./site-link";
-import { SitePhoto } from "./site-photo";
+import { SiteLink } from "@/templates/shared/components/site/site-link";
+import { SitePhoto } from "@/templates/shared/components/site/site-photo";
 import { getServiceHref } from "./spotted";
 
 export function ServicesPage({ business }: { business: Business }) {

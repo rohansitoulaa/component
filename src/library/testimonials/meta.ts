@@ -27,10 +27,11 @@ export default defineComponent({
   notes: [
     "Use real words from real customers, and ask before you print a name and a street.",
     "Below 1024 pixels every quote has its own picture. Above, one picture stays and changes.",
+    "One quote alone is set larger, with its picture low and wide above it.",
     "Without pictures the quotes stand in two columns.",
     "The business, people and quotes are made up.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",

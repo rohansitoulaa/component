@@ -18,7 +18,12 @@ export type Day =
   | "Saturday"
   | "Sunday";
 
-export type Question = { question: string; answer: string };
+export type Question = {
+  question: string;
+  answer: string;
+  /** The owner has to keep it. The build lists it until they say yes and this is gone. */
+  promise?: true;
+};
 export type Step = { when?: string; title: string; text: string };
 
 export type Review = {

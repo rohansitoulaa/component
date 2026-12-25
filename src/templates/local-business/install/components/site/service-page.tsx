@@ -4,11 +4,13 @@ import { Questions } from "@/library/questions/questions";
 import { Steps } from "@/library/steps/steps";
 import { Testimonials } from "@/library/testimonials/testimonials";
 import type { Business, Service } from "../../lib/business-type";
-import { formatPrice, getReviews, to } from "../../lib/site";
-import type { Review } from "../../lib/site-type";
+import { formatPrice, getReviews, to } from "@/templates/shared/lib/site";
+import type { Review } from "@/templates/shared/lib/site-type";
+import { HeroText } from "./hero-text";
+import { getRequestHref } from "../../lib/request-href";
 import { SiteFrame } from "./site-frame";
-import { SiteLink } from "./site-link";
-import { SitePhoto } from "./site-photo";
+import { SiteLink } from "@/templates/shared/components/site/site-link";
+import { SitePhoto } from "@/templates/shared/components/site/site-photo";
 import { toSpotted } from "./spotted";
 
 export type ServiceWithPage = Service & { page: NonNullable<Service["page"]> };
@@ -40,17 +42,16 @@ export function ServicePage({
   );
 
   return (
-    // On a phone the photo comes first, so the number may be below it.
-    <SiteFrame business={business} callAfter={0}>
+    <SiteFrame business={business} service={service}>
       <HeroSplit
         title={seen ?? name}
-        description={page.intro}
+        description={<HeroText business={business} text={page.intro} />}
         actions={[
           {
             label: copy.call.replace("{phone}", phone.label),
             href: phone.href,
           },
-          { label: copy.sendPhoto, href: to(business, "/contact") },
+          { label: copy.sendPhoto, href: getRequestHref(business, service) },
         ]}
         image={
           <SitePhoto
@@ -76,19 +77,9 @@ export function ServicePage({
       {review && (
         <Testimonials
           title={copy.home.reviewsTitle}
-          imageSide={business.look.reviewSide}
+          // Without its photo, which is on the home page.
           items={[
-            {
-              quote: review.quote,
-              name: review.name,
-              detail: review.detail,
-              image: review.photo && (
-                <SitePhoto
-                  photo={review.photo}
-                  sizes="(min-width: 1024px) 80vw, 100vw"
-                />
-              ),
-            },
+            { quote: review.quote, name: review.name, detail: review.detail },
           ]}
         />
       )}

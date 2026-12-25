@@ -6,7 +6,7 @@ import { findEntry } from "./catalog";
 import { getFolder } from "./item";
 import { getImports } from "./source";
 import type { TemplateEntry } from "./templates";
-import { getCssVars } from "./tokens";
+import { getCssVars, getThemes } from "./tokens";
 
 /** A new project with the template in it. */
 export function getInitCommand(name: string) {
@@ -14,25 +14,32 @@ export function getInitCommand(name: string) {
 }
 
 const library = /@\/library\/([\w-]+)\/\1/g;
+const shared = /^@\/templates\/shared\/(.+)$/;
 
-/** Points imports of components at where those are installed. */
+/** Points imports at where components and shared files are installed. */
 function toInstalled(code: string) {
-  return code.replaceAll(library, (specifier, name: string) => {
-    const entry = findEntry(name);
-    if (!entry) throw new Error(`${specifier} isn't in the library`);
-    return `@/components/${getFolder(entry)}/${name}`;
-  });
+  return code
+    .replaceAll("@/templates/shared/", "@/")
+    .replaceAll(library, (specifier, name: string) => {
+      const entry = findEntry(name);
+      if (!entry) throw new Error(`${specifier} isn't in the library`);
+      return `@/components/${getFolder(entry)}/${name}`;
+    });
 }
 
-/** The files as they are installed. Their place in `install/` is the target. */
-async function readFiles(template: string) {
-  const folder = path.join(
-    process.cwd(),
-    "src",
-    "templates",
-    template,
-    "install",
-  );
+type TemplateFile = {
+  /** Its place in `install/` or in the shared folder, which is the target. */
+  file: string;
+  /** Where it is here. */
+  source: string;
+  code: string;
+};
+
+const templatesFolder = path.join(process.cwd(), "src", "templates");
+
+/** The files in a folder of `src/templates`, sorted. */
+async function readFolder(name: string): Promise<TemplateFile[]> {
+  const folder = path.join(templatesFolder, name);
   const found = await readdir(folder, { recursive: true, withFileTypes: true });
   const files = found
     .filter((entry) => entry.isFile())
@@ -44,19 +51,55 @@ async function readFiles(template: string) {
   return Promise.all(
     files.map(async (file) => {
       const text = await readFile(path.join(folder, file), "utf8");
-      return { file, code: text.replaceAll("\r\n", "\n") };
+      return {
+        file,
+        source: `src/templates/${name}/${file}`,
+        code: text.replaceAll("\r\n", "\n"),
+      };
     }),
   );
 }
 
+/** The template's own files, and the shared ones that something imports. */
+async function readFiles(template: string) {
+  const [own, others] = await Promise.all([
+    readFolder(`${template}/install`),
+    readFolder("shared"),
+  ]);
+  const files = [...own];
+
+  // Grows while it runs: a shared file can import another one.
+  for (const { file, source, code } of files) {
+    const isShared = !own.some((one) => one.source === source);
+    for (const specifier of getImports(code)) {
+      const target = isShared
+        ? specifier.startsWith(".") &&
+          path.posix.join(path.posix.dirname(file), specifier)
+        : shared.exec(specifier)?.[1];
+      if (!target) continue;
+      const found = others.find(
+        (one) => one.file.replace(/\.tsx?$/, "") === target,
+      );
+      if (!found) throw new Error(`${source}: ${specifier} isn't shared`);
+      if (files.includes(found)) continue;
+      if (own.some((one) => one.file === found.file)) {
+        throw new Error(`${template}: ${found.file} is there twice`);
+      }
+      files.push(found);
+    }
+  }
+  return files.sort((a, b) => a.file.localeCompare(b.file, "en"));
+}
+
 /** The components it imports. Those bring their own along. */
-function getUsed(files: { file: string; code: string }[]) {
-  const names = files.flatMap(({ file, code }) =>
+function getUsed(files: TemplateFile[]) {
+  const names = files.flatMap(({ source, code }) =>
     getImports(code).flatMap((specifier) => {
       const [, name] = /^@\/library\/([\w-]+)\/\1$/.exec(specifier) ?? [];
       if (name) return name;
       if (/^(\.|(next|react)(\/|$))/.test(specifier)) return [];
-      throw new Error(`${file}: ${specifier} is not installed with it`);
+      if (shared.test(specifier) || specifier === "@/lib/utils") return [];
+      throw new Error(`${source}: ${specifier} is not installed with it`);
     }),
   );
   return [...new Set(names)].sort();
@@ -94,12 +137,12 @@ export async function getTemplateItem(template: TemplateEntry) {
     registryDependencies: getUsed(files).map(
       (used) => `${siteUrl}/r/${used}.json`,
     ),
-    files: files.map(({ file, code }) => ({
-      path: `src/templates/${name}/install/${file}`,
+    files: files.map(({ file, source, code }) => ({
+      path: source,
       ...getPlace(file),
       content: toInstalled(code),
     })),
-    cssVars: await getCssVars(),
+    cssVars: await getCssVars(undefined, template.demos[0].theme),
     css: {
       "@layer base": {
         body: { "font-family": "var(--font-text)" },
@@ -144,8 +187,8 @@ export async function readTypeFiles({ name, typeFiles }: TemplateEntry) {
   const files = await readFiles(name);
   return typeFiles.map((typeFile) => {
     const found = files.find(({ file }) => file === typeFile);
-    if (!found) throw new Error(`${name}: ${typeFile} isn't in install/`);
-    return found;
+    if (!found) throw new Error(`${name}: ${typeFile} isn't installed`);
+    return { file: found.file, code: toInstalled(found.code) };
   });
 }
 
@@ -157,9 +200,10 @@ export async function getTemplateSections(template: TemplateEntry) {
 /** The page an agent reads before making a site with it. */
 export async function getTemplateMarkdown(template: TemplateEntry) {
   const { name, title, mainFile, work } = template;
-  const [files, types] = await Promise.all([
+  const [files, types, themes] = await Promise.all([
     readFiles(name),
     readTypeFiles(template),
+    getThemes(),
   ]);
   const sections = [
     `# ${title}`,
@@ -174,10 +218,12 @@ export async function getTemplateMarkdown(template: TemplateEntry) {
     `\`\`\`bash\n${getInitCommand(name)}\n\`\`\``,
     `In a project that already exists, \`npx shadcn@latest add ${siteUrl}/r/${name}.json\` asks before it replaces each file. Say no to anything the client has changed. With the \`@${registryName}\` registry in \`components.json\` (see ${siteUrl}/llms.txt), \`@${registryName}/${name}\` is the same.`,
     "## Order of work",
-    `1. \`${mainFile}\`: ${work.facts}\n2. Photos: put the client's own in \`public/photos\` and use their paths.\n3. Look: \`look\` in \`${mainFile}\`, the font in \`lib/fonts.ts\`, the colours in \`app/globals.css\`.\n4. The form: ${work.form}\n5. \`npm run build\`. It lists what is still from the example. Go on until the list is empty.`,
+    `1. \`${mainFile}\`: ${work.facts}\n2. Photos: put the client's own in \`public/photos\` and use their paths.\n3. Look: \`look\` in \`${mainFile}\`, the font in \`lib/fonts.ts\`, the colours in \`app/globals.css\`. For other colours and corners: \`npx shadcn@latest add ${siteUrl}/r/theme-<name>.json\` with ${themes.join(", ")}.\n4. The form: ${work.form}\n5. \`npm run build\`. It lists what is still from the example. Go on until the list is empty.`,
     list(template.notes),
     "## Pages",
-    list(template.pages.map(({ path, title }) => `\`${path}\` ${title}`)),
+    list(
+      template.demos[0].pages.map(({ path, title }) => `\`${path}\` ${title}`),
+    ),
     `## The type of ${mainFile}`,
     ...types.map(
       ({ file, code }) => `\`\`\`ts\n// ${file}\n${code.trim()}\n\`\`\``,

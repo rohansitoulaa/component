@@ -1,13 +1,17 @@
 import type { FeatureGridItem } from "@/library/feature-grid/feature-grid";
 import type { Business, Service } from "../../lib/business-type";
-import { formatPrice, to } from "../../lib/site";
+import { formatPrice, to } from "@/templates/shared/lib/site";
+import { getRequestHref } from "../../lib/request-href";
 
 /** Where to read about a service, or to ask when it has no page. */
 export function getServiceHref(
   business: Pick<Business, "base">,
-  { slug, page }: Service,
+  service: Service,
 ) {
-  return to(business, page ? `/services/${slug}` : "/contact");
+  const { slug, page } = service;
+  return page
+    ? to(business, `/services/${slug}`)
+    : getRequestHref(business, service, "request");
 }
 
 /** A service as what the customer sees at home, with its price. */

@@ -5,12 +5,14 @@ import { HeroSplit } from "@/library/hero-split/hero-split";
 import { Steps } from "@/library/steps/steps";
 import { Testimonials } from "@/library/testimonials/testimonials";
 import type { Business, Look } from "../../lib/business-type";
-import type { Review } from "../../lib/site-type";
-import { getClock, getReviews, to } from "../../lib/site";
-import { AnswerStrip } from "./answer-strip";
+import type { Review } from "@/templates/shared/lib/site-type";
+import { getClock, getReviews } from "@/templates/shared/lib/site";
+import { AnswerStrip } from "@/templates/shared/components/site/answer-strip";
+import { HeroText } from "./hero-text";
+import { getRequestHref } from "../../lib/request-href";
 import { SiteFrame } from "./site-frame";
-import { SiteLink } from "./site-link";
-import { SitePhoto } from "./site-photo";
+import { SiteLink } from "@/templates/shared/components/site/site-link";
+import { SitePhoto } from "@/templates/shared/components/site/site-photo";
 import { toSpotted } from "./spotted";
 
 export function HomePage({
@@ -26,10 +28,10 @@ export function HomePage({
 
   const hero = {
     title: copy.home.title,
-    description: copy.home.description,
+    description: <HeroText business={business} text={copy.home.description} />,
     actions: [
       { label: copy.call.replace("{phone}", phone.label), href: phone.href },
-      { label: copy.sendPhoto, href: to(business, "/contact") },
+      { label: copy.sendPhoto, href: getRequestHref(business) },
     ],
     linkComponent: SiteLink,
   };
@@ -81,7 +83,9 @@ export function HomePage({
         answers={answers}
         phone={phone}
         email={email}
-        tone="muted"
+        // At the end it would run into a dark footer, and between two others it
+        // has to stand apart from the muted steps.
+        tone={look.homeOrder.at(-1) === "answer" ? "muted" : "dark"}
       />
     ),
   };
@@ -91,6 +95,7 @@ export function HomePage({
       {look.hero === "split" ? (
         <HeroSplit
           {...hero}
+          phoneShape="4:3"
           image={
             <SitePhoto
               first
