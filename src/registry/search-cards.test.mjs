@@ -33,7 +33,6 @@ const first = {
   "plain card": "card",
   "basic container": "card",
   "tilt card": "tilt-card",
-  parallax: "tilt-card",
   spotlight: "spotlight-card",
   "card that turns over": "flip-card",
   flashcard: "flip-card",
@@ -59,6 +58,10 @@ for (const [query, name] of Object.entries(first)) {
     assert.equal(find(query)[0], name);
   });
 }
+
+test("parallax finds the effect first, then the card that has it", () => {
+  assert.deepEqual(find("parallax").slice(0, 2), ["parallax", "tilt-card"]);
+});
 
 test("the cards are all there, without a sub-category", () => {
   assert.deepEqual(cards.map(({ name }) => name).toSorted(), [

@@ -31,12 +31,13 @@ export default function Demo(props: DemoProps<typeof meta>) {
           <motion.div
             // A changed setting drops the stamp again.
             key={`${round} ${Object.values(props).join(" ")}`}
-            initial={reducedMotion ? false : { opacity: 0, scale: 2.2 }}
+            // It grows from its corner, so it stays inside the card.
+            initial={reducedMotion ? false : { opacity: 0, scale: 1.8 }}
             animate={seen || reducedMotion ? { opacity: 1, scale: 1 } : {}}
             // It falls, so it speeds up until it hits.
             transition={{ duration: 0.22, ease: [0.55, 0, 1, 0.45] }}
             onAnimationComplete={() => setLanded((count) => count + 1)}
-            className="absolute right-4 bottom-4"
+            className="absolute right-4 bottom-4 origin-bottom-right"
           >
             <p className="-rotate-12 rounded-xl border-4 border-destructive px-3 py-1 text-2xl font-bold text-destructive">
               Paid
