@@ -17,9 +17,10 @@ const rowOf = (items) =>
 
 test("the picks for the home page exist, once, in their category", () => {
   for (const [category, picks] of Object.entries(featured)) {
-    assert.equal(picks.length, rowSize, category);
-    assert.equal(new Set(picks).size, picks.length, category);
     const names = namesIn(category);
+    // A category with fewer than a row picks all of it, for the order.
+    assert.equal(picks.length, Math.min(rowSize, names.length), category);
+    assert.equal(new Set(picks).size, picks.length, category);
     for (const name of picks) assert.ok(names.includes(name), name);
   }
 });

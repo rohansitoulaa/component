@@ -36,6 +36,10 @@ const samePhrase = 2;
  */
 const wrappers = "Effects";
 
+/** These names are everyday words too: "order status", "no data". Like the one
+    above, they only name the category when they are alone. */
+const everyday = [wrappers, "Status", "Data"];
+
 /**
  * What is in here is built from the rest, so its words describe what is inside
  * it: a header has a dropdown. It steps behind a single component unless the
@@ -152,7 +156,9 @@ export function search<T extends Searchable>(
   const terms = asked.filter((term) => {
     const category = categories.find(
       (name) =>
-        (name !== wrappers || words.length === 1) &&
+        // "Navigation" is a category, and the header of a site as well.
+        !pageWords.includes(name.toLowerCase()) &&
+        (!everyday.includes(name) || words.length === 1) &&
         (toStem(name.toLowerCase()) === toStem(term) ||
           (term === last && term.length > 2 && isStart(name, term))),
     );
