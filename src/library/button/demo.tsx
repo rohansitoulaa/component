@@ -25,6 +25,9 @@ export default function Demo() {
       <Button variant="outline">Preview</Button>
       <Button variant="ghost">Cancel</Button>
       <Button variant="destructive">Delete</Button>
+      <Button variant="outline" size="xs">
+        Undo
+      </Button>
     </div>
   );
 }

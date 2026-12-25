@@ -17,6 +17,8 @@ const variants = {
 };
 
 const sizes = {
+  // Small on screen, but a finger gets a taller area to hit.
+  xs: "h-6 rounded-md px-2 text-xs pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2.5",
   sm: "h-8 px-3 text-sm",
   md: "h-10 px-4 text-sm",
   lg: "h-12 px-6 text-base",
@@ -26,7 +28,7 @@ export interface ButtonProps extends ComponentProps<"button"> {
   /** How much the button stands out. Use one primary per view. */
   variant?: "primary" | "secondary" | "outline" | "ghost" | "destructive";
   /** Height, padding and text size. */
-  size?: "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "md" | "lg";
   /** Swaps the label for a spinner and ignores clicks. Focus and width stay. */
   loading?: boolean;
   /** What screen readers hear while loading. */
@@ -76,7 +78,10 @@ export function Button({
           <svg
             aria-hidden
             viewBox="0 0 20 20"
-            className="absolute size-5 animate-spin motion-reduce:animate-pulse"
+            className={cn(
+              "absolute animate-spin motion-reduce:animate-pulse",
+              size === "xs" ? "size-4" : "size-5",
+            )}
           >
             <path
               d="M10 2.5a7.5 7.5 0 1 1-7.5 7.5"

@@ -30,6 +30,13 @@ const first = {
   "material ripple": "ripple-button",
   "iron filings": "magnet-lines-button",
   "scramble the text like a hacker": "encrypt-button",
+  "letters blur away on hover": "blur-lift-button",
+  "an animated icon set": "animated-icon-button",
+  "record a voice message": "send-button",
+  "mute the sound": "volume-button",
+  "a pill with a sliding marker": "segmented-control",
+  "show if the shop is online or offline": "status-switch",
+  "unread count": "bell-toggle",
 };
 
 for (const [query, name] of Object.entries(first)) {
@@ -133,6 +140,42 @@ test("the name of a category alone lists all of it", () => {
     const names = namesIn(category);
     if (names.length > 0) assert.deepEqual(find(query).toSorted(), names);
   }
+});
+
+test("a query that names buttons keeps the buttons", () => {
+  const buttons = namesIn("Buttons");
+  for (const [query, ...firsts] of [
+    ["a menu button", "select"],
+    ["plus button", "number-stepper"],
+    ["upload button", "file-upload"],
+    ["radio button", "radio-group"],
+    ["a button that shakes"],
+  ]) {
+    const found = find(query);
+    assert.deepEqual(found.slice(0, firsts.length), firsts, query);
+    for (const name of buttons) assert.ok(found.includes(name), query);
+    assert.equal(found.length, firsts.length + buttons.length, query);
+  }
+});
+
+test("a button that matches stays beside a better match elsewhere", () => {
+  const found = find("close button");
+  assert.equal(found[0], "icon-button");
+  assert.ok(found.includes("spider-button"));
+});
+
+test("the category named first comes first", () => {
+  const cards = namesIn("Cards");
+  const found = find("a card with a button");
+  assert.deepEqual(found.slice(0, cards.length).toSorted(), cards);
+  assert.ok(found.includes("button"));
+});
+
+test("type effect finds effects, not things to type in", () => {
+  const inputs = namesIn("Inputs");
+  const found = find("type effect");
+  assert.ok(found.includes("slide-text-button"));
+  assert.ok(!found.some((name) => inputs.includes(name)));
 });
 
 test("an empty query lists everything", () => {

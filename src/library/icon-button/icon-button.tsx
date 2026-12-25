@@ -29,6 +29,8 @@ export interface IconButtonProps extends ComponentProps<"button"> {
   variant?: "primary" | "outline" | "ghost" | "destructive";
   /** Width and height. */
   size?: "sm" | "md" | "lg";
+  /** Turns the icon half a turn on hover. Made for a close icon. */
+  spin?: boolean;
   /** Turns the icon into a spinner and ignores clicks. Focus stays. */
   loading?: boolean;
   /** What screen readers hear while loading. */
@@ -40,6 +42,7 @@ export function IconButton({
   children,
   variant = "ghost",
   size = "md",
+  spin,
   loading,
   loadingLabel = "Loading",
   type = "button",
@@ -66,13 +69,20 @@ export function IconButton({
           else onClick?.(event);
         }}
         className={cn(
-          "inline-grid shrink-0 cursor-pointer place-items-center rounded-lg transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none *:col-start-1 *:row-start-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring not-aria-disabled:active:scale-95 aria-busy:cursor-progress disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          "group inline-grid shrink-0 cursor-pointer place-items-center rounded-lg transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none *:col-start-1 *:row-start-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring not-aria-disabled:active:scale-95 aria-busy:cursor-progress disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
           variants[variant],
           sizes[size],
           className,
         )}
       >
-        <span className={cn(swap, loading && "scale-50 rotate-90 opacity-0")}>
+        <span
+          className={cn(
+            swap,
+            spin &&
+              "group-not-aria-disabled:group-hover:rotate-180 group-focus-visible:rotate-180 motion-reduce:rotate-none!",
+            loading && "scale-50 rotate-90 opacity-0",
+          )}
+        >
           {children}
         </span>
         {loading !== undefined && (

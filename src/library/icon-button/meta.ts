@@ -6,7 +6,17 @@ export default defineComponent({
     "A square button that shows only an icon, and turns it into a spinner while work is running.",
   category: "Buttons",
   subCategory: "Animated",
-  tags: ["basic", "plain", "icon", "toolbar", "loading", "spinner", "compact"],
+  tags: [
+    "basic",
+    "plain",
+    "icon",
+    "toolbar",
+    "loading",
+    "spinner",
+    "compact",
+    "close",
+    "dismiss",
+  ],
   whenToUse: [
     "Toolbars, table rows and cards, where the icon is one people already know.",
   ],
@@ -17,7 +27,7 @@ export default defineComponent({
   notes: [
     "The label is required and becomes both the accessible name and the hover text.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-25",
 });

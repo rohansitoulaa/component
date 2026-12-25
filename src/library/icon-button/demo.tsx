@@ -44,6 +44,9 @@ export default function Demo() {
       <IconButton label="Add">
         <Icon d="M10 4v12M4 10h12" />
       </IconButton>
+      <IconButton label="Close" spin>
+        <Icon d="m5 5 10 10M15 5 5 15" />
+      </IconButton>
       <IconButton label="Delete" variant="destructive">
         <Icon d="M3.5 5.5h13M8 5.5v-2h4v2m-6.5 0 .5 11h8l.5-11" />
       </IconButton>

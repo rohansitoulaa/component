@@ -23,6 +23,10 @@ const styles = `
   40% { translate: 3px; }
   60% { translate: -2px; }
   80% { translate: 1px; }
+}
+@keyframes bell-toggle-count {
+  from { scale: 0.4; }
+  60% { scale: 1.15; }
 }`;
 
 export interface BellToggleProps extends Omit<
@@ -39,6 +43,10 @@ export interface BellToggleProps extends Omit<
   offLabel?: string;
   /** The label while on. */
   onLabel?: string;
+  /** Unread items, shown on the bell. It rings when the number goes up. */
+  count?: number;
+  /** What screen readers hear after the label, with # for the number. */
+  countLabel?: string;
 }
 
 export function BellToggle({
@@ -47,19 +55,33 @@ export function BellToggle({
   onPressedChange,
   offLabel = "Notify me",
   onLabel = "On",
+  count,
+  countLabel = "# unread",
   className,
   ref,
   ...props
 }: BellToggleProps) {
   const [ownPressed, setOwnPressed] = useState(defaultPressed);
-  // Counts presses, so the bell stays quiet until it is used.
-  const [presses, setPresses] = useState(0);
+  const [used, setUsed] = useState(false);
+  // Rises with every ring, so each one starts the animation again.
+  const [rings, setRings] = useState(0);
+  const [lastCount, setLastCount] = useState(count);
   const button = useRef<HTMLButtonElement>(null);
   const width = useRef(0);
-  useImperativeHandle(ref, () => button.current as HTMLButtonElement);
+  useImperativeHandle(ref, () => button.current as HTMLButtonElement, []);
 
   const active = pressed ?? ownPressed;
-  const ringing = active && presses > 0;
+  const ringing = rings > 0;
+  const badge = !count ? null : count > 9 ? "9+" : String(count);
+  const hasBadge = badge !== null;
+
+  if (count !== lastCount) {
+    setLastCount(count);
+    // The first number to load is not news.
+    if (lastCount !== undefined && count !== undefined && count > lastCount) {
+      setRings(rings + 1);
+    }
+  }
 
   // The pill is as wide as its label. This plays the change in between.
   useLayoutEffect(() => {
@@ -75,7 +97,7 @@ export function BellToggle({
       { duration: 450, easing: "cubic-bezier(0.3, 1.5, 0.5, 1)" },
     );
     return () => change.cancel();
-  }, [active]);
+  }, [active, hasBadge]);
 
   return (
     <>
@@ -87,7 +109,8 @@ export function BellToggle({
         ref={button}
         type="button"
         onClick={() => {
-          setPresses(presses + 1);
+          setUsed(true);
+          setRings(active ? 0 : rings + 1);
           setOwnPressed(!active);
           onPressedChange?.(!active);
         }}
@@ -99,46 +122,76 @@ export function BellToggle({
           className,
         )}
       >
-        <svg
-          key={presses}
-          aria-hidden
-          viewBox="0 0 20 20"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className={cn(
-            "size-5 shrink-0 origin-[50%_10%]",
-            ringing &&
-              "animate-[bell-toggle-swing_0.9s_ease-out] motion-reduce:animate-none",
-          )}
-        >
-          <path
-            d="M8.5 16.5h3"
-            strokeWidth="2.5"
+        <span className={cn("relative shrink-0", badge && "mr-3")}>
+          {/* The bell is cut away around the number, so the gap shows whatever
+              colour is behind it. */}
+          <span
             className={cn(
-              ringing &&
-                "animate-[bell-toggle-strike_0.9s_ease-out] motion-reduce:animate-none",
+              "block",
+              badge &&
+                "[mask:radial-gradient(circle_at_19px_3px,transparent_9.5px,#000_10px)]",
             )}
-          />
-          <path
-            d="M10 2.5a5 5 0 0 0-5 5c0 3.5-1.5 5-1.5 6h13c0-1-1.5-2.5-1.5-6a5 5 0 0 0-5-5Z"
-            fill={active ? "currentColor" : "none"}
-          />
-        </svg>
+          >
+            <svg
+              key={rings}
+              aria-hidden
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={cn(
+                "size-5 origin-[50%_10%]",
+                ringing &&
+                  "animate-[bell-toggle-swing_0.9s_ease-out] motion-reduce:animate-none",
+              )}
+            >
+              <path
+                d="M8.5 16.5h3"
+                strokeWidth="2.5"
+                className={cn(
+                  ringing &&
+                    "animate-[bell-toggle-strike_0.9s_ease-out] motion-reduce:animate-none",
+                )}
+              />
+              <path
+                d="M10 2.5a5 5 0 0 0-5 5c0 3.5-1.5 5-1.5 6h13c0-1-1.5-2.5-1.5-6a5 5 0 0 0-5-5Z"
+                fill={active ? "currentColor" : "none"}
+              />
+            </svg>
+          </span>
+          {badge && (
+            <span
+              key={badge}
+              aria-hidden
+              className={cn(
+                "absolute -top-[5px] left-[11px] grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[11px] leading-none font-bold text-destructive-foreground tabular-nums",
+                ringing &&
+                  "animate-[bell-toggle-count_0.35s_ease-out] motion-reduce:animate-none",
+              )}
+            >
+              {badge}
+            </span>
+          )}
+        </span>
         <span
           key={String(active)}
           className={cn(
             "transition-[opacity,translate] duration-300 ease-(--ease) motion-reduce:transition-none",
-            presses > 0 && "starting:translate-y-2 starting:opacity-0",
+            used && "starting:translate-y-2 starting:opacity-0",
           )}
         >
           {active ? onLabel : offLabel}
         </span>
+        {badge && (
+          <span className="sr-only">
+            , {countLabel.replace("#", String(count))}
+          </span>
+        )}
       </button>
       <span role="status" className="sr-only">
-        {presses > 0 && (active ? onLabel : "Off")}
+        {used && (active ? onLabel : "Off")}
       </span>
     </>
   );
