@@ -181,7 +181,7 @@ test("the name of a category alone lists all of it", () => {
 test("a query that names buttons keeps the buttons", () => {
   const buttons = namesIn("Buttons");
   for (const [query, ...firsts] of [
-    ["a menu button", "select"],
+    ["a menu button", "menu-item-card", "select"],
     ["plus button", "number-stepper"],
     ["upload button", "file-upload"],
     ["radio button", "radio-group"],
