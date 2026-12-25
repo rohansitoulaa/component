@@ -5,19 +5,33 @@ import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { inputClass } from "./styles";
 
+/** The pages that show results of their own, and what is searched there. */
+const searches: Record<string, string> = {
+  "/": "Search components",
+  "/icons/collection": "Search icons",
+};
+
+/** Keeps the page and its other parameters when it has its own results. */
 function toHref(query: string) {
-  return query ? `/?q=${encodeURIComponent(query)}` : "/";
+  const { pathname, search } = window.location;
+  const isOwn = pathname in searches;
+  const params = new URLSearchParams(isOwn ? search : "");
+  if (query) params.set("q", query);
+  else params.delete("q");
+  const path = isOwn ? pathname : "/";
+  return params.size > 0 ? `${path}?${params}` : path;
 }
 
 /**
- * Filters the home grid while you type. From any other page, typing opens the
- * grid with the search applied.
+ * Filters the home grid or the icon collection while you type. From any other
+ * page, typing opens the home grid with the search applied.
  */
 export function SearchField() {
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const pathname = usePathname();
-  const onHome = pathname === "/";
+  const hasResults = pathname in searches;
+  const label = searches[pathname] ?? searches["/"];
   const query = useSearchParams().get("q") ?? "";
   /** The grid is on its way, after the first letter on another page. */
   const opening = useRef(false);
@@ -38,7 +52,7 @@ export function SearchField() {
     const field = input.current;
     if (!field) return;
     const typing =
-      onHome && !travelled.current && document.activeElement === field;
+      hasResults && !travelled.current && document.activeElement === field;
 
     if (opening.current && typing) {
       // Letters typed while the grid was opening win over the address.
@@ -48,7 +62,7 @@ export function SearchField() {
     }
     opening.current = false;
     travelled.current = false;
-  }, [query, pathname, onHome]);
+  }, [query, pathname, hasResults]);
 
   return (
     <form
@@ -60,14 +74,14 @@ export function SearchField() {
         ref={input}
         type="search"
         name="q"
-        aria-label="Search components"
-        placeholder="Search components"
+        aria-label={label}
+        placeholder={label}
         autoComplete="off"
         defaultValue={query}
         onChange={(event) => {
           const href = toHref(event.target.value);
           travelled.current = false;
-          if (onHome) {
+          if (hasResults) {
             window.history.replaceState(null, "", href);
           } else if (!opening.current) {
             opening.current = true;

@@ -144,6 +144,11 @@ export function Sidebar({
             <Chevron className="group-open/category:rotate-90" />
           </summary>
           <div className="mt-1 flex flex-col gap-0.5">
+            {category.name === "Icons" && (
+              <NavLink href="/icons/collection" onNavigate={onNavigate}>
+                Icon collection
+              </NavLink>
+            )}
             {category.groups.map((group) => {
               const list = (
                 <EntryList

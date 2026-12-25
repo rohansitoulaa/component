@@ -63,7 +63,9 @@ Said on 2026-12-25 with four counts pasted above it: Lucide Animated 469, Animat
 
 - 2026-12-25 · lead: task written; licence check, sorting and page design started.
 - 2026-12-25 · sorting: 7,483 entries in 29 categories, committed as 3f33561. Lead checked totals against the notes and read about 640 entries; `matchbox` and `seesaw` are misplaced and still to fix.
-- 2026-12-25 · licences: Lucide Animated, AnimateIcons and Kubai allowed, Titanic not. A comparison of drawings with their originals is running. Next: engine, then the page.
+- 2026-12-25 · licences: Lucide Animated, AnimateIcons and Kubai allowed, Titanic not. Every drawing compared with its original: 7,415 allowed, 68 out (`excluded.json`).
+- 2026-12-25 · design-director: page design in `design.md`. Lead looked at the sketch in dark and light and accepted it.
+- 2026-12-25 · frontend-dev (engine): 463 Lucide Animated icons as data, one player, generated TS and JS, `/r/icons` addresses, 24 tests. Lead read the code; committed as 5c9c1c3. Not checked: real touch, other browsers. Next: the page (one frontend-dev), and AnimateIcons and Kubai prepared but not shipped (the engine's frontend-dev).
 
 ## Trail
 

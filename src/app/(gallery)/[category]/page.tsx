@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Cards } from "@/gallery/component-grid";
+import { CollectionCard } from "@/gallery/icons/collection-card";
 import { toDay } from "@/registry/badge";
 import { catalog } from "@/registry/catalog";
 import { groupByCategory, toSlug } from "@/registry/groups";
@@ -47,7 +48,9 @@ export default async function CategoryPage({
           {group.name && (
             <h2 className="text-2xl font-semibold">{group.name}</h2>
           )}
-          <Cards entries={group.items} builtOn={builtOn} />
+          <Cards entries={group.items} builtOn={builtOn}>
+            {name === "Icons" && <CollectionCard />}
+          </Cards>
         </section>
       ))}
     </article>

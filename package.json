@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --test src/registry/*.test.mjs src/icons/*.test.mjs"
+    "test": "node --test src/registry/*.test.mjs src/icons/*.test.mjs src/gallery/icons/*.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

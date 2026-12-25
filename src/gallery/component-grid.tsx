@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useLayoutEffect, useState } from "react";
+import { Suspense, useLayoutEffect, useState, type ReactNode } from "react";
 import type { Entry } from "@/registry/catalog";
 import {
   getFeatured,
@@ -42,7 +42,8 @@ export function Cards({
   entries,
   builtOn,
   oneRow = false,
-}: GridProps & { oneRow?: boolean }) {
+  children,
+}: GridProps & { oneRow?: boolean; children?: ReactNode }) {
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-4">
       {entries.map((entry) => (
@@ -74,6 +75,7 @@ export function Cards({
           </Link>
         </li>
       ))}
+      {children}
     </ul>
   );
 }
