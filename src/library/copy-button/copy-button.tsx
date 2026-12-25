@@ -1,0 +1,124 @@
+"use client";
+
+import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { cn } from "@/lib/utils";
+
+const variants = {
+  outline:
+    "border border-border bg-card text-card-foreground enabled:hover:bg-accent enabled:hover:text-accent-foreground",
+  ghost:
+    "text-foreground enabled:hover:bg-accent enabled:hover:text-accent-foreground",
+};
+
+const sizes = {
+  sm: "h-8 px-3",
+  md: "h-10 px-4",
+};
+
+const labels = { copied: "Copied", failed: "Failed" };
+
+export interface CopyButtonProps extends Omit<
+  ComponentProps<"button">,
+  "value" | "onClick"
+> {
+  /** The text placed on the clipboard. */
+  value: string;
+  /** The label before copying. */
+  children?: React.ReactNode;
+  /** With a border, or bare for use inside another surface. */
+  variant?: "outline" | "ghost";
+  /** Height and padding. */
+  size?: "sm" | "md";
+  /** How long the result stays, in milliseconds. */
+  resetAfter?: number;
+}
+
+export function CopyButton({
+  value,
+  children = "Copy",
+  variant = "outline",
+  size = "md",
+  resetAfter = 1500,
+  className,
+  ...props
+}: CopyButtonProps) {
+  const [result, setResult] = useState<{ status: "copied" | "failed" }>();
+  const latest = useRef(0);
+  const status = result?.status;
+
+  useEffect(() => {
+    if (!result) return;
+    const timer = setTimeout(() => setResult(undefined), resetAfter);
+    return () => clearTimeout(timer);
+  }, [result, resetAfter]);
+
+  async function copy() {
+    const attempt = ++latest.current;
+    let next: "copied" | "failed" = "copied";
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      next = "failed";
+    }
+    if (attempt === latest.current) setResult({ status: next });
+  }
+
+  return (
+    <>
+      <button
+        {...props}
+        type="button"
+        onClick={copy}
+        className={cn(
+          "relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-lg text-sm font-semibold whitespace-nowrap transition-colors duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+          variants[variant],
+          sizes[size],
+          className,
+        )}
+      >
+        {status === "copied" && (
+          <span
+            aria-hidden
+            className="absolute inset-0 translate-x-full bg-primary/25 transition-transform duration-700 ease-(--ease) motion-reduce:hidden starting:-translate-x-full"
+          />
+        )}
+        <svg
+          aria-hidden
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="size-4"
+        >
+          {status === "copied" ? (
+            <path
+              d="m3 8.5 3.5 3.5L13 5"
+              pathLength={1}
+              strokeDasharray={1}
+              className="transition-[stroke-dashoffset] duration-300 ease-(--ease) motion-reduce:transition-none starting:[stroke-dashoffset:1]"
+            />
+          ) : status === "failed" ? (
+            <path d="m4 4 8 8M12 4l-8 8" />
+          ) : (
+            <path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2m1-5h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z" />
+          )}
+        </svg>
+        {/* The labels share one cell, so the button is as wide as the longest. */}
+        <span className="grid justify-items-start *:col-start-1 *:row-start-1">
+          <span className={cn(status && "invisible")}>{children}</span>
+          <span className={cn(status !== "copied" && "invisible")}>
+            {labels.copied}
+          </span>
+          <span className={cn(status !== "failed" && "invisible")}>
+            {labels.failed}
+          </span>
+        </span>
+      </button>
+      <span role="status" className="sr-only">
+        {status && labels[status]}
+      </span>
+    </>
+  );
+}

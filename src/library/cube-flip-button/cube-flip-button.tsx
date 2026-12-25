@@ -1,0 +1,86 @@
+"use client";
+
+import { useEffect, useState, type ComponentProps } from "react";
+import { cn } from "@/lib/utils";
+
+export interface CubeFlipButtonProps extends ComponentProps<"button"> {
+  /** The first face. Screen readers always hear this one. */
+  children: React.ReactNode;
+  /** The second face, turned into view on hover, keyboard focus and tap. */
+  flipTo: React.ReactNode;
+  /** Which way the cube rolls. */
+  direction?: "up" | "down";
+}
+
+/* A face sits half the button's height from the centre of the cube. CSS can't
+   move something along z by a share of its own height, so this turns the
+   element to look along z, moves it along y, and turns it back. */
+const forward = "rotateX(90deg) translateY(50%) rotateX(-90deg)";
+const back = "rotateX(90deg) translateY(-50%) rotateX(-90deg)";
+
+export function CubeFlipButton({
+  children,
+  flipTo,
+  direction = "up",
+  type = "button",
+  className,
+  style,
+  onPointerDown,
+  onPointerCancel,
+  ...props
+}: CubeFlipButtonProps) {
+  const [tapped, setTapped] = useState(false);
+  const turn = direction === "up" ? 90 : -90;
+  const face =
+    "col-start-1 row-start-1 inline-flex items-center justify-center gap-2 rounded-[min(var(--radius),0.5rem)] px-6 backface-hidden";
+
+  // Touch has no hover, so a tap shows the second face for a moment.
+  useEffect(() => {
+    if (!tapped) return;
+    const timer = setTimeout(() => setTapped(false), 1200);
+    return () => clearTimeout(timer);
+  }, [tapped]);
+
+  return (
+    <button
+      {...props}
+      type={type}
+      data-tapped={tapped || undefined}
+      onPointerDown={(event) => {
+        if (event.pointerType !== "mouse") setTapped(true);
+        onPointerDown?.(event);
+      }}
+      onPointerCancel={(event) => {
+        setTapped(false);
+        onPointerCancel?.(event);
+      }}
+      style={
+        {
+          "--cube-rest": `${back} rotateX(0deg)`,
+          "--cube-turned": `${back} rotateX(${turn}deg)`,
+          ...style,
+        } as React.CSSProperties
+      }
+      className={cn(
+        "group inline-flex h-12 cursor-pointer rounded-[min(var(--radius),0.5rem)] text-base font-semibold whitespace-nowrap transition-[scale] duration-(--duration) ease-(--ease) select-none perspective-[40rem] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+        className,
+      )}
+    >
+      <span className="grid grow [transform:var(--cube-rest)] transition-transform duration-[calc(var(--duration)*2.5)] ease-(--ease) transform-3d group-focus-visible:[transform:var(--cube-turned)] group-enabled:group-hover:[transform:var(--cube-turned)] group-data-tapped:[transform:var(--cube-turned)] motion-reduce:transition-none">
+        <span
+          className={cn(face, "bg-secondary text-secondary-foreground")}
+          style={{ transform: forward }}
+        >
+          {children}
+        </span>
+        <span
+          aria-hidden
+          className={cn(face, "bg-primary text-primary-foreground")}
+          style={{ transform: `rotateX(${-turn}deg) ${forward}` }}
+        >
+          {flipTo}
+        </span>
+      </span>
+    </button>
+  );
+}

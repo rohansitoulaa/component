@@ -1,0 +1,146 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { groupByCategory } from "./groups.ts";
+import { entries, find, namesIn } from "./library.mjs";
+
+const first = {
+  sliding: "slide-to-confirm",
+  holding: "hold-button",
+  likes: "like-button",
+  favourite: "like-button",
+  downloads: "download-button",
+  notification: "bell-toggle",
+  "turn on notifications": "bell-toggle",
+  "I want a button that follows the mouse": "magnetic-button",
+  "I would like a dark mode button": "theme-toggle",
+  "hold to delete": "hold-button",
+  "let people take back an accidental archive": "undo-button",
+  "pay at checkout without accidental taps": "slide-to-confirm",
+  "a button for a pricing page that stands out": "orbit-border-button",
+  magn: "magnetic-button",
+  "a neon sign for a nightclub": "neon-glow-button",
+  rainbow: "prism-ring-button",
+  "twinkling stars": "starfield-button",
+  "frosted glass over a photo": "light-glass-button",
+  "black slime that sticks to the cursor": "venom-button",
+  "spider web": "spider-button",
+  "water splash": "water-button",
+  "a hole that follows the pointer": "liquid-carve-button",
+  "fills with a wave on hover": "slide-fill-button",
+  "material ripple": "ripple-button",
+  "iron filings": "magnet-lines-button",
+  "scramble the text like a hacker": "encrypt-button",
+};
+
+for (const [query, name] of Object.entries(first)) {
+  test(`"${query}" finds ${name} first`, () => {
+    const found = find(query);
+    assert.equal(found[0], name);
+    assert.ok(found.length <= 6, `too many results: ${found.join(", ")}`);
+  });
+}
+
+test("emptying the trash finds the buttons that ask first", () => {
+  const found = find("empty the trash safely");
+  assert.deepEqual(found.toSorted(), ["hold-button", "inline-confirm-button"]);
+});
+
+test("glow, liquid and water find every button of that kind", () => {
+  const kinds = {
+    glow: [
+      "light-glass-button",
+      "neon-glow-button",
+      "orbit-border-button",
+      "prism-ring-button",
+      "starfield-button",
+    ],
+    liquid: [
+      "liquid-carve-button",
+      "liquid-switch",
+      "slide-fill-button",
+      "venom-button",
+      "water-button",
+    ],
+    water: ["slide-fill-button", "water-button"],
+  };
+  for (const [query, names] of Object.entries(kinds)) {
+    const found = find(query);
+    for (const name of names) {
+      assert.ok(found.includes(name), `${query} misses ${name}`);
+    }
+  }
+});
+
+test("a plural finds what the singular finds", () => {
+  for (const [plural, singular] of [
+    ["switches", "switch"],
+    ["toggles", "toggle"],
+  ]) {
+    assert.deepEqual(find(plural), find(singular));
+  }
+  for (const name of ["switch", "squish-switch", "liquid-switch"]) {
+    assert.ok(find("switches").includes(name));
+  }
+});
+
+test("categories are Buttons, Inputs and Cards, and hold everything", () => {
+  const categories = groupByCategory(entries);
+  const order = ["Buttons", "Inputs", "Cards"];
+  const names = categories.map(({ name }) => name);
+  assert.deepEqual(
+    names,
+    order.filter((name) => names.includes(name)),
+  );
+  const listed = categories.flatMap(({ groups }) =>
+    groups.flatMap(({ items }) => items),
+  );
+  assert.equal(listed.length, entries.length);
+  for (const { name, groups } of categories.slice(1)) {
+    assert.deepEqual(
+      groups.map((group) => group.name),
+      [undefined],
+      `${name} has sub-categories`,
+    );
+  }
+});
+
+test("Buttons has Animated, Toggle and Switch, the plain ones first", () => {
+  const [buttons] = groupByCategory(entries);
+  assert.deepEqual(
+    buttons.groups.map(({ name }) => name),
+    ["Animated", "Toggle", "Switch"],
+  );
+  const listed = buttons.groups.flatMap(({ items }) => items);
+  assert.equal(listed.length, buttons.count);
+
+  const [first, second, ...rest] = buttons.groups[0].items;
+  assert.deepEqual([first.name, second.name], ["button", "icon-button"]);
+  const titles = rest.map(({ title }) => title);
+  assert.deepEqual(
+    titles,
+    titles.toSorted((a, b) => a.localeCompare(b)),
+  );
+});
+
+test("the name of a category alone lists all of it", () => {
+  for (const [query, category] of [
+    ["button", "Buttons"],
+    ["buttons", "Buttons"],
+    ["butt", "Buttons"],
+    ["input", "Inputs"],
+    ["cards", "Cards"],
+  ]) {
+    const names = namesIn(category);
+    if (names.length > 0) assert.deepEqual(find(query).toSorted(), names);
+  }
+});
+
+test("an empty query lists everything", () => {
+  assert.equal(find("  ").length, entries.length);
+});
+
+test("nothing to look for finds nothing", () => {
+  for (const query of ["the", "!!!", "I want something", "zebra"]) {
+    assert.deepEqual(find(query), []);
+  }
+});

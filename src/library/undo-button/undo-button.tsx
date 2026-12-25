@@ -1,0 +1,194 @@
+"use client";
+
+import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { cn } from "@/lib/utils";
+
+/* Registering the angle lets the ring drain smoothly. */
+const styles = `
+@property --undo-left {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 360deg;
+}
+@keyframes undo-drain {
+  to { --undo-left: 0deg; }
+}`;
+
+/** Keeps the padding of a box and cuts out its middle. */
+const borderOnly =
+  "linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)";
+
+export interface UndoButtonProps extends Omit<
+  ComponentProps<"button">,
+  "onClick"
+> {
+  /** The action, such as Archive. */
+  children: React.ReactNode;
+  /**
+   * Does the action for real, once the time to undo has passed. The function
+   * from the moment of the press is the one that runs.
+   */
+  onCommit: () => void;
+  /** Called on the first press. Show the result here, before it is final. */
+  onStart?: () => void;
+  /** Called when it is taken back. */
+  onUndo?: () => void;
+  /** How long undo stays available, in milliseconds. */
+  duration?: number;
+  /** The label while it can be taken back. */
+  undoLabel?: string;
+  /** The label once it is final. */
+  doneLabel?: string;
+  /** Blocks new presses. An action already under way can still be undone. */
+  disabled?: boolean;
+  /** Be ready again this many milliseconds after finishing. */
+  resetAfter?: number;
+}
+
+export function UndoButton({
+  children,
+  onCommit,
+  onStart,
+  onUndo,
+  duration = 5000,
+  undoLabel = "Undo",
+  doneLabel = "Done",
+  resetAfter,
+  disabled,
+  className,
+  ...props
+}: UndoButtonProps) {
+  const [status, setStatus] = useState<"idle" | "waiting" | "done">("idle");
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  // The commit and undo of the press under way. A button reused for another
+  // item must not finish the first one with the second one's functions.
+  const pending = useRef<{ commit: () => void; undo?: () => void } | null>(
+    null,
+  );
+  const blocked = disabled && status !== "waiting";
+
+  function commit() {
+    const press = pending.current;
+    pending.current = null;
+    press?.commit();
+  }
+
+  useEffect(() => {
+    if (status === "waiting") {
+      const end = performance.now() + duration;
+      const timer = setTimeout(() => {
+        setStatus("done");
+        commit();
+      }, duration);
+      const countdown = setInterval(
+        () => setSecondsLeft(Math.ceil((end - performance.now()) / 1000)),
+        250,
+      );
+      return () => {
+        clearTimeout(timer);
+        clearInterval(countdown);
+      };
+    }
+    if (status === "done" && resetAfter !== undefined) {
+      const timer = setTimeout(() => setStatus("idle"), resetAfter);
+      return () => clearTimeout(timer);
+    }
+  }, [status, duration, resetAfter]);
+
+  // Leaving is not an undo, so the action still goes through when the button
+  // is removed, or the tab is closed or reloaded.
+  useEffect(() => {
+    function leave() {
+      if (!pending.current) return;
+      setStatus("done");
+      commit();
+    }
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      commit();
+    };
+  }, []);
+
+  function press() {
+    if (status === "done") return;
+    if (status === "waiting") {
+      const undo = pending.current?.undo;
+      pending.current = null;
+      setStatus("idle");
+      undo?.();
+    } else {
+      pending.current = { commit: onCommit, undo: onUndo };
+      setSecondsLeft(Math.ceil(duration / 1000));
+      setStatus("waiting");
+      onStart?.();
+    }
+  }
+
+  const label =
+    "inline-flex items-center justify-center gap-2 transition-[opacity,visibility] duration-(--duration) ease-(--ease) motion-reduce:transition-none";
+  const hidden = "invisible opacity-0";
+
+  return (
+    <>
+      <style href="undo-button" precedence="component">
+        {styles}
+      </style>
+      <button
+        {...props}
+        type="button"
+        disabled={blocked}
+        aria-disabled={blocked || status === "done" || undefined}
+        onClick={press}
+        className={cn(
+          "relative inline-grid h-10 cursor-pointer items-center rounded-lg bg-secondary px-4 text-sm font-semibold whitespace-nowrap text-secondary-foreground transition-colors duration-(--duration) ease-(--ease) select-none *:row-start-1 not-aria-disabled:hover:bg-accent not-aria-disabled:hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-default motion-reduce:transition-none",
+          className,
+        )}
+      >
+        <span className={cn(label, "col-start-1", status !== "idle" && hidden)}>
+          {children}
+        </span>
+        <span
+          className={cn(label, "col-start-1", status !== "waiting" && hidden)}
+        >
+          <svg aria-hidden viewBox="0 0 16 16" className="size-4">
+            <path
+              d="M6 3 3 6l3 3M3 6h6.5a3.5 3.5 0 0 1 0 7H7"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          {undoLabel}
+          <span
+            aria-hidden
+            className="hidden tabular-nums motion-reduce:inline"
+          >
+            {secondsLeft}
+          </span>
+        </span>
+        <span className={cn(label, "col-start-1", status !== "done" && hidden)}>
+          {doneLabel}
+        </span>
+        {status === "waiting" && (
+          <span
+            aria-hidden
+            className="absolute inset-0 animate-[undo-drain_linear_forwards] rounded-[inherit] p-0.5 motion-reduce:animate-none"
+            style={{
+              animationDuration: `${duration}ms`,
+              backgroundImage:
+                "conic-gradient(var(--primary) var(--undo-left), transparent 0)",
+              mask: borderOnly,
+            }}
+          />
+        )}
+      </button>
+      <span role="status" className="sr-only">
+        {status === "waiting" && `${undoLabel} is available`}
+        {status === "done" && doneLabel}
+      </span>
+    </>
+  );
+}

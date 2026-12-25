@@ -1,0 +1,77 @@
+import { defineComponent } from "@/registry/define";
+
+export default defineComponent({
+  title: "Prism Ring Button",
+  description:
+    "A short rainbow arc travels slowly around the edge. On hover it closes into a full ring with soft light around it.",
+  category: "Buttons",
+  subCategory: "Animated",
+  tags: [
+    "rainbow",
+    "prism",
+    "ring",
+    "border",
+    "spectrum",
+    "glow",
+    "gradient",
+    "colourful",
+    "pride",
+    "loop",
+    "creative",
+  ],
+  whenToUse: [
+    "The main action of a creative tool, a palette or a photo product.",
+    "One button that may keep moving while the page is still.",
+  ],
+  whenNotToUse: [
+    "More than one per screen. The constant movement pulls the eye.",
+    "A brand with one strict colour.",
+  ],
+  notes: [
+    "Leave about twice the glow free on every side, 20 pixels at the default.",
+    "The arc stops while the button is off screen. Touch screens and reduced motion show it standing still, and a tap closes the ring for a moment.",
+    "The ring is drawn with one corner radius, taken from the button's top left corner.",
+  ],
+  version: "1.0.0",
+  added: "2026-12-25",
+  updated: "2026-12-25",
+  options: {
+    color: { type: "color", label: "Colour", default: "var(--primary)" },
+    arc: {
+      type: "slider",
+      label: "Arc",
+      min: 10,
+      max: 100,
+      step: 5,
+      default: 40,
+      unit: "%",
+    },
+    speed: {
+      type: "slider",
+      label: "Lap time",
+      min: 2,
+      max: 16,
+      step: 1,
+      default: 7,
+      unit: "s",
+    },
+    thickness: {
+      type: "slider",
+      label: "Thickness",
+      min: 1,
+      max: 5,
+      step: 0.5,
+      default: 2,
+      unit: "px",
+    },
+    glow: {
+      type: "slider",
+      label: "Glow",
+      min: 0,
+      max: 20,
+      step: 1,
+      default: 9,
+      unit: "px",
+    },
+  },
+});

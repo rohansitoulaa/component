@@ -1,0 +1,172 @@
+import "server-only";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { format } from "prettier";
+import { blankSourceFile } from "ts-blank-space";
+import ts from "typescript";
+import packageJson from "../../package.json";
+
+const libraryDir = path.join(process.cwd(), "src", "library");
+
+async function read(file: string) {
+  const text = await readFile(path.join(libraryDir, file), "utf8");
+  return text.replaceAll("\r\n", "\n");
+}
+
+/** The component as it is installed. */
+export function readSource(name: string) {
+  return read(`${name}/${name}.tsx`);
+}
+
+/** The usage example, importing from where the component is installed. */
+export async function readUsage(name: string) {
+  const usage = await read(`${name}/usage.tsx`);
+  return usage.replaceAll(`"./${name}"`, `"@/components/ui/${name}"`);
+}
+
+export function readUtils() {
+  return readFile(path.join(process.cwd(), "src", "lib", "utils.ts"), "utf8");
+}
+
+function parse(source: string) {
+  // A .tsx file name makes the parser accept JSX.
+  return ts.createSourceFile(
+    "component.tsx",
+    source,
+    ts.ScriptTarget.ESNext,
+    true,
+    ts.ScriptKind.TSX,
+  );
+}
+
+/** Removes the types and leaves everything else as written. */
+export function toJavaScript(source: string) {
+  const file = parse(source);
+  const blanked = blankSourceFile(file, (node) => {
+    throw new Error(`Can't turn this into JavaScript: ${node.getText(file)}`);
+  });
+  return format(blanked, { parser: "babel" });
+}
+
+/** Everything the source imports, re-exports or loads with import(). */
+function getImports(source: string) {
+  const imports: string[] = [];
+
+  function visit(node: ts.Node) {
+    const specifier =
+      ts.isImportDeclaration(node) || ts.isExportDeclaration(node)
+        ? node.moduleSpecifier
+        : ts.isCallExpression(node) &&
+            node.expression.kind === ts.SyntaxKind.ImportKeyword
+          ? node.arguments[0]
+          : undefined;
+    if (specifier && ts.isStringLiteralLike(specifier)) {
+      imports.push(specifier.text);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(parse(source));
+  return imports;
+}
+
+/** The npm packages the source imports, at the versions tested here. */
+export function getPackages(source: string) {
+  const versions: Record<string, string> = packageJson.dependencies;
+  const packages = getImports(source)
+    .filter((specifier) => {
+      if (specifier === "@/lib/utils") return false;
+      if (/^(\.|@\/)/.test(specifier)) {
+        throw new Error(`${specifier} is not installed with the component`);
+      }
+      return !/^(react|react-dom|next)(\/|$)/.test(specifier);
+    })
+    .map((specifier) =>
+      specifier
+        .split("/")
+        .slice(0, specifier.startsWith("@") ? 2 : 1)
+        .join("/"),
+    );
+  return [...new Set(packages)].map((name) => {
+    if (!versions[name]) throw new Error(`${name} is not a dependency`);
+    return `${name}@${versions[name]}`;
+  });
+}
+
+export type Prop = {
+  name: string;
+  type: string;
+  required: boolean;
+  default?: string;
+  description: string;
+};
+
+/**
+ * Reads the props table from the source: the members of `<Component>Props`,
+ * their doc comments, and the defaults in the component's parameters.
+ */
+export function getProps(name: string, source: string) {
+  const file = parse(source);
+  const component = name
+    .split("-")
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join("");
+  const defaults = new Map<string, string>();
+  const props: Prop[] = [];
+  let hasFunction = false;
+  let element: string | undefined;
+  let omitted: string[] = [];
+
+  for (const node of file.statements) {
+    if (ts.isFunctionDeclaration(node) && node.name?.text === component) {
+      hasFunction = true;
+      const pattern = node.parameters[0]?.name;
+      if (pattern && ts.isObjectBindingPattern(pattern)) {
+        for (const item of pattern.elements) {
+          if (item.initializer) {
+            const key = (item.propertyName ?? item.name).getText(file);
+            defaults.set(key, item.initializer.getText(file));
+          }
+        }
+      }
+    }
+    if (
+      ts.isInterfaceDeclaration(node) &&
+      node.name.text === `${component}Props`
+    ) {
+      // Such as `extends Omit<ComponentProps<"button">, "onClick">`.
+      const parents = node.heritageClauses
+        ?.map((clause) => clause.getText(file))
+        .join(" ");
+      [element, ...omitted] = [...(parents ?? "").matchAll(/"([\w-]+)"/g)].map(
+        ([, text]) => text,
+      );
+
+      for (const member of node.members) {
+        if (!ts.isPropertySignature(member) || !member.type) continue;
+        const comment = ts
+          .getJSDocCommentsAndTags(member)
+          .map((doc) => ts.getTextOfJSDocComment(doc.comment))
+          .join(" ");
+        props.push({
+          name: member.name.getText(file),
+          type: member.type.getText(file).replaceAll(/\s+/g, " "),
+          required: !member.questionToken,
+          description: comment,
+        });
+      }
+    }
+  }
+
+  if (!hasFunction) {
+    throw new Error(`${name}: export a function named ${component}`);
+  }
+  if (props.length === 0) {
+    throw new Error(`${name}: export an interface named ${component}Props`);
+  }
+  return {
+    element,
+    /** Attributes of the element that the component doesn't take. */
+    omitted: omitted.filter((key) => !props.some((prop) => prop.name === key)),
+    props: props.map((prop) => ({ ...prop, default: defaults.get(prop.name) })),
+  };
+}

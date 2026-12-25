@@ -1,0 +1,75 @@
+import { defineComponent } from "@/registry/define";
+
+export default defineComponent({
+  title: "Magnet Lines Button",
+  description:
+    "Short lines beside the label lie like iron filings, and swing toward the pointer as it comes near.",
+  category: "Buttons",
+  subCategory: "Animated",
+  tags: [
+    "field",
+    "lines",
+    "iron filings",
+    "compass",
+    "physics",
+    "science",
+    "needles",
+    "pointer",
+    "technical",
+    "engineering",
+  ],
+  whenToUse: [
+    "A science, engineering or data product.",
+    "A wide main action with space to spare at both ends.",
+  ],
+  whenNotToUse: [
+    "Narrow buttons. The lines need about 50 pixels at each end.",
+    "Rows of buttons, which would all turn at once.",
+  ],
+  notes: [
+    "To have the button itself pulled toward the pointer, use Magnetic Button.",
+    "A press gives the lines a short tug. Touch does the same around the finger, and keyboard focus turns them toward the label.",
+    "Reduced motion shows the field at rest.",
+  ],
+  version: "1.0.0",
+  added: "2026-12-25",
+  updated: "2026-12-25",
+  options: {
+    spacing: {
+      type: "slider",
+      label: "Spacing",
+      min: 7,
+      max: 18,
+      step: 1,
+      default: 11,
+      unit: "px",
+    },
+    length: {
+      type: "slider",
+      label: "Line length",
+      min: 4,
+      max: 14,
+      step: 1,
+      default: 8,
+      unit: "px",
+    },
+    reach: {
+      type: "slider",
+      label: "Reach",
+      min: 0,
+      max: 160,
+      step: 10,
+      default: 60,
+      unit: "px",
+    },
+    strength: {
+      type: "slider",
+      label: "Strength",
+      min: 0.25,
+      max: 3,
+      step: 0.25,
+      default: 1,
+      unit: "x",
+    },
+  },
+});

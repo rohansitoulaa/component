@@ -1,0 +1,97 @@
+"use client";
+
+import { useEffect, useState, type ComponentProps } from "react";
+import { cn } from "@/lib/utils";
+
+export interface ArrowRevealButtonProps extends ComponentProps<"button"> {
+  /** Replaces the arrow. Draw it pointing right. */
+  icon?: React.ReactNode;
+}
+
+export function ArrowRevealButton({
+  icon,
+  type = "button",
+  className,
+  children,
+  onPointerDown,
+  onPointerCancel,
+  ...props
+}: ArrowRevealButtonProps) {
+  const [tapped, setTapped] = useState(false);
+  const motion =
+    "duration-[calc(var(--duration)*2)] ease-(--ease) motion-reduce:transition-none";
+
+  // Touch has no hover, so a tap plays the effect for a moment.
+  useEffect(() => {
+    if (!tapped) return;
+    const timer = setTimeout(() => setTapped(false), 1200);
+    return () => clearTimeout(timer);
+  }, [tapped]);
+
+  return (
+    <button
+      {...props}
+      type={type}
+      data-tapped={tapped || undefined}
+      onPointerDown={(event) => {
+        if (event.pointerType !== "mouse") setTapped(true);
+        onPointerDown?.(event);
+      }}
+      onPointerCancel={(event) => {
+        setTapped(false);
+        onPointerCancel?.(event);
+      }}
+      className={cn(
+        "group relative inline-flex h-12 cursor-pointer items-center overflow-hidden rounded-full bg-secondary pr-14 pl-6 text-base font-semibold whitespace-nowrap text-secondary-foreground transition-[scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+        className,
+      )}
+    >
+      <span
+        className={cn(
+          "transition-opacity group-enabled:group-hover:opacity-0 group-data-tapped:opacity-0",
+          motion,
+        )}
+      >
+        {children}
+      </span>
+      {/* The badge is a full size layer cut down to a circle, so it grows
+          without stretching. */}
+      <span
+        aria-hidden
+        className={cn(
+          "absolute inset-0 bg-primary [clip-path:circle(1.125rem_at_calc(100%-1.5rem)_50%)] transition-[clip-path] group-enabled:group-hover:[clip-path:circle(150%_at_calc(100%-1.5rem)_50%)] group-data-tapped:[clip-path:circle(150%_at_calc(100%-1.5rem)_50%)]",
+          motion,
+        )}
+      />
+      {/* As wide as the button, so half its own width is the centre. */}
+      <span
+        aria-hidden
+        className={cn(
+          "absolute inset-0 flex items-center justify-end pr-3.5 text-primary-foreground transition-[translate] group-enabled:group-hover:-translate-x-[calc(50%-1.5rem)] group-data-tapped:-translate-x-[calc(50%-1.5rem)]",
+          motion,
+        )}
+      >
+        {/* On keyboard focus only the arrow turns, so the label stays. */}
+        <span
+          className={cn(
+            "-rotate-45 transition-[rotate] group-focus-visible:rotate-0 group-enabled:group-hover:rotate-0 group-data-tapped:rotate-0 [&_svg]:size-5",
+            motion,
+          )}
+        >
+          {icon ?? (
+            <svg viewBox="0 0 20 20">
+              <path
+                d="M4 10h12m-5-5 5 5-5 5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          )}
+        </span>
+      </span>
+    </button>
+  );
+}
