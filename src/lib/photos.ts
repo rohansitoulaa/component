@@ -19,15 +19,20 @@ const ids = {
   "cup-stack": "1580485978320-cc2bc7dcf569",
   "pasta-bowl": "1525973779373-015bdf68e579",
   "serving-bowl": "1519916478825-b1d7aef08f54",
+  "bowl-family": "1523367310297-83064fc42a16",
+  jar: "1523976714396-3ee195e3b3a1",
   pourer: "1523264067855-7b9941f18ca9",
   "dark-jug": "1523027737707-96c0e1fd54e4",
   bottle: "1525974160448-038dacadcc71",
   throwing: "1590605105526-5c08f63f89aa",
   drying: "1604095616439-216735abec0c",
   collapsed: "1604926247748-b0726e502253",
+  "night-counter": "1657498023828-1e0181449d9f",
 };
 
+export type PhotoName = keyof typeof ids;
+
 /** The address of a photo for a demo, at most this many pixels wide. */
-export function photo(name: keyof typeof ids, width: number) {
+export function photo(name: PhotoName, width: number) {
   return `https://images.unsplash.com/photo-${ids[name]}?w=${width}&q=75&auto=format&fit=crop`;
 }

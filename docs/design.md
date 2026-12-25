@@ -163,7 +163,7 @@ All invented, towns included. A web search on 2026-12-25 found no roofer called 
 | Product | Price | Size | Good for | Photo |
 |---|---|---|---|---|
 | Breakfast bowl | £26 | 14 cm, 550 ml | soup, porridge | `breakfast-bowl` |
-| Small bowl | £18 | 11 cm, 300 ml | olives, ice cream | `small-bowl` |
+| Small bowl | £18 | 11 cm, 300 ml | soup, olives, ice cream | `small-bowl` |
 | Cup | £22 | 220 ml | coffee, tea | `cup` |
 | Mug | £28 | 350 ml | coffee, tea, soup | `mug` |
 | Pasta bowl | £32 | 21 cm | pasta, stew | `pasta-bowl` |
@@ -232,11 +232,11 @@ A shop menu sorted by what's for dinner, not by product type. The panel has one 
 A bar for a long page. When you scroll it shrinks to a small floating bar that tells you which part you're reading.
 
 - **375:** starts as wordmark and menu. Shrunk: wordmark, "Pricing", menu, centred, 16 from the top.
-- **1440:** starts 1280 wide with all links. Shrunk: about 480 wide with wordmark, current part and "Start a free month". The part's name opens the list of parts.
+- **1440:** starts 1280 wide with all links. Shrunk: as wide as its words need, about 415 here, with wordmark, current part and "Start a free month". The part's name opens the list of parts.
 - **Uses:** `button`, Base UI `menu`.
-- **How it shrinks:** the ground is one layer cut by `clip-path: inset(0 X round R)`, and the two ends move with transform. Width is never animated. 300ms.
+- **How it shrinks:** the ground is a full layer, and a second one a pixel larger for its edge, both cut by `clip-path: inset(0 X round R)`, and the two ends move with transform. Width is never animated. 300ms.
 - **Remember it by:** the bar knows where you are.
-- **States:** top of page, shrunk, back to full when scrolling up 80 or more, list open, no parts found (keeps the links).
+- **States:** top of page, shrunk, back to full when scrolling up 80 or more, list open, no parts found (stays whole). It waits while someone presses it, has the keyboard in it or has the list open. The page gets `scroll-padding`, so a focused element stops clear of it.
 - **Options:** `shrinkAfter` slider 0 to 200, `expandOnScrollUp` switch, `position` top/bottom.
 - **Props:** `logo`, `sections [{ id, label }]`, `action`, `shrinkAfter`, `expandOnScrollUp`, `position`.
 
@@ -303,13 +303,13 @@ One dusk photo fills the screen. The words sit in the empty sky and the booking 
 The product is the hero, and the headline is a note inside it. You're reading the thing before you know it's an advert.
 
 - **Copy (as the open note):** "Freezer two is acting up again." By "Odile, 23:40". "It's at 26°F and climbing. Moved the dough to one. Reyes is coming at 7." Under the note, outside it: "Leftnote is where the night shift writes it down and the morning reads it first." Button "Start a free month".
-- **375:** the open note only, headline 36, then "Seen by Marcus, 05:55", then the sentence and the button.
-- **1440:** one `card` surface over 12 columns, 560 high. Left four columns: tonight's five notes as a list. Right eight: the open note with the headline at 60, replies below. Sentence and button on one line under the surface.
-- **Uses:** `button`, `checkbox` or `inline-confirm-button` for "Seen".
+- **375:** the open note only, headline 36, then "Seen" with "05:55 Marcus" beside it, then the sentence and the button.
+- **1440:** one surface over 12 columns, 570 high. The night is dark in both modes: tonight's five notes on the left four columns, the open note with the headline at 60 and its replies on the right eight. The morning is a lighter strip under it with "Seen". All times share one column, so 05:55 lands under 23:52. Sentence and button on one line under the surface.
+- **Uses:** `button`, `checkbox` for "Seen".
 - **Remember it by:** press "Seen" and Marcus's name and time appear on the note.
 - **States:** another note picked (the h1 stays in the page, the reader's view changes), seen and unseen, long note.
 - **Options:** `showList` switch, `openNote` slider, `seen` switch.
-- **Props:** `title`, `note { author, time, body }`, `notes`, `seenLabel`, `seenBy`, `onSeen`, `description`, `actions`, `showList`.
+- **Props:** `title`, `note { author, time, body }`, `notes`, `seenLabel`, `seenBy`, `seenText`, `onSeenChange`, `defaultOpen`, `onOpenChange`, `description`, `actions`, `showList`.
 - **Watch:** no window bar, no coloured buttons, no fake cursor. It's a surface, not a drawing of a screen.
 
 #### 9. `hero-motion`, Leftnote
@@ -354,12 +354,12 @@ Pricing as a sentence you finish. Say how many places you run and the right plan
 
 - **Copy:** "We run [3] places." Then "$49 a month, everyone included." Plans: "One place" $19, "Two to five" $49, "Six or more" $9 each. Toggle "Monthly", "Yearly, two months free".
 - **375:** sentence at 30 with the stepper in it, price at 48, button, then the three plans as rows of one table.
-- **1440:** sentence and stepper on columns 1 to 7 at 48, price at 72 on 8 to 12, button under it. Below, one bordered table with three columns. The matching column has the `muted` ground and a tick beside its name.
+- **1440:** sentence and stepper on columns 1 to 7 at 48, price at 72 on 8 to 12 with "a month, everyone included." and the sum in one line under it, then the button. The button stays where it is for every number. Below, one bordered table with three columns. The matching column has the `secondary` ground (the section itself is `muted`) and a tick beside its name.
 - **Uses:** `number-stepper`, `segmented-control`, `count-up`, `button`.
 - **Remember it by:** the price answers your number, not the other way round.
 - **States:** 1 to 50 places, over 50 ("Ring us, we'll work it out"), yearly ($490 for three places), price announced to screen readers after 500ms.
 - **Options:** `places` slider 1 to 50, `billing` monthly/yearly, `showTable` switch.
-- **Props:** `sentence`, `plans [{ name, from, to, price, per, features }]`, `value`, `onValueChange`, `billing`, `yearlyMonths`, `currency`, `locale`, `action`, `overLimit`.
+- **Props:** `sentence`, `plans [{ name, from, to, price, per, detail }]`, `value`, `onValueChange`, `billing`, `yearlyMonths`, `currency`, `locale`, `action`, `overLimit`.
 - **Why not `pricing-card`:** three of those is the worn-out version. It stays for a page with one plan.
 
 #### 12. `testimonials`, Thackle Roofing
@@ -470,9 +470,9 @@ One dark band between two sections that says who will pick up right now.
 - **1440:** 320 high, always dark. Sentence at 48 on columns 1 to 7, button and email on 9 to 12, bottom lines level. No photo by default.
 - **Uses:** `button`, `copy-button`.
 - **Remember it by:** a person's name and when they go home.
-- **States:** each shift, nobody on ("Nobody's on until six. Write, Marcus reads it first."), copied.
+- **States:** each shift, nobody on, 14:00 to 21:00 ("Nobody's on until nine tonight. Write, Odile reads it first."), copied.
 - **Options:** `time` slider 0 to 23, `photo` switch, `tone` dark/muted.
-- **Props:** `shifts [{ name, from, to, line }]`, `now`, `phone`, `email`, `fallback`, `image`, `tone`.
+- **Props:** `shifts [{ from, to, line }]`, which may run past midnight, `now`, `phone`, `email`, `fallback`, `image`, `tone`.
 
 ### Footer
 
@@ -484,7 +484,7 @@ The smallest footer. Its last word is the light switch for the whole page.
 
 - **Copy:** "Leftnote", links "Pricing", "Help", "Privacy", "Terms", "Last one out, turn off the light."
 - **375:** wordmark, links in two columns, the line with its switch, then the year.
-- **1440:** one row, 96 high: wordmark on 1, links from 5, line and switch at the end.
+- **1440:** one row, 96 high: wordmark on 1, links right behind it, line, switch and year at the end.
 - **Uses:** `theme-toggle`.
 - **Remember it by:** turning off the light.
 - **States:** light, dark, no switch.
@@ -539,41 +539,43 @@ All Dunnock, so the six make one shop: pick, look, bag, pay, check, wait.
 
 A shop you filter by dinner. The chips are food, not categories.
 
-- **Copy:** heading "What are you having?" Chips "Soup", "Pasta", "Coffee", "Tea", "Salad", "Flowers". Count "3 things for soup". Empty: "Nothing for pasta under £20. The nearest is £32." with "Show it".
-- **375:** chips wrap to two rows. "Price and sorting" opens a bottom drawer. Products in two columns, 12 apart. If price and Add don't fit in 165, Add goes under the price.
+- **Copy:** heading "What are you having?" Chips "Soup", "Pasta", "Coffee", "Tea", "Salad", "Flowers". Count "3 things for soup", and with more chosen "1 thing for pasta, up to £32". Empty: "Nothing for pasta under £20. The nearest is £32." with "Show it".
+- **375:** chips wrap to two rows. "Price and sorting" opens a bottom drawer, where the same count stands over "Done". Products in two columns, 12 apart, Add at full width under the price.
 - **1440:** heading and chips on columns 1 to 8, sorting at the right edge. Price range and "In stock only" in one row under them. Four products across, photos 4:3, 32 apart, 48 between rows. No side column.
-- **Uses:** `product-card`, `choice-chips` (multiple), `slider` (range), `switch`, `select`, Base UI `drawer`, `button`.
+- **Uses:** `choice-chips` (multiple), `slider` (range), `switch`, `select`, Base UI `drawer`, `button`. Not `product-card`: its box and padding leave 125 for the words at 375, and pots stand on the page without a box.
 - **Remember it by:** soup finds bowls and mugs.
-- **States:** loading (boxes in the shape of the cards), empty, one result, sold out ("Next firing 14 May", no Add), added (count on the card), more to load (a button, never endless scroll), failed.
-- **Filters** act at once, live in the address through `onFiltersChange`, and cards that stay don't blink.
-- **Options:** `columns` 3/4, `filters` switch, `state` ready/loading/empty.
-- **Props:** `title`, `products`, `uses`, `filters`, `onFiltersChange`, `sort`, `onSortChange`, `onAdd`, `loading`, `columns`, `currency`, `locale`.
+- **States:** loading (boxes exactly as tall as the cards), empty, one result, sold out ("Sold out. Next firing 14 May.", no Add), adding, added ("1 in the bag" on the button, which adds another), didn't go in, more to load (a button, never endless scroll), failed.
+- **Filters** act at once and go to the page through `onFiltersChange`, which writes them to the address. A product fits with one of the chosen chips. Cards that stay glide to their new place and don't blink.
+- **Options:** `columns` 3/4, `showFilters` switch, `state` ready/loading/nothing fits/failed.
+- **Props:** `title`, `products`, `uses`, `filters`, `defaultFilters`, `onFiltersChange`, `sort`, `onSortChange`, `onAdd`, `inBag`, `pageSize`, `loading`, `failed`, `onRetry`, `columns`, `showFilters`, `currency`, `locale`. Prices are whole pence.
 
 #### 25. `product-detail`
 
 One pot, its size shown against what goes in it. No tabs: the four things people ask are in sentences.
 
-- **Copy:** "Breakfast bowl", £26, "Deep enough that the milk stays in." Sizes "14 cm" and "17 cm, £32". Under the drawing: "Holds 550 ml. That's a can of soup and a bit." Facts: "Dishwasher, yes. Oven, to 220°C. Leaves on Thursday. Broken on arrival, we send another."
-- **375:** photos swipe, 4:3, with "1 of 2". Name, price, sizes, amount, Add. When Add leaves the screen, a bar with price and Add stays at the bottom.
-- **1440:** two photos under each other on columns 1 to 7. On 9 to 12 the name and choices, staying in view.
-- **Uses:** `radio-group` or `choice-chips` for size, `number-stepper`, `button`, `count-up` for the price, `line-draw` for the drawing.
-- **Remember it by:** a side view drawn to scale beside a soup can. It grows with the size you pick.
-- **States:** size not picked (none is picked for you if prices differ), one size sold out (still listed), all sold out ("Email me on 14 May"), adding, added (button says "In the bag, 4"), at most 12.
-- **Options:** `size` select, `soldOut` switch, `drawing` switch.
-- **Props:** `title`, `headline`, `images`, `sizes [{ value, label, price, volume, note, soldOut }]`, `facts`, `drawing`, `onAdd`, `max`, `currency`, `locale`.
+- **Copy:** "Breakfast bowl", "Deep enough that the milk stays in." Price "£26 to £32" until a size is picked. Sizes "14 cm, £26" and "17 cm, £32". Under the drawing: "Holds 550 ml. That's a can of soup and a bit." and "Holds 950 ml. That's two cans and the bread." Facts: "Dishwasher, yes. Oven, to 220°C. Leaves on Thursday. Broken on arrival, we send another."
+- **375:** photos swipe, 4:3, with "1 of 2", which is also a button to the next. Name, price, sizes, drawing, amount, Add. While Add is off the screen, a bar with price and Add stays at the bottom.
+- **1440:** two photos under each other on columns 1 to 7. On 9 to 12 the name and choices, staying in view when the screen is at least 960 high.
+- **Uses:** `choice-chips` for size, `number-stepper`, `button`, `text-field`, `count-up` for the price. The drawing isn't a `line-draw`: it already moves when a size is picked, and one thing moves per section.
+- **Remember it by:** a side view drawn to scale beside a soup can. It grows with the size you pick, and the other sizes stay as an outline.
+- **States:** size not picked (none is picked for you if prices differ, and Add leads to the sizes), one size sold out (still listed, with when it's back), all sold out (a field and "Email me on 14 May"), adding, added ("In the bag, 4", for four seconds), didn't go in, at most 12.
+- **Options:** `size` select, `soldOut` select none/17 cm/both, `drawing` switch.
+- **Props:** `title`, `headline`, `images`, `sizes [{ value, label, price, note, across, soldOut }]`, `size`, `defaultSize`, `onSizeChange`, `facts`, `drawing { path, width, height }`, `beside`, `onAdd`, `onNotify`, `max`, `currency`, `locale`.
 
 #### 26. `cart-drawer`
 
 The bag slides in over the page. What's missing for free delivery is said in pots, not pounds.
 
-- **Copy:** "Your bag". With £56 in it: "One more cup and delivery is free." (£56 and £22 passes £75) With £160: "Delivery is free." Button "Pay £160.00". Empty: "Nothing here yet. The soup's getting cold." with "See the bowls".
+- **Copy:** "Your bag". With £56 in it: "One more cup and delivery is free." (£56 and £22 passes £75) With £160: "Delivery is free." When no single pot gets there: "Delivery is free from £75." Button "Pay £160.00". Empty: "Nothing here yet. The soup's getting cold." with "See the bowls".
 - **375:** from the bottom, 92svh high, drag down to close. Total and button fixed at its foot.
-- **1440:** from the right, 480 wide, full height. Rows: 96 photo, name and size, stepper, price.
-- **Uses:** Base UI `drawer`, `number-stepper`, `undo-button` pattern for taking out, `count-up`, `button`.
+- **768 and up:** from the side, 480 wide, full height. Rows: 96 photo, name and size, stepper, price.
+- **Uses:** Base UI `drawer`, `number-stepper`, `count-up`, `button`, `icon-button`. Taking out follows the `undo-button` pattern with a button of its own, because the row changes with it.
+- **Base UI writes `transform` on the drawer while a finger holds it.** Move it with `transform`, not Tailwind's `translate-*`, or it goes twice as far as the finger.
 - **Remember it by:** taking something out leaves its row for six seconds with "Put it back".
-- **States:** empty, one row, many rows (the list scrolls, foot stays), taken out, only 3 left ("We have 3"), price changed ("Now £28, it was £26"), going to pay, failed.
+- **States:** empty, one row, many rows (the list scrolls, foot stays), taken out, didn't come out, only 3 left ("We have 3"), price changed ("Now £32, it was £30"), going to pay, failed.
 - **Options:** `side` right/left, `items` slider 0 to 5, `freeFrom` slider 0 to 200.
-- **Props:** `open`, `onOpenChange`, `items`, `onQuantityChange`, `onRemove`, `suggest` (picks the pot for the line), `freeFrom`, `delivery`, `onCheckout`, `currency`, `locale`, `side`.
+- **Props:** `open`, `onOpenChange`, `items [{ id, name, detail, price, was, quantity, max, image, href }]`, `onQuantityChange`, `onRemove`, `suggest [{ name, price }]`, `freeFrom`, `delivery`, `onCheckout`, `emptyAction`, `finalFocus`, `undoTime`, `currency`, `locale`, `side`.
+- **The products and the bag** of every shop demo are in `src/lib/shop.ts`, in whole pence.
 
 #### 27. `checkout`
 
