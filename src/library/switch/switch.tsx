@@ -51,9 +51,18 @@ export function Switch({
   });
   useEffect(() => {
     const owner = button.current?.form;
-    const onReset = () => reset();
+    let timer: ReturnType<typeof setTimeout>;
+    // Later, because the page may still call the reset off.
+    function onReset(event: Event) {
+      timer = setTimeout(() => {
+        if (!event.defaultPrevented) reset();
+      });
+    }
     owner?.addEventListener("reset", onReset);
-    return () => owner?.removeEventListener("reset", onReset);
+    return () => {
+      clearTimeout(timer);
+      owner?.removeEventListener("reset", onReset);
+    };
   }, [form]);
 
   return (

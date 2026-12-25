@@ -55,7 +55,7 @@ export function BellToggle({
   onPressedChange,
   offLabel = "Notify me",
   onLabel = "On",
-  count,
+  count: given,
   countLabel = "# unread",
   className,
   ref,
@@ -65,6 +65,9 @@ export function BellToggle({
   const [used, setUsed] = useState(false);
   // Rises with every ring, so each one starts the animation again.
   const [rings, setRings] = useState(0);
+  // Not a number, or endless, is the same as no count.
+  const count =
+    given !== undefined && Number.isFinite(given) ? given : undefined;
   const [lastCount, setLastCount] = useState(count);
   const button = useRef<HTMLButtonElement>(null);
   const width = useRef(0);

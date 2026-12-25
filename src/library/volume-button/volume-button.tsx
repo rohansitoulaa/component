@@ -69,8 +69,13 @@ export function VolumeButton({
   const volume = Math.min(100, Math.max(0, value ?? ownValue));
   const silent = (muted ?? ownMuted) || volume === 0;
   const heard = silent ? 0 : volume;
-  // Where the sound comes back to after the slider was pulled to zero.
+  // Where the sound comes back to from zero: the level before the slider was
+  // moved, not one it passed on the way down.
   const lastHeard = useRef(volume || 50);
+  const moving = useRef(false);
+  const settling = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const slider = useRef<HTMLInputElement>(null);
+  const toSlider = useRef(false);
   const shown = open && !disabled;
 
   function setVolume(next: number) {
@@ -105,7 +110,30 @@ export function VolumeButton({
     }, 180);
   }
 
-  useEffect(() => () => clearTimeout(closing.current), []);
+  useEffect(() => {
+    if (volume > 0 && !moving.current) lastHeard.current = volume;
+  }, [volume]);
+
+  function startMoving() {
+    clearTimeout(settling.current);
+    moving.current = true;
+  }
+
+  function stopMoving() {
+    clearTimeout(settling.current);
+    if (!moving.current) return;
+    moving.current = false;
+    const level = slider.current?.valueAsNumber ?? 0;
+    if (level > 0) lastHeard.current = level;
+  }
+
+  useEffect(
+    () => () => {
+      clearTimeout(closing.current);
+      clearTimeout(settling.current);
+    },
+    [],
+  );
 
   // The panel sits in the browser's top layer, so nothing can cut it off.
   useEffect(() => {
@@ -126,12 +154,26 @@ export function VolumeButton({
     function onPointerDown(event: PointerEvent) {
       if (!group.current?.contains(event.target as Node)) setOpen(false);
     }
+    // Before anything else hears it, so a dialog around the button stays open.
+    // The focus can be anywhere, because hovering opens the panel too.
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      // Focus first: the slider is about to disappear.
+      if (element?.contains(document.activeElement)) anchor?.focus();
+      clearTimeout(closing.current);
+      setOpen(false);
+    }
 
     element.showPopover();
     place();
+    if (toSlider.current) slider.current?.focus();
+    toSlider.current = false;
     const controller = new AbortController();
     const { signal } = controller;
     document.addEventListener("pointerdown", onPointerDown, { signal });
+    window.addEventListener("keydown", onKeyDown, { signal, capture: true });
     window.addEventListener("resize", place, { signal });
     window.addEventListener("scroll", place, { signal, capture: true });
     return () => {
@@ -156,14 +198,6 @@ export function VolumeButton({
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) hideSoon();
       }}
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || !shown) return;
-        event.stopPropagation();
-        // Focus first: the slider is about to disappear.
-        button.current?.focus();
-        clearTimeout(closing.current);
-        setOpen(false);
-      }}
     >
       <button
         title={silent ? unmuteLabel : muteLabel}
@@ -175,6 +209,15 @@ export function VolumeButton({
         onPointerDown={(event) => {
           pressedBy.current = event.pointerType;
           props.onPointerDown?.(event);
+        }}
+        onKeyDown={(event) => {
+          props.onKeyDown?.(event);
+          if (event.defaultPrevented) return;
+          if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+          event.preventDefault();
+          if (shown) slider.current?.focus();
+          else toSlider.current = true;
+          show();
         }}
         onClick={(event) => {
           // A finger can't hover, so its first tap brings the slider.
@@ -231,6 +274,7 @@ export function VolumeButton({
       >
         <span className="relative flex h-32 w-11 justify-center rounded-xl border border-border bg-popover py-3 shadow-base">
           <input
+            ref={slider}
             type="range"
             min={0}
             max={100}
@@ -241,11 +285,31 @@ export function VolumeButton({
             aria-valuetext={heard === 0 ? mutedText : `${heard}%`}
             onChange={(event) => {
               const next = event.target.valueAsNumber;
-              if (next > 0) lastHeard.current = next;
               setVolume(next);
               if (next > 0 && (muted ?? ownMuted)) setMuted(false);
             }}
-            className="peer absolute inset-x-0 inset-y-3 m-0 h-26 w-full cursor-pointer appearance-none opacity-0 [direction:rtl] [writing-mode:vertical-lr] [&::-moz-range-thumb]:size-4 [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none"
+            onPointerDown={() => {
+              startMoving();
+              const end = new AbortController();
+              for (const type of ["pointerup", "pointercancel"]) {
+                window.addEventListener(
+                  type,
+                  () => {
+                    end.abort();
+                    stopMoving();
+                  },
+                  { signal: end.signal },
+                );
+              }
+            }}
+            // Key presses close together are one change.
+            onKeyDown={startMoving}
+            onKeyUp={() => {
+              clearTimeout(settling.current);
+              settling.current = setTimeout(stopMoving, 1000);
+            }}
+            onBlur={stopMoving}
+            className="peer absolute inset-x-0 inset-y-3 m-0 h-26 w-full cursor-pointer touch-none appearance-none opacity-0 [direction:rtl] [writing-mode:vertical-lr] [&::-moz-range-thumb]:size-4 [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none"
           />
           <span
             aria-hidden

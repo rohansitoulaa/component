@@ -124,8 +124,7 @@ export function SlideToConfirm({
     <div
       {...props}
       className={cn(
-        "relative h-13 w-72 max-w-full rounded-lg bg-secondary p-1 text-secondary-foreground select-none",
-        disabled && "opacity-50",
+        "relative h-13 w-72 max-w-full rounded-lg bg-secondary p-1 text-secondary-foreground select-none has-disabled:cursor-not-allowed has-disabled:opacity-50",
         className,
       )}
     >

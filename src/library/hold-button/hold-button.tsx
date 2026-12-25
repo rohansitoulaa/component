@@ -219,7 +219,7 @@ export function HoldButton({
         <span
           aria-hidden
           className={cn(
-            "absolute inset-0 grid place-items-center p-[inherit] text-center transition-[clip-path]",
+            "absolute inset-0 flex [align-items:inherit] [justify-content:inherit] p-[inherit] text-center transition-[clip-path]",
             tones[tone],
           )}
           style={{
@@ -229,28 +229,36 @@ export function HoldButton({
             transitionTimingFunction: holding ? "linear" : "var(--ease)",
           }}
         >
-          {status === "done" ? (
-            <span className="inline-flex items-center gap-2">
-              <svg viewBox="0 0 16 16" className="size-4">
-                <path
-                  d="m3 8.5 3.5 3.5L13 5"
-                  pathLength={1}
-                  strokeDasharray={1}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="transition-[stroke-dashoffset] duration-300 ease-(--ease) motion-reduce:transition-none starting:[stroke-dashoffset:1]"
-                />
-              </svg>
-              {doneLabel}
+          {/* The same cell again, so both labels fall on the same spot. */}
+          <span className="inline-grid justify-items-center *:col-start-1 *:row-start-1">
+            {status === "done" ? (
+              <span className="inline-flex items-center gap-2">
+                <svg viewBox="0 0 16 16" className="size-4">
+                  <path
+                    d="m3 8.5 3.5 3.5L13 5"
+                    pathLength={1}
+                    strokeDasharray={1}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="transition-[stroke-dashoffset] duration-300 ease-(--ease) motion-reduce:transition-none starting:[stroke-dashoffset:1]"
+                  />
+                </svg>
+                {doneLabel}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-2">
+                {hint ?? children}
+              </span>
+            )}
+            <span className="invisible inline-flex items-center gap-2">
+              {children}
             </span>
-          ) : (
-            <span className="inline-flex items-center gap-2">
-              {hint ?? children}
-            </span>
-          )}
+            <span className="invisible">{hintLabel}</span>
+            <span className="invisible">{againLabel}</span>
+          </span>
         </span>
       </button>
       <span role="status" className="sr-only">

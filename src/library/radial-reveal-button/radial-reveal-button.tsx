@@ -102,7 +102,7 @@ export function RadialRevealButton({
         <span
           aria-hidden
           className={cn(
-            "absolute inset-0 inline-grid p-[inherit] [clip-path:circle(var(--radial-size)_at_var(--radial-x,50%)_var(--radial-y,50%))] transition-[--radial-size] duration-[calc(var(--duration)*2)] ease-(--ease) group-focus-visible:[--radial-size:150%] group-enabled:group-hover:[--radial-size:150%] group-data-tapped:[--radial-size:150%] motion-reduce:transition-none",
+            "absolute inset-0 inline-grid [place-content:inherit] [place-items:inherit] p-[inherit] [clip-path:circle(var(--radial-size,0%)_at_var(--radial-x,50%)_var(--radial-y,50%))] transition-[--radial-size] duration-[calc(var(--duration)*2)] ease-(--ease) group-focus-visible:[--radial-size:150%] group-enabled:group-hover:[--radial-size:150%] group-data-tapped:[--radial-size:150%] motion-reduce:transition-none",
             fills[fill],
           )}
         >

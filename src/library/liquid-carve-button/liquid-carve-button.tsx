@@ -314,7 +314,7 @@ export function LiquidCarveButton({
         ref={face}
         aria-hidden
         className={cn(
-          "pointer-events-none absolute inset-0 inline-grid rounded-[inherit] p-[inherit]",
+          "pointer-events-none absolute inset-0 inline-grid [place-content:inherit] [place-items:inherit] rounded-[inherit] p-[inherit]",
           fills[fill],
         )}
       >

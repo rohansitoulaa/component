@@ -25,6 +25,8 @@ export default defineComponent({
   ],
   notes: [
     "Return a promise from onCheckedChange. The switch moves when it resolves, and stays put with a message when it rejects.",
+    "There is no time limit on saving. Reject the promise yourself when it takes too long.",
+    "A form reset during a save waits for that save to end, then saves the starting state.",
     "The state shows as a word, a shape and a position, so it never depends on colour.",
     "With a name set, a form receives on, or nothing when it is off, like a checkbox.",
   ],

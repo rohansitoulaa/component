@@ -17,7 +17,7 @@ export default defineComponent({
     "A tap spreads the colour from the finger for about a second, and the click fires at once.",
     "Keyboard focus fills it from the centre.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-25",
   updated: "2026-12-25",
 });

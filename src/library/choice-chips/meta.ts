@@ -30,6 +30,8 @@ export default defineComponent({
   notes: [
     "Real radio inputs, or checkboxes with `multiple`. Arrow keys move between single answers. Tab and Space work for several.",
     "Values are a list in both modes. With a name set, read them with formData.getAll(name).",
+    "When the options change, a choice without a chip is kept and comes back with its chip. Only chosen chips that are on show and not disabled are sent, and only they count toward max and required.",
+    "If returning chips bring the total over max, nothing is removed. New picks wait until it is below max again.",
     "A chip keeps its width when chosen, so the row never moves.",
   ],
   version: "1.0.0",

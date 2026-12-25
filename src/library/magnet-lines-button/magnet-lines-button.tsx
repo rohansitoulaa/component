@@ -257,6 +257,10 @@ export function MagnetLinesButton({
       speed.charge += 14;
       loop.start();
     }
+    // A mouse click focuses the button too, and must not end its pull.
+    function focus() {
+      if (element?.matches(":focus-visible")) rest();
+    }
     const fieldsets = watchFieldsets(element, release);
     const resize = new ResizeObserver(build);
     resize.observe(element);
@@ -265,7 +269,7 @@ export function MagnetLinesButton({
     window.addEventListener("blur", release);
     document.documentElement.addEventListener("pointerleave", rest);
     element.addEventListener("pointerdown", press);
-    element.addEventListener("focus", rest);
+    element.addEventListener("focus", focus);
     element.addEventListener("blur", release);
     return () => {
       loop.destroy();
@@ -275,7 +279,7 @@ export function MagnetLinesButton({
       window.removeEventListener("blur", release);
       document.documentElement.removeEventListener("pointerleave", rest);
       element.removeEventListener("pointerdown", press);
-      element.removeEventListener("focus", rest);
+      element.removeEventListener("focus", focus);
       element.removeEventListener("blur", release);
     };
   }, [pitch, length, reach, strength, disabled]);

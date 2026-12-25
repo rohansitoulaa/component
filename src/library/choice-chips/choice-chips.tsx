@@ -23,7 +23,7 @@ const styles = `
 }
 .choice-chips-fill {
   clip-path: circle(
-    calc(var(--choice-chips-spread) * var(--reach, 71%)) at
+    calc(var(--choice-chips-spread, 0) * var(--reach, 71%)) at
     var(--press-x, 50%) var(--press-y, 50%)
   );
 }`;
@@ -48,13 +48,13 @@ export interface ChoiceChipsProps extends Omit<
   options: readonly ChoiceChip[];
   /** Lets people choose several answers instead of one. */
   multiple?: boolean;
-  /** The most answers people can choose. Only used with `multiple`. */
+  /** The most answers people can choose. Only used with `multiple`, and only counts chips on show. */
   max?: number;
   /** The chosen values, when the parent keeps them. A list in both modes. */
   value?: readonly string[];
   /** The starting values, when the chips keep their own. */
   defaultValue?: readonly string[];
-  /** Called with every chosen value, in the order of the options. */
+  /** Called with every chosen value, in the order of the options. Those without a chip come last. */
   onValueChange?: (value: string[]) => void;
   /** Help shown under the chips. An error takes its place. */
   hint?: ReactNode;
@@ -62,7 +62,7 @@ export interface ChoiceChipsProps extends Omit<
   error?: string;
   /** Asks for an answer before the form can be sent. */
   required?: boolean;
-  /** What the browser says when `multiple` is required and nothing is chosen. */
+  /** What the browser says when an answer is required and none can be sent. */
   requiredText?: string;
   /** What screen readers hear once `max` is reached, with # for the number. */
   maxText?: string;
@@ -80,7 +80,7 @@ export function ChoiceChips({
   error,
   required = false,
   requiredText = "Choose at least one.",
-  maxText = "# chosen, which is the most. Remove one to choose another.",
+  maxText = "You can choose up to #. Remove one to choose another.",
   name,
   form,
   className,
@@ -95,8 +95,17 @@ export function ChoiceChips({
   const chosen = value ?? ownValue;
   const [initial] = useState(chosen);
   const group = useRef<HTMLFieldSetElement>(null);
-  const full = multiple && chosen.length >= max;
-  const missing = multiple && required && chosen.length === 0;
+  // A choice whose chip is gone or disabled is kept, but it can't be sent. So it
+  // counts toward neither the maximum nor an answer that is required.
+  const sent = options.filter(
+    (option) => !option.disabled && chosen.includes(option.value),
+  );
+  const full = multiple && sent.length >= max;
+  // Radios see to this themselves, unless the chosen one is disabled.
+  const stuck = options.some(
+    (option) => option.disabled && chosen.includes(option.value),
+  );
+  const missing = required && sent.length === 0 && (multiple || stuck);
 
   useImperativeHandle(ref, () => group.current as HTMLFieldSetElement, []);
 
@@ -109,11 +118,13 @@ export function ChoiceChips({
     if (!multiple) return change([option]);
     const adding = !chosen.includes(option);
     if (adding && full) return;
-    change(
-      options
-        .map((each) => each.value)
-        .filter((each) => (each === option ? adding : chosen.includes(each))),
-    );
+    const values = options.map((each) => each.value);
+    change([
+      ...values.filter((each) =>
+        each === option ? adding : chosen.includes(each),
+      ),
+      ...chosen.filter((each) => !values.includes(each)),
+    ]);
   }
 
   // A checkbox can only be required by itself, so the group's rule is set here.

@@ -29,7 +29,7 @@ export default defineComponent({
     "Enter or Space on the handle confirms without dragging.",
     "Return a promise from onConfirm to show the spinner until it settles. If it rejects, the handle slides back and onFail gets the error.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-25",
   updated: "2026-12-25",
 });

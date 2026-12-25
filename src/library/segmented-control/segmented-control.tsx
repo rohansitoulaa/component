@@ -20,6 +20,7 @@ const sizes = {
 
 export interface Segment {
   value: string;
+  /** Put text beside an icon in a span, so it can shorten. */
   label: ReactNode;
   disabled?: boolean;
 }
@@ -165,8 +166,12 @@ export function SegmentedControl({
             onChange={() => change(option.value)}
             className="absolute inset-0 m-0 size-full cursor-[inherit] appearance-none opacity-0"
           />
-          <span className="pointer-events-none inline-flex min-w-0 items-center gap-2 truncate [&_svg]:size-4 [&_svg]:shrink-0">
-            {option.label}
+          <span className="pointer-events-none inline-flex min-w-0 items-center gap-2 *:min-w-0 [&>span]:truncate [&_svg]:size-4 [&_svg]:shrink-0">
+            {typeof option.label === "string" ? (
+              <span>{option.label}</span>
+            ) : (
+              option.label
+            )}
           </span>
         </label>
       ))}

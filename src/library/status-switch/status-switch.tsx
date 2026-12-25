@@ -23,7 +23,7 @@ export interface StatusSwitchProps extends Omit<
   /** The starting state, when the switch keeps its own. */
   defaultChecked?: boolean;
   /** Called with the state asked for. Return a promise to show saving until it settles. */
-  onCheckedChange?: (checked: boolean) => void | Promise<void>;
+  onCheckedChange?: (checked: boolean) => void | PromiseLike<unknown>;
   /** The word shown while on. */
   onLabel?: string;
   /** The word shown while off. */
@@ -58,10 +58,19 @@ export function StatusSwitch({
   const [ownChecked, setOwnChecked] = useState(defaultChecked);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  const resetLater = useRef(false);
   const button = useRef<HTMLButtonElement>(null);
   const on = checked ?? ownChecked;
   const [initial] = useState(on);
+  const [last, setLast] = useState({ on, failed });
   const state = saving ? "saving" : on ? "on" : "off";
+
+  if (last.on !== on || last.failed !== failed) {
+    setLast({ on, failed });
+    // Moved from outside, so an error from before says nothing any more. One
+    // that arrives together with the move is new and stays.
+    if (last.on !== on && last.failed) setFailed(false);
+  }
 
   useImperativeHandle(ref, () => button.current as HTMLButtonElement, []);
 
@@ -70,7 +79,7 @@ export function StatusSwitch({
     setFailed(false);
     try {
       const result = onCheckedChange?.(next);
-      if (result instanceof Promise) {
+      if (typeof result?.then === "function") {
         setSaving(true);
         await result;
       }
@@ -83,8 +92,18 @@ export function StatusSwitch({
   }
 
   const reset = useEffectEvent(() => {
-    if (on !== initial && !saving) void change(initial);
+    // Two saves at once could finish in the wrong order.
+    if (saving) {
+      resetLater.current = true;
+      return;
+    }
+    if (on !== initial) void change(initial);
   });
+  useEffect(() => {
+    if (saving || !resetLater.current) return;
+    resetLater.current = false;
+    reset();
+  }, [saving]);
   useEffect(() => {
     const owner = button.current?.form;
     if (!owner) return;
@@ -190,7 +209,6 @@ export function StatusSwitch({
       </button>
       <span
         id={`${id}-detail`}
-        role="status"
         className="px-4 text-sm text-pretty text-muted-foreground empty:hidden"
       >
         {failed ? (
@@ -198,6 +216,11 @@ export function StatusSwitch({
         ) : (
           detail
         )}
+      </span>
+      {/* Always here, because screen readers miss a region that arrives with
+          its text. */}
+      <span role="status" className="sr-only">
+        {saving ? savingLabel : failed && errorLabel}
       </span>
       {name && on && (
         <input

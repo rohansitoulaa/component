@@ -32,8 +32,8 @@ const styles = `
 .light-glass-rim {
   --glint: color-mix(in oklab, var(--glass-tint) 62%, var(--foreground));
   background:
-    radial-gradient(4.5rem 3rem at var(--glass-x) var(--glass-y), var(--glint), transparent),
-    radial-gradient(3rem 2rem at calc(100% - var(--glass-x)) calc(100% - var(--glass-y)), color-mix(in oklab, var(--glint) 55%, transparent), transparent),
+    radial-gradient(4.5rem 3rem at var(--glass-x,22%) var(--glass-y,0%), var(--glint), transparent),
+    radial-gradient(3rem 2rem at calc(100% - var(--glass-x,22%)) calc(100% - var(--glass-y,0%)), color-mix(in oklab, var(--glint) 55%, transparent), transparent),
     color-mix(in oklab, var(--foreground) 20%, transparent);
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }`;
@@ -176,11 +176,11 @@ export function LightGlassButton({
         {/* The light inside the glass, under the label. */}
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[radial-gradient(5rem_4rem_at_var(--glass-x)_var(--glass-y),color-mix(in_oklab,var(--glass-tint)_32%,transparent),transparent)] opacity-[calc(0.25+0.75*var(--glass-near))] group-focus-visible:opacity-100 motion-reduce:group-enabled:group-hover:opacity-100"
+          className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[radial-gradient(5rem_4rem_at_var(--glass-x,22%)_var(--glass-y,0%),color-mix(in_oklab,var(--glass-tint)_32%,transparent),transparent)] opacity-[calc(0.25+0.75*var(--glass-near,0))] group-focus-visible:opacity-100 motion-reduce:group-enabled:group-hover:opacity-100"
         />
         <span
           aria-hidden
-          className="light-glass-rim pointer-events-none absolute inset-0 -z-10 rounded-[inherit] p-[1.5px] opacity-[calc(0.6+0.4*var(--glass-near))] group-focus-visible:opacity-100 motion-reduce:group-enabled:group-hover:opacity-100"
+          className="light-glass-rim pointer-events-none absolute inset-0 -z-10 rounded-[inherit] p-[1.5px] opacity-[calc(0.6+0.4*var(--glass-near,0))] group-focus-visible:opacity-100 motion-reduce:group-enabled:group-hover:opacity-100"
         />
         {children}
       </button>

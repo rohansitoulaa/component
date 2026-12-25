@@ -179,7 +179,7 @@ export function UndoButton({
             style={{
               animationDuration: `${duration}ms`,
               backgroundImage:
-                "conic-gradient(var(--primary) var(--undo-left), transparent 0)",
+                "conic-gradient(var(--primary) var(--undo-left, 360deg), transparent 0)",
               mask: borderOnly,
             }}
           />

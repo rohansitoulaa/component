@@ -32,7 +32,7 @@ export default defineComponent({
     "Browsers cancel normal requests when a tab closes, so send the one in onCommit with fetch and keepalive.",
     "Give each item its own button with a key. Reduced motion shows the seconds left in place of the ring.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
 });

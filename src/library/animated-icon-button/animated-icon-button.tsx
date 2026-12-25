@@ -250,6 +250,15 @@ const sizes = {
   lg: "size-12 [&_svg]:size-6",
 };
 
+/** Sends an icon that is still playing back to its first frame. */
+function replay(button: HTMLButtonElement) {
+  for (const animation of button.getAnimations({ subtree: true })) {
+    if (!(animation instanceof CSSAnimation)) continue;
+    animation.currentTime = 0;
+    animation.play();
+  }
+}
+
 export interface AnimatedIconButtonProps extends ComponentProps<"button"> {
   /** Says what the button does. Read by screen readers and shown on hover. */
   label: string;
@@ -319,7 +328,10 @@ export function AnimatedIconButton({
           onPointerEnter?.(event);
         }}
         onPointerDown={(event) => {
-          if (event.pointerType !== "mouse") start(event.currentTarget);
+          if (event.pointerType !== "mouse") {
+            replay(event.currentTarget);
+            start(event.currentTarget);
+          }
           onPointerDown?.(event);
         }}
         onFocus={(event) => {

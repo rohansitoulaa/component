@@ -23,7 +23,8 @@ export default defineComponent({
   notes: [
     "The slider opens above the button, or below when there is no room. It sits over everything, so a container can't cut it off.",
     "On touch the first tap opens the slider and the next one mutes.",
-    "Pulling the slider to zero counts as muted. Unmuting brings back the last level you could hear.",
+    "By keyboard, the slider opens with focus. After Escape, the up or down arrow on the button brings it back.",
+    "Pulling the slider to zero counts as muted. Unmuting brings back the level from before the slider was moved.",
   ],
   version: "1.0.0",
   added: "2026-12-25",
