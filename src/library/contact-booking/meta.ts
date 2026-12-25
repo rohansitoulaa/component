@@ -1,0 +1,61 @@
+import { defineComponent } from "@/registry/define";
+
+export default defineComponent({
+  title: "Booking Section",
+  description:
+    "Nights first, then the rooms that are free, then a name. Every day can carry a small note, here the low tide.",
+  category: "Sections",
+  subCategory: "Contact",
+  tags: [
+    "booking",
+    "reservation",
+    "calendar",
+    "date range",
+    "availability",
+    "hotel",
+    "rooms",
+    "contact",
+  ],
+  whenToUse: [
+    "A few rooms, boats or cabins that are let by the night.",
+    "When something about the day matters: tides, markets, last trains.",
+  ],
+  whenNotToUse: [
+    "One visit at one time. Use Booking Card.",
+    "Hundreds of rooms. People need filters and a page of results.",
+  ],
+  notes: [
+    "Days are written as YYYY-MM-DD, and today is a prop, so the server and the browser agree.",
+    'Return "taken" from onRequest when somebody was faster. The room closes for those nights and everything typed stays.',
+    "A full night can still be the day someone leaves. Such a day opens up once the arrival is picked.",
+    "Check the dates, the room and the price again on the server.",
+    "The business, rooms and prices are made up.",
+  ],
+  version: "1.0.0",
+  added: "2026-12-26",
+  updated: "2026-12-26",
+  preview: "page",
+  options: {
+    showTides: { type: "switch", label: "Low tides", default: true },
+    minNights: {
+      type: "slider",
+      label: "Fewest nights",
+      min: 1,
+      max: 3,
+      step: 1,
+      default: 1,
+    },
+    weekStart: {
+      type: "select",
+      label: "Week starts",
+      values: ["monday", "sunday"],
+      default: "monday",
+    },
+    answer: {
+      type: "select",
+      label: "Asking",
+      values: ["works", "just taken", "fails"],
+      default: "works",
+    },
+  },
+});

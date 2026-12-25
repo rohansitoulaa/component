@@ -1,0 +1,872 @@
+"use client";
+
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/library/button/button";
+import { ChoiceChips } from "@/library/choice-chips/choice-chips";
+import { IconButton } from "@/library/icon-button/icon-button";
+import { NumberStepper } from "@/library/number-stepper/number-stepper";
+import { TextField } from "@/library/text-field/text-field";
+
+export type ContactBookingRoom = {
+  id: string;
+  /** What it is called in a sentence, such as "Room 5". */
+  name: string;
+  detail?: ReactNode;
+  /** For one night. */
+  price: number;
+  /** An `<img>`, cropped to a square. */
+  image?: ReactNode;
+  /** The most guests it takes. */
+  sleeps?: number;
+  /** Nights somebody else has, as YYYY-MM-DD. */
+  taken?: readonly string[];
+};
+
+/** Days are written as YYYY-MM-DD. The last night is the one before `leave`. */
+export type ContactBookingStay = { arrive: string; leave: string };
+
+export type ContactBookingRequest = ContactBookingStay & {
+  nights: number;
+  room: string;
+  guests: number;
+  name: string;
+  email: string;
+  total: number;
+};
+
+const english = {
+  previous: "Month before",
+  next: "Next month",
+  calendar: "Nights",
+  arrive: "arrive",
+  leave: "leave",
+  full: "full",
+  leaveOnly: "full, you can leave on this day",
+  pickArrive: "Pick the day you arrive.",
+  pickLeave: (day: string) => `From ${day} until when?`,
+  stay: (from: string, to: string) => `${from} to ${to}`,
+  tooShort: (nights: number, day: string) =>
+    `${day}s are ${nights} nights at least.`,
+  across: "Somebody has a night in between. Pick an earlier day to leave.",
+  guests: "Guests",
+  rooms: "Room",
+  taken: "Taken on those nights",
+  sleeps: (most: number) => `Sleeps ${most}`,
+  noRoom: "Nothing is free for all of those nights.",
+  noRoomForGuests: "No free room is big enough. Take two, or ring us.",
+  otherNights: (from: string, to: string) => `Take ${from} to ${to}`,
+  justTaken: (room: string, others: boolean) =>
+    others
+      ? `Somebody just took ${room}. These are still free on your nights.`
+      : `Somebody just took ${room}, and it was the last one.`,
+  name: "Your name",
+  email: "Email",
+  needsDates: "Pick your nights first.",
+  needsRoom: "Pick a room.",
+  needsName: "Who is it for?",
+  needsEmail: "We need an email address to write back.",
+  perNight: "a night",
+  nights: (count: number) => `${count} ${count === 1 ? "night" : "nights"}`,
+  included: "breakfast in",
+  ask: (room?: string) => (room ? `Ask for ${room}` : "Ask for a room"),
+  sending: "Asking",
+  failed: "That didn’t reach us. Everything is still here, so try again.",
+  sent: (room: string, day: string) =>
+    `${room} is yours from ${day} if we don’t ring by six.`,
+  again: "Ask for another room",
+};
+export type ContactBookingText = typeof english;
+
+export interface ContactBookingProps extends Omit<
+  ComponentProps<"section">,
+  "title" | "children"
+> {
+  title: ReactNode;
+  /** The heading's level on the page. */
+  headingLevel?: 1 | 2 | 3;
+  /** Today where the rooms are, as YYYY-MM-DD. Days before it can't be picked. */
+  today: string;
+  /** The month that shows first, as YYYY-MM. */
+  month?: string;
+  /** Nights nobody can have, whatever the room. */
+  unavailable?: readonly string[];
+  rooms: readonly ContactBookingRoom[];
+  /** Something short under each day, and how a screen reader should say it. */
+  dayNote?: (day: string) => { text: string; label: string } | undefined;
+  /** What the small notes are. */
+  dayNoteLabel?: ReactNode;
+  /** Stays people often want. One that isn't free is left out. */
+  shortcuts?: readonly (ContactBookingStay & { label: string })[];
+  /** The fewest nights, or a rule by the day of arrival. */
+  minNights?: number | ((arrive: string) => number);
+  maxGuests?: number;
+  /** Nights that are picked at the start. */
+  defaultStay?: ContactBookingStay;
+  /** Asks for the room. Return "taken" when somebody was faster. If the promise fails, everything stays and the button works again. */
+  onRequest: (
+    request: ContactBookingRequest,
+  ) => Promise<void | "taken"> | void | "taken";
+  /** The language days and prices are written in. */
+  locale?: string;
+  /** Such as `GBP`. */
+  currency?: string;
+  weekStart?: "monday" | "sunday";
+  /** Every word that isn't yours yet. */
+  text?: Partial<ContactBookingText>;
+}
+
+const dayLength = 86_400_000;
+const toTime = (day: string) => Date.parse(`${day}T00:00Z`);
+const addDays = (day: string, count: number) =>
+  new Date(toTime(day) + count * dayLength).toISOString().slice(0, 10);
+const countNights = ({ arrive, leave }: ContactBookingStay) =>
+  Math.round((toTime(leave) - toTime(arrive)) / dayLength);
+const getNights = (stay: ContactBookingStay) =>
+  Array.from({ length: countNights(stay) }, (_, i) => addDays(stay.arrive, i));
+const addMonths = (month: string, count: number) => {
+  const [year, index] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, index - 1 + count)).toISOString().slice(0, 7);
+};
+const isEmail = (text: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(text);
+
+/** How far ahead it looks for other nights. */
+const daysAhead = 120;
+
+export function ContactBooking({
+  title,
+  headingLevel = 2,
+  today,
+  month: firstMonth,
+  unavailable = [],
+  rooms,
+  dayNote,
+  dayNoteLabel,
+  shortcuts = [],
+  minNights = 1,
+  maxGuests = 4,
+  defaultStay,
+  onRequest,
+  locale = "en-GB",
+  currency = "GBP",
+  weekStart = "monday",
+  text,
+  className,
+  ...props
+}: ContactBookingProps) {
+  const Heading = `h${headingLevel}` as const;
+  const words = { ...english, ...text };
+  const id = useId();
+  const root = useRef<HTMLElement>(null);
+  const message = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const confirmation = useRef<HTMLParagraphElement>(null);
+  const isSending = useRef(false);
+
+  const [arrive, setArrive] = useState(defaultStay?.arrive);
+  const [leave, setLeave] = useState(defaultStay?.leave);
+  const [month, setMonth] = useState(
+    firstMonth ?? (defaultStay?.arrive ?? today).slice(0, 7),
+  );
+  /** The one day the keyboard gets into the month by. */
+  const [cursor, setCursor] = useState(defaultStay?.arrive ?? today);
+  const [pointed, setPointed] = useState<string>();
+  const [guests, setGuests] = useState<number | null>(2);
+  const [roomId, setRoomId] = useState<string>();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  /** Rooms we were told are gone, before the page heard of it. */
+  const [gone, setGone] = useState<{ room: string; nights: string[] }[]>([]);
+  const [hint, setHint] = useState("");
+  const [checked, setChecked] = useState(false);
+  const [status, setStatus] = useState<"open" | "sending" | "failed">("open");
+  const [sent, setSent] = useState<ContactBookingRequest>();
+
+  const show = (day: string, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(
+      toTime(day),
+    );
+  const showShort = (day: string) =>
+    show(day, { weekday: "short", day: "numeric", month: "short" });
+  const showWeekday = (day: string) => show(day, { weekday: "long" });
+  const showPrice = (amount: number) =>
+    new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+      trailingZeroDisplay: "stripIfInteger",
+    }).format(amount);
+
+  const isTaken = (room: ContactBookingRoom, night: string) =>
+    unavailable.includes(night) ||
+    !!room.taken?.includes(night) ||
+    gone.some(
+      (entry) => entry.room === room.id && entry.nights.includes(night),
+    );
+  const isFull = (night: string) =>
+    night < today || rooms.every((room) => isTaken(room, night));
+  const fits = (room: ContactBookingRoom, count: number) =>
+    room.sleeps === undefined || count <= room.sleeps;
+  const isFree = (room: ContactBookingRoom, stay: ContactBookingStay) =>
+    getNights(stay).every((night) => night >= today && !isTaken(room, night));
+  const getLeast = (day: string) =>
+    typeof minNights === "number" ? minNights : minNights(day);
+  const isOpen = (stay: ContactBookingStay) =>
+    countNights(stay) >= getLeast(stay.arrive) &&
+    rooms.some((room) => isFree(room, stay));
+
+  const stay = arrive && leave ? { arrive, leave } : undefined;
+  const nights = stay ? countNights(stay) : 0;
+  const people = guests ?? 1;
+  const free = stay ? rooms.filter((room) => isFree(room, stay)) : rooms;
+  const fitting = free.filter((room) => fits(room, people));
+  const picked = rooms.find((room) => room.id === roomId);
+  // It may have gone since it was picked, here or in a new `rooms`.
+  const room = picked && fitting.includes(picked) ? picked : undefined;
+  const lost = !!picked && !!stay && !free.includes(picked);
+  const total = room ? nights * room.price : 0;
+
+  /** The next stay as long as this one that somebody can have. */
+  const other =
+    stay && free.length === 0
+      ? Array.from({ length: daysAhead }, (_, i) => ({
+          arrive: addDays(stay.arrive, i + 1),
+          leave: addDays(stay.leave, i + 1),
+        })).find(
+          (next) =>
+            // On the same day of the week, so a weekend stays a weekend.
+            (toTime(next.arrive) - toTime(stay.arrive)) % (7 * dayLength) ===
+              0 && isOpen(next),
+        )
+      : undefined;
+
+  const locked = status === "sending" || !!sent;
+  const errors = {
+    dates: checked && !arrive ? words.needsDates : "",
+    room: checked && stay && free.length > 0 && !room ? words.needsRoom : "",
+    name: checked && !name.trim() ? words.needsName : "",
+    email: checked && !isEmail(email.trim()) ? words.needsEmail : "",
+  };
+
+  const problem = !stay
+    ? ""
+    : lost && !sent
+      ? words.justTaken(picked.name, free.length > 0)
+      : free.length === 0
+        ? words.noRoom
+        : fitting.length === 0
+          ? words.noRoomForGuests
+          : "";
+
+  useEffect(() => {
+    if (sent) confirmation.current?.focus({ preventScroll: true });
+    if (!sent) return;
+    const box = confirmation.current?.getBoundingClientRect();
+    if (box && (box.top < 0 || box.bottom > innerHeight)) {
+      confirmation.current?.scrollIntoView({ block: "center" });
+    }
+  }, [sent]);
+
+  function take(next: ContactBookingStay) {
+    setArrive(next.arrive);
+    setLeave(next.leave);
+    setMonth(next.arrive.slice(0, 7));
+    setCursor(next.arrive);
+    setHint("");
+    setPointed(undefined);
+    setStatus("open");
+    // A room lost on the old nights isn't news on the new ones.
+    if (lost) setRoomId(undefined);
+  }
+
+  /** Why the day can't be the end of the stay, or nothing. */
+  function getObstacle(day: string) {
+    if (!arrive) return;
+    const next = { arrive, leave: day };
+    if (getNights(next).some(isFull)) return words.across;
+    const least = getLeast(arrive);
+    if (countNights(next) < least) {
+      return words.tooShort(least, showWeekday(arrive));
+    }
+  }
+
+  function pickDay(day: string) {
+    if (locked) return;
+    setCursor(day);
+    setPointed(undefined);
+    setStatus("open");
+    if (arrive && !leave && day > arrive) {
+      const obstacle = getObstacle(day);
+      setHint(obstacle ?? "");
+      if (!obstacle) setLeave(day);
+      return;
+    }
+    if (isFull(day)) return;
+    if (lost) setRoomId(undefined);
+    setArrive(day);
+    setLeave(undefined);
+    setHint("");
+  }
+
+  function goTo(day: string) {
+    const next = day < today ? today : day;
+    setCursor(next);
+    setMonth(next.slice(0, 7));
+    // The day may be in a month that isn't there yet.
+    requestAnimationFrame(() =>
+      root.current
+        ?.querySelector<HTMLElement>(`[data-day="${next}"]`)
+        ?.focus({ preventScroll: true }),
+    );
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    const day = (event.target as HTMLElement).dataset.day;
+    if (!day || event.altKey || event.ctrlKey || event.metaKey) return;
+    const column = columnOf(day);
+    const inMonth = (count: number) => {
+      const next = addMonths(day.slice(0, 7), count);
+      const last = addDays(`${addMonths(next, 1)}-01`, -1);
+      const same = `${next}-${day.slice(8)}`;
+      return same > last ? last : same;
+    };
+    const steps: Record<string, () => string> = {
+      ArrowLeft: () => addDays(day, -1),
+      ArrowRight: () => addDays(day, 1),
+      ArrowUp: () => addDays(day, -7),
+      ArrowDown: () => addDays(day, 7),
+      Home: () => addDays(day, -column),
+      End: () => addDays(day, 6 - column),
+      PageUp: () => inMonth(-1),
+      PageDown: () => inMonth(1),
+    };
+    const step = steps[event.key];
+    if (!step) return;
+    event.preventDefault();
+    goTo(step());
+  }
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    if (isSending.current || sent) return;
+    setChecked(true);
+    const wrong = !stay
+      ? `[data-day="${shownCursor}"]`
+      : free.length === 0
+        ? "[data-other]"
+        : !room
+          ? "[data-room]:enabled"
+          : !name.trim()
+            ? "[name=name]"
+            : !isEmail(email.trim())
+              ? "[name=email]"
+              : "";
+    if (wrong || !stay || !room) {
+      const field = root.current?.querySelector<HTMLElement>(wrong);
+      (field ?? message.current)?.focus();
+      return;
+    }
+
+    const request = {
+      ...stay,
+      nights,
+      room: room.id,
+      guests: people,
+      name: name.trim(),
+      email: email.trim(),
+      total,
+    };
+    isSending.current = true;
+    // The fields can't be used while it waits, so the button takes the focus.
+    button.current?.focus({ preventScroll: true });
+    setStatus("sending");
+    try {
+      const answer = await onRequest(request);
+      setStatus("open");
+      if (answer === "taken") {
+        setGone((before) => [
+          ...before,
+          { room: request.room, nights: getNights(request) },
+        ]);
+        setChecked(false);
+        requestAnimationFrame(() => message.current?.focus());
+      } else {
+        setSent(request);
+      }
+    } catch {
+      setStatus("failed");
+    } finally {
+      isSending.current = false;
+    }
+  }
+
+  const start = weekStart === "sunday" ? 0 : 1;
+  function columnOf(day: string) {
+    return (new Date(toTime(day)).getUTCDay() - start + 7) % 7;
+  }
+  const first = `${month}-01`;
+  const length = countNights({
+    arrive: first,
+    leave: `${addMonths(month, 1)}-01`,
+  });
+  const lead = columnOf(first);
+  const weeks = Array.from(
+    { length: Math.ceil((lead + length) / 7) },
+    (_, week) =>
+      Array.from({ length: 7 }, (_, column) => {
+        const index = week * 7 + column - lead;
+        return index >= 0 && index < length ? addDays(first, index) : undefined;
+      }),
+  );
+  const shownCursor = cursor.startsWith(month)
+    ? cursor
+    : today.startsWith(month)
+      ? today
+      : first;
+  const end = leave ?? (arrive && pointed && pointed > arrive ? pointed : "");
+
+  const open = shortcuts.filter(isOpen);
+  const shortcut = open.find(
+    (entry) => entry.arrive === arrive && entry.leave === leave,
+  );
+  const monthTitle = show(first, { month: "long", year: "numeric" });
+  const line = hint
+    ? hint
+    : stay
+      ? words.stay(showShort(stay.arrive), showShort(stay.leave))
+      : arrive
+        ? words.pickLeave(showShort(arrive))
+        : words.pickArrive;
+  const sentRoom = rooms.find((entry) => entry.id === sent?.room);
+
+  return (
+    <section
+      {...props}
+      ref={root}
+      aria-labelledby={`${id}-title`}
+      className={cn(
+        "bg-background px-4 pt-12 text-foreground md:px-8 md:py-16 xl:px-20 xl:py-20",
+        className,
+      )}
+    >
+      <form noValidate onSubmit={send} className="mx-auto w-full max-w-7xl">
+        <Heading
+          id={`${id}-title`}
+          className="text-3xl font-semibold tracking-[-0.02em] text-balance wrap-anywhere md:text-4xl xl:text-5xl"
+        >
+          {title}
+        </Heading>
+
+        <div className="mt-8 grid items-start gap-x-6 gap-y-10 md:mt-10 lg:grid-cols-12 xl:mt-12 xl:gap-x-8">
+          <div inert={locked} className="min-w-0 lg:col-span-7">
+            {open.length > 0 && (
+              <ChoiceChips
+                aria-labelledby={`${id}-title`}
+                options={open.map(({ label }) => ({ value: label, label }))}
+                value={shortcut ? [shortcut.label] : []}
+                onValueChange={([label]) => {
+                  const next = open.find((entry) => entry.label === label);
+                  if (next) take(next);
+                }}
+                className="mb-8"
+              />
+            )}
+
+            <div className="flex items-center justify-between gap-4">
+              <p
+                id={`${id}-month`}
+                aria-live="polite"
+                className="text-xl font-semibold xl:text-2xl"
+              >
+                {monthTitle}
+              </p>
+              <div className="-mr-2 flex">
+                {([-1, 1] as const).map((step) => (
+                  <IconButton
+                    key={step}
+                    type="button"
+                    variant="ghost"
+                    size="lg"
+                    label={step < 0 ? words.previous : words.next}
+                    // Stays focusable, or the last press would lose the focus.
+                    aria-disabled={step < 0 && month <= today.slice(0, 7)}
+                    onClick={() => {
+                      if (step < 0 && month <= today.slice(0, 7)) return;
+                      setMonth(addMonths(month, step));
+                    }}
+                    className="aria-disabled:opacity-40"
+                  >
+                    <svg
+                      aria-hidden
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.75"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="size-5"
+                    >
+                      <path d={step < 0 ? "m12 4-6 6 6 6" : "m8 4 6 6-6 6"} />
+                    </svg>
+                  </IconButton>
+                ))}
+              </div>
+            </div>
+            <p
+              role="status"
+              className={cn(
+                "mt-1 min-h-12 text-base text-pretty md:min-h-6",
+                errors.dates && "text-destructive",
+              )}
+            >
+              {errors.dates || line}
+            </p>
+
+            {/* Room for six weeks, so nothing below moves with the month. */}
+            <div className="min-h-104 md:min-h-116 xl:min-h-128">
+              <table
+                role="grid"
+                aria-label={`${words.calendar}, ${monthTitle}`}
+                onKeyDown={onKeyDown}
+                onPointerLeave={() => setPointed(undefined)}
+                className="mt-4 w-full table-fixed border-separate border-spacing-x-0 border-spacing-y-1"
+              >
+                <thead>
+                  <tr>
+                    {Array.from({ length: 7 }, (_, i) => {
+                      // 3 January 2027 was a Sunday.
+                      const day = addDays("2027-01-03", start + i);
+                      return (
+                        <th
+                          key={i}
+                          scope="col"
+                          aria-label={showWeekday(day)}
+                          className="pb-1 text-sm font-medium text-muted-foreground"
+                        >
+                          {show(day, { weekday: "short" })}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  {weeks.map((week, index) => (
+                    <tr key={index} className="h-14 md:h-16 xl:h-18">
+                      {week.map((day, column) => {
+                        if (!day) return <td key={column} />;
+                        const past = day < today;
+                        const full = isFull(day);
+                        const isArrive = day === arrive;
+                        const isLeave = day === leave;
+                        const between =
+                          !!arrive && !!end && day > arrive && day < end;
+                        const canLeave =
+                          !!arrive &&
+                          !leave &&
+                          day > arrive &&
+                          !getObstacle(day);
+                        const note = past ? undefined : dayNote?.(day);
+                        const label = [
+                          show(day, {
+                            weekday: "long",
+                            day: "numeric",
+                            month: "long",
+                          }),
+                          isArrive && words.arrive,
+                          isLeave && words.leave,
+                          full &&
+                            !past &&
+                            (canLeave ? words.leaveOnly : words.full),
+                          note?.label,
+                        ];
+                        return (
+                          <td
+                            key={column}
+                            aria-selected={isArrive || isLeave || between}
+                            className={cn(
+                              "p-0",
+                              (between ||
+                                (isArrive && !!end) ||
+                                (day === end && !!arrive)) &&
+                                "bg-secondary",
+                              isArrive && "rounded-l-lg",
+                              day === end && "rounded-r-lg",
+                            )}
+                          >
+                            <button
+                              type="button"
+                              data-day={day}
+                              tabIndex={day === shownCursor ? 0 : -1}
+                              aria-label={label.filter(Boolean).join(", ")}
+                              aria-disabled={past || (full && !canLeave)}
+                              aria-current={day === today ? "date" : undefined}
+                              onClick={() => pickDay(day)}
+                              onFocus={() => setCursor(day)}
+                              onPointerEnter={(event) => {
+                                if (event.pointerType === "mouse" && canLeave) {
+                                  setPointed(day);
+                                } else setPointed(undefined);
+                              }}
+                              className={cn(
+                                "flex h-14 w-full cursor-pointer touch-manipulation flex-col items-center justify-center rounded-lg text-base tabular-nums transition-colors duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none md:h-16 xl:h-18",
+                                isArrive || isLeave
+                                  ? "bg-primary text-primary-foreground focus-visible:outline-offset-2"
+                                  : past || (full && !canLeave)
+                                    ? "cursor-default text-muted-foreground"
+                                    : "hover:bg-accent hover:text-accent-foreground",
+                                past && "opacity-50",
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  "font-semibold",
+                                  (past || full) && "font-normal",
+                                  full && !past && "line-through",
+                                  day === today &&
+                                    "underline underline-offset-4",
+                                )}
+                              >
+                                {Number(day.slice(8))}
+                              </span>
+                              {note && (
+                                <span
+                                  className={cn(
+                                    "text-sm",
+                                    !isArrive &&
+                                      !isLeave &&
+                                      "text-muted-foreground",
+                                  )}
+                                >
+                                  {note.text}
+                                </span>
+                              )}
+                            </button>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {dayNote && dayNoteLabel && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {dayNoteLabel}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {sent && sentRoom ? (
+            <div className="min-w-0 pb-12 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none md:pb-0 lg:col-span-4 lg:col-start-9 starting:opacity-0">
+              {sentRoom.image && (
+                <div className="relative aspect-4/3 overflow-hidden rounded-xl bg-muted [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover">
+                  {sentRoom.image}
+                </div>
+              )}
+              <p
+                ref={confirmation}
+                tabIndex={-1}
+                className="mt-6 text-2xl font-semibold text-balance wrap-anywhere outline-none"
+              >
+                {words.sent(sentRoom.name, showWeekday(sent.arrive))}
+              </p>
+              <p className="mt-3 text-base text-pretty tabular-nums">
+                {words.stay(showShort(sent.arrive), showShort(sent.leave))}
+                {", "}
+                {words.nights(sent.nights)}, {showPrice(sent.total)}
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                className="mt-6"
+                onClick={() => {
+                  setSent(undefined);
+                  setRoomId(undefined);
+                  setArrive(undefined);
+                  setLeave(undefined);
+                  setChecked(false);
+                  goTo(sent.arrive);
+                }}
+              >
+                {words.again}
+              </Button>
+            </div>
+          ) : (
+            <div className="min-w-0 lg:col-span-5">
+              <div inert={locked} className="flex flex-col gap-8">
+                <NumberStepper
+                  label={words.guests}
+                  min={1}
+                  max={maxGuests}
+                  value={guests}
+                  onValueChange={setGuests}
+                  className="w-40"
+                />
+                <fieldset
+                  className="min-w-0"
+                  aria-describedby={problem ? `${id}-problem` : undefined}
+                >
+                  <legend className="text-sm font-medium">{words.rooms}</legend>
+                  <div
+                    ref={message}
+                    id={`${id}-problem`}
+                    tabIndex={-1}
+                    role="alert"
+                    className="text-base text-pretty outline-none not-empty:mt-2"
+                  >
+                    {problem || errors.room}
+                  </div>
+                  {other && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      data-other
+                      className="mt-3 max-w-full px-4"
+                      onClick={() => {
+                        take(other);
+                        // The button leaves with the problem.
+                        goTo(other.arrive);
+                      }}
+                    >
+                      {words.otherNights(
+                        showShort(other.arrive),
+                        showShort(other.leave),
+                      )}
+                    </Button>
+                  )}
+                  <div className="mt-3 flex flex-col gap-2">
+                    {rooms.map((entry) => {
+                      const isGone = !free.includes(entry);
+                      const small = !fits(entry, people);
+                      return (
+                        <label
+                          key={entry.id}
+                          className={cn(
+                            "group -mx-2 grid scroll-mb-32 grid-cols-[6rem_minmax(0,1fr)_auto] items-center gap-4 rounded-xl p-2 transition-colors duration-(--duration) ease-(--ease) has-focus-visible:outline-2 has-focus-visible:outline-ring motion-reduce:transition-none",
+                            isGone || small
+                              ? "cursor-not-allowed text-muted-foreground"
+                              : "cursor-pointer hover:bg-muted has-checked:bg-secondary",
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "relative aspect-square overflow-hidden rounded-lg bg-muted [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover",
+                              (isGone || small) && "opacity-50",
+                            )}
+                          >
+                            {entry.image}
+                          </span>
+                          <span className="min-w-0 text-base wrap-anywhere">
+                            <span className="block font-semibold">
+                              {entry.name}
+                            </span>
+                            {entry.detail && (
+                              <span className="block text-pretty">
+                                {entry.detail}
+                              </span>
+                            )}
+                            <span className="mt-1 block text-sm text-muted-foreground tabular-nums">
+                              {isGone
+                                ? words.taken
+                                : small
+                                  ? words.sleeps(entry.sleeps ?? 1)
+                                  : `${showPrice(entry.price)} ${words.perNight}`}
+                            </span>
+                          </span>
+                          <input
+                            type="radio"
+                            data-room
+                            name={`${id}-room`}
+                            value={entry.id}
+                            checked={room === entry}
+                            disabled={isGone || small}
+                            onChange={() => {
+                              setRoomId(entry.id);
+                              setStatus("open");
+                            }}
+                            className="mr-2 size-5 cursor-[inherit] appearance-none rounded-full border border-muted-foreground bg-card outline-none checked:border-[6px] checked:border-primary disabled:opacity-50 forced-colors:appearance-auto"
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <TextField
+                    name="name"
+                    label={words.name}
+                    autoComplete="name"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    error={errors.name}
+                    className="scroll-mb-32"
+                  />
+                  <TextField
+                    name="email"
+                    type="email"
+                    label={words.email}
+                    autoComplete="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    error={errors.email}
+                    className="scroll-mb-32"
+                  />
+                </div>
+              </div>
+
+              {/* On a phone the sum and the button stay at hand. */}
+              <div className="mt-8 max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-4 max-md:border-t max-md:border-border max-md:bg-background max-md:px-4 max-md:pt-3 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
+                <p
+                  role="alert"
+                  className="text-base text-pretty text-destructive not-empty:mb-3"
+                >
+                  {status === "failed" && words.failed}
+                </p>
+                <div className="flex items-center justify-between gap-4">
+                  <p className="min-w-0 tabular-nums">
+                    {room && stay ? (
+                      <>
+                        <span className="block text-2xl leading-tight font-semibold">
+                          {showPrice(total)}
+                        </span>
+                        <span className="block text-sm text-muted-foreground">
+                          {words.nights(nights)}, {words.included}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="block text-base text-pretty text-muted-foreground">
+                        {stay
+                          ? words.nights(nights)
+                          : arrive
+                            ? words.pickLeave(showShort(arrive))
+                            : words.pickArrive}
+                      </span>
+                    )}
+                  </p>
+                  <Button
+                    ref={button}
+                    type="submit"
+                    size="lg"
+                    loading={status === "sending"}
+                    loadingLabel={words.sending}
+                    className="shrink-0 px-4 md:px-6"
+                  >
+                    {words.ask(room?.name)}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </form>
+    </section>
+  );
+}

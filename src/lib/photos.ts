@@ -28,6 +28,13 @@ const ids = {
   drying: "1604095616439-216735abec0c",
   collapsed: "1604926247748-b0726e502253",
   "night-counter": "1657498023828-1e0181449d9f",
+  "room-desk": "1779547011126-c646b7de93b5",
+  "room-window": "1630888728969-5e43f55a7a18",
+  "customs-house": "1579297206620-c410c4af42e4",
+  "fish-oven": "1717465962264-517140fe69b1",
+  "house-lights": "1544805200-b1f763a0d7c4",
+  "house-porch": "1625602812206-5ec545ca1231",
+  "house-valley": "1566071634551-224a639a1c7d",
 };
 
 export type PhotoName = keyof typeof ids;
