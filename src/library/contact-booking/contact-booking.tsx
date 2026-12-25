@@ -46,6 +46,8 @@ export type ContactBookingRequest = ContactBookingStay & {
   name: string;
   email: string;
   total: number;
+  /** What stands in the hidden field of `trap`. Send nothing then, and let the promise fail: it can be a person whose browser filled it in, and they need the number. */
+  trapped?: string;
 };
 
 const english = {
@@ -133,6 +135,8 @@ export interface ContactBookingProps extends Omit<
   ) => Promise<void | "taken"> | void | "taken";
   /** The address the form posts to. A server action can't be passed here. It gets `arrive`, `leave`, `guests`, `room`, `name` and `email`, so the form also works without scripts. Check the nights again there. Without it, the button waits for the scripts. */
   action?: string;
+  /** The name of a hidden field for bots, which fill in everything, such as "subject". Pick one that no browser or password manager knows, so not "website" or "company". The `action` gets it too. */
+  trap?: string;
   /** Where scripts are off and there is no `action`: how else to book, such as a number to ring. */
   noScript?: ReactNode;
   /** The language days and prices are written in. */
@@ -183,6 +187,7 @@ export function ContactBooking({
   defaultGuests = 2,
   onRequest,
   action,
+  trap,
   noScript,
   locale = "en-GB",
   currency = "GBP",
@@ -487,6 +492,11 @@ export function ContactBooking({
       name: name.trim(),
       email: email.trim(),
       total,
+      trapped:
+        (trap &&
+          root.current?.querySelector<HTMLInputElement>("[data-trap]")
+            ?.value) ||
+        undefined,
     };
     isSending.current = true;
     // The fields can't be used while it waits, so the button takes the focus.
@@ -968,6 +978,26 @@ export function ContactBooking({
                   />
                 </div>
               </div>
+
+              {trap && (
+                // Out of sight, of the Tab key and of screen readers. Bots skip
+                // what isn't displayed at all.
+                <div aria-hidden className="sr-only">
+                  <label>
+                    Leave this empty
+                    <input
+                      data-trap
+                      name={trap}
+                      tabIndex={-1}
+                      autoComplete="off"
+                      // 1Password, LastPass and Bitwarden.
+                      data-1p-ignore
+                      data-lpignore="true"
+                      data-bwignore
+                    />
+                  </label>
+                </div>
+              )}
 
               {/* On a phone the sum and the button stay at hand. */}
               <div className="mt-8 max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-4 max-md:border-t max-md:border-border max-md:bg-background max-md:px-4 max-md:pt-3 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">

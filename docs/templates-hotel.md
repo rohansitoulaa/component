@@ -430,7 +430,17 @@ Everything in section 5 of templates.md, and this:
 - `/book` is in the sitemap when a person answers, and not when it leads on. The pages `/book/sent` and `/book/not-sent` are `noindex`.
 - `REQUEST_URL` gets nights, room, guests, name and email. No card number is ever asked for.
 
-## 11. Build order
+## 11. Built on 2026-12-26
+
+Batches 2 and 3, and the handing over from batch 4, are in `src/templates/small-hotel`. The second hotel isn't. What differs from the plan above:
+
+- `homeRooms` is one list in the order of the home page, instead of `onHome` in each room. `roomCount` is `rooms.length`, and `answeredBy` is the `owner` that both templates have.
+- Magpie's preview passes the made-up tides and letter in from outside, as `demo`. No file under `install/app` knows that prop. The preview's clock stands at `now` in `meta.ts`, so menu, tides and letter are of one week.
+- Pages with tides are built again once a day. The table is cut to the days around today before it goes to the browser.
+- The letter goes to `/letter/send`, and from there to `NEWSLETTER_URL`. Without that setting the footer is the simple one.
+- A question for a closed night or too many guests is still sent when it comes from outside the calendar. The person at the desk answers it.
+
+## 12. Build order
 
 After batch 4 of the first template. Batch 0 comes before its remaining batches if there is time.
 
