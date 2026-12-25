@@ -62,7 +62,7 @@ export interface ProductDetailProps extends Omit<
   headingLevel?: 1 | 2;
   /** One sentence under the name. */
   headline?: ReactNode;
-  /** One to four `<img>` or `next/image`. They are cropped to 4:3. */
+  /** Up to four `<img>` or `next/image`. They are cropped to 4:3. Without any, the text moves to the start. */
   images: readonly ReactNode[];
   /** With one there is nothing to pick. */
   sizes: readonly ProductDetailSize[];
@@ -253,14 +253,23 @@ export function ProductDetail({
       )}
     >
       <div className="mx-auto grid w-full max-w-7xl gap-8 md:grid-cols-12 md:gap-x-6 xl:gap-x-8">
-        <Photos
-          images={images}
-          getPhotoText={getPhotoText}
-          nextLabel={nextPhotoLabel}
-          className="min-w-0 md:col-span-6 lg:col-span-7"
-        />
+        {images.length > 0 && (
+          <Photos
+            images={images}
+            getPhotoText={getPhotoText}
+            nextLabel={nextPhotoLabel}
+            className="min-w-0 md:col-span-6 lg:col-span-7"
+          />
+        )}
 
-        <div className="min-w-0 md:col-span-6 lg:col-span-5 xl:col-span-4 xl:col-start-9">
+        <div
+          className={cn(
+            "min-w-0",
+            images.length > 0
+              ? "md:col-span-6 lg:col-span-5 xl:col-span-4 xl:col-start-9"
+              : "md:col-span-8 lg:col-span-6",
+          )}
+        >
           <div className="lg:[@media(min-height:60rem)]:sticky lg:[@media(min-height:60rem)]:top-8">
             <Heading
               id={headingId}

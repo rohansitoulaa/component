@@ -163,3 +163,33 @@ export const cart = [toCartLine("breakfast-bowl", 4), toCartLine("mug", 2)];
 
 /** What the post costs, and from how much it is free. In pence. */
 export const delivery = { price: 550, freeFrom: 7500 };
+
+/** What a bag comes to, in whole pence. VAT is a fifth on top of the price, so
+    a sixth of what is paid. */
+export function getTotals(
+  lines: readonly { price: number; quantity: number }[],
+  { post, off = 0 }: { post?: number; off?: number } = {},
+) {
+  const goods = lines.reduce((sum, row) => sum + row.price * row.quantity, 0);
+  const isFree = goods - off >= delivery.freeFrom;
+  const sent = post ?? (isFree ? 0 : delivery.price);
+  const total = goods - off + sent;
+  return { goods, post: sent, total, vat: Math.round(total / 6) };
+}
+
+/** The order every demo tells about. It is paid on a Tuesday. */
+export const order = {
+  number: "2417",
+  name: "Nell Ambry",
+  email: "nell@post.example",
+  street: "14 Lower Lane",
+  town: "Hathersby",
+  postcode: "HB4 7QX",
+  country: "GB",
+};
+
+/** What the van that comes the next morning costs, in pence. */
+export const nextDay = 950;
+
+/** The one code that works. */
+export const code = { value: "SECONDS", off: 1600 };

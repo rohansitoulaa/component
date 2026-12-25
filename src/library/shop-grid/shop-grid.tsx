@@ -30,7 +30,7 @@ export type ShopGridProduct = {
   /** The values of the chips it belongs to. */
   uses?: readonly string[];
   href?: string;
-  /** An `<img>` or `next/image`. It is cropped to 4:3. */
+  /** An `<img>` or `next/image`. It is cropped to 4:3. When no product has one, the cards are text only. */
   image?: ReactNode;
   /** Takes the place of the button, so say it in words: "Sold out. Next firing 14 May." */
   soldOut?: ReactNode;
@@ -418,6 +418,8 @@ export function ShopGrid({
                       className="@container relative flex min-w-0 flex-col"
                     >
                       <Card
+                        // One without a photo keeps the place of its own.
+                        hasPhoto={products.some(({ image }) => image)}
                         product={product}
                         headingLevel={headingLevel}
                         price={money.format(product.price)}
@@ -460,6 +462,7 @@ export function ShopGrid({
 
 function Card({
   product: { name, detail, href, image, soldOut },
+  hasPhoto,
   headingLevel,
   price,
   canAdd,
@@ -472,6 +475,7 @@ function Card({
   error,
 }: {
   product: ShopGridProduct;
+  hasPhoto: boolean;
   headingLevel: 1 | 2 | 3;
   price: string;
   canAdd: boolean;
@@ -486,10 +490,12 @@ function Card({
   const Heading = `h${headingLevel + 1}` as "h2" | "h3" | "h4";
   return (
     <>
-      <div className="relative aspect-4/3 overflow-hidden rounded-xl bg-muted [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover">
-        {image}
-      </div>
-      <Heading className="mt-3 text-lg leading-snug font-semibold text-balance wrap-anywhere md:text-xl">
+      {hasPhoto && (
+        <div className="relative mb-3 aspect-4/3 overflow-hidden rounded-xl bg-muted [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover">
+          {image}
+        </div>
+      )}
+      <Heading className="text-lg leading-snug font-semibold text-balance wrap-anywhere md:text-xl">
         {href ? (
           <a
             href={href}
