@@ -40,7 +40,7 @@ export interface FooterNewsletterProps extends Omit<
   letterSign?: ReactNode;
   /** Called with an address that looks right. Return a promise and the button waits. Return "already" for someone who is on the list. */
   onSubscribe?: (email: string) => void | "already" | Promise<void | "already">;
-  /** A URL that takes the form as a POST with `email`, so it also works before the scripts load or without them. Without `onSubscribe` it always goes there. Without `action`, the button waits for the scripts. */
+  /** The address the form posts to. A server action can't be passed here. It gets `email`, so the form also works before the scripts load or without them. Without `onSubscribe` it always goes there. Without `action`, the button waits for the scripts. */
   action?: string;
   /** Where scripts are off and there is no `action`: how else to get on the list, such as an address to write to. */
   noScript?: ReactNode;
@@ -245,6 +245,7 @@ export function FooterNewsletter({
                 autoComplete="email"
                 autoCapitalize="none"
                 enterKeyHint="send"
+                required={!ready}
                 label={emailLabel}
                 value={email}
                 readOnly={sending}

@@ -1,6 +1,7 @@
 /** Unsplash ids by the short names in docs/photos.md. Add one when a demo uses it. */
 const ids = {
   "roofer-drill": "1635424824849-1b09bdcc55b1",
+  "roofer-orange-wall": "1722619734320-9daad59bac19",
   "roof-rain": "1634853982486-c06f0e17940f",
   "roof-metal-hands": "1780445392484-5fb7d5610708",
   "boat-dusk": "1710330471652-5af5eb03996f",
@@ -37,6 +38,17 @@ const ids = {
   "house-lights": "1544805200-b1f763a0d7c4",
   "house-porch": "1625602812206-5ec545ca1231",
   "house-valley": "1566071634551-224a639a1c7d",
+  "copper-wall": "1694827893591-af9b80361599",
+  "tap-drip": "1637939157373-2198d933afdf",
+  "thread-cutters": "1578343552605-8d6cd52fb906",
+  "copper-heater": "1594233078955-e1f73a02ebb2",
+  "kitchen-tap": "1722888799634-c5093906feae",
+  "bathroom-brass": "1769356814870-6a56cbc29007",
+  "cellar-pipes": "1710964821010-cd96202b09c4",
+  "van-brick": "1641199788912-9a7385a35c82",
+  "room-bath": "1651925880707-4a97e780acd1",
+  "room-stairs": "1763909129409-1a279f92fc6e",
+  "room-towel": "1619470107732-778affad97c8",
 };
 
 export type PhotoName = keyof typeof ids;

@@ -281,8 +281,8 @@ A headline beside one pot. The photo runs off the right edge of the screen, and 
 - **Uses:** `button`.
 - **Remember it by:** the tag: "Small bowl, £18", on a `background` plate at the foot of the photo, is a link to that bowl.
 - **States:** no photo, no tag, tag focused, photo on the other side.
-- **Options:** `imageSide` end/start, `bleed` switch, `tag` switch.
-- **Props:** `title`, `description`, `actions`, `image`, `tag { label, price, href }`, `imageSide`, `bleed`.
+- **Options:** `imageSide` end/start, `phoneShape` 4:5/4:3, `bleed` switch, `tag` switch.
+- **Props:** `title`, `description`, `actions`, `image`, `tag { label, price, href }`, `phoneShape`, `imageSide`, `bleed`.
 
 #### 7. `hero-photo`, Tidewaiter
 
@@ -447,7 +447,7 @@ A form, a map of five towns and the plain facts. Pick your town and the road fro
 - **Remember it by:** the road.
 - **States:** no name ("Who should Josie ask for?"), no town, each town (towns on the map are buttons too), unlisted, sending, sent ("Josie will ring (541) 555-0177 before 5."), failed, closed today.
 - **Options:** `town` select, `mapSide` end/start, `drawRoad` switch, `closed` switch, `sending` works/fails.
-- **Props:** `title`, `places [{ name, x, y, road, line }]`, `yard`, `map`, `details { address, phone, email, hours }`, `defaultTown`, `action`, `onSend` (`town`, `name`, `phone`, `photo`), `mapSide`, `drawRoad`, `text` (every other word).
+- **Props:** `title`, `places [{ name, x, y, road, line }]`, `yard`, `map`, `details { address, phone, email, hours }`, `defaultTown`, `action`, `onSend` (`town`, `name`, `phone`, `photo`), `note` (a line under the button), `mapSide`, `drawRoad`, `text` (every other word).
 
 #### 18. `contact-booking`, Tidewaiter
 
@@ -460,7 +460,7 @@ Dates first, then the rooms that are free, then a name. Each day in the calendar
 - **Remember it by:** 16:17 under the date, so you can plan the walk. One line below says "The small times are low water. You can walk out an hour before."
 - **States:** nothing picked, only arrival (asking then says "Pick the day you leave." and focuses the day), full nights (struck through and named "full"), one night on a Saturday ("Saturdays are two nights at least"), no room free ("Nothing is free for all of those nights." with a button for the next stay on the same weekday that is), a room somebody just took (the others stay, or that button), sending, sent (stays as it was sent, also when that room leaves `rooms`), failed. Without scripts and with an `action`, two date fields take the calendar's place.
 - **Options:** `showTides` switch, `minNights` slider 1 to 3, `weekStart` monday/sunday, `answer` works/just taken/fails.
-- **Props:** `title`, `today`, `month`, `unavailable`, `dayNote`, `shortcuts`, `rooms [{ id, name, detail, price, image, sleeps }]`, `minNights`, `maxGuests`, `action`, `noScript`, `onRequest` (return `"taken"` when somebody was faster), `text` (every word), `locale`, `currency`, `weekStart`.
+- **Props:** `title`, `today`, `month`, `unavailable`, `dayNote`, `shortcuts`, `rooms [{ id, name, detail, price, from, image, sleeps }]`, `defaultRoom`, `defaultGuests`, `minNights`, `maxGuests`, `note` (a line under the button), `action`, `noScript`, `onRequest` (return `"taken"` when somebody was faster), `text` (every word), `locale`, `currency`, `weekStart`.
 
 #### 19. `contact-strip`, Leftnote
 

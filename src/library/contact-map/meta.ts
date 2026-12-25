@@ -31,7 +31,7 @@ export default defineComponent({
     "Every town is on the list too, so nobody needs the map.",
     "The business, towns and numbers are made up.",
   ],
-  version: "1.1.0",
+  version: "1.2.0",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",

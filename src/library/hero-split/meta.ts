@@ -21,7 +21,7 @@ export default defineComponent({
     "The top of a shop or a maker's page, where one good photo of the product does most of the work.",
   ],
   whenNotToUse: [
-    "A photo that needs its full width to make sense. It is cut to a tall shape on a phone.",
+    "A photo that needs its full width to make sense. On a phone it is cut to 4:5 or 4:3.",
     "Several products at once. Show one and link to the rest.",
   ],
   notes: [
@@ -31,9 +31,9 @@ export default defineComponent({
     "The pots in the demo are by Tom Crew, on Unsplash. A real shop shows its own.",
     "The business, people and prices are made up.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   preview: "page",
   height: "screen",
   options: {
@@ -42,6 +42,12 @@ export default defineComponent({
       label: "Photo side",
       values: ["end", "start"],
       default: "end",
+    },
+    phoneShape: {
+      type: "select",
+      label: "Photo on phones",
+      values: ["4:5", "4:3"],
+      default: "4:5",
     },
     bleed: { type: "switch", label: "Runs off the screen", default: true },
     tag: { type: "switch", label: "Name and price", default: true },

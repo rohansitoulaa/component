@@ -288,7 +288,7 @@ export interface HeroBookingBarProps extends Omit<
     | string
     | HeroBookingAnswer
     | Promise<void | string | HeroBookingAnswer>;
-  /** The page with the results. It gets `arrive`, `leave` and `guests` in its address, so the bar also works before the scripts load or without them. Without `onSearch` it always goes there. Without `action`, the button waits for the scripts. */
+  /** The address the form opens, with `arrive`, `leave` and `guests` added to it. A server action can't be passed here. The bar also works before the scripts load or without them. Without `onSearch` it always goes there. Without `action`, the button waits for the scripts. */
   action?: string;
   /** What is filled in at the start. */
   defaultValue?: Partial<HeroBooking>;
@@ -457,6 +457,7 @@ export function HeroBookingBar({
     >
       <DateField
         name="arrive"
+        required={!ready}
         label={arriveLabel}
         min={minDate}
         value={booking.arrive}
@@ -466,6 +467,7 @@ export function HeroBookingBar({
       />
       <DateField
         name="leave"
+        required={!ready}
         label={leaveLabel}
         min={booking.arrive || minDate}
         value={booking.leave}

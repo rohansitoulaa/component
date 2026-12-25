@@ -59,6 +59,60 @@ for (const [name, names] of Object.entries(fields)) {
   });
 }
 
+const typed = {
+  map: ["town", "name", "phone"],
+  booking: ["arrive", "leave", "name", "email"],
+  newsletter: ["email"],
+  bar: ["arrive", "leave"],
+};
+for (const [name, names] of Object.entries(typed)) {
+  test(`${name}: an empty form can't be sent before the scripts`, () => {
+    const page = html[name]({ action: "/api/ask" });
+    for (const field of names) {
+      const [tag] = page.match(
+        new RegExp(`<(input|select)[^>]*name="${field}"[^>]*>`),
+      );
+      assert.match(tag, / required=""/, field);
+    }
+  });
+}
+
+test("booking: a room, guests and a note can be there from the start", () => {
+  const rooms = [
+    { id: "a", name: "Room A", price: 90 },
+    { id: "b", name: "Room B", price: 145, from: true, sleeps: 3 },
+  ];
+  const page = html
+    .booking({
+      rooms,
+      defaultStay: { arrive: "2027-03-10", leave: "2027-03-12" },
+      defaultRoom: "b",
+      defaultGuests: 3,
+      note: "You pay nothing now.",
+    })
+    .replaceAll("<!-- -->", "");
+  assert.match(page.match(/<input[^>]*value="b"[^>]*>/)[0], / checked=""/);
+  assert.match(page, /name="guests"[^>]*value="3"|value="3"[^>]*name="guests"/);
+  assert.match(page, />from £290</);
+  assert.match(page, />from £145 a night</);
+  assert.match(page, />£90 a night</);
+  const [, id] = page.match(/<p id="([^"]+)"[^>]*>You pay nothing now\./);
+  assert.ok(submit(page).includes(`aria-describedby="${id}"`));
+});
+
+test("map: a note stands by the button and describes it", () => {
+  const page = html.map({ note: "Josie reads it herself." });
+  const [, id] = page.match(/<p id="([^"]+)"[^>]*>Josie reads it herself\./);
+  assert.ok(submit(page).includes(`aria-describedby="${id}"`));
+  assert.doesNotMatch(submit(html.map({})), /aria-describedby/);
+});
+
+test("booking: a room that isn't there is not picked", () => {
+  const page = html.booking({ defaultRoom: "z", defaultGuests: 9 });
+  assert.doesNotMatch(page, / checked=""/);
+  assert.match(page, /name="guests"[^>]*value="4"|value="4"[^>]*name="guests"/);
+});
+
 test("the search bar keeps GET, and waits when it has nowhere to go", () => {
   assert.doesNotMatch(form(html.bar({ action: "/rooms" })), /method="post"/);
   assert.doesNotMatch(submit(html.bar({ action: "/rooms" })), / disabled=""/);

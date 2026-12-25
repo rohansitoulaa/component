@@ -31,7 +31,7 @@ export default defineComponent({
     "This checks the address for typing slips only. Send a message to confirm it before adding anyone to a list.",
     "The business, people and letter are made up.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
   updated: "2026-12-26",
   preview: "page",

@@ -7,7 +7,8 @@ import { bundle } from "../bundle.mjs";
 
 const code = bundle(`
   import { useState } from "react";
-  import { createRoot } from "react-dom/client";
+  import { createRoot, hydrateRoot } from "react-dom/client";
+  import { renderToString } from "react-dom/server.browser";
   import { ContactBooking } from "@/library/contact-booking/contact-booking";
   import { HeroProduct } from "@/library/hero-product/hero-product";
   const rooms = [
@@ -26,6 +27,15 @@ const code = bundle(`
     return <HeroProduct title="Freezer" note={{ author: "Odile", time: "23:40", body: "Hm" }}
       seenBy={{ name: "Marcus", time: "05:55" }} notes={notes} />;
   }
+  const Late = () => <ContactBooking title="Stay" today="2027-03-01" action="/ask"
+    minNights={2} unavailable={["2027-03-20"]} rooms={rooms} onRequest={async () => {}} />;
+  window.late = (arrive, leave) => {
+    root?.unmount();
+    document.body.innerHTML = "<div>" + renderToString(<Late />) + "</div>";
+    document.querySelector("[name=arrive]").value = arrive;
+    document.querySelector("[name=leave]").value = leave;
+    root = hydrateRoot(document.body.firstChild, <Late />);
+  };
   let root;
   window.show = (name) => {
     root?.unmount();
@@ -106,4 +116,34 @@ test('"Seen" stays with its note when another comes in before it', async () => {
   assert.deepEqual(await seen(), ["van"]);
   await run(`setNotes([${note("rye", false)}, ${note("van", true)}]); rest()`);
   assert.deepEqual(await seen(), ["van"]);
+});
+
+test("nights typed before the scripts came are kept, or it says why not", async () => {
+  const get = async (arrive, leave) => {
+    await run(`late("${arrive}", "${leave}"); rest()`);
+    return run(`({
+      line: document.querySelector("[role=status]").textContent,
+      picked: [...document.querySelectorAll("[data-day].bg-primary")].map((day) => day.dataset.day),
+    })`);
+  };
+  const cases = [
+    [
+      "2027-03-10",
+      "2027-03-12",
+      /10 Mar to .*12 Mar/,
+      ["2027-03-10", "2027-03-12"],
+    ],
+    ["2027-03-10", "", /From .*10 Mar/, ["2027-03-10"]],
+    ["2027-03-10", "2027-03-11", /2 nights at least/, ["2027-03-10"]],
+    ["2027-03-19", "2027-03-22", /a night in between/, ["2027-03-19"]],
+    ["2027-03-10", "2027-03-09", /Pick the day you leave/, ["2027-03-10"]],
+    ["2027-02-10", "2027-02-12", /That day is over/, []],
+    ["2027-03-20", "2027-03-22", /Nothing is free/, []],
+    ["12027-03-20", "12027-03-22", /Pick the day you arrive/, []],
+  ];
+  for (const [arrive, leave, line, picked] of cases) {
+    const found = await get(arrive, leave);
+    assert.match(found.line, line, `${arrive} ${leave}`);
+    assert.deepEqual(found.picked, picked, `${arrive} ${leave}`);
+  }
 });

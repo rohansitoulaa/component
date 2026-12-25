@@ -278,7 +278,7 @@ The object is `export const business: Business = { ... }` and is only read on th
 
 **Thackle's facts** are in design.md. New: `America/Los_Angeles`, `en-US`, USD, region `OR`, postal code `00000`, url `https://thackle.example`, `RoofingContractor`, owner "Josie", no license number. People: Josie Thackle, calls and chimneys. Wes Amaro, shingles. Dean Pruitt, metal. Biscuit, guards the yard, badly.
 
-**Added while building:** `copy.nav`, `copy.call`, `contact.privacy` and `metaTitle` per page, because those words also belong to the business, and `listText` on a service whose line in the price list differs from its summary. `getPhoto` became the component `site-photo.tsx`, because a phone's focus needs a class.
+**Added while building:** `copy.nav`, `copy.call`, `contact.privacy` and `metaTitle` per page, because those words also belong to the business, and `listText` on a service whose line in the price list differs from its summary. `getPhoto` became the component `site-photo.tsx`, because a phone's focus needs a class. Then `site-type.ts` with what every business has, `now` to stop the clock, `page.title` and `page.tag` for a service page, `services.groupNotes` and `notFound.home`. `send-request.ts` checks the form and `post-form.ts` posts it.
 
 ## 3. The five pages
 
@@ -411,7 +411,7 @@ No row of portraits: there are no honest photos of these people, and a stranger'
 - Any other time: "Josie will ring (541) 555-0177 tomorrow before 9.", or "on Monday before 9."
 - Failed: "That didn't send. Ring (541) 555-0142 instead, your number is still here."
 
-Under the form: "We use your number to ring you about the roof. That's all." with the privacy link when there is one.
+Under the button, in the `note` of `contact-map`: "We use your number to ring you about the roof. That's all." with the privacy link when there is one.
 
 **Where it goes.** `send-request.ts` is a server action. It checks the number and the town again, then posts the form to `REQUEST_URL`, an address that any email or form service can give. Without it, development prints the request and says it was sent. **In production it fails**, and the visitor sees the number to ring. A form that thanks people and loses their message is worse than none.
 
@@ -524,13 +524,15 @@ A service page adds a `Service` with its name, summary, the towns and the `@id` 
 
 1. **Every review says where it comes from.** `source` is required, so the file doesn't compile without it.
 2. **Made-up reviews aren't in a production build.** Pages only read `getReviews(business)`, which drops `"made-up"` when `NODE_ENV` is `production`. The section closes up, and a service page goes from the steps to the questions. There is no setting to turn them back on. Magpie's preview is a production build too, so it passes them in as `demoReviews`, a prop that no installed page file has.
-3. **The build says what is left.** `getLeftovers(business)` returns sentences, and the layout prints them once:
-   - a phone number with 555-01, an address that ends in `.example`, the postal code `00000`
+3. **The build says what is left.** `getLeftovers(business)` returns sentences with the place of each, and a build prints them once:
+   - a phone number with 555-01 or a British one for films (01632 960, 07700 900, 020 7946 0, 0808 157 0), an address that ends in `.example`, the postal code `00000`
    - a photo from `images.unsplash.com`
    - a review with `"made-up"`
    - "Thackle", "Josie" or "Marrow Creek" anywhere in the file
    - no `license`, no `privacyHref`, no `REQUEST_URL`
 4. **With leftovers, the site is `noindex`** on every page. It still builds, so the client can look at it. Not `robots.txt`: a page that can't be read can't say `noindex` either. The missing license, privacy page and `REQUEST_URL` are printed but don't cause it, because not every trade needs the first, and the form already fails safely.
+
+**Built like this:** `lib/launch.ts` has the shared functions. They take the `Site` part of a business, so the hotel can use them. `lib/leftovers.ts` has the three words and what only this trade needs, `lib/pages.ts` the pages. `app/robots.ts` prints the list, because a build makes that file once and the layout many times. The test for leftover words skips nothing: a client who really is called Josie takes the word out of `leftovers.ts`.
 
 ### Phones and speed
 

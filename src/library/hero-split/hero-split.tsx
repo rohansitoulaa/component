@@ -30,6 +30,8 @@ export interface HeroSplitProps extends Omit<
   image?: ReactNode;
   /** The name and price of what is in the photo, on a plate at its foot. */
   tag?: HeroSplitTag;
+  /** The photo's shape on a phone. At 4:3 the buttons are on the first screen of a small one too. */
+  phoneShape?: "4:5" | "4:3";
   /** The photo's side from a tablet up. On a phone it is always on top. */
   imageSide?: "end" | "start";
   /** Lets the photo run off the side of the screen. Off, it ends with the page's columns. */
@@ -50,6 +52,7 @@ export function HeroSplit({
   actions = [],
   image,
   tag,
+  phoneShape = "4:5",
   imageSide = "end",
   bleed = true,
   linkComponent: Link = "a",
@@ -114,7 +117,8 @@ export function HeroSplit({
         <div
           className={cn(
             // Never so tall that the plate at its foot leaves the first screen.
-            "relative order-first aspect-4/5 min-w-0 overflow-hidden bg-muted sm:aspect-4/3 md:row-start-1 md:aspect-auto md:min-h-[clamp(30rem,100svh-5rem,35rem)] lg:min-h-[clamp(30rem,100svh-5rem,40rem)] xl:min-h-[clamp(30rem,100svh-5rem,45rem)] [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover",
+            "relative order-first min-w-0 overflow-hidden bg-muted sm:aspect-4/3 md:row-start-1 md:aspect-auto md:min-h-[clamp(30rem,100svh-5rem,35rem)] lg:min-h-[clamp(30rem,100svh-5rem,40rem)] xl:min-h-[clamp(30rem,100svh-5rem,45rem)] [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover",
+            phoneShape === "4:3" ? "aspect-4/3" : "aspect-4/5",
             atEnd ? "md:col-start-3" : "md:col-start-2",
             !bleed && "md:rounded-xl",
             bleed &&
@@ -127,7 +131,7 @@ export function HeroSplit({
           {tag && (
             <Link
               href={tag.href}
-              className="absolute bottom-4 left-4 flex min-h-12 max-w-[calc(100%-2rem)] flex-wrap items-center gap-x-1.5 rounded-lg bg-background px-4 py-2 text-lg leading-snug transition-[background-color,scale] duration-(--duration) ease-(--ease) wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring active:scale-[0.98] motion-reduce:transition-none md:bottom-6 md:left-6 hover:bg-accent hover:text-accent-foreground"
+              className="absolute bottom-4 left-4 flex min-h-12 max-w-[calc(100%-2rem)] flex-wrap items-center gap-x-1.5 rounded-lg bg-background px-4 py-2 text-lg leading-snug transition-[background-color,scale] duration-(--duration) ease-(--ease) wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring motion-safe:active:scale-[0.98] motion-reduce:transition-[background-color] motion-reduce:duration-150 md:bottom-6 md:left-6 hover:bg-accent hover:text-accent-foreground"
             >
               <span className="underline decoration-1 underline-offset-4">
                 {tag.label}

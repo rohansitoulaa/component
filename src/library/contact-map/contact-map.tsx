@@ -84,7 +84,7 @@ export interface ContactMapProps extends Omit<
   };
   /** Sends it. If the promise fails, everything stays and the button works again. */
   onSend: (message: ContactMapMessage) => Promise<void> | void;
-  /** A URL that takes the form as a POST with `town`, `name`, `phone` and `photo`, so it also works before the scripts load or without them. A town that isn't on the list is `elsewhere`. Without it, the button waits for the scripts. */
+  /** The address the form posts to. A server action can't be passed here. It gets `town`, `name`, `phone` and `photo`, so the form also works before the scripts load or without them. A town that isn't on the list is `elsewhere`. Without it, the button waits for the scripts. */
   action?: string;
   /** Which side the map is on, on wide screens. */
   mapSide?: "end" | "start";
@@ -92,6 +92,8 @@ export interface ContactMapProps extends Omit<
   drawRoad?: boolean;
   /** The largest photo, in bytes. */
   maxPhotoSize?: number;
+  /** A line by the button, such as what happens after it. */
+  note?: ReactNode;
   /** Every word that isn't yours yet. */
   text?: Partial<ContactMapText>;
 }
@@ -113,6 +115,7 @@ export function ContactMap({
   mapSide = "end",
   drawRoad = true,
   maxPhotoSize = 10_000_000,
+  note,
   text,
   className,
   ...props
@@ -342,7 +345,7 @@ export function ContactMap({
                       className={cn(
                         "stroke-primary",
                         drawRoad &&
-                          "transition-[stroke-dashoffset,opacity] motion-reduce:transition-none",
+                          "transition-[stroke-dashoffset,opacity] motion-reduce:transition-opacity motion-reduce:duration-150",
                         // The town that was picked before goes back faster.
                         on
                           ? "opacity-100 duration-[900ms,0ms] ease-[cubic-bezier(0.45,0,0.25,1)] [stroke-dashoffset:0]"
@@ -378,7 +381,7 @@ export function ContactMap({
                   <span
                     aria-hidden
                     className={cn(
-                      "size-4 rounded-full border-3 transition-colors duration-(--duration) ease-(--ease) group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring motion-reduce:transition-none",
+                      "size-4 rounded-full border-3 transition-colors duration-(--duration) ease-(--ease) group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring motion-reduce:duration-150",
                       on
                         ? "border-primary bg-primary"
                         : "border-foreground bg-card group-hover:border-primary",
@@ -386,7 +389,7 @@ export function ContactMap({
                   />
                   <span
                     className={cn(
-                      "mb-0.5 rounded-md px-1.5 transition-colors duration-(--duration) ease-(--ease) motion-reduce:transition-none",
+                      "mb-0.5 rounded-md px-1.5 transition-colors duration-(--duration) ease-(--ease) motion-reduce:duration-150",
                       on
                         ? "bg-primary text-primary-foreground"
                         : "bg-card text-card-foreground group-hover:text-primary",
@@ -404,7 +407,7 @@ export function ContactMap({
           {sent ? (
             <div
               style={{ minHeight: sent.height }}
-              className="transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:opacity-0"
+              className="transition-opacity duration-(--duration) ease-(--ease) motion-reduce:duration-150 starting:opacity-0"
             >
               <p
                 ref={thanks}
@@ -438,6 +441,7 @@ export function ContactMap({
             <div data-fields className="flex flex-col gap-6">
               <TextField
                 name="name"
+                required={!ready}
                 label={words.name}
                 autoComplete="name"
                 value={name}
@@ -447,6 +451,7 @@ export function ContactMap({
               />
               <TextField
                 name="phone"
+                required={!ready}
                 type="tel"
                 label={words.phone}
                 autoComplete="tel"
@@ -482,10 +487,19 @@ export function ContactMap({
                   // Without an `action` a press would only reload the page, so it
                   // waits for the scripts. That is short, and it doesn't show.
                   disabled={!ready && !action}
+                  aria-describedby={note ? `${id}-note` : undefined}
                   className="w-full px-4 disabled:cursor-pointer disabled:opacity-100 md:w-auto md:px-6"
                 >
                   {words.send}
                 </Button>
+                {note && (
+                  <p
+                    id={`${id}-note`}
+                    className="mt-3 text-sm text-pretty wrap-anywhere text-muted-foreground"
+                  >
+                    {note}
+                  </p>
+                )}
                 {!action && (
                   <noscript>
                     <p className="mt-4 text-base text-pretty">

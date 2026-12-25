@@ -1,0 +1,27 @@
+:root {
+  --background: light-dark(#eef1f5, #11131f);
+  --foreground: light-dark(#191c2e, #eceaf2);
+  --card: light-dark(#fbfcfe, #1a1d2e);
+  --card-foreground: light-dark(#191c2e, #eceaf2);
+  --popover: light-dark(#ffffff, #24283c);
+  --popover-foreground: light-dark(#191c2e, #eceaf2);
+  --primary: light-dark(#3a3570, #f2c26b);
+  --primary-foreground: light-dark(#faf9ff, #241804);
+  --secondary: light-dark(#d9deea, #2d324a);
+  --secondary-foreground: light-dark(#191c2e, #eceaf2);
+  --muted: light-dark(#e2e7ef, #1f2336);
+  --muted-foreground: light-dark(#535a70, #a9aec4);
+  --accent: light-dark(#f6e2c4, #443722);
+  --accent-foreground: light-dark(#191c2e, #eceaf2);
+  --destructive: light-dark(#a8202f, #ff958f);
+  --destructive-foreground: light-dark(#fffafa, #2e0b08);
+  --border: light-dark(#c6cddb, #343a54);
+  --input: light-dark(#70788f, #7f87ae);
+  --ring: light-dark(#185ec8, #7ab8ff);
+
+  --radius: 1rem;
+  --font: ui-sans-serif, system-ui, sans-serif;
+  --shadow: 0 1px 2px light-dark(rgb(25 28 46 / 0.16), rgb(0 0 0 / 0.6));
+  --duration: 200ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}

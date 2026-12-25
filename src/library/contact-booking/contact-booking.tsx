@@ -26,6 +26,8 @@ export type ContactBookingRoom = {
   detail?: ReactNode;
   /** For one night. */
   price: number;
+  /** The price is where it starts, such as when it depends on the season. */
+  from?: boolean;
   /** An `<img>`, cropped to a square. */
   image?: ReactNode;
   /** The most guests it takes. */
@@ -55,6 +57,8 @@ const english = {
   full: "full",
   leaveOnly: "full, you can leave on this day",
   pickArrive: "Pick the day you arrive.",
+  /** For a day before today, typed where scripts were late. */
+  past: "That day is over. Pick the day you arrive.",
   pickLeave: (day: string) => `From ${day} until when?`,
   stay: (from: string, to: string) => `${from} to ${to}`,
   tooShort: (nights: number, day: string) =>
@@ -82,6 +86,7 @@ const english = {
   needsName: "Who is it for?",
   needsEmail: "We need an email address to write back.",
   perNight: "a night",
+  from: (price: string) => `from ${price}`,
   nights: (count: number) => `${count} ${count === 1 ? "night" : "nights"}`,
   included: "breakfast in",
   ask: (room?: string) => (room ? `Ask for ${room}` : "Ask for a room"),
@@ -118,11 +123,15 @@ export interface ContactBookingProps extends Omit<
   maxGuests?: number;
   /** Nights that are picked at the start. */
   defaultStay?: ContactBookingStay;
+  /** The `id` of the room that is picked at the start. */
+  defaultRoom?: string;
+  /** How many guests it starts with. */
+  defaultGuests?: number;
   /** Asks for the room. Return "taken" when somebody was faster. If the promise fails, everything stays and the button works again. */
   onRequest: (
     request: ContactBookingRequest,
   ) => Promise<void | "taken"> | void | "taken";
-  /** A URL that takes the form as a POST with `arrive`, `leave`, `guests`, `room`, `name` and `email`, so it also works without scripts. Check the nights again there. Without it, the button waits for the scripts. */
+  /** The address the form posts to. A server action can't be passed here. It gets `arrive`, `leave`, `guests`, `room`, `name` and `email`, so the form also works without scripts. Check the nights again there. Without it, the button waits for the scripts. */
   action?: string;
   /** Where scripts are off and there is no `action`: how else to book, such as a number to ring. */
   noScript?: ReactNode;
@@ -131,6 +140,8 @@ export interface ContactBookingProps extends Omit<
   /** Such as `GBP`. */
   currency?: string;
   weekStart?: "monday" | "sunday";
+  /** A line by the button, such as what happens after it. */
+  note?: ReactNode;
   /** Every word that isn't yours yet. */
   text?: Partial<ContactBookingText>;
 }
@@ -148,6 +159,8 @@ const addMonths = (month: string, count: number) => {
   const [year, index] = month.split("-").map(Number);
   return new Date(Date.UTC(year, index - 1 + count)).toISOString().slice(0, 7);
 };
+/** A date field also takes a year of five digits. */
+const isDay = (text: string) => /^\d{4}-\d\d-\d\d$/.test(text);
 const isEmail = (text: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(text);
 
 /** How far ahead it looks for other nights. */
@@ -166,12 +179,15 @@ export function ContactBooking({
   minNights = 1,
   maxGuests = 4,
   defaultStay,
+  defaultRoom,
+  defaultGuests = 2,
   onRequest,
   action,
   noScript,
   locale = "en-GB",
   currency = "GBP",
   weekStart = "monday",
+  note,
   text,
   className,
   ...props
@@ -200,8 +216,10 @@ export function ContactBooking({
   /** The one day the keyboard gets into the month by. */
   const [cursor, setCursor] = useState(defaultStay?.arrive ?? today);
   const [pointed, setPointed] = useState<string>();
-  const [guests, setGuests] = useState<number | null>(2);
-  const [roomId, setRoomId] = useState<string>();
+  const [guests, setGuests] = useState<number | null>(
+    Math.min(defaultGuests, maxGuests),
+  );
+  const [roomId, setRoomId] = useState(defaultRoom);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   /** Rooms we were told are gone, before the page heard of it. */
@@ -214,7 +232,7 @@ export function ContactBooking({
   /** Everything the confirmation shows, whatever happens to `rooms` after. */
   const [sent, setSent] = useState<
     ContactBookingRequest &
-      Pick<ContactBookingRoom, "image"> & { roomName: string }
+      Pick<ContactBookingRoom, "image" | "from"> & { roomName: string }
   >();
 
   const show = (day: string, options: Intl.DateTimeFormatOptions) =>
@@ -224,12 +242,14 @@ export function ContactBooking({
   const showShort = (day: string) =>
     show(day, { weekday: "short", day: "numeric", month: "short" });
   const showWeekday = (day: string) => show(day, { weekday: "long" });
-  const showPrice = (amount: number) =>
-    new Intl.NumberFormat(locale, {
+  const showPrice = (amount: number, from?: boolean) => {
+    const price = new Intl.NumberFormat(locale, {
       style: "currency",
       currency,
       trailingZeroDisplay: "stripIfInteger",
     }).format(amount);
+    return from ? words.from(price) : price;
+  };
 
   const isTaken = (room: ContactBookingRoom, night: string) =>
     unavailable.includes(night) ||
@@ -292,6 +312,39 @@ export function ContactBooking({
           ? words.noRoomForGuests
           : "";
 
+  /** Why the day can't be the end of the stay, or nothing. */
+  function getObstacle(day: string, from = arrive) {
+    if (!from) return;
+    const next = { arrive: from, leave: day };
+    if (getNights(next).some(isFull)) return words.across;
+    const least = getLeast(from);
+    if (countNights(next) < least) {
+      return words.tooShort(least, showWeekday(from));
+    }
+  }
+
+  /** Two days from the plain fields, where nothing has checked them yet. */
+  function takeTyped(from: string, until: string) {
+    const isRight = isDay(from) && from >= today && !isFull(from);
+    setArrive(isRight ? from : undefined);
+    setLeave(undefined);
+    if (!isRight) {
+      if (isDay(from)) setHint(from < today ? words.past : words.noRoom);
+      return;
+    }
+    setMonth(from.slice(0, 7));
+    setCursor(from);
+    if (!until) return;
+    const obstacle =
+      isDay(until) &&
+      until > from &&
+      countNights({ arrive: from, leave: until }) <= 366
+        ? getObstacle(until, from)
+        : words.needsLeave;
+    setHint(obstacle ?? "");
+    if (!obstacle) setLeave(until);
+  }
+
   // What someone did before the scripts were there still counts.
   useLayoutEffect(() => {
     const get = (field: string) =>
@@ -303,6 +356,17 @@ export function ContactBooking({
     if (count) setGuests(Number(count));
     const chosen = get("[name=room]:checked");
     if (chosen) setRoomId(chosen);
+    const [from, until] = [get("[name=arrive]"), get("[name=leave]")];
+    if (
+      from !== undefined &&
+      until !== undefined &&
+      (from !== (defaultStay?.arrive ?? "") ||
+        until !== (defaultStay?.leave ?? ""))
+    ) {
+      takeTyped(from, until);
+    }
+    // Only once: it is about the page as it came from the server.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -325,17 +389,6 @@ export function ContactBooking({
     setStatus("open");
     // A room lost on the old nights isn't news on the new ones.
     if (lost) setRoomId(undefined);
-  }
-
-  /** Why the day can't be the end of the stay, or nothing. */
-  function getObstacle(day: string) {
-    if (!arrive) return;
-    const next = { arrive, leave: day };
-    if (getNights(next).some(isFull)) return words.across;
-    const least = getLeast(arrive);
-    if (countNights(next) < least) {
-      return words.tooShort(least, showWeekday(arrive));
-    }
   }
 
   function pickDay(day: string) {
@@ -450,7 +503,12 @@ export function ContactBooking({
         setChecked(false);
         requestAnimationFrame(() => message.current?.focus());
       } else {
-        setSent({ ...request, roomName: room.name, image: room.image });
+        setSent({
+          ...request,
+          roomName: room.name,
+          image: room.image,
+          from: room.from,
+        });
       }
     } catch {
       setStatus("failed");
@@ -699,7 +757,7 @@ export function ContactBooking({
                                 } else setPointed(undefined);
                               }}
                               className={cn(
-                                "flex h-14 w-full cursor-pointer touch-manipulation flex-col items-center justify-center rounded-lg text-base tabular-nums transition-colors duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none md:h-16 xl:h-18",
+                                "flex h-14 w-full cursor-pointer touch-manipulation flex-col items-center justify-center rounded-lg text-base tabular-nums transition-colors duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:duration-150 md:h-16 xl:h-18",
                                 isArrive || isLeave
                                   ? "bg-primary text-primary-foreground focus-visible:outline-offset-2"
                                   : past || (full && !canLeave)
@@ -748,7 +806,7 @@ export function ContactBooking({
           </div>
 
           {sent ? (
-            <div className="min-w-0 pb-12 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none md:pb-0 lg:col-span-4 lg:col-start-9 starting:opacity-0">
+            <div className="min-w-0 pb-12 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:duration-150 md:pb-0 lg:col-span-4 lg:col-start-9 starting:opacity-0">
               {sent.image && (
                 <div className="relative aspect-4/3 overflow-hidden rounded-xl bg-muted [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover">
                   {sent.image}
@@ -764,7 +822,7 @@ export function ContactBooking({
               <p className="mt-3 text-base text-pretty tabular-nums">
                 {words.stay(showShort(sent.arrive), showShort(sent.leave))}
                 {", "}
-                {words.nights(sent.nights)}, {showPrice(sent.total)}
+                {words.nights(sent.nights)}, {showPrice(sent.total, sent.from)}
               </p>
               <Button
                 type="button"
@@ -834,7 +892,7 @@ export function ContactBooking({
                         <label
                           key={entry.id}
                           className={cn(
-                            "group -mx-2 grid scroll-mb-32 grid-cols-[6rem_minmax(0,1fr)_auto] items-center gap-4 rounded-xl p-2 transition-colors duration-(--duration) ease-(--ease) has-focus-visible:outline-2 has-focus-visible:outline-ring motion-reduce:transition-none",
+                            "group -mx-2 grid scroll-mb-32 grid-cols-[6rem_minmax(0,1fr)_auto] items-center gap-4 rounded-xl p-2 transition-colors duration-(--duration) ease-(--ease) has-focus-visible:outline-2 has-focus-visible:outline-ring motion-reduce:duration-150",
                             isGone || small
                               ? "cursor-not-allowed text-muted-foreground"
                               : "cursor-pointer hover:bg-muted has-checked:bg-secondary",
@@ -862,7 +920,7 @@ export function ContactBooking({
                                 ? words.taken
                                 : small
                                   ? words.sleeps(entry.sleeps ?? 1)
-                                  : `${showPrice(entry.price)} ${words.perNight}`}
+                                  : `${showPrice(entry.price, entry.from)} ${words.perNight}`}
                             </span>
                           </span>
                           <input
@@ -887,6 +945,7 @@ export function ContactBooking({
                 <div className="grid gap-4 sm:grid-cols-2">
                   <TextField
                     name="name"
+                    required={!ready}
                     label={words.name}
                     autoComplete="name"
                     value={name}
@@ -896,6 +955,7 @@ export function ContactBooking({
                   />
                   <TextField
                     name="email"
+                    required={!ready}
                     type="email"
                     label={words.email}
                     autoComplete="email"
@@ -920,7 +980,7 @@ export function ContactBooking({
                     {room && stay ? (
                       <>
                         <span className="block text-2xl leading-tight font-semibold">
-                          {showPrice(total)}
+                          {showPrice(total, room.from)}
                         </span>
                         <span className="block text-sm text-muted-foreground">
                           {words.nights(nights)}, {words.included}
@@ -950,11 +1010,20 @@ export function ContactBooking({
                     // Without an `action` a press would only reload the page, so
                     // it waits for the scripts. That is short, and it doesn't show.
                     disabled={!ready && !action}
+                    aria-describedby={note ? `${id}-note` : undefined}
                     className="shrink-0 px-4 disabled:cursor-pointer disabled:opacity-100 md:px-6"
                   >
                     {words.ask(room?.name)}
                   </Button>
                 </div>
+                {note && (
+                  <p
+                    id={`${id}-note`}
+                    className="mt-3 text-sm text-pretty wrap-anywhere text-muted-foreground"
+                  >
+                    {note}
+                  </p>
+                )}
                 {!action && noScript && (
                   <noscript>
                     <div className="mt-3 text-base text-pretty">{noScript}</div>
