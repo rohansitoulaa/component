@@ -13,6 +13,7 @@ import {
   useEffectEvent,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -88,6 +89,7 @@ export function NumberStepper({
   const [stepped, setStepped] = useState(false);
 
   useImperativeHandle(ref, () => input.current as HTMLInputElement);
+  useLayoutEffect(() => watchValue(input.current, setTyped), []);
 
   const reset = useEffectEvent(() => {
     setStepped(false);
@@ -96,9 +98,18 @@ export function NumberStepper({
   });
   useEffect(() => {
     const form = input.current?.form;
-    const onReset = () => reset();
+    let timer: ReturnType<typeof setTimeout>;
+    // Later, because the page may still call the reset off.
+    function onReset(event: Event) {
+      timer = setTimeout(() => {
+        if (!event.defaultPrevented) reset();
+      });
+    }
     form?.addEventListener("reset", onReset);
-    return () => form?.removeEventListener("reset", onReset);
+    return () => {
+      clearTimeout(timer);
+      form?.removeEventListener("reset", onReset);
+    };
   }, []);
 
   // An error that is there from the start doesn't shake.
@@ -111,7 +122,7 @@ export function NumberStepper({
   /** Returns whether the number changed, which it doesn't at a limit. */
   function move(steps: number) {
     const field = input.current;
-    if (!field || field.disabled || field.readOnly) return false;
+    if (!field || field.matches(":disabled") || field.readOnly) return false;
     const before = field.value;
     if (steps > 0) field.stepUp(steps);
     else field.stepDown(-steps);
@@ -135,9 +146,8 @@ export function NumberStepper({
       <div
         ref={box}
         className={cn(
-          "flex h-11 w-36 items-center rounded-lg border border-input bg-card p-1 text-card-foreground transition-colors duration-(--duration) ease-(--ease) has-[input:focus]:border-foreground motion-reduce:transition-none",
+          "flex h-11 w-36 items-center rounded-lg border border-input bg-card p-1 text-card-foreground transition-colors duration-(--duration) ease-(--ease) has-[input:disabled]:opacity-50 has-[input:focus]:border-foreground motion-reduce:transition-none",
           error && "not-has-[input:focus]:border-destructive",
-          disabled && "opacity-50",
         )}
       >
         <StepButton
@@ -190,9 +200,12 @@ export function NumberStepper({
               onBlur?.(event);
             }}
             aria-invalid={error ? true : props["aria-invalid"]}
-            aria-describedby={cn(describedBy, (error || hint) && messageId)}
+            aria-describedby={joinIds(
+              describedBy,
+              (error || hint) && messageId,
+            )}
             className={cn(
-              "size-full [appearance:textfield] bg-transparent text-center caret-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+              "size-full [appearance:textfield] bg-transparent text-center caret-foreground placeholder:text-muted-foreground focus:outline-hidden disabled:cursor-not-allowed [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
               stepped &&
                 "text-transparent selection:bg-transparent selection:text-transparent",
             )}
@@ -306,7 +319,7 @@ function Digits({ text, rolls }: { text: string; rolls: boolean }) {
     const place = point - index;
     if (!/\d/.test(char)) return <span key={`${char}${place}`}>{char}</span>;
     turns = turns * 10 + Number(char);
-    return <Wheel key={place} turns={turns} rolls={rolls} />;
+    return <Wheel key={`digit${place}`} turns={turns} rolls={rolls} />;
   });
 }
 
@@ -382,4 +395,29 @@ function shake(element: HTMLElement | null) {
     { translate: ["0", "-5px", "5px", "-3px", "2px", "0"] },
     { duration: 200, easing: "ease-out" },
   );
+}
+
+/** Plain, because cn drops an id that looks like a class it knows. */
+function joinIds(...ids: unknown[]) {
+  return ids.filter(Boolean).join(" ") || undefined;
+}
+
+/** Also hears about a value set from code, as form libraries do. */
+function watchValue(
+  input: HTMLInputElement | null,
+  onSet: (value: string) => void,
+) {
+  // React keeps its own one here, so call that and put it back after.
+  const own = input && Object.getOwnPropertyDescriptor(input, "value");
+  if (!own) return;
+  Object.defineProperty(input, "value", {
+    ...own,
+    set(next: string) {
+      own.set?.call(input, next);
+      onSet(input.value);
+    },
+  });
+  return () => {
+    Object.defineProperty(input, "value", own);
+  };
 }

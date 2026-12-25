@@ -25,6 +25,8 @@ import { cn } from "@/lib/utils";
 const knob = 20;
 /** The most the track stretches past an end, in pixels. */
 const maxPull = 10;
+/** How far a finger moves sideways before it drags, in pixels. */
+const dragStart = 4;
 /** The space kept between two value labels, in pixels. */
 const labelGap = 8;
 
@@ -86,6 +88,7 @@ export function Slider<T extends SliderValue = number>({
   onPointerUp,
   onPointerCancel,
   "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
   ...props
 }: SliderProps<T>) {
   const id = useId();
@@ -98,6 +101,8 @@ export function Slider<T extends SliderValue = number>({
   /** The knob that moved last, which is the one that stretches. */
   const [active, setActive] = useState(0);
   const [dragging, setDragging] = useState(false);
+  /** A finger that is down, but may still be scrolling the page. */
+  const touch = useRef<{ index: number; x: number }>(undefined);
   const reducedMotion = useReducedMotion();
 
   useImperativeHandle(ref, () => root.current as HTMLDivElement);
@@ -120,9 +125,18 @@ export function Slider<T extends SliderValue = number>({
   });
   useEffect(() => {
     const owner = root.current?.querySelector("input")?.form;
-    const onReset = () => reset();
+    let timer: ReturnType<typeof setTimeout>;
+    // Later, because the page may still call the reset off.
+    function onReset(event: Event) {
+      timer = setTimeout(() => {
+        if (!event.defaultPrevented) reset();
+      });
+    }
     owner?.addEventListener("reset", onReset);
-    return () => owner?.removeEventListener("reset", onReset);
+    return () => {
+      clearTimeout(timer);
+      owner?.removeEventListener("reset", onReset);
+    };
   }, [form]);
 
   // How far the track is pulled past an end: left is negative.
@@ -153,8 +167,18 @@ export function Slider<T extends SliderValue = number>({
     pull.set(Math.sign(past) * maxPull * (1 - Math.exp(-Math.abs(past) / 60)));
   }
 
+  function grab(event: PointerEvent<HTMLDivElement>, index: number) {
+    touch.current = undefined;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    getInput(root.current, index)?.focus({ preventScroll: true });
+    pull.stop();
+    setActive(index);
+    setDragging(true);
+    drag(event, index);
+  }
+
   function release() {
-    if (!dragging) return;
+    touch.current = undefined;
     setDragging(false);
     animate(pull, 0, { type: "spring", visualDuration: 0.2, bounce: 0.5 });
   }
@@ -198,6 +222,7 @@ export function Slider<T extends SliderValue = number>({
     return () => observer.disconnect();
   }, []);
 
+  const labelledBy = label ? `${id}-label` : ariaLabelledBy;
   const [first, last = first] = values;
   const start = values.length === 2 ? toLeft(first) : "0px";
   const glide = "duration-150 ease-(--ease) motion-reduce:transition-none";
@@ -208,12 +233,16 @@ export function Slider<T extends SliderValue = number>({
       ref={root}
       role="group"
       aria-label={ariaLabel}
-      aria-labelledby={label ? `${id}-label` : props["aria-labelledby"]}
-      className={cn("w-full text-left", disabled && "opacity-50", className)}
+      aria-labelledby={labelledBy}
+      className={cn(
+        "group w-full text-left has-[input:disabled]:opacity-50",
+        className,
+      )}
       onPointerDown={(event) => {
         onPointerDown?.(event);
         const inside = area.current?.contains(event.target as Node);
-        if (event.defaultPrevented || disabled || event.button !== 0) return;
+        if (event.defaultPrevented || event.button !== 0) return;
+        if (getInput(root.current, 0)?.matches(":disabled")) return;
         if (!inside || !area.current) return;
 
         // Take the nearest knob. When they share a spot, go by the side.
@@ -227,20 +256,24 @@ export function Slider<T extends SliderValue = number>({
           (first === last && at > last);
         const index = values.length === 2 && nearHigh ? 1 : 0;
 
+        if (event.pointerType === "touch") {
+          touch.current = { index, x: event.clientX };
+          return;
+        }
         event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        getInput(root.current, index)?.focus({ preventScroll: true });
-        pull.stop();
-        setActive(index);
-        setDragging(true);
-        drag(event, index);
+        grab(event, index);
       }}
       onPointerMove={(event) => {
         onPointerMove?.(event);
-        if (dragging) drag(event, active);
+        if (dragging) return drag(event, active);
+        const { index, x } = touch.current ?? {};
+        if (index === undefined || x === undefined) return;
+        if (Math.abs(event.clientX - x) >= dragStart) grab(event, index);
       }}
       onPointerUp={(event) => {
         onPointerUp?.(event);
+        // A tap: it never moved, so the page didn't scroll either.
+        if (touch.current) grab(event, touch.current.index);
         release();
       }}
       onPointerCancel={(event) => {
@@ -256,9 +289,8 @@ export function Slider<T extends SliderValue = number>({
       <div
         ref={area}
         className={cn(
-          "relative h-11 touch-pan-y select-none",
+          "relative h-11 cursor-pointer touch-pan-y select-none group-has-[input:disabled]:cursor-not-allowed",
           showValue && "mt-7",
-          disabled ? "cursor-not-allowed" : "cursor-pointer",
         )}
       >
         <motion.div
@@ -306,9 +338,7 @@ export function Slider<T extends SliderValue = number>({
                 changeKnob(index, event.target.valueAsNumber);
               }}
               aria-label={values.length === 2 ? knobLabels[index] : ariaLabel}
-              aria-labelledby={
-                values.length === 1 && label ? `${id}-label` : undefined
-              }
+              aria-labelledby={values.length === 1 ? labelledBy : undefined}
               aria-valuetext={format(number)}
               className="peer pointer-events-none absolute inset-0 m-0 size-full opacity-0"
             />

@@ -92,9 +92,18 @@ export function Select({
   });
   useEffect(() => {
     const owner = input.current?.form;
-    const onReset = () => reset();
+    let timer: ReturnType<typeof setTimeout>;
+    // Later, because the page may still call the reset off.
+    function onReset(event: Event) {
+      timer = setTimeout(() => {
+        if (!event.defaultPrevented) reset();
+      });
+    }
     owner?.addEventListener("reset", onReset);
-    return () => owner?.removeEventListener("reset", onReset);
+    return () => {
+      clearTimeout(timer);
+      owner?.removeEventListener("reset", onReset);
+    };
   }, [form]);
 
   // An error that is there from the start doesn't shake.
@@ -127,11 +136,12 @@ export function Select({
           <Base.Trigger
             {...props}
             aria-invalid={error ? true : props["aria-invalid"]}
-            aria-describedby={
-              cn(describedBy, (error || hint) && messageId) || undefined
-            }
+            aria-describedby={joinIds(
+              describedBy,
+              (error || hint) && messageId,
+            )}
             className={cn(
-              "group flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-card-foreground outline-none transition-colors duration-(--duration) ease-(--ease) select-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:not-focus:border-destructive data-popup-open:border-foreground motion-reduce:transition-none",
+              "group flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-card-foreground transition-colors duration-(--duration) ease-(--ease) select-none focus:border-foreground focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:not-focus:border-destructive data-popup-open:border-foreground motion-reduce:transition-none",
               sizes[size],
             )}
           >
@@ -274,4 +284,9 @@ function shake(element: HTMLElement | null) {
     { translate: ["0", "-5px", "5px", "-3px", "2px", "0"] },
     { duration: 200, easing: "ease-out" },
   );
+}
+
+/** Plain, because cn drops an id that looks like a class it knows. */
+function joinIds(...ids: unknown[]) {
+  return ids.filter(Boolean).join(" ") || undefined;
 }

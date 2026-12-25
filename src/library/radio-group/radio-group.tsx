@@ -82,9 +82,18 @@ export function RadioGroup({
   });
   useEffect(() => {
     const owner = group.current?.form;
-    const onReset = () => reset();
+    let timer: ReturnType<typeof setTimeout>;
+    // Later, because the page may still call the reset off.
+    function onReset(event: Event) {
+      timer = setTimeout(() => {
+        if (!event.defaultPrevented) reset();
+      });
+    }
     owner?.addEventListener("reset", onReset);
-    return () => owner?.removeEventListener("reset", onReset);
+    return () => {
+      clearTimeout(timer);
+      owner?.removeEventListener("reset", onReset);
+    };
   }, [form]);
 
   return (
@@ -95,7 +104,7 @@ export function RadioGroup({
       role="radiogroup"
       aria-required={required}
       aria-invalid={error ? true : props["aria-invalid"]}
-      aria-describedby={cn(describedBy, (error || hint) && messageId)}
+      aria-describedby={joinIds(describedBy, (error || hint) && messageId)}
       className={cn("min-w-0 text-left disabled:opacity-50", className)}
     >
       {label && (
@@ -110,8 +119,8 @@ export function RadioGroup({
           orientation === "vertical" ? "flex-col" : "flex-wrap gap-x-6",
         )}
       >
-        {options.map((option) => {
-          const optionId = `${id}-${option.value}`;
+        {options.map((option, index) => {
+          const optionId = `${id}-${index}`;
           return (
             <div
               key={option.value}
@@ -186,4 +195,9 @@ export function RadioGroup({
       </div>
     </fieldset>
   );
+}
+
+/** Plain, because cn drops an id that looks like a class it knows. */
+function joinIds(...ids: unknown[]) {
+  return ids.filter(Boolean).join(" ") || undefined;
 }

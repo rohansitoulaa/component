@@ -43,7 +43,7 @@ Rules the pages rely on:
 - Write `duration-(--duration) ease-(--ease)` on transitions, because other projects don't have this site's defaults.
 - Add `options` only when a component has enough of them to be worth a panel. Each key is a prop name.
 
-When you change a component, raise `version` and `updated`. New shows for 2 days while the version is 1.0.0, and Updated for 2 days after any later version, counted from the viewer's own date.
+When you change a component, raise `version` and `updated`. New shows for the first 2 days, whatever the version. After that, Updated shows for 2 days after each new version. Both are counted from the viewer's own date.
 
 The JavaScript version is made from the TypeScript source when the page is built.
 

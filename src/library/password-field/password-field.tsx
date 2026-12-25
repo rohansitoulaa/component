@@ -6,6 +6,7 @@ import {
   useEffectEvent,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -68,6 +69,7 @@ export function PasswordField({
   const turning = useRef<{ stop: () => void }>(undefined);
 
   useImperativeHandle(ref, () => input.current as HTMLInputElement);
+  useLayoutEffect(() => watchValue(input.current, setTyped), []);
 
   // An error that is there from the start doesn't shake.
   const lastError = useRef(error);
@@ -94,9 +96,12 @@ export function PasswordField({
   useEffect(() => {
     const form = input.current?.form;
     let timer: ReturnType<typeof setTimeout>;
-    // The browser empties the field just after the reset event.
-    function reset() {
-      timer = setTimeout(() => onReset());
+    // The browser empties the field just after the reset event, unless the page
+    // calls it off.
+    function reset(event: Event) {
+      timer = setTimeout(() => {
+        if (!event.defaultPrevented) onReset();
+      });
     }
     const submit = () => onSubmit();
     form?.addEventListener("reset", reset);
@@ -166,13 +171,13 @@ export function PasswordField({
             onChange?.(event);
           }}
           aria-invalid={error ? true : props["aria-invalid"]}
-          aria-describedby={cn(
+          aria-describedby={joinIds(
             describedBy,
             (error || hint) && messageId,
             rules && rulesId,
           )}
           className={cn(
-            "block h-11 w-full min-w-0 rounded-lg border border-input bg-card pr-12 pl-3 text-base text-card-foreground outline-none transition-[border-color] duration-(--duration) ease-(--ease) placeholder:text-muted-foreground focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:not-focus:border-destructive motion-reduce:transition-none [&::-ms-reveal]:hidden",
+            "block h-11 w-full min-w-0 rounded-lg border border-input bg-card pr-12 pl-3 text-base text-card-foreground transition-[border-color] duration-(--duration) ease-(--ease) placeholder:text-muted-foreground focus:border-foreground focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:not-focus:border-destructive motion-reduce:transition-none [&::-ms-reveal]:hidden",
             // Browsers tint a field they filled in. This keeps the theme's colours.
             "autofill:shadow-[inset_0_0_0_100px_var(--card)] autofill:[-webkit-text-fill-color:var(--card-foreground)]",
             turned !== undefined &&
@@ -304,4 +309,29 @@ function shake(element: HTMLElement | null) {
     { translate: ["0", "-5px", "5px", "-3px", "2px", "0"] },
     { duration: 200, easing: "ease-out" },
   );
+}
+
+/** Plain, because cn drops an id that looks like a class it knows. */
+function joinIds(...ids: unknown[]) {
+  return ids.filter(Boolean).join(" ") || undefined;
+}
+
+/** Also hears about a value set from code, as form libraries do. */
+function watchValue(
+  input: HTMLInputElement | null,
+  onSet: (value: string) => void,
+) {
+  // React keeps its own one here, so call that and put it back after.
+  const own = input && Object.getOwnPropertyDescriptor(input, "value");
+  if (!own) return;
+  Object.defineProperty(input, "value", {
+    ...own,
+    set(next: string) {
+      own.set?.call(input, next);
+      onSet(input.value);
+    },
+  });
+  return () => {
+    Object.defineProperty(input, "value", own);
+  };
 }

@@ -11,8 +11,8 @@ const fillers = new Set(
   could d do does for from get give good has have how i if in into is it its
   kind ll looking m made make makes me my need needs nice no of off on one or
   our out please re s should show so some someone something sort t than that
-  the their them then there these they thing things this those to too up us
-  use used user users using ve very want wants was we what when where which
+  the their them then there these they thing things this those to too type
+  types up us use used user users using ve very want wants was we what when where which
   while who will with would you your`.split(/\s+/),
 );
 
@@ -24,6 +24,8 @@ const likePhrases =
 const weakest = 0.35;
 /** How much naming a category lifts what is in it. */
 const inCategory = 1.5;
+/** From this weight on, a field says what something is: its title and tags. */
+const telling = 5;
 
 /** Cuts a word down to what its forms share: sliding, slides and slide. */
 function toStem(word: string) {
@@ -80,7 +82,7 @@ export function search<T extends Searchable>(
   const indexed = entries.map((entry) => ({ entry, fields: getFields(entry) }));
 
   /* The name of a category says where to look, not what for: "button" in
-     "a button that follows the mouse". It counts as a match only on its own. */
+     "a button that follows the mouse". */
   const categories = [...new Set(entries.map(({ category }) => category))];
   const named = new Set<string>();
   const terms = asked.filter((term) => {
@@ -95,36 +97,61 @@ export function search<T extends Searchable>(
 
   const found = terms.map((term) => {
     const stem = toStem(term);
-    const scores = indexed.map(({ fields }) =>
-      fields.reduce((total, field) => {
-        if (field.stems.has(stem)) return total + field.weight;
+    const hits = indexed.map(({ fields }) => {
+      let score = 0;
+      let tells = false;
+      for (const field of fields) {
         // The last word may still be half typed.
         const begins =
           term === last && field.words.some((word) => word.startsWith(term));
-        return begins ? total + field.weight / 2 : total;
-      }, 0),
-    );
-    return { scores, share: scores.filter(Boolean).length / entries.length };
+        if (!begins && !field.stems.has(stem)) continue;
+        score += field.stems.has(stem) ? field.weight : field.weight / 2;
+        tells ||= field.weight >= telling;
+      }
+      return { score, tells };
+    });
+    const share = hits.filter(({ score }) => score > 0).length / entries.length;
+    return { hits, share };
   });
-
-  if (found.every(({ share }) => share === 0)) {
-    return entries.filter(({ category }) => named.has(category));
-  }
 
   const results = indexed.map(({ entry }, index) => {
-    const matched = found.filter(({ scores }) => scores[index] > 0);
+    const matched = found.filter(({ hits }) => hits[index].score > 0);
     const total = matched.reduce(
       // A rare word tells more than a frequent one.
-      (sum, { scores, share }) => sum + scores[index] * Math.log(1 + 1 / share),
+      (sum, { hits, share }) =>
+        sum + hits[index].score * Math.log(1 + 1 / share),
       0,
     );
-    const lift = named.has(entry.category) ? inCategory : 1;
-    return { entry, score: total * lift * (matched.length / found.length) };
+    const inside = named.has(entry.category);
+    // Beside a named category, a passing mention elsewhere doesn't count.
+    const counts =
+      inside ||
+      named.size === 0 ||
+      matched.some(({ hits }) => hits[index].tells);
+    const score = counts
+      ? total * (inside ? inCategory : 1) * (matched.length / found.length)
+      : 0;
+    return { entry, inside, score };
   });
   const best = Math.max(...results.map(({ score }) => score));
+  const bestInside = Math.max(
+    ...results.map(({ inside, score }) => (inside ? score : 0)),
+  );
 
-  return results
-    .filter(({ score }) => score > 0 && score >= best * weakest)
+  const matches = results
+    .filter(
+      ({ inside, score }) =>
+        score > 0 && score >= (inside ? bestInside : best) * weakest,
+    )
     .sort((a, b) => b.score - a.score)
     .map(({ entry }) => entry);
+  if (bestInside > 0) return matches;
+
+  // Nothing in the named category matched, so all of it follows the matches.
+  return [
+    ...matches,
+    ...[...named].flatMap((name) =>
+      entries.filter(({ category }) => category === name),
+    ),
+  ];
 }

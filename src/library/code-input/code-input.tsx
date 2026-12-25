@@ -5,11 +5,13 @@ import {
   useEffectEvent,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { cn } from "@/lib/utils";
 
 export interface CodeInputProps extends Omit<
@@ -79,13 +81,22 @@ export function CodeInput({
   const [initial] = useState(code);
   const [focused, setFocused] = useState(false);
   const [allSelected, setAllSelected] = useState(false);
+  /** The digits are known to be wrong, so the next one starts over. */
+  const wrong = useRef(false);
 
   useImperativeHandle(ref, () => input.current as HTMLInputElement);
+  useLayoutEffect(() => watchValue(input.current, setTyped), []);
 
   function change(next: string) {
-    setTyped(next);
-    onValueChange?.(next);
-    if (next.length === length && next !== code) onComplete?.(next);
+    wrong.current = false;
+    const save = () => {
+      setTyped(next);
+      onValueChange?.(next);
+    };
+    if (next.length < length || next === code) return save();
+    // The field has to hold the code by then, so onComplete can send the form.
+    flushSync(save);
+    onComplete?.(next);
   }
 
   const reset = useEffectEvent(() => {
@@ -94,9 +105,18 @@ export function CodeInput({
   });
   useEffect(() => {
     const form = input.current?.form;
-    const onReset = () => reset();
+    let timer: ReturnType<typeof setTimeout>;
+    // Later, because the page may still call the reset off.
+    function onReset(event: Event) {
+      timer = setTimeout(() => {
+        if (!event.defaultPrevented) reset();
+      });
+    }
     form?.addEventListener("reset", onReset);
-    return () => form?.removeEventListener("reset", onReset);
+    return () => {
+      clearTimeout(timer);
+      form?.removeEventListener("reset", onReset);
+    };
   }, []);
 
   // An error that is there from the start doesn't shake. The digits stay
@@ -108,6 +128,7 @@ export function CodeInput({
       if (document.activeElement === input.current) input.current?.select();
     }
     lastError.current = error;
+    wrong.current = Boolean(error);
   }, [error]);
 
   const next = Math.min(code.length, length - 1);
@@ -123,11 +144,11 @@ export function CodeInput({
           {props.required && <span aria-hidden> *</span>}
         </label>
       )}
-      <div ref={box} className="relative w-fit max-w-full">
-        <div
-          aria-hidden
-          className={cn("flex gap-2", props.disabled && "opacity-50")}
-        >
+      <div
+        ref={box}
+        className="relative w-fit max-w-full rounded-lg has-[input:disabled]:opacity-50 forced-colors:has-[input:focus]:outline-2"
+      >
+        <div aria-hidden className="flex gap-2">
           {Array.from({ length }, (_, index) => {
             const digit = code[index];
             const active =
@@ -198,25 +219,29 @@ export function CodeInput({
               selectionStart === 0 &&
               selectionEnd === value.length;
             setAllSelected(all);
+            if (all) return;
             // The boxes only show a caret after the last digit, so keep it there.
-            if (!all && selectionStart !== value.length) {
+            if (wrong.current) {
+              event.currentTarget.select();
+            } else if (selectionStart !== value.length) {
               event.currentTarget.setSelectionRange(value.length, value.length);
             }
           }}
           onFocus={(event) => {
             onFocus?.(event);
             setFocused(true);
+            if (wrong.current) event.currentTarget.select();
           }}
           onBlur={(event) => {
             onBlur?.(event);
             setFocused(false);
           }}
           aria-invalid={error ? true : props["aria-invalid"]}
-          aria-describedby={cn(
+          aria-describedby={joinIds(
             describedBy,
             (error || hint || confirmed) && messageId,
           )}
-          className="absolute inset-0 size-full cursor-text bg-transparent text-base text-transparent caret-transparent opacity-0 outline-none disabled:cursor-not-allowed"
+          className="absolute inset-0 size-full cursor-text bg-transparent text-base text-transparent caret-transparent opacity-0 focus:outline-hidden disabled:cursor-not-allowed"
         />
       </div>
       <div id={messageId} aria-live="polite" className="text-sm text-pretty">
@@ -268,4 +293,29 @@ function shake(element: HTMLElement | null) {
     { translate: ["0", "-5px", "5px", "-3px", "2px", "0"] },
     { duration: 200, easing: "ease-out" },
   );
+}
+
+/** Plain, because cn drops an id that looks like a class it knows. */
+function joinIds(...ids: unknown[]) {
+  return ids.filter(Boolean).join(" ") || undefined;
+}
+
+/** Also hears about a value set from code, as form libraries do. */
+function watchValue(
+  input: HTMLInputElement | null,
+  onSet: (value: string) => void,
+) {
+  // React keeps its own one here, so call that and put it back after.
+  const own = input && Object.getOwnPropertyDescriptor(input, "value");
+  if (!own) return;
+  Object.defineProperty(input, "value", {
+    ...own,
+    set(next: string) {
+      own.set?.call(input, next);
+      onSet(input.value);
+    },
+  });
+  return () => {
+    Object.defineProperty(input, "value", own);
+  };
 }

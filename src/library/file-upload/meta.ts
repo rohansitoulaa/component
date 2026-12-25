@@ -29,7 +29,8 @@ export default defineComponent({
   ],
   notes: [
     "Without upload, it's a file input: the files are sent with the form under name.",
-    "With upload, each file is sent as soon as it's added, and the form gets what upload returned, such as an id. Hold the submit until the uploads you need are done.",
+    "With upload, each file is sent as soon as it's added, and the form gets what upload returned, such as an id. The browser holds the form back until every upload is done, and a failed one has to be retried or removed.",
+    "onFilesChange gives each file with its status. Check it yourself in a form with noValidate, where the browser holds nothing back.",
     "It doesn't send anything by itself, and fetch can't report upload progress. Use XMLHttpRequest or your storage provider's library for that.",
     "accept and maxSize are checked in the browser only. Check them again on the server.",
   ],

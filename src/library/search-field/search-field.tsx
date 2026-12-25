@@ -4,6 +4,7 @@ import {
   useEffect,
   useEffectEvent,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -36,8 +37,11 @@ export function SearchField({
   defaultValue,
   disabled,
   placeholder = "Search",
+  "aria-label": ariaLabel = label,
   onChange,
   onKeyDown,
+  onInvalid,
+  onFocus,
   onBlur,
   ...props
 }: SearchFieldProps) {
@@ -55,6 +59,7 @@ export function SearchField({
   );
 
   useImperativeHandle(ref, () => input.current as HTMLInputElement);
+  useLayoutEffect(() => watchValue(input.current, setTyped), []);
 
   // The browser empties the field just after the reset event.
   const read = useEffectEvent(() => setTyped(input.current?.value ?? ""));
@@ -78,12 +83,14 @@ export function SearchField({
   }
 
   const jump = useEffectEvent((event: KeyboardEvent) => {
-    if (disabled || event.defaultPrevented || event.repeat) return;
+    if (event.defaultPrevented || event.repeat) return;
+    if (input.current?.matches(":disabled")) return;
     const mod = event.metaKey || event.ctrlKey;
     if (shortcut === "/") {
       if (event.key !== "/" || mod || event.altKey) return;
       if (isEditable(event.target)) return;
-    } else if (event.key.toLowerCase() !== "k" || !mod) {
+      // Browsers send a keydown without a key when they fill in a form.
+    } else if (event.key?.toLowerCase() !== "k" || !mod) {
       return;
     }
     event.preventDefault();
@@ -98,8 +105,10 @@ export function SearchField({
   }, [shortcut]);
 
   function clear() {
-    if (input.current) type(input.current, "");
-    input.current?.focus();
+    if (!input.current) return;
+    // Focus first: an empty field without it closes.
+    input.current.focus();
+    type(input.current, "");
   }
 
   const keys = shortcut === "/" ? "/" : apple ? "⌘K" : "Ctrl K";
@@ -116,18 +125,17 @@ export function SearchField({
     <div className={cn("w-full", className)}>
       <div
         className={cn(
-          "relative h-11 overflow-hidden rounded-lg border border-input bg-card text-card-foreground transition-[width,border-color] duration-(--duration) ease-(--ease) has-[input:focus]:border-foreground motion-reduce:transition-none",
+          "relative h-11 overflow-hidden rounded-lg border border-input bg-card text-card-foreground transition-[width,border-color] duration-(--duration) ease-(--ease) has-[input:disabled]:opacity-50 has-[input:focus]:border-foreground motion-reduce:transition-none forced-colors:has-[input:focus]:outline-2",
           open ? "w-full" : "w-11",
           !open && shortcut === "/" && "pointer-fine:w-19",
           !open && shortcut === "mod+k" && "pointer-fine:w-26",
-          disabled && "opacity-50",
         )}
       >
         <input
           {...props}
           ref={input}
           type="search"
-          aria-label={label}
+          aria-label={ariaLabel}
           aria-keyshortcuts={
             shortcut === "mod+k" ? "Control+K Meta+K" : shortcut
           }
@@ -142,6 +150,8 @@ export function SearchField({
           onKeyDown={(event) => {
             onKeyDown?.(event);
             if (event.defaultPrevented || event.key !== "Escape") return;
+            // While writing in some languages it only closes the suggestions.
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
             if (text !== "") {
               event.preventDefault();
               clear();
@@ -151,13 +161,22 @@ export function SearchField({
               opener.current?.focus();
             }
           }}
+          onInvalid={(event) => {
+            // The browser can only point at a field that is on show.
+            flushSync(() => setWanted(true));
+            onInvalid?.(event);
+          }}
+          onFocus={(event) => {
+            setWanted(true);
+            onFocus?.(event);
+          }}
           onBlur={(event) => {
             onBlur?.(event);
             // Switching to another window blurs it too, but it keeps its place.
             if (document.activeElement !== input.current) setWanted(false);
           }}
           className={cn(
-            "h-full w-full min-w-0 bg-transparent pr-11 pl-11 text-base outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed [&::-webkit-search-cancel-button]:hidden",
+            "h-full w-full min-w-0 bg-transparent pr-11 pl-11 text-base placeholder:text-muted-foreground focus:outline-hidden disabled:cursor-not-allowed [&::-webkit-search-cancel-button]:hidden",
             !open && "invisible",
           )}
         />
@@ -198,7 +217,7 @@ export function SearchField({
           <button
             ref={opener}
             type="button"
-            aria-label={label}
+            aria-label={ariaLabel}
             aria-expanded={false}
             disabled={disabled}
             onClick={expand}
@@ -249,4 +268,24 @@ function type(input: HTMLInputElement, text: string) {
     "value",
   )?.set?.call(input, text);
   input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+/** Also hears about a value set from code, as form libraries do. */
+function watchValue(
+  input: HTMLInputElement | null,
+  onSet: (value: string) => void,
+) {
+  // React keeps its own one here, so call that and put it back after.
+  const own = input && Object.getOwnPropertyDescriptor(input, "value");
+  if (!own) return;
+  Object.defineProperty(input, "value", {
+    ...own,
+    set(next: string) {
+      own.set?.call(input, next);
+      onSet(input.value);
+    },
+  });
+  return () => {
+    Object.defineProperty(input, "value", own);
+  };
 }

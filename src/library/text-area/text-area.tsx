@@ -5,6 +5,7 @@ import {
   useEffectEvent,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -14,6 +15,8 @@ import { cn } from "@/lib/utils";
 
 /** Screen readers hear the count from this many characters left. */
 const nearlyFull = 20;
+/** How long it takes to reach a new height, in milliseconds. */
+const growTime = 150;
 
 export interface TextAreaProps extends Omit<
   ComponentProps<"textarea">,
@@ -55,16 +58,21 @@ export function TextArea({
   const ownId = useId();
   const inputId = id ?? ownId;
   const messageId = `${ownId}-message`;
+  const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  /** How tall the box was, or is on its way to. */
+  const height = useRef(0);
+  const growing = useRef<Animation>(undefined);
   const [typed, setTyped] = useState(String(defaultValue ?? ""));
   const text = value === undefined ? typed : String(value);
 
   useImperativeHandle(ref, () => input.current as HTMLTextAreaElement);
+  useLayoutEffect(() => watchValue(input.current, setTyped), []);
 
   // An error that is there from the start doesn't shake.
   const lastError = useRef(error);
   useEffect(() => {
-    if (error && error !== lastError.current) shake(input.current);
+    if (error && error !== lastError.current) shake(box.current);
     lastError.current = error;
   }, [error]);
 
@@ -83,19 +91,38 @@ export function TextArea({
     };
   }, []);
 
-  // Browsers without field-sizing are measured, again when the width changes.
-  useEffect(() => {
+  // The text has its new height at once, so it never scrolls or waits. Only the
+  // box around it takes a moment to follow.
+  useLayoutEffect(() => {
+    if (!box.current) return;
+    const from = isRunning(growing.current)
+      ? box.current.getBoundingClientRect().height
+      : height.current;
+    growing.current?.cancel();
     fit(input.current);
+    const to = box.current.offsetHeight;
+    height.current = to;
+    if (from === 0 || from === to) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    growing.current = box.current.animate(
+      { height: [`${from}px`, `${to}px`] },
+      { duration: growTime, easing: "ease-out" },
+    );
   }, [text]);
+  // A new width or number of rows changes the height too, without easing.
   useEffect(() => {
-    if (!input.current || growsByItself()) return;
+    if (!box.current) return;
     let width = 0;
     const observer = new ResizeObserver(([entry]) => {
-      if (entry.contentRect.width === width) return;
-      width = entry.contentRect.width;
-      fit(input.current);
+      if (entry.contentRect.width !== width) {
+        width = entry.contentRect.width;
+        fit(input.current);
+      }
+      if (box.current && !isRunning(growing.current)) {
+        height.current = box.current.offsetHeight;
+      }
     });
-    observer.observe(input.current);
+    observer.observe(box.current);
     return () => observer.disconnect();
   }, []);
 
@@ -109,27 +136,32 @@ export function TextArea({
           {props.required && <span aria-hidden> *</span>}
         </label>
       )}
-      <textarea
-        {...props}
-        ref={input}
-        id={inputId}
-        value={value}
-        defaultValue={defaultValue}
-        maxLength={maxLength}
-        onChange={(event) => {
-          setTyped(event.target.value);
-          onChange?.(event);
-        }}
-        aria-invalid={error ? true : props["aria-invalid"]}
-        aria-describedby={cn(describedBy, (error || hint) && messageId)}
-        // One line is 1lh. The rest is the padding and the border.
-        style={{
-          minHeight: `calc(${minRows}lh + 1.25rem + 2px)`,
-          maxHeight: `calc(${maxRows}lh + 1.25rem + 2px)`,
-          ...props.style,
-        }}
-        className="block field-sizing-content w-full min-w-0 resize-none rounded-lg border border-input bg-card px-3 py-2.5 text-base text-card-foreground outline-none transition-colors duration-(--duration) ease-(--ease) placeholder:text-muted-foreground focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:not-focus:border-destructive motion-reduce:transition-none"
-      />
+      <div
+        ref={box}
+        className="overflow-clip rounded-lg border border-input bg-card text-card-foreground transition-colors duration-(--duration) ease-(--ease) has-[textarea:disabled]:opacity-50 has-[textarea:focus]:border-foreground has-[textarea[aria-invalid=true]:not(:focus)]:border-destructive motion-reduce:transition-none forced-colors:has-[textarea:focus]:outline-2"
+      >
+        <textarea
+          {...props}
+          ref={input}
+          id={inputId}
+          value={value}
+          defaultValue={defaultValue}
+          maxLength={maxLength}
+          onChange={(event) => {
+            setTyped(event.target.value);
+            onChange?.(event);
+          }}
+          aria-invalid={error ? true : props["aria-invalid"]}
+          aria-describedby={joinIds(describedBy, (error || hint) && messageId)}
+          // One line is 1lh. The rest is the padding.
+          style={{
+            minHeight: `calc(${minRows}lh + 1.25rem)`,
+            maxHeight: `calc(${maxRows}lh + 1.25rem)`,
+            ...props.style,
+          }}
+          className="block field-sizing-content w-full min-w-0 resize-none bg-transparent px-3 py-2.5 text-base placeholder:text-muted-foreground focus:outline-hidden disabled:cursor-not-allowed"
+        />
+      </div>
       <div className="flex justify-between gap-4 text-sm">
         <div id={messageId} aria-live="polite" className="text-pretty">
           {error ? (
@@ -170,8 +202,11 @@ function growsByItself() {
 function fit(input: HTMLTextAreaElement | null) {
   if (!input || growsByItself()) return;
   input.style.height = "auto";
-  const border = input.offsetHeight - input.clientHeight;
-  input.style.height = `${input.scrollHeight + border}px`;
+  input.style.height = `${input.scrollHeight}px`;
+}
+
+function isRunning(animation: Animation | undefined) {
+  return animation?.playState === "running";
 }
 
 function shake(element: HTMLElement | null) {
@@ -180,4 +215,29 @@ function shake(element: HTMLElement | null) {
     { translate: ["0", "-5px", "5px", "-3px", "2px", "0"] },
     { duration: 200, easing: "ease-out" },
   );
+}
+
+/** Plain, because cn drops an id that looks like a class it knows. */
+function joinIds(...ids: unknown[]) {
+  return ids.filter(Boolean).join(" ") || undefined;
+}
+
+/** Also hears about a value set from code, as form libraries do. */
+function watchValue(
+  input: HTMLTextAreaElement | null,
+  onSet: (value: string) => void,
+) {
+  // React keeps its own one here, so call that and put it back after.
+  const own = input && Object.getOwnPropertyDescriptor(input, "value");
+  if (!own) return;
+  Object.defineProperty(input, "value", {
+    ...own,
+    set(next: string) {
+      own.set?.call(input, next);
+      onSet(input.value);
+    },
+  });
+  return () => {
+    Object.defineProperty(input, "value", own);
+  };
 }

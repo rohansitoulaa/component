@@ -86,9 +86,18 @@ export function TagInput({
   });
   useEffect(() => {
     const owner = input.current?.form;
-    const onReset = () => reset();
+    let timer: ReturnType<typeof setTimeout>;
+    // Later, because the page may still call the reset off.
+    function onReset(event: Event) {
+      timer = setTimeout(() => {
+        if (!event.defaultPrevented) reset();
+      });
+    }
     owner?.addEventListener("reset", onReset);
-    return () => owner?.removeEventListener("reset", onReset);
+    return () => {
+      clearTimeout(timer);
+      owner?.removeEventListener("reset", onReset);
+    };
   }, [form]);
 
   // An error that is there from the start doesn't shake.
@@ -151,9 +160,8 @@ export function TagInput({
           if (!onButton) input.current?.focus();
         }}
         className={cn(
-          "relative flex min-h-11 cursor-text flex-wrap gap-1.5 rounded-lg border border-input bg-card p-1.5 text-base text-card-foreground transition-colors duration-(--duration) ease-(--ease) has-[input:focus]:border-foreground motion-reduce:transition-none",
+          "relative flex min-h-11 cursor-text flex-wrap gap-1.5 rounded-lg border border-input bg-card p-1.5 text-base text-card-foreground transition-colors duration-(--duration) ease-(--ease) has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-50 has-[input:focus]:border-foreground motion-reduce:transition-none",
           error && "not-has-[input:focus]:border-destructive",
-          disabled && "cursor-not-allowed opacity-50",
         )}
       >
         <ul
@@ -211,25 +219,31 @@ export function TagInput({
           type="text"
           value={draft}
           disabled={disabled}
-          readOnly={readOnly || full}
+          // What didn't fit can still be changed or deleted.
+          readOnly={readOnly || (full && draft === "")}
           required={required && tags.length === 0}
           placeholder={tags.length === 0 ? placeholder : undefined}
           onChange={(event) => {
             onChange?.(event);
             const parts = event.target.value.split(",");
             // Phones don't report the comma key, so look for it in the text.
-            if (parts.length === 1) return setDraft(event.target.value);
-            const rest = parts.pop() ?? "";
-            setDraft(add(parts) || rest.trimStart());
+            if (parts.length === 1 || full) {
+              // Only spaces would count as filled in for `required`.
+              const blank = event.target.value.trim() === "";
+              return setDraft(blank ? "" : event.target.value);
+            }
+            const rest = (parts.pop() ?? "").trimStart();
+            setDraft([add(parts), rest].filter(Boolean).join(", "));
           }}
           onKeyDown={(event) => {
             onKeyDown?.(event);
             if (event.defaultPrevented || readOnly) return;
             // Enter also picks a suggestion while writing in some languages.
-            if (event.nativeEvent.isComposing) return;
+            // Safari only says so with the key code.
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
             if (event.key === "Enter" && draft.trim()) {
               event.preventDefault();
-              setDraft(add([draft]));
+              setDraft(add(draft.split(",")));
             } else if (
               event.key === "Backspace" &&
               draft === "" &&
@@ -247,18 +261,21 @@ export function TagInput({
             if (event.defaultPrevented || readOnly || full) return;
             if (!/[,\n\t]/.test(text)) return;
             event.preventDefault();
-            setDraft(add(`${draft}${text}`.split(/[,\n\t]/)));
+            const { selectionStart, selectionEnd } = event.currentTarget;
+            const before = draft.slice(0, selectionStart ?? draft.length);
+            const after = draft.slice(selectionEnd ?? draft.length);
+            setDraft(add(`${before}${text}${after}`.split(/[,\n\t]/)));
           }}
           onBlur={(event) => {
             onBlur?.(event);
             // What was typed counts, even without Enter.
             if (document.activeElement !== input.current && draft.trim()) {
-              setDraft(add([draft]));
+              setDraft(add(draft.split(",")));
             }
           }}
           aria-invalid={error ? true : props["aria-invalid"]}
-          aria-describedby={cn(describedBy, (error || hint) && messageId)}
-          className="h-[30px] min-w-20 grow basis-20 bg-transparent px-1.5 text-base outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+          aria-describedby={joinIds(describedBy, (error || hint) && messageId)}
+          className="h-[30px] min-w-20 grow basis-20 bg-transparent px-1.5 text-base placeholder:text-muted-foreground focus:outline-hidden disabled:cursor-not-allowed"
         />
       </div>
       {name &&
@@ -315,4 +332,9 @@ function shake(element: HTMLElement | null) {
     { translate: ["0", "-5px", "5px", "-3px", "2px", "0"] },
     { duration: 200, easing: "ease-out" },
   );
+}
+
+/** Plain, because cn drops an id that looks like a class it knows. */
+function joinIds(...ids: unknown[]) {
+  return ids.filter(Boolean).join(" ") || undefined;
 }

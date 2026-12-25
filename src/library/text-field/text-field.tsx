@@ -95,9 +95,9 @@ export function TextField({
           // The floating label watches for the placeholder, so there is always one.
           placeholder={placeholder ?? (floating ? " " : undefined)}
           aria-invalid={error ? true : props["aria-invalid"]}
-          aria-describedby={cn(describedBy, (error || hint) && messageId)}
+          aria-describedby={joinIds(describedBy, (error || hint) && messageId)}
           className={cn(
-            "peer block w-full min-w-0 rounded-lg border border-input bg-card px-3 text-card-foreground outline-none transition-colors duration-(--duration) ease-(--ease) placeholder:text-muted-foreground focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:not-focus:border-destructive motion-reduce:transition-none",
+            "peer block w-full min-w-0 rounded-lg border border-input bg-card px-3 text-card-foreground transition-colors duration-(--duration) ease-(--ease) placeholder:text-muted-foreground focus:border-foreground focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:not-focus:border-destructive motion-reduce:transition-none",
             // Browsers tint a field they filled in. This keeps the theme's colours.
             "autofill:shadow-[inset_0_0_0_100px_var(--card)] autofill:[-webkit-text-fill-color:var(--card-foreground)]",
             floating ? floatingSizes[size] : sizes[size],
@@ -160,4 +160,9 @@ function shake(element: HTMLElement | null) {
     { translate: ["0", "-5px", "5px", "-3px", "2px", "0"] },
     { duration: 200, easing: "ease-out" },
   );
+}
+
+/** Plain, because cn drops an id that looks like a class it knows. */
+function joinIds(...ids: unknown[]) {
+  return ids.filter(Boolean).join(" ") || undefined;
 }

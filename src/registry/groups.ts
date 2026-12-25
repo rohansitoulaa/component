@@ -6,7 +6,7 @@ const categoryOrder = ["Buttons", "Inputs", "Cards"];
 const order = ["Animated", "Toggle", "Switch"];
 
 /** The plain components, which come before the others in their group. */
-const plain = ["button", "icon-button"];
+const plain = ["button", "icon-button", "card"];
 
 function rank(list: readonly string[], name: string) {
   const index = list.indexOf(name);

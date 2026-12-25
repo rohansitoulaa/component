@@ -8,9 +8,8 @@ function daysBetween(from: string, to: string) {
 }
 
 export function getBadge(entry: Dated, today: string) {
-  if (entry.version === "1.0.0") {
-    return daysBetween(entry.added, today) < badgeDays ? "New" : null;
-  }
+  if (daysBetween(entry.added, today) < badgeDays) return "New";
+  if (entry.version === "1.0.0") return null;
   return daysBetween(entry.updated, today) < badgeDays ? "Updated" : null;
 }
 

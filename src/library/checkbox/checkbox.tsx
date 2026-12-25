@@ -62,7 +62,10 @@ export function Checkbox({
             type="checkbox"
             checked={checked}
             aria-invalid={error ? true : props["aria-invalid"]}
-            aria-describedby={cn(describedBy, (error || hint) && messageId)}
+            aria-describedby={joinIds(
+              describedBy,
+              (error || hint) && messageId,
+            )}
             className="peer absolute inset-0 cursor-pointer appearance-none rounded-sm border border-muted-foreground bg-card transition-colors duration-(--duration) ease-(--ease) after:absolute after:-inset-3 checked:border-primary indeterminate:border-primary hover:border-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-foreground disabled:cursor-not-allowed aria-invalid:border-destructive motion-reduce:transition-none"
           />
           <span
@@ -135,4 +138,9 @@ function Mark({ d, className }: { d: string; className: string }) {
       />
     </svg>
   );
+}
+
+/** Plain, because cn drops an id that looks like a class it knows. */
+function joinIds(...ids: unknown[]) {
+  return ids.filter(Boolean).join(" ") || undefined;
 }

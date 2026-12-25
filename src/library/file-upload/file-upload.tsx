@@ -14,16 +14,22 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 
-type Item = {
-  id: number;
+export interface UploadedFile {
   file: File;
-  /** Refused files are shown with the reason, but never uploaded or sent. */
-  status: "ready" | "uploading" | "done" | "failed" | "refused";
-  /** From 0 to 1. */
-  progress: number;
+  /** Without `upload`, a file stays ready. */
+  status: "ready" | "uploading" | "done" | "failed";
+  /** Why it failed. */
   problem?: string;
   /** What `upload` returned. */
   result?: string;
+}
+
+type Item = Omit<UploadedFile, "status"> & {
+  id: number;
+  /** Refused files are shown with the reason, but never uploaded or sent. */
+  status: UploadedFile["status"] | "refused";
+  /** From 0 to 1. */
+  progress: number;
 };
 
 export interface UploadControls {
@@ -39,10 +45,10 @@ export interface FileUploadProps extends Omit<
 > {
   /** What the files are for. Without one, pass `aria-label`. */
   label?: ReactNode;
-  /** Sends one file as soon as it's added. What it returns goes into the form under `name`. Throw an Error with a message people can read when it fails. */
+  /** Sends one file as soon as it's added. What it returns goes into the form under `name`, and the form waits for it. Throw an Error with a message people can read when it fails. */
   upload?: (file: File, controls: UploadControls) => Promise<string | void>;
-  /** Called with the accepted files after one is added or removed. */
-  onFilesChange?: (files: File[]) => void;
+  /** Called with the accepted files after one is added or removed, or its upload starts, finishes or fails. */
+  onFilesChange?: (files: UploadedFile[]) => void;
   /** Takes more than one file. */
   multiple?: boolean;
   /** The most files allowed. */
@@ -100,18 +106,32 @@ export function FileUpload({
     setItems(next);
   }
 
-  /** Saves a list with files added or removed. */
+  // An upload can finish long after the render it started in.
+  const listener = useRef(onFilesChange);
+  useEffect(() => {
+    listener.current = onFilesChange;
+  }, [onFilesChange]);
+
+  /** Saves a list the page should hear about. */
   function change(next: Item[]) {
     save(next);
-    onFilesChange?.(getAccepted(next));
+    listener.current?.(
+      next.filter(isTaken).map(({ file, status, problem, result }) => ({
+        file,
+        status,
+        problem,
+        result,
+      })),
+    );
   }
 
   function patch(id: number, changes: Partial<Item>) {
-    save(
-      latest.current.map((item) =>
-        item.id === id ? { ...item, ...changes } : item,
-      ),
+    const before = latest.current.find((item) => item.id === id);
+    const next = latest.current.map((item) =>
+      item.id === id ? { ...item, ...changes } : item,
     );
+    if (changes.status && changes.status !== before?.status) change(next);
+    else save(next);
   }
 
   async function start({ id, file }: Item) {
@@ -153,12 +173,9 @@ export function FileUpload({
 
   function add(files: File[]) {
     if (files.length === 0) return;
-    // A single file takes the place of the one before it.
-    const kept = multiple ? latest.current : [];
-    if (!multiple) latest.current.forEach((item) => stop(item.id));
-
+    const before = latest.current;
     const limit = multiple ? maxFiles : 1;
-    let room = limit - getAccepted(kept).length;
+    let room = multiple ? limit - before.filter(isTaken).length : 1;
     const added = files.map((file): Item => {
       const problem =
         accept && !isAccepted(file, accept)
@@ -172,18 +189,22 @@ export function FileUpload({
       return {
         id: ++lastId.current,
         file,
-        status: problem ? "refused" : "ready",
+        status: problem ? "refused" : upload ? "uploading" : "ready",
         progress: 0,
         problem,
       };
     });
+    // A single file takes the place of the one before it, unless it's refused.
+    const replaced = !multiple && added.some(isTaken);
+    if (replaced) before.forEach((item) => stop(item.id));
+    const kept = multiple ? before : replaced ? [] : before.filter(isTaken);
     change([...kept, ...added]);
     setNews(
       added
         .map(({ file, problem }) => `${file.name}: ${problem ?? "added"}`)
         .join(". "),
     );
-    added.filter((item) => item.status === "ready").forEach(start);
+    added.filter(isTaken).forEach(start);
   }
 
   /** Found by its id, because a removed row stays while it closes. */
@@ -212,9 +233,18 @@ export function FileUpload({
   });
   useEffect(() => {
     const owner = input.current?.form;
-    const onReset = () => reset();
+    let timer: ReturnType<typeof setTimeout>;
+    // Later, because the page may still call the reset off.
+    function onReset(event: Event) {
+      timer = setTimeout(() => {
+        if (!event.defaultPrevented) reset();
+      });
+    }
     owner?.addEventListener("reset", onReset);
-    return () => owner?.removeEventListener("reset", onReset);
+    return () => {
+      clearTimeout(timer);
+      owner?.removeEventListener("reset", onReset);
+    };
   }, [form]);
 
   useEffect(() => {
@@ -228,11 +258,28 @@ export function FileUpload({
   // The input holds the same files as the list, so a plain form sends them and
   // `required` knows whether there are any.
   useEffect(() => {
-    if (input.current) setFiles(input.current, getAccepted(items));
+    if (input.current) setFiles(input.current, items);
   }, [items]);
 
+  // The form waits for the uploads, or it would be sent without them.
+  const waiting = items.some(({ status }) => status === "uploading");
+  const failed = items.some(({ status }) => status === "failed");
+  useEffect(() => {
+    if (!upload) return;
+    input.current?.setCustomValidity(
+      waiting
+        ? "Wait until the upload is done."
+        : failed
+          ? "Retry or remove the file that failed to upload."
+          : "",
+    );
+  }, [upload, waiting, failed]);
+
   function hasFiles(event: DragEvent) {
-    return !disabled && event.dataTransfer.types.includes("Files");
+    return (
+      !input.current?.matches(":disabled") &&
+      event.dataTransfer.types.includes("Files")
+    );
   }
 
   return (
@@ -261,10 +308,9 @@ export function FileUpload({
           add([...event.dataTransfer.files]);
         }}
         className={cn(
-          "relative flex flex-col items-center gap-1 rounded-lg border border-dashed border-input bg-card p-5 text-center text-card-foreground transition-colors duration-(--duration) ease-(--ease) hover:border-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-0 has-focus-visible:outline-foreground motion-reduce:transition-none",
+          "relative flex flex-col items-center gap-1 rounded-lg border border-dashed border-input bg-card p-5 text-center text-card-foreground transition-colors duration-(--duration) ease-(--ease) not-has-[input:disabled]:hover:border-foreground has-[input:disabled]:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-0 has-focus-visible:outline-foreground motion-reduce:transition-none",
           error && "border-destructive",
           over && "border-solid border-foreground bg-muted",
-          disabled && "border-input opacity-50",
         )}
       >
         <svg
@@ -318,11 +364,15 @@ export function FileUpload({
           onChange={(event) => {
             const chosen = [...(event.target.files ?? [])];
             // Choosing again replaces the input's files, so put them back.
-            setFiles(event.target, getAccepted(latest.current));
+            setFiles(event.target, latest.current);
             add(chosen);
           }}
           aria-invalid={error ? true : props["aria-invalid"]}
-          aria-describedby={cn(describedBy, hint && hintId, error && messageId)}
+          aria-describedby={joinIds(
+            describedBy,
+            hint && hintId,
+            error && messageId,
+          )}
           className="absolute inset-0 size-full cursor-pointer text-base opacity-0 disabled:cursor-not-allowed"
         />
       </div>
@@ -488,15 +538,13 @@ function Row({
   );
 }
 
-function getAccepted(items: Item[]) {
-  return items
-    .filter(({ status }) => status !== "refused")
-    .map(({ file }) => file);
+function isTaken(item: Item): item is Item & UploadedFile {
+  return item.status !== "refused";
 }
 
-function setFiles(input: HTMLInputElement, files: File[]) {
+function setFiles(input: HTMLInputElement, items: Item[]) {
   const transfer = new DataTransfer();
-  files.forEach((file) => transfer.items.add(file));
+  items.filter(isTaken).forEach(({ file }) => transfer.items.add(file));
   input.files = transfer.files;
 }
 
@@ -520,4 +568,9 @@ function toSize(bytes: number) {
     unit++;
   }
   return `${Number(size.toFixed(size < 10 ? 1 : 0))} ${units[unit]}`;
+}
+
+/** Plain, because cn drops an id that looks like a class it knows. */
+function joinIds(...ids: unknown[]) {
+  return ids.filter(Boolean).join(" ") || undefined;
 }
