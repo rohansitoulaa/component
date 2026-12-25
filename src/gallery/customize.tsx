@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { cn } from "@/lib/utils";
+import { ColorPicker } from "@/library/color-picker/color-picker";
 import { Switch } from "@/library/switch/switch";
 import type { Option, Options, OptionValue } from "@/registry/define";
 import { focusRing, inputClass } from "./styles";
@@ -38,7 +39,6 @@ function ColorControl({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const custom = isCustomColor(value);
   const swatches = [
     ...themeColors.map((color) => ({
       name: toLabel(color.replace(/var\(--|\)/g, "")),
@@ -46,9 +46,12 @@ function ColorControl({
     })),
     ...presets,
   ];
-  const chosen = swatches.some((swatch) => swatch.value === value)
-    ? value
-    : themeColors[0];
+  const own =
+    isCustomColor(value) && !swatches.some((swatch) => swatch.value === value);
+  const chosen =
+    own || swatches.some((swatch) => swatch.value === value)
+      ? value
+      : themeColors[0];
 
   return (
     <div role="group" aria-label={label} className="flex items-center gap-1.5">
@@ -58,7 +61,7 @@ function ColorControl({
           type="button"
           aria-label={swatch.name}
           title={swatch.name}
-          aria-pressed={swatch.value === (custom ? value : chosen)}
+          aria-pressed={swatch.value === chosen}
           onClick={() => onChange(swatch.value)}
           style={{ backgroundColor: swatch.value }}
           className={cn(
@@ -67,14 +70,18 @@ function ColorControl({
           )}
         />
       ))}
-      <input
+      <ColorPicker
         id={id}
-        type="color"
+        size="sm"
         aria-label="Custom colour"
         title="Custom colour"
-        value={custom ? value : "#888888"}
-        onChange={(event) => onChange(event.target.value)}
-        className="size-7 shrink-0 cursor-pointer rounded-full border border-input bg-card p-1 outline-none focus:border-foreground"
+        value={own ? value : null}
+        startFrom={chosen}
+        onValueChange={(next) => next && onChange(next)}
+        className={cn(
+          own &&
+            "[&_[aria-haspopup]]:ring-2 [&_[aria-haspopup]]:ring-foreground",
+        )}
       />
     </div>
   );

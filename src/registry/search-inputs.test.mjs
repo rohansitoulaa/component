@@ -32,6 +32,9 @@ const first = {
   "tag input": "tag-input",
   "drag and drop files": "file-upload",
   "attach a photo": "file-upload",
+  "colour picker": "color-picker",
+  "color picker": "color-picker",
+  hex: "color-picker",
 };
 
 for (const [query, name] of Object.entries(first)) {
@@ -51,10 +54,11 @@ test("a yes or no question finds Checkbox and Switch", () => {
   }
 });
 
-test("Inputs has the twelve", () => {
+test("Inputs has the thirteen", () => {
   assert.deepEqual(namesIn("Inputs").toSorted(), [
     "checkbox",
     "code-input",
+    "color-picker",
     "file-upload",
     "number-stepper",
     "password-field",
