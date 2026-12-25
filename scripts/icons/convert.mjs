@@ -1,0 +1,185 @@
+/**
+ * Turns the icons of one library into data for the site.
+ *
+ *   node scripts/icons/convert.mjs <library> <folder of its clone> [--check]
+ *
+ * The clone is read and never run. The same clone, index and list of excluded
+ * icons give the same bytes. An icon that can't be represented stops the
+ * script before anything is written, unless `by-hand/<library>.json` has a
+ * record for it. With --check nothing is written at all.
+ */
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
+import path from "node:path";
+import { libraries } from "./libraries.mjs";
+
+const root = path.join(import.meta.dirname, "..", "..");
+const dataFolder = path.join(root, "src", "icons", "data");
+const [library, clone, flag] = process.argv.slice(2);
+
+function stop(...lines) {
+  console.error(lines.join("\n"));
+  process.exit(1);
+}
+
+if (!libraries[library] || !clone || (flag && flag !== "--check")) {
+  stop(
+    "Usage: node scripts/icons/convert.mjs <library> <clone> [--check]",
+    `Libraries: ${Object.keys(libraries).join(", ")}`,
+  );
+}
+
+const readText = (...parts) =>
+  readFileSync(path.join(...parts), "utf8").replaceAll("\r\n", "\n");
+const readJson = (...parts) => JSON.parse(readText(...parts));
+
+/** The commit a clone is at, read from its files. */
+function readCommit(folder) {
+  const head = readText(folder, ".git", "HEAD").trim();
+  if (!head.startsWith("ref: ")) return head;
+  const ref = head.slice("ref: ".length);
+  if (existsSync(path.join(folder, ".git", ref))) {
+    return readText(folder, ".git", ref).trim();
+  }
+  const packed = readText(folder, ".git", "packed-refs").split("\n");
+  return packed.find((line) => line.endsWith(` ${ref}`))?.split(" ")[0];
+}
+
+/** The ids that must not ship, because their drawing has no known owner. */
+function readExcluded(ids) {
+  const excluded = new Set(
+    readJson(root, "docs", "icons", "excluded.json").map(({ id }) => id),
+  );
+  const unknown = [...excluded].filter((id) => !ids.has(id));
+  if (unknown.length > 0) {
+    stop(`excluded.json names unknown icons: ${unknown.join(", ")}`);
+  }
+  return excluded;
+}
+
+const { commit, folders, toFile, read } = libraries[library];
+const foundCommit = readCommit(clone);
+if (foundCommit !== commit) {
+  stop(`${library} is at ${foundCommit}, but ${commit} was checked`);
+}
+
+const index = readJson(root, "docs", "icons", "index.json");
+const excluded = readExcluded(new Set(index.map(({ id }) => id)));
+const entries = index.filter((entry) => entry.library === library);
+
+const handFile = path.join(import.meta.dirname, "by-hand", `${library}.json`);
+const byHand = existsSync(handFile) ? readJson(handFile) : {};
+
+const problems = [];
+const expected = new Set(entries.map(toFile));
+for (const folder of folders) {
+  for (const name of readdirSync(path.join(clone, folder))) {
+    const file = `${folder}/${name}`;
+    if (/\.(tsx|json)$/.test(name) && !expected.has(file)) {
+      // The folder's own list of its icons isn't one.
+      if (!/^index\./.test(name)) problems.push(`${file} is not in the index`);
+    }
+  }
+}
+
+const records = [];
+let handCount = 0;
+for (const entry of entries) {
+  if (excluded.has(entry.id)) continue;
+  if (byHand[entry.slug]) {
+    records.push({ id: entry.id, ...byHand[entry.slug] });
+    handCount++;
+    continue;
+  }
+  const file = toFile(entry);
+  try {
+    const record = read(readText(clone, file), file);
+    records.push({ id: entry.id, ...record });
+  } catch (error) {
+    problems.push(`${entry.id}: ${error.message}`);
+  }
+}
+for (const slug of Object.keys(byHand)) {
+  if (!entries.some((entry) => entry.slug === slug)) {
+    problems.push(`by-hand/${library}.json: ${slug} is not in the index`);
+  }
+}
+if (problems.length > 0) {
+  stop(...problems, `${problems.length} problems, nothing written`);
+}
+
+records.sort((a, b) => (a.id < b.id ? -1 : 1));
+const toLines = (items) =>
+  items.map((item) => `${JSON.stringify(item)}\n`).join("");
+const isDrawn = new Map([[library, new Set(records.map(({ id }) => id))]]);
+const files = new Map([[`${library}.jsonl`, toLines(records)]]);
+for (const other of Object.keys(libraries)) {
+  const file = path.join(dataFolder, `${other}.jsonl`);
+  if (other === library || !existsSync(file)) continue;
+  const text = readText(file);
+  files.set(`${other}.jsonl`, text);
+  const ids = text
+    .trimEnd()
+    .split("\n")
+    .map((line) => JSON.parse(line).id);
+  isDrawn.set(other, new Set(ids));
+}
+
+/* The library order decides which version of an icon is shown first. Within a
+   library, the order of the index is kept. */
+const shown = Object.keys(libraries).flatMap((name) =>
+  index.filter(
+    (entry) => entry.library === name && isDrawn.get(name)?.has(entry.id),
+  ),
+);
+const served = shown.filter(({ id }) => excluded.has(id));
+if (served.length > 0) {
+  stop(
+    `Convert these libraries again, they hold excluded icons: ${served.map(({ id }) => id).join(", ")}`,
+  );
+}
+files.set(
+  "index.jsonl",
+  toLines(
+    shown.map((entry) => ({
+      id: entry.id,
+      slug: libraries[entry.library].toSlug(entry.slug),
+      name: entry.name,
+      library: entry.library,
+      style: entry.style,
+      category: entry.category,
+      concept: entry.concept,
+      keywords: entry.keywords,
+      motion: entry.motion,
+      source: entry.source,
+    })),
+  ),
+);
+
+const hash = createHash("sha256");
+for (const name of [...files.keys()].sort()) {
+  hash.update(name).update(files.get(name));
+}
+files.set(
+  "version.json",
+  `${JSON.stringify({ version: hash.digest("hex").slice(0, 12) })}\n`,
+);
+
+if (!flag) {
+  mkdirSync(dataFolder, { recursive: true });
+  for (const [name, text] of files) {
+    writeFileSync(path.join(dataFolder, name), text);
+  }
+}
+
+const left = entries.length - records.length;
+const size = Math.round(
+  Buffer.byteLength(files.get(`${library}.jsonl`)) / 1024,
+);
+process.stdout.write(
+  `${library}: ${records.length} of ${entries.length} icons, ${handCount} by hand, ${left} left out, ${size} KB\n`,
+);
+process.stdout.write(
+  `All libraries: ${shown.length} icons${flag ? ", not written" : ""}\n`,
+);

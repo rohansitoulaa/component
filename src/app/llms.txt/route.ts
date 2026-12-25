@@ -1,3 +1,4 @@
+import { getIcons } from "@/icons/data";
 import { catalog } from "@/registry/catalog";
 import { groupByCategory } from "@/registry/groups";
 import { registryName, siteName, siteUrl } from "@/site";
@@ -24,5 +25,13 @@ React 19.2, TypeScript and Tailwind CSS 4 components, installed with shadcn.
 - Install one: npx shadcn@latest add ${siteUrl}/r/<name>.json
 - As a namespace: add "@${registryName}": "${siteUrl}/r/{name}.json" to "registries" in components.json, then npx shadcn@latest search @${registryName} --query "hold to delete"`;
 
-  return new Response(`${[intro, ...sections].join("\n\n")}\n`);
+  const icons = `## Animated icons
+
+${getIcons().length} icons that play once on hover, focus or tap, each in one file. They are not in the component search.
+
+- Search: ${siteUrl}/r/icons.json?q=delete&limit=10 (also category, library, style and offset)
+- Read one: ${siteUrl}/r/icons/<id>.md
+- Install one: npx shadcn@latest add ${siteUrl}/r/icons/<id>.json, or @${registryName}/icons/<id> with the namespace`;
+
+  return new Response(`${[intro, icons, ...sections].join("\n\n")}\n`);
 }

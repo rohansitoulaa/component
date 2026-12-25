@@ -6,7 +6,7 @@ type Searchable = Pick<
 > & { name: string };
 
 /** Words that ask for something without saying what. */
-const fillers = new Set(
+export const fillers = new Set(
   `a about after all also am an and any anything are as at be been but by can
   could d do does for from get give good has have how i if in into is it its
   kind ll looking m made make makes me my need needs nice no of off on one or
@@ -17,7 +17,7 @@ const fillers = new Set(
 );
 
 /** Here "like" compares or asks. It isn't the Like Button. */
-const likePhrases =
+export const likePhrases =
   /\b(would|i'd|looks?|feels?|something|anything|just) like\b/g;
 
 /** Matches weaker than this share of the best one are left out. */
@@ -34,7 +34,7 @@ const telling = 5;
 const wrappers = "Effects";
 
 /** Cuts a word down to what its forms share: sliding, slides and slide. */
-function toStem(word: string) {
+export function toStem(word: string) {
   let stem = word
     .replace(/^(col|fav)our/, "$1or")
     .replace(/(..)(ies|ied)$/, "$1y")
@@ -53,7 +53,7 @@ function isStart(name: string, term: string) {
   return name.toLowerCase().startsWith(term);
 }
 
-function toWords(text: string) {
+export function toWords(text: string) {
   return text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
 }
 

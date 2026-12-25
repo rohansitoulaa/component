@@ -15,7 +15,7 @@ npm test
 npm run build
 ```
 
-`npm test` checks the search and the badges, and needs Node 22.18 or newer.
+`npm test` checks the search, the badges and the icons, and needs Node 22.18 or newer.
 
 ## Add a component
 
@@ -50,6 +50,21 @@ When you change a component, raise `version` and `updated`. New shows for the fi
 
 The JavaScript version is made from the TypeScript source when the page is built.
 
+## The icon collection
+
+`src/icons/` holds animated icons from other libraries as data. They are separate from the components. One player draws them all, and the file people copy is written from the same data when they ask for it.
+
+```bash
+node scripts/icons/convert.mjs lucide-animated <folder of the cloned library>
+```
+
+That reads the library without running it and rewrites `src/icons/data/`. Add `--check` to write nothing. Restart the dev server afterwards.
+
+- `scripts/icons/libraries.mjs` lists the libraries. `scripts/icons/by-hand/` holds the icons no script can read.
+- `docs/icons/excluded.json` lists what must not ship, with the reasons. `docs/icons/index.json` gives the names and categories.
+- `src/icons/licences.ts` holds the notices each library's files must carry.
+- `one-pass.ts` is the motion of every icon. Its text goes into every copied file, so keep it to `react` and `motion/react`.
+
 ## Install from another project
 
 The project needs React 19.2, Tailwind CSS 4 and `npx shadcn@latest init`. The gallery must be running.
@@ -76,6 +91,8 @@ npx shadcn@latest add @magpie/hold-button
 | `/r/registry.json?q=&limit=&offset=` | Search. Returns 100 at most unless you set a limit, and 0 means all |
 | `/r/<name>.json`                     | The installer                                                       |
 | `/r/<name>.md`                       | An agent reading about one component                                |
+| `/r/icons.json?q=&limit=&offset=`    | Icon search. Also takes `category`, `library` and `style`           |
+| `/r/icons/<id>.json`, `.md`          | One icon. By name it is `@magpie/icons/<id>`                        |
 | `/llms.txt`                          | An agent finding its way around                                     |
 
 The site's name and the registry's name both come from `siteName` in `src/site.ts`. Set `NEXT_PUBLIC_SITE_URL` when the gallery runs anywhere other than port 3100. A build on a hosting service stops without it.
