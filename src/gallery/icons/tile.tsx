@@ -97,6 +97,7 @@ export type Flash = "copied" | "failed";
 export const Tile = memo(function Tile({
   dataUrl,
   icon,
+  name,
   index,
   isStop,
   isPicked,
@@ -105,6 +106,8 @@ export const Tile = memo(function Tile({
 }: {
   dataUrl: string;
   icon: IconConcept;
+  /** Its slug as it fits here, with a line break. */
+  name: string;
   /** Counted through all sections. */
   index: number;
   /** The one tile that Tab reaches. */
@@ -161,7 +164,7 @@ export const Tile = memo(function Tile({
         actions.pick(id, input);
       }}
       className={cn(
-        "group flex h-26 w-full min-w-0 cursor-pointer touch-manipulation scroll-mt-32 scroll-mb-[calc(var(--tray,0px)+1.5rem)] flex-col items-center gap-3 rounded-xl px-1 pt-5 text-foreground transition-colors duration-150 ease-[ease] select-none [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] hover:bg-muted aria-pressed:bg-secondary motion-reduce:transition-none",
+        "group flex h-26 w-full min-w-0 cursor-pointer touch-manipulation scroll-mt-[calc(var(--covered)+0.5rem)] scroll-mb-[calc(var(--tray,0px)+1.5rem)] flex-col items-center gap-3 rounded-xl px-1 pt-5 text-foreground transition-colors duration-150 ease-[ease] select-none [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] hover:bg-muted aria-pressed:bg-secondary motion-reduce:transition-none",
         focusRing,
         // Inside, where the sticky heading above can't cover it.
         "focus-visible:-outline-offset-2",
@@ -188,7 +191,7 @@ export const Tile = memo(function Tile({
       <span
         aria-hidden
         className={cn(
-          "line-clamp-2 max-w-full text-center text-xs text-balance wrap-break-word transition-colors duration-150 ease-[ease] motion-reduce:transition-none",
+          "text-center text-xs whitespace-pre transition-colors duration-150 ease-[ease] motion-reduce:transition-none",
           flash === "copied"
             ? "font-semibold text-primary"
             : flash === "failed"
@@ -200,7 +203,7 @@ export const Tile = memo(function Tile({
           ? "Copied"
           : flash === "failed"
             ? "Not copied"
-            : slug}
+            : name}
       </span>
     </button>
   );

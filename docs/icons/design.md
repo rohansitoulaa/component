@@ -88,7 +88,7 @@ Why not a second field: two fields 100px apart, both starting "Search", make peo
 
 ## The tile
 
-Drawing 28px, 20 from the top, always in `foreground`. Name 12 below it, two lines at most, breaking at the hyphens, centred, in `muted-foreground`. Show the slug (`bell-ring`), because that is what an agent or a file is called. No border and no fill: hundreds of outlined boxes read as a cage.
+Drawing 28px, 20 from the top, always in `foreground`. Name 12 below it, two lines at most, breaking at a hyphen, centred, in `muted-foreground`. Show the slug (`bell-ring`), because that is what an agent or a file is called. A name that is too long is cut in the middle, and its last word always stays whole: `chart-no-axes…` / `decreasing`. No two tiles in one list may show the same text. No border and no fill: hundreds of outlined boxes read as a cage.
 
 | State | What it looks like |
 |---|---|
@@ -115,11 +115,18 @@ One tray for the whole page. It holds one icon, stays until closed, and swaps it
 **Closed (default).** Preview, name, source and licence, versions when there are more than one, TS/JS, Copy, Code, close.
 
 - Preview: 96px box with a 56px drawing; 64 and 40 in the two-row form. Fill `muted`. It plays once when an icon is opened with a pointer, and again on hover or tap.
-- Name in 20/28 semibold (18/24 in two rows). Below it "Lucide Animated, MIT". The library name links to that icon's source page. "MIT" links to its notice on the licences page.
-- If the copied code needs a package, the line ends with it: "Lucide Animated, MIT. Needs motion." Show it only when true.
+- Name in 20/28 semibold (18/24 in two rows). Below it "Lucide Animated, MIT and ISC", with every licence the icon needs. The library name links to that icon's source page, the licences to their notices on the licences page. On touch both links have a 44px target.
+- If the copied code needs a package, the line ends with it: "Lucide Animated, MIT and ISC. Needs motion." Show it only when true.
 - TS/JS is the site's Segmented Control. The choice is remembered on this device and starts at TS. Changing it changes the code shown and copies nothing. This is its only place on the page, and the first pick shows it.
 - Copy is the one `primary` button. Code is outlined.
 - One row when the tray itself is at least 640 wide, two rows below that. Use a container query. In two rows, buttons and choices are 44 high; in one row, 40.
+
+**Short screens.** The picked tile stays whole between the sticky parts and the tray, and the tray never goes under the header.
+
+- The code box is 40% of the screen high, 128 to 320px, and gives up height down to 128 to leave room for the tile.
+- When even that doesn't fit, such as 844x390 or 320x568, Code covers the tile while it is open, and picking another tile closes it.
+- Up to 512px high, the category select scrolls away with the page.
+- From 448px of tray width, versions share the second row with the buttons.
 
 **Open (Code pressed).** Above the code, one control: Stroke, 1 to 3 in steps of 0.25. It changes the preview and the copied code, and returns to the icon's own value on the next pick, so no hidden setting follows you. Leave it out for drawings without strokes. The code uses the site's `CodeBlock` look, without its own copy button, at most 40svh or 320px high, scrolling inside its box. Code stays open from icon to icon until pressed again.
 
@@ -132,7 +139,7 @@ The tray isn't a dialog. It is a `region` named "Picked icon", with no backdrop,
 **Concepts.** The same icon in several libraries is one tile on the wall and several versions in the tray. The index decides what belongs together. A tile draws the first version that passes the filters, in this library order: Lucide Animated, AnimateIcons, Kubai, and within a library in the index's order.
 
 - A tile carries no number or badge. Its accessible name says "bell, 4 versions".
-- In the tray, versions are a row of 44px buttons with 24px drawings that play on hover, focus or tap. Choosing one follows the tile's rules: click copies, tap only shows. The source line changes with it, including the style when that library has several: "AnimateIcons, Hugeicons style, MIT".
+- In the tray, versions are a row of 44px buttons with 24px drawings that play on hover, focus or tap. Choosing one follows the tile's rules: click copies, tap only shows. The source line changes with it, including the style when that library has several: "AnimateIcons, Hugeicons style, MIT and ISC".
 - Each version button is named by library and style. If they don't fit, the row scrolls inside itself.
 - In the one-row tray, show at most five versions side by side before the row scrolls, so the name keeps at least 160px.
 
@@ -142,7 +149,7 @@ The tray isn't a dialog. It is a `region` named "Picked icon", with no backdrop,
 - A choice that empties another resets that one to "All": choosing a library without the current style returns style to "All styles".
 - With a filter on, tiles still merge versions, but only those that pass it.
 
-**Counts.** Everything counts tiles: sections, the category list, "All", and search results. The facts line gives both numbers when they differ. In the sketch, two libraries give 1,482 icons in 1,969 versions.
+**Counts.** Everything counts tiles: sections, the category list, "All", and search results. The facts line gives that number too and never mentions versions.
 
 **A library that isn't allowed** doesn't appear anywhere: no locked tiles, no greyed choice. The page has to look finished with one, two, three or four.
 
@@ -186,7 +193,7 @@ Tab order: header search, category select (below 1280), selects for library and 
 | Case | What shows |
 |---|---|
 | First load | the first category's names come with the page, so there is no blank screen. Drawings fill in |
-| No result | "Nothing matches “buton”.", six search words as buttons, then the link to component search |
+| No result | "Nothing matches “buton”.", up to six search words as buttons, then the link to component search |
 | No result in this category, but some elsewhere | "Nothing in Weather matches “cart”." and one button, "Search all categories" |
 | No result because of library or style | "Nothing matches “cart” in AnimateIcons." and "Clear filters" |
 | Index failed | "The icons didn't load." and "Try again". Heading and header stay |
@@ -194,7 +201,7 @@ Tab order: header search, category select (below 1280), selects for library and 
 | Code failed | tile shows "Not copied". Tray: "The code for bell didn't load." and "Try again" |
 | Clipboard refused | the tray opens its code, selects all of it, and says what to press |
 
-The six words are the most common search words in the index, not a hand-picked list.
+The words are the nearest ones that find something (`suggest` in the engine), six at most. When nothing is near: arrow, user, heart, check, settings and bell, as far as they find something.
 
 ## Copy
 
@@ -203,8 +210,8 @@ British spelling, as on the site. Use these strings as they are.
 | Where | Text |
 |---|---|
 | Sidebar row, page title, `h1` | Icon collection |
-| Facts, one library | 469 icons from Lucide Animated, under the MIT licence. |
-| Facts, several | 1,482 icons in 1,969 versions, from 2 libraries. Licences |
+| Facts, one library | 452 animated icons from Lucide Animated, under the MIT and ISC licences. |
+| Facts, several | 4,027 animated icons from 3 libraries. Licences |
 | Search field | Search icons |
 | Selects | All categories / All libraries / All styles |
 | Category list, first row | All |
@@ -216,8 +223,8 @@ British spelling, as on the site. Use these strings as they are.
 | Clipboard refused, keyboard | Your browser blocked the copy. The code is selected, press Ctrl C. (⌘ C on a Mac) |
 | Clipboard refused, touch | Your browser blocked the copy. The code is selected, hold it to copy. |
 | Announced | bell copied as TypeScript / bell copied as JavaScript / bell was not copied / 9 icons found |
-| Card on `/icons` | Icon collection. 469 animated icons, sorted by what they are for. |
-| Licences page | Icon licences |
+| Card on `/icons` | Icon collection. 452 animated icons, sorted by what they are for. |
+| Licences page | Icon licences, with the link "Icon collection" beside it |
 
 Counts come from the index. Names of libraries are written as their makers write them.
 
@@ -244,6 +251,7 @@ Counts come from the index. Names of libraries are written as their makers write
 
 ## Way in
 
+- **Line under the heading of `/icons`:** "1 component and 452 animated icons".
 - **Sidebar:** one row, "Icon collection", first under Icons. No count, because the count beside "Icons" counts components.
 - **`/icons`:** one card in the same grid as Animated Icon and in the same form: twelve still drawings above, title and one sentence below, sheen border on hover. It takes the place next to Animated Icon, so the page stops looking half empty.
 - Neither touches component search, and the home page doesn't change.

@@ -112,3 +112,36 @@ export function move(
       return undefined;
   }
 }
+
+const mostCode = 320;
+const enoughCode = 128;
+
+/**
+ * How high the box with the code is, so that the picked tile still fits
+ * between the sticky parts and the tray. On a screen too short for both, the
+ * tray only stays clear of the header.
+ */
+export function fitCode({
+  screen,
+  header,
+  covered,
+  bottom,
+  rest,
+}: {
+  screen: number;
+  header: number;
+  /** What the sticky parts take at the top, with the header. */
+  covered: number;
+  /** From the tray to the edge of the screen. */
+  bottom: number;
+  /** The height of the open tray without that box. */
+  rest: number;
+}) {
+  const wanted = Math.max(enoughCode, Math.min(mostCode, screen * 0.4));
+  const beside = screen - covered - tileHeight - gap - bottom - rest;
+  if (beside >= enoughCode) {
+    return { height: Math.min(wanted, beside), isCrowded: false };
+  }
+  const alone = screen - header - gap - bottom - rest;
+  return { height: Math.max(48, Math.min(enoughCode, alone)), isCrowded: true };
+}

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import { getLibraries } from "@/gallery/icons/first-view";
+import Link from "next/link";
+import { collectionPath } from "@/gallery/icons/address";
+import { getAllNotices, getLibraries } from "@/gallery/icons/first-view";
 import { focusRing } from "@/gallery/styles";
-import { getNotices, licenceTexts, type Notice } from "@/icons/licences";
+import { licenceTexts, type Notice } from "@/icons/licences";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Icon licences" };
@@ -10,12 +12,6 @@ const linkClass = cn(
   "rounded-sm underline decoration-input underline-offset-3 transition-colors hover:text-foreground",
   focusRing,
 );
-
-/** Every notice that the styles of a library need, each once. */
-function getAllNotices(library: string, styles: { id: string }[]) {
-  const notices = styles.flatMap(({ id }) => getNotices(library, id));
-  return [...new Map(notices.map((notice) => [notice.work, notice])).values()];
-}
 
 /** Notices under the same licence, with its text once. */
 function Licence({
@@ -52,11 +48,20 @@ function Licence({
 export default function IconLicencesPage() {
   return (
     <article className="flex max-w-3xl flex-col gap-10">
-      <h1 className="text-4xl font-bold tracking-tight md:text-5xl">
-        Icon licences
-      </h1>
-      {getLibraries().map(({ id, name, url, styles }) => {
-        const notices = getAllNotices(id, styles);
+      <header className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
+        <h1 className="text-4xl font-bold tracking-tight md:text-5xl">
+          Icon licences
+        </h1>
+        <Link
+          href={collectionPath}
+          className={cn(linkClass, "pointer-coarse:py-2.5")}
+        >
+          Icon collection
+        </Link>
+      </header>
+      {getLibraries().map((library) => {
+        const { id, name, url } = library;
+        const notices = getAllNotices(library);
         const licences = [...new Set(notices.map(({ licence }) => licence))];
         return (
           <section

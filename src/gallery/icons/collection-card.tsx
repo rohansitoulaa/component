@@ -4,7 +4,7 @@ import { IconPlayer } from "@/icons/icon-player";
 import { cn } from "@/lib/utils";
 import { focusRing } from "../styles";
 import { collectionPath } from "./address";
-import { getTotals } from "./first-view";
+import { getCount } from "./first-view";
 
 const shown = [
   "bell",
@@ -50,8 +50,7 @@ export function CollectionCard() {
       >
         <span className="text-base font-semibold">Icon collection</span>
         <span className="text-sm leading-snug text-pretty text-muted-foreground">
-          {getTotals().icons.toLocaleString("en-GB")} animated icons, sorted by
-          what they are for.
+          {getCount()}, sorted by what they are for.
         </span>
       </Link>
     </li>

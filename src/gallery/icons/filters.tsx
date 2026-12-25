@@ -15,7 +15,6 @@ function Choose({
   value,
   choices,
   onChange,
-  className,
 }: {
   label: string;
   /** What it says when nothing is chosen. */
@@ -23,11 +22,13 @@ function Choose({
   value: string;
   choices: readonly { id: string; name: string; count?: number }[];
   onChange: (value: string) => void;
-  className?: string;
 }) {
+  const name = label.toLowerCase();
   return (
-    <div className={cn("relative min-w-0", className)}>
+    <div className="relative min-w-0">
       <select
+        id={`choose-${name}`}
+        name={name}
         aria-label={label}
         value={value}
         onChange={(event) => onChange(event.target.value)}

@@ -30,6 +30,7 @@ import {
   useIndex,
   type Language,
 } from "./load";
+import { gap } from "./rows";
 import { savePlace, scrollAlong, useScrollPlace } from "./scroll";
 import type { Flash, Input } from "./tile";
 import { Tray, type Problem } from "./tray";
@@ -114,13 +115,11 @@ function NothingFound({
   view,
   address,
   libraries,
-  commonWords,
   onChange,
 }: {
   view: View;
   address: Address;
   libraries: readonly LibraryInfo[];
-  commonWords: readonly string[];
   onChange: (changes: Partial<Address>) => void;
 }) {
   const { query } = address;
@@ -158,7 +157,7 @@ function NothingFound({
   return (
     <Notice text={`Nothing matches “${query}”.`}>
       <ul className="flex flex-wrap gap-2">
-        {commonWords.map((word) => (
+        {view.suggestions?.map((word) => (
           <li key={word}>
             <button
               type="button"
@@ -274,6 +273,10 @@ export function IconCollection({
   const tray = useRef<HTMLDivElement>(null);
   const refocusRef = useRef(false);
   const uncovers = useRef(false);
+  /** Another icon was picked, so its tile matters more than open code. */
+  const mayCloseCode = useRef(false);
+  /** Counts what may cover a tile, as the same icon can be picked again. */
+  const [changes, setChanges] = useState(0);
   const latestCopy = useRef(0);
   const flashTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(flashTimer.current), []);
@@ -341,6 +344,7 @@ export function IconCollection({
       );
       if (hasCopied || !isLatest()) return;
       uncovers.current = true;
+      mayCloseCode.current = false;
       setInput(by);
       setProblem({ kind: result, input: by });
       if (result === "refused") setIsCodeOpen(true);
@@ -362,6 +366,7 @@ export function IconCollection({
       const version = icon?.versions.find((one) => one.id === id);
       if (!icon || !version) return;
       uncovers.current = true;
+      setChanges((count) => count + 1);
       setInput(by);
       setStroke(undefined);
       setProblem(undefined);
@@ -381,7 +386,16 @@ export function IconCollection({
     },
     [findIcon, go, copy, prepare],
   );
-  const actions = useMemo(() => ({ prepare, pick }), [prepare, pick]);
+  const actions = useMemo(
+    () => ({
+      prepare,
+      pick: (id: string, by: Input) => {
+        mayCloseCode.current = true;
+        pick(id, by);
+      },
+    }),
+    [prepare, pick],
+  );
 
   function close(by: Input) {
     if (!shown) return;
@@ -449,6 +463,13 @@ export function IconCollection({
   const stopScroll = useRef<() => void>(undefined);
   useLayoutEffect(() => {
     if (!uncovers.current || !current || !tray.current) return;
+    const isCrowded = "crowded" in tray.current.dataset;
+    if (mayCloseCode.current && isCodeOpen && isCrowded) {
+      // Comes back here with the lower tray.
+      setIsCodeOpen(false);
+      return;
+    }
+    mayCloseCode.current = false;
     uncovers.current = false;
     const tile = column.current?.querySelector(
       "[data-index][aria-pressed=true]",
@@ -472,10 +493,14 @@ export function IconCollection({
       parseFloat(getComputedStyle(tray.current).bottom) -
       tray.current.offsetHeight;
     const edge = Math.min(now, stuck) - growing;
-    if (bottom <= edge) return;
+    /** Until the tile would go under what sticks to the top. */
+    const free = top - parseFloat(getComputedStyle(tile).scrollMarginTop) + gap;
+    const hidden = bottom > edge ? bottom - edge + gap : 0;
+    const distance = Math.min(hidden, free);
+    if (distance === 0) return;
     stopScroll.current?.();
-    stopScroll.current = scrollAlong(bottom - edge + 8, input === "keyboard");
-  }, [current, isCodeOpen, problem, input]);
+    stopScroll.current = scrollAlong(distance, input === "keyboard");
+  }, [current, changes, isCodeOpen, problem, input]);
 
   /* What screen readers hear */
 
@@ -517,7 +542,7 @@ export function IconCollection({
         onChange={changeList}
         className="pb-2 xl:col-start-2 xl:flex-col xl:pt-2"
       />
-      <div className="sticky top-16 z-6 -mx-1 bg-background px-1 py-1.5 xl:hidden">
+      <div className="sticky top-16 z-6 -mx-1 bg-background px-1 py-1.5 xl:hidden [@media(max-height:32rem)]:static">
         <CategorySelect
           categories={categories}
           address={address}
@@ -527,7 +552,7 @@ export function IconCollection({
       <div
         ref={column}
         onKeyDown={onKeyDown}
-        className="@container relative flex min-h-svh scroll-mt-30 flex-col max-xl:mt-4 xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:scroll-mt-16"
+        className="@container relative flex min-h-svh scroll-mt-30 flex-col [--covered:7.5rem] max-xl:mt-4 xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:scroll-mt-16 xl:[--covered:7rem] max-xl:[@media(max-height:32rem)]:scroll-mt-16 max-xl:[@media(max-height:32rem)]:[--covered:4rem]"
       >
         {view &&
           (view.empty ? (
@@ -535,7 +560,6 @@ export function IconCollection({
               view={view}
               address={address}
               libraries={libraries}
-              commonWords={first.commonWords}
               onChange={changeFromNotice}
             />
           ) : (
@@ -602,6 +626,10 @@ export function IconCollection({
               setIsCodeOpen(!isCodeOpen);
             }}
             onClose={close}
+            onGrow={() => {
+              uncovers.current = true;
+              setChanges((count) => count + 1);
+            }}
           />
         )}
       </div>

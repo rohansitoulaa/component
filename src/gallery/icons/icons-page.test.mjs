@@ -5,7 +5,8 @@ import "../../icons/testing.mjs";
 
 const { readAddress, toHref } = await import("./address.ts");
 const { createBatches } = await import("./batches.ts");
-const { getHeight, getRange, move } = await import("./rows.ts");
+const { cutNames } = await import("./names.ts");
+const { fitCode, getHeight, getRange, move } = await import("./rows.ts");
 const { createCollection, getStyles, toWaitingView, trimView } =
   await import("./view.ts");
 
@@ -41,17 +42,15 @@ const libraries = [
     id: "one",
     name: "One",
     url: "",
-    licence: "MIT",
-    styles: [{ id: "line", name: "Line" }],
+    styles: [{ id: "line", name: "Line", licence: "MIT" }],
   },
   {
     id: "two",
     name: "Two",
     url: "",
-    licence: "MIT",
     styles: [
-      { id: "line", name: "Line" },
-      { id: "solid", name: "Solid" },
+      { id: "line", name: "Line", licence: "MIT" },
+      { id: "solid", name: "Solid", licence: "MIT" },
     ],
   },
 ];
@@ -244,4 +243,50 @@ test("a failed drawing can be asked for again", async () => {
   batches.retry();
   await wait(20);
   assert.deepEqual(batches.get("a"), { value: 1 });
+});
+
+test("suggests near words, or common icons that exist", () => {
+  const view = (search) => collection.getView(collection.settle(read(search)));
+  assert.deepEqual(view("q=zzzzzz").suggestions, ["bell"]);
+  assert.equal(view("q=sun&category=communication").suggestions, undefined);
+});
+
+test("cuts long names in the middle and keeps the last word", () => {
+  const [short, whole, down, up] = cutNames(
+    [
+      "bell",
+      "arrow-big-down",
+      "chart-no-axes-column-decreasing",
+      "chart-no-axes-column-increasing",
+    ],
+    72,
+  );
+  assert.equal(short, "bell");
+  assert.equal(whole, "arrow-\nbig-down");
+  assert.match(down, /^chart.*…\ndecreasing$/);
+  assert.match(up, /^chart.*…\nincreasing$/);
+});
+
+test("never cuts two names to the same text", () => {
+  const names = ["question", "heart", "warning", "dashed"].flatMap((middle) =>
+    ["circle", "square"].map((shape) => `message-${shape}-${middle}-check`),
+  );
+  for (const width of [68, 72, 94]) {
+    const shown = cutNames(names, width);
+    assert.equal(new Set(shown).size, names.length);
+    for (const text of shown) assert.match(text, /check$/);
+  }
+  // Two that are the same can't be told apart, and that must end.
+  const twice = cutNames([names[0], names[0]], 68);
+  assert.equal(twice[0], twice[1]);
+});
+
+test("makes room for the picked tile, or keeps the tray off the header", () => {
+  const phone = { screen: 667, header: 64, covered: 120, bottom: 16 };
+  const fits = fitCode({ ...phone, rest: 211 });
+  assert.deepEqual(fits, { height: 208, isCrowded: false });
+  const low = { ...phone, screen: 390, covered: 64 };
+  const { height, isCrowded } = fitCode({ ...low, rest: 211 });
+  assert.equal(isCrowded, true);
+  assert.ok(64 + 8 + height + 211 + 16 <= 390);
 });

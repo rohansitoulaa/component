@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -19,6 +20,7 @@ import { SegmentedControl } from "@/library/segmented-control/segmented-control"
 import { focusRing } from "../styles";
 import { collectionPath } from "./address";
 import { toCodeUrl, useCode, type Language } from "./load";
+import { fitCode } from "./rows";
 import { getInput, useDrawing, usePlayLater, type Input } from "./tile";
 import type { LibraryInfo } from "./view";
 
@@ -36,32 +38,33 @@ const buttonClass = cn(
   "inline-flex h-11 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-lg px-3 @min-[20rem]:px-4 text-sm font-semibold whitespace-nowrap transition-[background-color,scale] duration-120 ease-base select-none motion-safe:active:scale-97 motion-reduce:transition-none",
   focusRing,
 );
-const quietClass = "border border-border hover:bg-muted";
+const quietClass = "border border-input hover:bg-muted";
 const linkClass = cn(
-  "rounded-sm underline decoration-input underline-offset-3 transition-colors hover:text-foreground",
+  "relative rounded-sm whitespace-nowrap pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:h-11 underline decoration-input underline-offset-3 transition-colors hover:text-foreground",
   focusRing,
 );
 
 /* The tray has one row when it is wide enough for everything beside the name,
-   and versions need more width. */
+   and versions need more width. Before that, they share the second row with
+   the buttons as soon as both fit. */
 const oneRow = {
   plain: {
     bar: "@min-[40rem]:grid-cols-[6rem_minmax(0,1fr)_auto_auto] @min-[40rem]:items-center @min-[40rem]:gap-4",
     preview: "@min-[40rem]:size-24 @min-[40rem]:*:size-14",
     name: "@min-[40rem]:text-xl",
+    second: "@min-[40rem]:contents",
     actions:
-      "@min-[40rem]:col-auto @min-[40rem]:[&_button]:h-10 @min-[40rem]:[&_button]:grow-0 @min-[40rem]:[&_label]:min-h-8",
+      "@min-[40rem]:[&_button]:h-10 @min-[40rem]:[&_button]:grow-0 @min-[40rem]:[&_label]:min-h-8",
     close: "@min-[40rem]:col-auto @min-[40rem]:row-auto @min-[40rem]:-ml-2",
-    versions: "",
   },
   versions: {
     bar: "@min-[52rem]:grid-cols-[6rem_minmax(10rem,1fr)_minmax(0,auto)_auto_auto] @min-[52rem]:items-center @min-[52rem]:gap-4",
     preview: "@min-[52rem]:size-24 @min-[52rem]:*:size-14",
     name: "@min-[52rem]:text-xl",
+    second: "@min-[28rem]:flex-row @min-[52rem]:contents",
     actions:
-      "@min-[52rem]:col-auto @min-[52rem]:[&_button]:h-10 @min-[52rem]:[&_button]:grow-0 @min-[52rem]:[&_label]:min-h-8",
+      "@min-[28rem]:grow @min-[52rem]:[&_button]:h-10 @min-[52rem]:[&_button]:grow-0 @min-[52rem]:[&_label]:min-h-8",
     close: "@min-[52rem]:col-auto @min-[52rem]:row-auto @min-[52rem]:-ml-2",
-    versions: "@min-[52rem]:col-auto @min-[52rem]:max-w-60",
   },
 };
 
@@ -262,6 +265,7 @@ export function Tray({
   onCopy,
   onCode,
   onClose,
+  onGrow,
   ref,
 }: {
   dataUrl: string;
@@ -285,17 +289,19 @@ export function Tray({
   onCopy: (input: Input) => void;
   onCode: (input: Input) => void;
   onClose: (input: Input) => void;
+  /** A message has made the tray higher. */
+  onGrow: () => void;
   ref: Ref<HTMLDivElement>;
 }) {
   const { id, slug, library, style } = version;
   const { versions } = icon;
   const info = libraries.find((one) => one.id === library);
-  const styleName =
-    info && info.styles.length > 1
-      ? info.styles.find((one) => one.id === style)?.name
-      : undefined;
+  const ownStyle = info?.styles.find((one) => one.id === style);
+  const licence = ownStyle?.licence;
+  const styleName = info && info.styles.length > 1 ? ownStyle?.name : undefined;
   const layout = versions.length > 1 ? oneRow.versions : oneRow.plain;
 
+  const card = useRef<HTMLDivElement>(null);
   const codeBox = useRef<HTMLDivElement>(null);
   const copyButton = useRef<HTMLButtonElement>(null);
   const [attempt, setAttempt] = useState(0);
@@ -321,9 +327,50 @@ export function Tray({
     ? undefined
     : ((isSameFile && isCodeOpen ? coloured.last : undefined) ?? plain.code);
   const html = code?.file.html;
-  const needsMotion = code && /from "motion\/react"/.test(code.file.code);
+  // The names without their versions, such as "motion@^15.0.3".
+  const needs = code?.packages
+    .map((name) => name.replace(/(?<=.)@.*/, ""))
+    .join(" and ");
   const hasNoCode = problem?.kind === "noCode" || (isCodeOpen && hasFailed);
   const isRefused = problem?.kind === "refused";
+
+  // Before the page looks whether the tray covers the picked tile.
+  useLayoutEffect(() => {
+    function fit() {
+      const box = codeBox.current;
+      const code = box?.parentElement;
+      const tray = card.current?.parentElement;
+      if (!box || !code?.parentElement || !card.current || !tray) return;
+      const value = getComputedStyle(tray);
+      const header = document.querySelector("header")?.offsetHeight ?? 0;
+      const { height, isCrowded } = fitCode({
+        screen: document.documentElement.clientHeight,
+        header,
+        covered: parseFloat(value.scrollMarginTop),
+        bottom: parseFloat(value.bottom),
+        rest:
+          card.current.offsetHeight -
+          code.parentElement.offsetHeight +
+          code.offsetHeight -
+          box.offsetHeight,
+      });
+      box.style.height = `${height}px`;
+      tray.toggleAttribute("data-crowded", isCrowded);
+    }
+    fit();
+    const observer = new ResizeObserver(fit);
+    if (card.current) observer.observe(card.current);
+    window.addEventListener("resize", fit);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, [isOpen, id, problem, needs]);
+
+  const grow = useEffectEvent(onGrow);
+  useEffect(() => {
+    if (hasNoCode) grow();
+  }, [hasNoCode, id]);
 
   // Again when the coloured code takes the place of the plain one.
   useEffect(() => {
@@ -371,7 +418,7 @@ export function Tray({
       aria-label="Picked icon"
       inert={!isOpen}
       className={cn(
-        "sticky bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-8 mt-auto transition-[opacity,translate,display] transition-discrete ease-base before:absolute before:inset-x-0 before:top-full before:h-[calc(1rem+env(safe-area-inset-bottom,0px))] before:bg-background motion-reduce:transition-none",
+        "sticky bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-8 scroll-mt-(--covered) mt-auto transition-[opacity,translate,display] transition-discrete ease-base before:absolute before:inset-x-0 before:top-full before:h-[calc(1rem+env(safe-area-inset-bottom,0px))] before:bg-background motion-reduce:transition-none",
         isOpen
           ? "block duration-240 starting:translate-y-4 starting:opacity-0"
           : "pointer-events-none hidden translate-y-2 opacity-0 duration-160",
@@ -379,7 +426,10 @@ export function Tray({
       )}
     >
       {/* On top of the strip below, or that would cut off the shadow. */}
-      <div className="@container relative rounded-2xl border border-border bg-popover text-popover-foreground shadow-[var(--shadow),0_12px_32px_light-dark(rgb(90_70_30/0.14),rgb(0_8_12/0.5))]">
+      <div
+        ref={card}
+        className="@container relative rounded-2xl border border-border bg-popover text-popover-foreground shadow-[var(--shadow),0_12px_32px_light-dark(rgb(90_70_30/0.14),rgb(0_8_12/0.5))]"
+      >
         <div
           className={cn(
             "grid grid-cols-[4rem_minmax(0,1fr)_auto] gap-3 p-3",
@@ -394,7 +444,7 @@ export function Tray({
             plays={plays}
             className={layout.preview}
           />
-          <div className="min-w-0 self-center">
+          <div className="min-w-0 self-center pointer-coarse:pb-3">
             <p
               className={cn(
                 "text-lg leading-6 font-semibold wrap-anywhere @min-[40rem]:leading-7",
@@ -404,80 +454,90 @@ export function Tray({
               {slug}
             </p>
             <p className="text-sm text-muted-foreground">
-              <a href={code?.source ?? info?.url} className={linkClass}>
+              <a
+                href={code?.source ?? info?.url}
+                className={cn(linkClass, "after:bottom-0")}
+              >
                 {info?.name}
               </a>
               {styleName && `, ${styleName} style`},{" "}
               <Link
                 href={`${collectionPath}/licences#${library}`}
                 prefetch={false}
-                aria-label={`${info?.licence} licence`}
-                className={linkClass}
+                aria-label={`${licence} ${licence?.includes(" ") ? "licences" : "licence"}`}
+                className={cn(linkClass, "after:top-0")}
               >
-                {info?.licence}
+                {licence}
               </Link>
-              {needsMotion && ". Needs motion."}
+              {/* Keeps its place until the code is here, or the tray would grow
+                  over the picked tile. */}
+              {needs !== "" && (
+                <span className={cn(!needs && "invisible")}>
+                  . Needs {needs ?? "motion"}.
+                </span>
+              )}
             </p>
           </div>
-          {versions.length > 1 && (
-            <div
-              role="group"
-              aria-label="Versions"
-              className={cn(
-                "col-span-full flex gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none]",
-                layout.versions,
-              )}
-            >
-              {versions.map((one) => (
-                <VersionButton
-                  key={one.id}
-                  dataUrl={dataUrl}
-                  version={one}
-                  label={toVersionName(one, versions, libraries)}
-                  isChosen={one.id === id}
-                  onPrepare={() => onPrepare(one.id)}
-                  onPick={(input) => onPick(one.id, input)}
-                />
-              ))}
-            </div>
-          )}
           <div
             className={cn(
-              "col-span-full flex items-center gap-2",
-              layout.actions,
+              "relative z-1 col-span-full flex flex-col gap-3",
+              layout.second,
             )}
           >
-            <SegmentedControl
-              label="Language"
-              options={languages}
-              value={language}
-              onValueChange={(next) => onLanguage(next as Language)}
-              bounce={0}
-              className="rounded-lg border border-border bg-card p-[3px] [&_label]:min-h-9 [&_label]:after:absolute [&_label]:after:inset-x-0 [&_label]:after:-inset-y-1 [&_label>[aria-hidden]]:border-transparent [&_label>[aria-hidden]]:bg-secondary [&_label>[aria-hidden]]:shadow-none"
-            />
-            <button
-              ref={copyButton}
-              type="button"
-              onClick={press(onCopy)}
-              className={cn(
-                buttonClass,
-                "grow bg-primary text-primary-foreground hover:bg-[color-mix(in_oklab,var(--primary)_90%,var(--foreground))]",
-              )}
+            {versions.length > 1 && (
+              <div
+                role="group"
+                aria-label="Versions"
+                className="flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] @min-[52rem]:max-w-60"
+              >
+                {versions.map((one) => (
+                  <VersionButton
+                    key={one.id}
+                    dataUrl={dataUrl}
+                    version={one}
+                    label={toVersionName(one, versions, libraries)}
+                    isChosen={one.id === id}
+                    onPrepare={() => onPrepare(one.id)}
+                    onPick={(input) => onPick(one.id, input)}
+                  />
+                ))}
+              </div>
+            )}
+            <div
+              className={cn("flex shrink-0 items-center gap-2", layout.actions)}
             >
-              {/* Both labels share a cell, so the button keeps its width. */}
-              <span className="grid *:col-start-1 *:row-start-1">
-                <span className={cn(isCopied && "invisible")}>Copy</span>
-                <span className={cn(!isCopied && "invisible")}>Copied</span>
-              </span>
-            </button>
-            <button
-              type="button"
-              aria-expanded={isCodeOpen}
-              onClick={press(onCode)}
-              className={cn(buttonClass, quietClass)}
-            >
-              Code
-            </button>
+              <SegmentedControl
+                label="Language"
+                options={languages}
+                value={language}
+                onValueChange={(next) => onLanguage(next as Language)}
+                bounce={0}
+                className="rounded-lg border border-border bg-card p-[3px] [&_label]:min-h-9 [&_label]:after:absolute [&_label]:after:inset-x-0 [&_label]:after:-inset-y-1 [&_label>[aria-hidden]]:border-transparent [&_label>[aria-hidden]]:bg-secondary [&_label>[aria-hidden]]:shadow-none"
+              />
+              <button
+                ref={copyButton}
+                type="button"
+                onClick={press(onCopy)}
+                className={cn(
+                  buttonClass,
+                  "grow bg-primary text-primary-foreground hover:bg-[color-mix(in_oklab,var(--primary)_90%,var(--foreground))]",
+                )}
+              >
+                {/* Both labels share a cell, so the button keeps its width. */}
+                <span className="grid *:col-start-1 *:row-start-1">
+                  <span className={cn(isCopied && "invisible")}>Copy</span>
+                  <span className={cn(!isCopied && "invisible")}>Copied</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-expanded={isCodeOpen}
+                onClick={press(onCode)}
+                className={cn(buttonClass, quietClass)}
+              >
+                Code
+              </button>
+            </div>
           </div>
           <button
             type="button"
@@ -530,7 +590,7 @@ export function Tray({
                 aria-label={code?.file.name ?? slug}
                 tabIndex={0}
                 className={cn(
-                  "h-[max(8rem,min(40svh,20rem,100svh-29.5rem))] overflow-auto overscroll-contain rounded-xl border border-border bg-card p-4 font-mono text-sm leading-6 text-card-foreground [&_pre]:w-max [&_pre]:bg-transparent!",
+                  "h-32 overflow-auto overscroll-contain rounded-xl border border-border bg-card p-4 font-mono text-sm leading-6 text-card-foreground [&_pre]:w-max [&_pre]:bg-transparent!",
                   focusRing,
                   "focus-visible:-outline-offset-2",
                 )}

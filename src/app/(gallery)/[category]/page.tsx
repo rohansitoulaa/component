@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Cards } from "@/gallery/component-grid";
 import { CollectionCard } from "@/gallery/icons/collection-card";
+import { getCount } from "@/gallery/icons/first-view";
 import { toDay } from "@/registry/badge";
 import { catalog } from "@/registry/catalog";
 import { groupByCategory, toSlug } from "@/registry/groups";
@@ -41,6 +42,7 @@ export default async function CategoryPage({
         </h1>
         <p className="text-base text-muted-foreground">
           {count} {count === 1 ? "component" : "components"}
+          {name === "Icons" && ` and ${getCount()}`}
         </p>
       </header>
       {groups.map((group) => (

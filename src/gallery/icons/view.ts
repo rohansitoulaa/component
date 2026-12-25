@@ -11,8 +11,8 @@ export type Choice = { id: string; name: string };
 /** A library that has icons here, with the styles it has here. */
 export type LibraryInfo = Choice & {
   url: string;
-  licence: string;
-  styles: Choice[];
+  /** Each style with its licences, to read. */
+  styles: (Choice & { licence: string })[];
 };
 
 export type Section = {
@@ -29,7 +29,12 @@ export type View = {
   sections: Section[];
   /** Why nothing is listed: where the same search would find something. */
   empty?: "category" | "filters" | "everywhere";
+  /** Searches that do find something, when this one finds nothing anywhere. */
+  suggestions?: string[];
 };
+
+/** For a search that is near to nothing. */
+const starters = ["arrow", "user", "heart", "check", "settings", "bell"];
 
 /** The styles to choose from in one library, or in all of them. */
 export function getStyles(libraries: readonly LibraryInfo[], library: string) {
@@ -150,15 +155,19 @@ export function createCollection(
         return { categories: all, sections };
       }
       const isFiltered = address.library || address.style;
+      const nothing = { categories: all, sections: [] };
+      if (matches.length > 0) return { ...nothing, empty: "category" };
+      if (isFiltered && searchAll(query).length > 0) {
+        return { ...nothing, empty: "filters" };
+      }
+      const near = searchAll.suggest(query);
       return {
-        categories: all,
-        sections: [],
-        empty:
-          matches.length > 0
-            ? "category"
-            : isFiltered && searchAll(query).length > 0
-              ? "filters"
-              : "everywhere",
+        ...nothing,
+        empty: "everywhere",
+        suggestions:
+          near.length > 0
+            ? near
+            : starters.filter((word) => searchAll(word).length > 0),
       };
     }
 
@@ -179,23 +188,10 @@ export function createCollection(
     getView,
     /** The icon that a version belongs to, with all its versions. */
     findIcon: (id: string) => byVersion.get(id),
-    /** The words that most icons can be found by. */
-    commonWords: getCommonWords(icons),
   };
 }
 
 export type Collection = ReturnType<typeof createCollection>;
-
-export function getCommonWords(icons: readonly IconConcept[], most = 6) {
-  const counts = new Map<string, number>();
-  for (const word of icons.flatMap(({ words }) => words)) {
-    counts.set(word, (counts.get(word) ?? 0) + 1);
-  }
-  return [...counts]
-    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
-    .slice(0, most)
-    .map(([word]) => word);
-}
 
 /** Only the icons of the first sections, to send with the page. */
 export function trimView(view: View, enough: number): View {

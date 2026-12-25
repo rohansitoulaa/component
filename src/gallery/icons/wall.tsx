@@ -15,8 +15,10 @@ import {
 import { flushSync } from "react-dom";
 import type { IconConcept } from "@/icons/wall";
 import { cn } from "@/lib/utils";
+import { cutNames, narrowest } from "./names";
 import {
   countRows,
+  gap,
   getHeight,
   getPageRows,
   getRange,
@@ -24,7 +26,7 @@ import {
   type Range,
 } from "./rows";
 import { Tile, type Flash, type TileActions } from "./tile";
-import type { Section } from "./view";
+import { getSlug, type Section } from "./view";
 
 /* As many columns as fit: 76px each on a phone and 96px from 768, with 8px
    between two. Written out, because a height can't be worked out from the
@@ -32,8 +34,27 @@ import type { Section } from "./view";
 const columnClass =
   "[--columns:3] max-md:@min-[328px]:[--columns:4] max-md:@min-[412px]:[--columns:5] max-md:@min-[496px]:[--columns:6] max-md:@min-[580px]:[--columns:7] max-md:@min-[664px]:[--columns:8] md:@min-[408px]:[--columns:4] md:@min-[512px]:[--columns:5] md:@min-[616px]:[--columns:6] md:@min-[720px]:[--columns:7] md:@min-[824px]:[--columns:8] md:@min-[928px]:[--columns:9]";
 
-/** The header, the heading and the select above the wall. */
-const covered = 128;
+/** The last lists of names that were cut, by their icons and the room. */
+const cuts = new WeakMap<
+  readonly IconConcept[],
+  { room: number; names: string[] }
+>();
+
+function getNames(icons: readonly IconConcept[], room: number) {
+  let cut = cuts.get(icons);
+  if (cut?.room !== room) {
+    cut = { room, names: cutNames(icons.map(getSlug), room) };
+    cuts.set(icons, cut);
+  }
+  return cut.names;
+}
+
+/** The room for a name in a tile, as it would be with letters of 12px. */
+function getRoom(width: number, columns: number) {
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const tile = (width - (columns - 1) * gap) / columns;
+  return Math.max(narrowest, Math.floor((tile * 16) / rem - 8));
+}
 
 export type WallHandle = {
   /** Moves the focus to an icon, or to the one that had it last. */
@@ -67,6 +88,7 @@ export function Wall({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [columns, setColumns] = useState<number>();
+  const [room, setRoom] = useState(narrowest);
   const [ranges, setRanges] = useState<{ key: string; list: Range[] }>();
   const [last, setLast] = useState({ key: listKey, index: 0 });
   // Another list starts at its first icon.
@@ -86,8 +108,11 @@ export function Wall({
     const element = box.current;
     if (!element) return;
     function measure() {
+      const { offsetWidth } = element as HTMLElement;
       const value = getComputedStyle(element as HTMLElement);
-      setColumns(Number(value.getPropertyValue("--columns")));
+      const columns = Number(value.getPropertyValue("--columns"));
+      setColumns(columns);
+      setRoom(getRoom(offsetWidth, columns));
     }
     measure();
     const observer = new ResizeObserver(measure);
@@ -178,12 +203,15 @@ export function Wall({
     if (!columns || event.altKey || event.metaKey || event.shiftKey) return;
     const index = Number((event.target as HTMLElement).dataset.index);
     if (Number.isNaN(index)) return;
-    const tray = parseFloat(
-      getComputedStyle(event.currentTarget).getPropertyValue("--tray") || "0",
+    // What the sticky parts and the tray leave free.
+    const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(
+      event.target as HTMLElement,
     );
+    const covered =
+      parseFloat(scrollMarginTop) + parseFloat(scrollMarginBottom);
     const next = move(counts, columns, index, event.key, {
       ctrl: event.ctrlKey,
-      pageRows: getPageRows(window.innerHeight - covered - tray),
+      pageRows: getPageRows(window.innerHeight - covered),
     });
     if (next === undefined) return;
     event.preventDefault();
@@ -205,10 +233,10 @@ export function Wall({
         const id = `icons-${category?.id ?? "found"}`;
         // Before the width is known, one row holds all and wraps by itself.
         const perRow = columns ?? Math.max(1, icons.length);
+        // A section that has just come has no range yet.
+        const known = ranges?.key === drawnFor ? ranges.list[at] : undefined;
         const near = columns
-          ? ranges?.key === drawnFor
-            ? ranges.list[at]
-            : getRange(at === 0 ? 0 : Infinity, count, columns, 900)
+          ? (known ?? getRange(at === 0 ? 0 : Infinity, count, columns, 900))
           : ([0, 1] as const);
         const rows = Array.from(
           { length: near[1] - near[0] },
@@ -220,6 +248,10 @@ export function Wall({
           if (row < near[0]) rows.unshift(row);
           if (row >= near[1]) rows.push(row);
         }
+        // A grid needs a row. Far from the screen, one with one icon will do.
+        const isFar = rows.length === 0;
+        if (isFar) rows.push(0);
+        const names = isFar ? [] : getNames(icons, room);
 
         return (
           <section key={id} aria-labelledby={id}>
@@ -247,6 +279,7 @@ export function Wall({
               aria-labelledby={id}
               aria-rowcount={columns && countRows(count, columns)}
               aria-colcount={columns}
+              aria-busy={icons.length === 0}
               style={{
                 height: columns
                   ? getHeight(count, columns)
@@ -263,7 +296,7 @@ export function Wall({
                   className="absolute inset-x-0 grid grid-cols-[repeat(var(--columns),minmax(0,1fr))] gap-2"
                 >
                   {icons
-                    .slice(row * perRow, (row + 1) * perRow)
+                    .slice(row * perRow, isFar ? 1 : (row + 1) * perRow)
                     .map((icon, column) => {
                       const index = starts[at] + row * perRow + column;
                       return (
@@ -278,6 +311,7 @@ export function Wall({
                             key={icon.versions[0].id}
                             dataUrl={dataUrl}
                             icon={icon}
+                            name={names[row * perRow + column] ?? getSlug(icon)}
                             index={index}
                             isStop={index === stop}
                             isPicked={icon.name === picked?.name}

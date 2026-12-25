@@ -96,6 +96,8 @@ export type CodeRequest = {
 
 export type IconCode = {
   file: { name: string; code: string; html?: string };
+  /** What the code needs besides React. */
+  packages: string[];
   source: string;
 };
 

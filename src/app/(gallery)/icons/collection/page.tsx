@@ -3,9 +3,10 @@ import Link from "next/link";
 import { collectionPath, readAddress } from "@/gallery/icons/address";
 import { IconCollection } from "@/gallery/icons/collection";
 import {
+  getAllNotices,
+  getCount,
   getFirstView,
   getLibraries,
-  getTotals,
 } from "@/gallery/icons/first-view";
 import { focusRing } from "@/gallery/styles";
 import { getDataUrl } from "@/icons/data";
@@ -19,33 +20,31 @@ const linkClass = cn(
 );
 
 function Facts() {
-  const { icons, versions } = getTotals();
   const libraries = getLibraries();
-  const count = `${icons.toLocaleString("en-GB")} icons${
-    versions === icons ? "" : ` in ${versions.toLocaleString("en-GB")} versions`
-  }`;
   const licences = `${collectionPath}/licences`;
 
   if (libraries.length > 1) {
     return (
       <>
-        {count}, from {libraries.length} libraries.{" "}
+        {getCount()} from {libraries.length} libraries.{" "}
         <Link href={licences} className={linkClass}>
           Licences
         </Link>
       </>
     );
   }
-  const [{ name, url, licence }] = libraries;
+  const [library] = libraries;
+  const names = new Set(getAllNotices(library).map(({ licence }) => licence));
   return (
     <>
-      {count} from{" "}
-      <a href={url} className={linkClass}>
-        {name}
+      {getCount()} from{" "}
+      <a href={library.url} className={linkClass}>
+        {library.name}
       </a>
       , under the{" "}
       <Link href={licences} className={linkClass}>
-        {licence} licence
+        {new Intl.ListFormat("en-GB").format(names)}{" "}
+        {names.size === 1 ? "licence" : "licences"}
       </Link>
       .
     </>
