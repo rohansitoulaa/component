@@ -170,6 +170,8 @@ test("the name of a category alone lists all of it", () => {
     ["butt", "Buttons"],
     ["input", "Inputs"],
     ["cards", "Cards"],
+    ["effect", "Effects"],
+    ["effects", "Effects"],
   ]) {
     const names = namesIn(category);
     if (names.length > 0) assert.deepEqual(find(query).toSorted(), names);
@@ -183,13 +185,19 @@ test("a query that names buttons keeps the buttons", () => {
     ["plus button", "number-stepper"],
     ["upload button", "file-upload"],
     ["radio button", "radio-group"],
-    ["a button that shakes"],
   ]) {
     const found = find(query);
     assert.deepEqual(found.slice(0, firsts.length), firsts, query);
     for (const name of buttons) assert.ok(found.includes(name), query);
     assert.equal(found.length, firsts.length + buttons.length, query);
   }
+});
+
+test("a button that shakes finds the buttons, then the effect", () => {
+  const buttons = namesIn("Buttons");
+  const found = find("a button that shakes");
+  assert.deepEqual(found.slice(0, buttons.length).toSorted(), buttons);
+  assert.deepEqual(found.slice(buttons.length), ["impact-shake"]);
 });
 
 test("a button that matches stays beside a better match elsewhere", () => {

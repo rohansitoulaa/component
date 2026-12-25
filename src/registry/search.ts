@@ -27,6 +27,12 @@ const inCategory = 1.5;
 /** From this weight on, a field says what something is: its title and tags. */
 const telling = 5;
 
+/**
+ * What is in here goes on anything. Beside other words its name only describes:
+ * "type effect", "hover effect". Alone it still names the category.
+ */
+const wrappers = "Effects";
+
 /** Cuts a word down to what its forms share: sliding, slides and slide. */
 function toStem(word: string) {
   let stem = word
@@ -55,7 +61,11 @@ function getFields(entry: Searchable) {
   const fields: [text: string, weight: number][] = [
     [`${entry.title} ${entry.name}`, 8],
     [entry.tags.join(" "), 5],
-    [`${entry.category} ${entry.subCategory ?? ""}`, 3],
+    // Otherwise every effect would match "hover effect".
+    [
+      `${entry.category === wrappers ? "" : entry.category} ${entry.subCategory ?? ""}`,
+      3,
+    ],
     [entry.description, 2],
     [entry.whenToUse.join(" "), 1],
   ];
@@ -88,8 +98,9 @@ export function search<T extends Searchable>(
   const terms = asked.filter((term) => {
     const category = categories.find(
       (name) =>
-        toStem(name.toLowerCase()) === toStem(term) ||
-        (term === last && term.length > 2 && isStart(name, term)),
+        (name !== wrappers || words.length === 1) &&
+        (toStem(name.toLowerCase()) === toStem(term) ||
+          (term === last && term.length > 2 && isStart(name, term))),
     );
     if (category) named.add(category);
     return !category;
@@ -155,14 +166,17 @@ export function search<T extends Searchable>(
       named.size > 1 && asked.every((word) => stems.includes(toStem(word)))
     );
   });
-  // Nothing in the named category matched, so all of it follows the matches.
+  /* Nothing in the named category matched, so all of it follows the matches.
+     An effect comes last: "a button that shakes" asks for a button. */
+  const isWrapper = ({ category }: T) => category === wrappers;
   return [
     ...new Set([
       ...titled,
-      ...matches,
+      ...matches.filter((entry) => named.size === 0 || !isWrapper(entry)),
       ...[...named].flatMap((name) =>
         entries.filter(({ category }) => category === name),
       ),
+      ...matches,
     ]),
   ];
 }
