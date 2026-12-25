@@ -6,6 +6,7 @@ import { focusRing } from "@/gallery/styles";
 import { cn } from "@/lib/utils";
 import { toDay } from "@/registry/badge";
 import { catalog, type Entry } from "@/registry/catalog";
+import { getLiveNames } from "@/registry/define";
 import {
   getFeatured,
   groupByCategory,
@@ -58,9 +59,7 @@ export default function HomePage() {
   return (
     <>
       <h1 className="sr-only">Components</h1>
-      <LoadDemos
-        names={categories.flatMap(getFeatured).map(({ name }) => name)}
-      />
+      <LoadDemos names={getLiveNames(categories.flatMap(getFeatured))} />
       <HomeSearch entries={catalog} builtOn={builtOn}>
         <div className="flex flex-col gap-16">
           {categories.map((category) => (

@@ -1,16 +1,8 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import { ThemeToggle } from "@/library/theme-toggle/theme-toggle";
-import { defaultMode, showInBrowser, type Mode } from "./mode";
-
-function subscribe(onChange: () => void) {
-  const observer = new MutationObserver(onChange);
-  observer.observe(document.documentElement, {
-    attributeFilter: ["data-mode"],
-  });
-  return () => observer.disconnect();
-}
+import { showInBrowser, type Mode } from "./mode";
+import { useMode } from "./use-mode";
 
 function setMode(mode: Mode) {
   document.documentElement.dataset.mode = mode;
@@ -23,11 +15,7 @@ function setMode(mode: Mode) {
 }
 
 export function ModeToggle() {
-  const mode = useSyncExternalStore(
-    subscribe,
-    () => document.documentElement.dataset.mode as Mode,
-    () => defaultMode,
-  );
+  const mode = useMode();
   return (
     <ThemeToggle
       duration={300}

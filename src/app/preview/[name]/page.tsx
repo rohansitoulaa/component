@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { findEntry } from "@/registry/catalog";
-import { readSearch } from "@/registry/preview";
+import { readSearch, type PreviewState } from "@/registry/preview";
 import { PreviewFrame } from "./preview-frame";
 
 export async function generateMetadata({
@@ -9,6 +9,13 @@ export async function generateMetadata({
 }: PageProps<"/preview/[name]">): Promise<Metadata> {
   const entry = findEntry((await params).name);
   return { title: entry?.title, robots: { index: false } };
+}
+
+/** Before the first paint, like the saved mode in the root layout. */
+function getFirstScript(mode: PreviewState["mode"]) {
+  return `(()=>{const r=document.documentElement;if(parent!==window)r.dataset.framed="";${
+    mode ? `r.dataset.mode="${mode}"` : ""
+  }})()`;
 }
 
 /**
@@ -27,14 +34,9 @@ export default async function PreviewPage({
 
   return (
     <>
-      {state.mode && (
-        // Before the first paint, like the saved mode in the root layout.
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `document.documentElement.dataset.mode="${state.mode}"`,
-          }}
-        />
-      )}
+      <script
+        dangerouslySetInnerHTML={{ __html: getFirstScript(state.mode) }}
+      />
       <PreviewFrame name={name} options={options} initial={state} />
     </>
   );

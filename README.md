@@ -12,8 +12,11 @@ npm run dev -- -p 3100
 npm run lint
 npm run typecheck
 npm test
+npm run previews
 npm run build
 ```
+
+`npm run previews` makes the pictures of the page sections. It needs Node 22 or newer, Chrome, and the site running on port 3100, or at `NEXT_PUBLIC_SITE_URL`. Add names to make those again: `npm run previews -- hero-photo`.
 
 `npm test` checks the search and the badges, and needs Node 22.18 or newer.
 
@@ -38,6 +41,7 @@ A section is a whole part of a page, such as a header or a footer. What is diffe
 
 - `preview: "page"` in `meta.ts` shows it on a page of its own, `/preview/<name>`, where its breakpoints follow the window. Add `height: "screen"` when it needs a real window height, as sticky headers and heroes do.
 - It can import other components, as `@/library/<name>/<name>`. They are installed with it, and it goes to `components/sections/`.
+- Its tile shows a still picture. Run `npm run previews` after adding or changing a section, and commit what it writes: the pictures in `public/previews/` and `src/registry/pictures.json`, which also holds how tall each section is, so its page doesn't move while the preview loads. It makes only what is missing or changed. Until then the tile shows the title.
 - Photos come from `src/lib/photos.ts` and are credited in `docs/photos.md`. They stay in the demo and are never installed.
 
 While `npm run dev` is running, the first request for a new component's `/r/` address can answer 404. The next one works.

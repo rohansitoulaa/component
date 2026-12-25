@@ -4,6 +4,7 @@ import { Cards } from "@/gallery/cards";
 import { LoadDemos } from "@/gallery/demo";
 import { toDay } from "@/registry/badge";
 import { catalog } from "@/registry/catalog";
+import { getLiveNames } from "@/registry/define";
 import { groupByCategory, toSlug } from "@/registry/groups";
 
 export const dynamicParams = false;
@@ -43,9 +44,7 @@ export default async function CategoryPage({
           {count} {count === 1 ? "component" : "components"}
         </p>
       </header>
-      <LoadDemos
-        names={groups.flatMap(({ items }) => items.map(({ name }) => name))}
-      />
+      <LoadDemos names={getLiveNames(groups.flatMap(({ items }) => items))} />
       {groups.map((group) => (
         <section key={group.name ?? ""} className="flex flex-col gap-4">
           {group.name && (

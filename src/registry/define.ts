@@ -51,6 +51,11 @@ export type Meta<O extends Options = Options> = {
   height?: "content" | "screen";
 };
 
+/** The names of those whose tile is their live demo. A section has a picture. */
+export function getLiveNames(entries: readonly (Meta & { name: string })[]) {
+  return entries.filter(({ preview }) => !preview).map(({ name }) => name);
+}
+
 /** What a component shows before anything is changed. */
 export function getDefaults(options: Options = {}) {
   return Object.fromEntries(

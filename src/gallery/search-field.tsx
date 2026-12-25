@@ -14,7 +14,12 @@ function toHref(query: string) {
  * Filters the home grid while you type. From any other page, typing opens the
  * grid with the search applied.
  */
-export function SearchField() {
+export function SearchField({
+  demos,
+}: {
+  /** The names of what a search shows live. */
+  demos: string[];
+}) {
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const pathname = usePathname();
@@ -66,7 +71,7 @@ export function SearchField() {
         placeholder="Search components"
         autoComplete="off"
         defaultValue={query}
-        onFocus={preloadDemos}
+        onFocus={() => preloadDemos(demos)}
         onChange={(event) => {
           const href = toHref(event.target.value);
           travelled.current = false;

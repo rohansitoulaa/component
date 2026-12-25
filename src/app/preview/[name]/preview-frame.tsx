@@ -15,6 +15,8 @@ import {
 const styles = `
 html { scrollbar-gutter: auto; }
 html[data-framed] { scrollbar-width: none; }
+/* The button of the dev server, which the gallery already has. */
+html[data-framed] nextjs-portal { display: none; }
 `;
 
 function report(message: PreviewReport) {
@@ -45,6 +47,7 @@ export function PreviewFrame({
 }) {
   const [{ values, tokens, mode }, setState] = useState(initial);
   const content = useRef<HTMLDivElement>(null);
+  const height = useRef(-1);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -55,7 +58,10 @@ export function PreviewFrame({
         if (event.origin !== window.location.origin) return;
         if (event.source !== window.parent) return;
         const change = readChange(options, event.data);
-        if (change) setState(change);
+        if (!change) return;
+        setState(change);
+        // The gallery may have started listening after the last report.
+        report({ type: "magpie:height", height: height.current });
       },
       { signal },
     );
@@ -66,8 +72,6 @@ export function PreviewFrame({
     document.addEventListener("submit", (event) => event.preventDefault(), {
       signal,
     });
-    const framed = window.parent !== window;
-    document.documentElement.toggleAttribute("data-framed", framed);
     report({ type: "magpie:ready" });
     return () => controller.abort();
   }, [options]);
@@ -75,12 +79,11 @@ export function PreviewFrame({
   useEffect(() => {
     const box = content.current;
     if (!box) return;
-    let last = -1;
     const observer = new ResizeObserver(() => {
-      const height = Math.ceil(box.getBoundingClientRect().height);
-      if (height === last) return;
-      last = height;
-      report({ type: "magpie:height", height });
+      const next = Math.ceil(box.getBoundingClientRect().height);
+      if (next === height.current) return;
+      height.current = next;
+      report({ type: "magpie:height", height: next });
     });
     observer.observe(box);
     return () => observer.disconnect();
@@ -93,7 +96,12 @@ export function PreviewFrame({
   return (
     <>
       <style>{styles + getTokenCss(tokens)}</style>
-      <div ref={content} className="flow-root bg-background text-foreground">
+      {/* scripts/previews.mjs measures this one. */}
+      <div
+        ref={content}
+        data-section
+        className="flow-root bg-background text-foreground"
+      >
         <Demo name={name} values={{ ...getDefaults(options), ...values }} />
       </div>
     </>

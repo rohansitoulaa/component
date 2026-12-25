@@ -15,10 +15,12 @@ const demos: Record<string, DemoComponent> = Object.fromEntries(
   ]),
 );
 
-/** Gets every demo, for a search that can show any of them. */
-export function preloadDemos() {
-  // One that fails is asked for again when it's shown.
-  for (const load of Object.values(loaders)) load().catch(() => {});
+/** Gets these demos, before a search that can show any of them. */
+export function preloadDemos(names: string[]) {
+  for (const name of names) {
+    // One that fails is asked for again when it's shown.
+    loaders[`../library/${name}/demo.tsx`]?.().catch(() => {});
+  }
 }
 
 /**
@@ -26,9 +28,7 @@ export function preloadDemos() {
  * without this they load one after another.
  */
 export function LoadDemos({ names }: { names: string[] }) {
-  for (const name of names) {
-    loaders[`../library/${name}/demo.tsx`]?.().catch(() => {});
-  }
+  preloadDemos(names);
   return null;
 }
 

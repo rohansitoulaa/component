@@ -40,7 +40,7 @@ export default function Demo({ highlighted }: DemoProps<typeof meta>) {
         {billings.map((value) => (
           <label
             key={value}
-            className="cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium capitalize has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-2 has-focus-visible:outline-ring"
+            className="flex cursor-pointer items-center rounded-md px-3 py-1.5 text-sm font-medium capitalize pointer-coarse:min-h-11 has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-2 has-focus-visible:outline-ring"
           >
             <input
               type="radio"

@@ -8,6 +8,7 @@ import { focusRing } from "@/gallery/styles";
 import { cn } from "@/lib/utils";
 import { toDay } from "@/registry/badge";
 import { catalog } from "@/registry/catalog";
+import { getLiveNames } from "@/registry/define";
 import { groupByCategory } from "@/registry/groups";
 
 function SkipLink({ href, children }: { href: string; children: ReactNode }) {
@@ -54,7 +55,7 @@ export default function GalleryLayout({ children }: LayoutProps<"/">) {
         <header className="sticky top-0 z-10 flex h-16 items-center gap-2 border-b border-border bg-background px-4 md:px-8">
           <MobileNav {...nav} />
           <Suspense fallback={<div className="grow" />}>
-            <SearchField />
+            <SearchField demos={getLiveNames(catalog)} />
           </Suspense>
           <ModeToggle />
         </header>
