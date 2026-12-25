@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Cards } from "@/gallery/component-grid";
+import { Cards } from "@/gallery/cards";
+import { LoadDemos } from "@/gallery/demo";
 import { toDay } from "@/registry/badge";
 import { catalog } from "@/registry/catalog";
 import { groupByCategory, toSlug } from "@/registry/groups";
@@ -42,6 +43,9 @@ export default async function CategoryPage({
           {count} {count === 1 ? "component" : "components"}
         </p>
       </header>
+      <LoadDemos
+        names={groups.flatMap(({ items }) => items.map(({ name }) => name))}
+      />
       {groups.map((group) => (
         <section key={group.name ?? ""} className="flex flex-col gap-4">
           {group.name && (

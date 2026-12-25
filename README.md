@@ -21,12 +21,12 @@ npm run build
 
 Make a folder in `src/library/`. Its name is the component's name everywhere: the page address, the install address and the file people get.
 
-| File         | What it holds                                                                                        |
-| ------------ | ---------------------------------------------------------------------------------------------------- |
-| `<name>.tsx` | The component, in one file. This is what gets copied and installed                                   |
-| `meta.ts`    | Title, description, category, tags, when to use it, version, dates and options                       |
-| `demo.tsx`   | The live preview. Its default export receives the option values as props |
-| `usage.tsx`  | A short, real example. It imports from `./<name>` and is shown with the installed path               |
+| File         | What it holds                                                                          |
+| ------------ | -------------------------------------------------------------------------------------- |
+| `<name>.tsx` | The component, in one file. This is what gets copied and installed                     |
+| `meta.ts`    | Title, description, category, tags, when to use it, version, dates and options         |
+| `demo.tsx`   | The live preview. Its default export receives the option values as props               |
+| `usage.tsx`  | A short, real example. It imports from `./<name>` and is shown with the installed path |
 
 The sidebar, home grid, search, component page and installer all read these folders, so there is no list to update. The categories are Buttons, Inputs, Cards, Sections, Icons, Text, Transitions and Effects. Effects wrap anything: a button, a card, a picture or a page section. Buttons has the sub-categories Animated, Toggle and Switch, and Sections has Header, Hero, Cards, Contact, Footer and Ecommerce. A button that isn't a toggle or a switch goes in Animated, and tags such as glow or liquid make it findable. `src/registry/groups.ts` holds the order: Button and Icon Button first, the rest by title.
 
@@ -45,7 +45,7 @@ While `npm run dev` is running, the first request for a new component's `/r/` ad
 Rules the pages rely on:
 
 - Export a function named after the folder (`hold-button` is `HoldButton`) and an interface named `HoldButtonProps`. The props table comes from that interface, its comments and the defaults in the function.
-- Keep all four files. The build stops when one is missing.
+- Keep all four files. Without `meta.ts` the folder is left out, and without one of the others the build stops.
 - Import only `react`, npm packages listed in `package.json`, and `@/lib/utils`. Only a section can import other components.
 - Put keyframes in a `<style href="<name>" precedence="component">` inside the component, so they travel with it.
 - Write `duration-(--duration) ease-(--ease)` on transitions, because other projects don't have this site's defaults.

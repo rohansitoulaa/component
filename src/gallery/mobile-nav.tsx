@@ -8,7 +8,7 @@ import { Sidebar, type NavProps } from "./sidebar";
 import { focusRing } from "./styles";
 
 const iconButton = cn(
-  "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted",
+  "inline-flex size-10 pointer-coarse:size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted",
   focusRing,
 );
 
@@ -74,11 +74,12 @@ export function MobileNav(props: NavProps) {
       </button>
       <dialog
         ref={dialog}
+        data-menu
         aria-label="Menu"
         onClick={(event) => {
           if (event.target === event.currentTarget) close();
         }}
-        className="h-dvh max-h-none w-80 max-w-[85vw] scroll-py-24 overflow-y-auto overscroll-contain border-r border-border bg-sidebar text-foreground opacity-0 transition-[opacity,display,overlay] transition-discrete duration-150 ease-in data-leaving:duration-300 data-leaving:ease-[cubic-bezier(0.7,0,0.84,0)] [scrollbar-width:thin] not-open:pointer-events-none open:opacity-100 open:duration-0 motion-reduce:transition-none backdrop:bg-background/80"
+        className="h-dvh max-h-none w-80 max-w-[85vw] scroll-py-24 overflow-y-auto overscroll-contain border-r border-border bg-sidebar text-foreground opacity-0 transition-[opacity,display,overlay] transition-discrete duration-150 ease-out data-leaving:duration-200 [scrollbar-width:thin] not-open:pointer-events-none open:opacity-100 open:duration-0 motion-reduce:transition-none backdrop:bg-background/80 backdrop:opacity-0 backdrop:transition-[opacity,display,overlay] backdrop:transition-discrete backdrop:duration-150 backdrop:ease-out data-leaving:backdrop:duration-200 open:backdrop:opacity-100 open:backdrop:duration-0 motion-reduce:backdrop:transition-none"
       >
         <div className="flex flex-col p-4 pt-0">
           <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-sidebar pt-6 pb-4">

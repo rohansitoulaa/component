@@ -4,10 +4,10 @@ import { useEffect, type RefObject } from "react";
 export const rowClass = "nav-row";
 
 /** Uncovers the highlight of `row` in a circle from the pointer. */
-function ripple(row: HTMLElement, event: MouseEvent, fromCentre: boolean) {
+function ripple(row: HTMLElement, event: MouseEvent) {
   const box = row.getBoundingClientRect();
-  const x = fromCentre ? box.width / 2 : event.clientX - box.left;
-  const y = fromCentre ? box.height / 2 : event.clientY - box.top;
+  const x = event.clientX - box.left;
+  const y = event.clientY - box.top;
   const reach = Math.max(x, box.width - x);
   const radius = Math.hypot(reach, Math.max(y, box.height - y));
   const circle = (size: number) => `circle(${size}px at ${x}px ${y}px)`;
@@ -74,7 +74,7 @@ export function useRowEffects(list: RefObject<HTMLElement | null>) {
         return;
       const row = findRow(event);
       if (!row || isLit(row)) return;
-      pressed = { row, circle: ripple(row, event, false) };
+      pressed = { row, circle: ripple(row, event) };
       update();
     }
 
@@ -96,12 +96,9 @@ export function useRowEffects(list: RefObject<HTMLElement | null>) {
       const press = pressed;
       pressed = undefined;
 
-      if (row && (press?.row === row || !isLit(row))) {
-        // `detail` is 0 when a key made the click, which has no position.
-        const circle =
-          press?.row === row
-            ? press.circle
-            : ripple(row, event, event.detail === 0);
+      // `detail` is 0 when a key made the click, and keys don't animate.
+      if (row && event.detail > 0 && (press?.row === row || !isLit(row))) {
+        const circle = press?.row === row ? press.circle : ripple(row, event);
         if (!opens) fade(row, circle);
       }
       // Any other link replaces the page that was on its way.

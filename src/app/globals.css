@@ -54,7 +54,8 @@
  * never installed with a component.
  */
 :root {
-  --font: var(--font-site), ui-sans-serif, system-ui, sans-serif;
+  --font:
+    var(--font-site), "Site Fallback", ui-sans-serif, system-ui, sans-serif;
   --sidebar: light-dark(#f4ead8, #081419);
   /* How strongly the sheen shows behind the open page in the sidebar. */
   --sheen-tint: 0.15;
@@ -83,6 +84,47 @@
   [data-mode="dark"] {
     color-scheme: dark;
   }
+}
+
+/*
+ * Stands in until the site font has loaded, at the same width and height, so
+ * that text doesn't wrap differently afterwards. The one Next.js makes has a
+ * single width for every weight, which is too wide for the bold text here.
+ */
+@font-face {
+  font-family: "Site Fallback";
+  font-weight: 200 500;
+  src: local("Arial");
+  size-adjust: 105.6%;
+  ascent-override: 88.1%;
+  descent-override: 25.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Site Fallback";
+  font-weight: 501 800;
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  size-adjust: 101.2%;
+  ascent-override: 91.9%;
+  descent-override: 26.7%;
+  line-gap-override: 0%;
+}
+
+/* Room for a scrollbar on every page, so the width never changes. */
+html {
+  scrollbar-gutter: stable;
+}
+
+/* The browser would scroll along with whatever changes size in a preview.
+   workbench.tsx does that for the control in use instead. */
+main {
+  overflow-anchor: none;
+}
+
+/* The page stays where it is under the open menu. */
+html:has([data-menu]:modal) {
+  overflow: hidden;
 }
 
 /* The border of a card takes the sheen while its link is hovered or focused. */

@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { ThemeToggle } from "@/library/theme-toggle/theme-toggle";
-import { defaultMode, type Mode } from "./mode";
+import { defaultMode, showInBrowser, type Mode } from "./mode";
 
 function subscribe(onChange: () => void) {
   const observer = new MutationObserver(onChange);
@@ -14,6 +14,7 @@ function subscribe(onChange: () => void) {
 
 function setMode(mode: Mode) {
   document.documentElement.dataset.mode = mode;
+  showInBrowser(mode);
   try {
     localStorage.setItem("mode", mode);
   } catch {
@@ -29,6 +30,8 @@ export function ModeToggle() {
   );
   return (
     <ThemeToggle
+      duration={300}
+      className="pointer-coarse:size-11"
       dark={mode === "dark"}
       onDarkChange={(dark) => setMode(dark ? "dark" : "light")}
     />

@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { preloadDemos } from "./demo";
 import { inputClass } from "./styles";
 
 function toHref(query: string) {
@@ -58,12 +59,14 @@ export function SearchField() {
     >
       <input
         ref={input}
+        id="search"
         type="search"
         name="q"
         aria-label="Search components"
         placeholder="Search components"
         autoComplete="off"
         defaultValue={query}
+        onFocus={preloadDemos}
         onChange={(event) => {
           const href = toHref(event.target.value);
           travelled.current = false;

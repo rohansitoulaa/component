@@ -13,6 +13,9 @@ html[data-theme-wipe]::view-transition-new(root) {
   mix-blend-mode: normal;
 }`;
 
+const focusable =
+  "a[href], button, input, select, textarea, summary, [tabindex]";
+
 /** Counts wipes across every toggle on the page. */
 let wipes = 0;
 
@@ -61,17 +64,6 @@ export function ThemeToggle({
       Math.max(y, window.innerHeight - y),
     );
 
-    const isInside = ({ clientX, clientY }: MouseEvent) => {
-      const now = button.current?.getBoundingClientRect();
-      return (
-        !!now &&
-        clientX >= now.left &&
-        clientX <= now.right &&
-        clientY >= now.top &&
-        clientY <= now.bottom
-      );
-    };
-
     const wipe = ++wipes;
     root.dataset.themeWipe = "";
     const transition = document.startViewTransition(() =>
@@ -96,8 +88,8 @@ export function ThemeToggle({
       // A second press skips the first wipe. The theme still changes.
       .catch(() => {});
     // The page takes no presses during a wipe, so one ends it. The browser gives
-    // that press to the document, so one on this button is passed on. The wipe
-    // is finished, not skipped: skipTransition() crashes some Chrome versions.
+    // that press to the document, so it's passed on to what was under it. The
+    // wipe is finished, not skipped: skipTransition() crashes some Chrome versions.
     const presses = new AbortController();
     window.addEventListener(
       "pointerdown",
@@ -107,13 +99,24 @@ export function ThemeToggle({
           if (pseudoElement?.startsWith("::view-transition"))
             animation.finish();
         }
-        if (press.button !== 0 || !isInside(press)) return;
+        if (press.button !== 0) return;
         window.addEventListener(
           "click",
           (event) => {
-            const missed = !button.current?.contains(event.target as Node);
-            if (!missed || !isInside(event)) return;
-            transition.finished.then(() => button.current?.click());
+            const { clientX, clientY } = event;
+            const moved = Math.hypot(
+              clientX - press.clientX,
+              clientY - press.clientY,
+            );
+            if (event.target !== root || moved > 10) return;
+            transition.finished.then(() => {
+              const target = document.elementFromPoint(clientX, clientY);
+              if (!target || target === root) return;
+              target
+                .closest<HTMLElement>(focusable)
+                ?.focus({ preventScroll: true });
+              target.dispatchEvent(new MouseEvent("click", event));
+            });
           },
           { capture: true, once: true },
         );
@@ -153,8 +156,9 @@ export function ThemeToggle({
               cy="7"
               r="7"
               fill="black"
+              style={{ transitionDuration: `${duration}ms` }}
               className={cn(
-                "transition-[translate] duration-500 ease-(--ease) motion-reduce:transition-none",
+                "transition-[translate] ease-(--ease) motion-reduce:transition-none",
                 !dark && "translate-x-3 -translate-y-3",
               )}
             />
@@ -165,8 +169,9 @@ export function ThemeToggle({
             r="9"
             fill="currentColor"
             mask={`url(#${maskId})`}
+            style={{ transitionDuration: `${duration}ms` }}
             className={cn(
-              "origin-center transition-[scale] duration-500 ease-(--ease) motion-reduce:transition-none",
+              "origin-center transition-[scale] ease-(--ease) motion-reduce:transition-none",
               !dark && "scale-[0.55]",
             )}
           />
@@ -175,8 +180,9 @@ export function ThemeToggle({
             stroke="currentColor"
             strokeWidth="2"
             strokeLinecap="round"
+            style={{ transitionDuration: `${duration}ms` }}
             className={cn(
-              "origin-center transition-[opacity,scale,rotate] duration-500 ease-(--ease) motion-reduce:transition-none",
+              "origin-center transition-[opacity,scale,rotate] ease-(--ease) motion-reduce:transition-none",
               dark && "scale-50 rotate-45 opacity-0",
             )}
           />
