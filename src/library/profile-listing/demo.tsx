@@ -23,14 +23,6 @@ const rooms: {
     focus: "40% 60%",
   },
   {
-    name: "Room 2",
-    details: "Sleeps two, with a desk nobody works at",
-    price: 165,
-    photo: "room-desk",
-    alt: "A writing desk with a lamp at the window",
-    focus: "60% 55%",
-  },
-  {
     name: "Room 5",
     details: "Sleeps one and a dog",
     price: 145,
@@ -98,7 +90,7 @@ export default function Demo({
         { value: "40 min", label: "Until Maud answers" },
         { value: "97 of 100", label: "Questions answered" },
       ]}
-      listingsTitle="Free in June"
+      listingsTitle="Five of the nine"
       listings={rooms.map(({ photo: name, alt, focus, ...room }, index) => ({
         ...room,
         href: `/rooms/${room.name.toLowerCase().replace(" ", "-")}`,

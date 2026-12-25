@@ -86,7 +86,7 @@ export function Breadcrumbs({
   }
 
   const link =
-    "min-w-0 rounded-sm underline-offset-4 transition-colors duration-(--duration) ease-(--ease) [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:duration-150 pointer-coarse:py-2.5";
+    "min-w-0 rounded-sm underline-offset-4 transition-colors duration-(--duration) ease-(--ease) [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:duration-150 pointer-coarse:py-3";
   const name = isWhole
     ? "wrap-anywhere"
     : "truncate noscript:whitespace-normal";

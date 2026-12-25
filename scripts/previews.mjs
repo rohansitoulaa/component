@@ -6,7 +6,8 @@
  *   npm run previews                  what is new or changed
  *   npm run previews -- hero-photo    these ones, changed or not
  *
- * The site has to be running. It uses the Chrome on this computer.
+ * The site has to be running. It uses the Chrome on this computer. Two runs
+ * take turns, and with names it leaves the pictures of all others alone.
  */
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -15,6 +16,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { format } from "prettier";
 import { openChrome } from "./chrome.mjs";
+import { takeTurn } from "./turn.mjs";
 import "../src/registry/library.mjs";
 
 const site = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3100";
@@ -317,6 +319,12 @@ async function make(page, section) {
 }
 
 const asked = process.argv.slice(2);
+const release = await takeTurn(
+  `${asked.join(", ") || "all that changed"} (process ${process.pid})`,
+  {
+    onBusy: (who) => process.stdout.write(`Waiting for another run: ${who}\n`),
+  },
+);
 const sections = [...(await getTemplates()), ...(await getSections())];
 const unknown = asked.filter(
   (asking) => !sections.some(({ name }) => name === asking),
@@ -330,7 +338,8 @@ await fetch(site).catch(() => {
 await mkdir(folder, { recursive: true });
 
 const old = JSON.parse(await readFile(listFile, "utf8").catch(() => "{}"));
-const list = {};
+// What isn't asked for stays listed, even if it isn't complete right now.
+const list = asked.length > 0 ? { ...old } : {};
 const todo = [];
 const failed = [];
 
@@ -378,8 +387,12 @@ const used = new Set(
   Object.values(list).flatMap(({ light, dark }) => [light, dark]),
 );
 for (const file of await readdir(folder)) {
-  if (!used.has(file)) await unlink(path.join(folder, file));
+  // The end is what the pictures are named with above.
+  const name = file.replace(/-(light|dark)-[0-9a-f]{12}\.webp$/, "");
+  if (used.has(file) || (asked.length > 0 && !asked.includes(name))) continue;
+  await unlink(path.join(folder, file));
 }
+release();
 
 process.stdout.write(
   `${todo.length} of ${sections.length} sections needed new pictures.\n`,

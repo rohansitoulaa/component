@@ -19,7 +19,7 @@ export function HostPage() {
       }}
       currency="GBP"
       locale="en-GB"
-      listingsTitle="Free in June"
+      listingsTitle="The rooms"
       listings={[
         {
           name: "Room 7",
