@@ -52,10 +52,13 @@ function CountUp({
   value,
   locale,
   format,
+  duration,
 }: {
   value: number;
   locale: string;
   format?: Intl.NumberFormatOptions;
+  /** In seconds. */
+  duration: number;
 }) {
   const text = useRef<HTMLSpanElement>(null);
   const current = useRef(0);
@@ -90,12 +93,12 @@ function CountUp({
     }
     started.current = true;
     const count = animate(current.current, value, {
-      duration: current.current === value ? 0 : 1.2,
+      duration: current.current === value ? 0 : duration,
       ease: glide,
       onUpdate: (next) => show(next),
     });
     return () => count.stop();
-  }, [value, seen, reducedMotion]);
+  }, [value, seen, reducedMotion, duration]);
 
   return (
     <span className="relative inline-block tabular-nums">
@@ -114,7 +117,16 @@ function CountUp({
   );
 }
 
-function Graph({ data, label }: { data: readonly number[]; label?: string }) {
+function Graph({
+  data,
+  label,
+  duration,
+}: {
+  data: readonly number[];
+  label?: string;
+  /** In seconds. */
+  duration: number;
+}) {
   const reducedMotion = useReducedMotion();
   const known = data.filter(Number.isFinite);
   const low = Math.min(...known);
@@ -150,7 +162,7 @@ function Graph({ data, label }: { data: readonly number[]; label?: string }) {
           initial={{ clipPath: "inset(-10% 104% -10% -2%)" }}
           animate={seen ? { clipPath: "inset(-10% -2% -10% -2%)" } : undefined}
           transition={
-            reducedMotion ? { duration: 0 } : { duration: 1.2, ease: glide }
+            reducedMotion ? { duration: 0 } : { duration, ease: glide }
           }
         >
           <path
@@ -169,7 +181,9 @@ function Graph({ data, label }: { data: readonly number[]; label?: string }) {
           initial={{ opacity: 0 }}
           animate={seen ? { opacity: 1 } : undefined}
           transition={
-            reducedMotion ? { duration: 0 } : { duration: 0.3, delay: 0.7 }
+            reducedMotion
+              ? { duration: 0 }
+              : { duration: 0.3, delay: duration * 0.58 }
           }
         />
       </div>
@@ -201,7 +215,17 @@ export interface StatCardProps extends Omit<
   data?: readonly number[];
   /** Says what the line shows, for screen readers. Without it they skip the line. */
   dataLabel?: string;
+  /** Where the line goes. Auto puts it below, or beside the number when the card is wide. */
+  graphPosition?: "auto" | "below" | "beside";
+  /** How long the counting and drawing take, in milliseconds. */
+  duration?: number;
 }
+
+const positions = {
+  auto: "flex-col @sm:flex-row @sm:items-end @sm:gap-8",
+  below: "flex-col",
+  beside: "flex-row items-end @sm:gap-8",
+};
 
 export function StatCard({
   title,
@@ -214,6 +238,8 @@ export function StatCard({
   goodWhen = "up",
   data = [],
   dataLabel,
+  graphPosition = "auto",
+  duration = 1200,
   className,
   ...props
 }: StatCardProps) {
@@ -239,8 +265,19 @@ export function StatCard({
         className,
       )}
     >
-      <div className="flex h-full flex-col gap-4 p-5 @sm:flex-row @sm:items-end @sm:gap-8 @sm:p-6">
-        <div className="flex min-w-0 shrink-0 flex-col gap-1 @sm:max-w-[60%]">
+      <div
+        className={cn(
+          "flex h-full gap-4 p-5 @sm:p-6",
+          positions[graphPosition],
+        )}
+      >
+        <div
+          className={cn(
+            "flex min-w-0 shrink-0 flex-col gap-1",
+            graphPosition === "auto" && "@sm:max-w-[60%]",
+            graphPosition === "beside" && "max-w-[60%]",
+          )}
+        >
           <Heading className="text-base font-medium text-pretty wrap-anywhere">
             {title}
           </Heading>
@@ -254,7 +291,12 @@ export function StatCard({
                   : "text-4xl @sm:text-5xl",
             )}
           >
-            <CountUp value={value} locale={locale} format={format} />
+            <CountUp
+              value={value}
+              locale={locale}
+              format={format}
+              duration={duration / 1000}
+            />
           </p>
           {shown !== undefined && (
             <p className="flex flex-wrap items-center gap-x-1.5 text-sm">
@@ -289,7 +331,7 @@ export function StatCard({
         </div>
         {data.filter(Number.isFinite).length > 1 && (
           <div className="min-w-0 grow">
-            <Graph data={data} label={dataLabel} />
+            <Graph data={data} label={dataLabel} duration={duration / 1000} />
           </div>
         )}
       </div>

@@ -1,4 +1,6 @@
 import Image from "next/image";
+import type { DemoProps } from "@/registry/define";
+import type meta from "./meta";
 import { FlipCard } from "./flip-card";
 import monstera from "./monstera.svg";
 
@@ -9,9 +11,10 @@ const care = [
   ["Repot", "Every second spring"],
 ];
 
-export default function Demo() {
+export default function Demo(props: DemoProps<typeof meta>) {
   return (
     <FlipCard
+      {...props}
       className="max-w-xs"
       image={
         <Image

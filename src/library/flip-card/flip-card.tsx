@@ -39,6 +39,12 @@ export interface FlipCardProps extends Omit<ComponentProps<"div">, "title"> {
   defaultFlipped?: boolean;
   /** Called with the new side. */
   onFlippedChange?: (flipped: boolean) => void;
+  /** Turns the card sideways like a page, or over its top edge. */
+  direction?: "horizontal" | "vertical";
+  /** How far it swings past before it settles. 0 is not at all, and 0.6 is a lot. */
+  bounce?: number;
+  /** How fast it turns. 2 is twice as fast. */
+  speed?: number;
 }
 
 export function FlipCard({
@@ -52,6 +58,9 @@ export function FlipCard({
   flipped,
   defaultFlipped = false,
   onFlippedChange,
+  direction = "horizontal",
+  bounce = 0.3,
+  speed = 1,
   className,
   style,
   onClick,
@@ -62,6 +71,8 @@ export function FlipCard({
   const reducedMotion = useReducedMotion();
   const [ownFlipped, setOwnFlipped] = useState(defaultFlipped);
   const turned = flipped ?? ownFlipped;
+  const vertical = direction === "vertical";
+  const stiffness = 130 * speed ** 2;
   const frontButton = useRef<HTMLButtonElement>(null);
   const backButton = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -98,7 +109,11 @@ export function FlipCard({
         strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
-        className={cn("size-5 shrink-0", side === "back" && "-scale-x-100")}
+        className={cn(
+          "size-5 shrink-0",
+          side === "back" && "-scale-x-100",
+          vertical && "rotate-90",
+        )}
       >
         <path d="M3 10c0-2.2 3.1-4 7-4s7 1.8 7 4-3.1 4-7 4" />
         <path d="m12.5 11.5-2.5 2.5 2.5 2.5" />
@@ -130,11 +145,18 @@ export function FlipCard({
     >
       <motion.div
         initial={false}
-        animate={{ rotateY: turned ? 180 : 0 }}
+        animate={{
+          rotateX: turned && vertical ? 180 : 0,
+          rotateY: turned && !vertical ? 180 : 0,
+        }}
         transition={
           reducedMotion
             ? { duration: 0 }
-            : { type: "spring", stiffness: 130, damping: 16 }
+            : {
+                type: "spring",
+                stiffness,
+                damping: 2 * (1 - bounce) * Math.sqrt(stiffness),
+              }
         }
         className="grid h-full grid-rows-[minmax(0,1fr)] transform-3d"
       >
@@ -158,7 +180,10 @@ export function FlipCard({
             {turnButton("front")}
           </div>
         </div>
-        <div inert={!turned} className={cn(face, "rotate-y-180")}>
+        <div
+          inert={!turned}
+          className={cn(face, vertical ? "rotate-x-180" : "rotate-y-180")}
+        >
           <div className="flex min-h-0 grow flex-col gap-4 p-5 @md:p-6">
             {/* The margin and padding cancel out, and leave room for focus outlines. */}
             <div className="-m-1 min-h-0 overflow-y-auto p-1 text-sm text-pretty wrap-anywhere">

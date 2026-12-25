@@ -31,7 +31,10 @@ const first = {
   "iron filings": "magnet-lines-button",
   "scramble the text like a hacker": "encrypt-button",
   "letters blur away on hover": "blur-lift-button",
-  "an animated icon set": "animated-icon-button",
+  "an animated icon set": "animated-icon",
+  "animated icon": "animated-icon",
+  "trash icon": "animated-icon",
+  gear: "animated-icon",
   "record a voice message": "send-button",
   "mute the sound": "volume-button",
   "a pill with a sliding marker": "segmented-control",
@@ -52,7 +55,10 @@ for (const [query, name] of Object.entries(first)) {
 
 test("emptying the trash finds the buttons that ask first", () => {
   const found = find("empty the trash safely");
-  assert.deepEqual(found.toSorted(), ["hold-button", "inline-confirm-button"]);
+  assert.deepEqual(found.slice(0, 2).toSorted(), [
+    "hold-button",
+    "inline-confirm-button",
+  ]);
 });
 
 test("glow, liquid and water find every button of that kind", () => {
@@ -81,6 +87,17 @@ test("glow, liquid and water find every button of that kind", () => {
   }
 });
 
+test("icon button finds Icon Button first, not an icon", () => {
+  assert.equal(find("icon button")[0], "icon-button");
+});
+
+test("an icon for a toolbar button finds the button and the icon", () => {
+  assert.deepEqual(find("icon for a toolbar button").slice(0, 2), [
+    "icon-button",
+    "animated-icon",
+  ]);
+});
+
 test("chips and filter find Choice Chips", () => {
   for (const query of ["chips", "filter"]) {
     assert.ok(find(query).includes("choice-chips"), query);
@@ -99,9 +116,9 @@ test("a plural finds what the singular finds", () => {
   }
 });
 
-test("categories are Buttons, Inputs and Cards, and hold everything", () => {
+test("categories are Buttons, Inputs, Cards and Icons, and hold everything", () => {
   const categories = groupByCategory(entries);
-  const order = ["Buttons", "Inputs", "Cards"];
+  const order = ["Buttons", "Inputs", "Cards", "Icons"];
   const names = categories.map(({ name }) => name);
   assert.deepEqual(
     names,

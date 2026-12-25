@@ -1,6 +1,8 @@
 import Image from "next/image";
+import type { DemoProps } from "@/registry/define";
 import { AccordionCards } from "./accordion-cards";
 import autumn from "./autumn.svg";
+import type meta from "./meta";
 import spring from "./spring.svg";
 import summer from "./summer.svg";
 import winter from "./winter.svg";
@@ -30,6 +32,6 @@ const seasons = [
   },
 ];
 
-export default function Demo() {
-  return <AccordionCards items={seasons} />;
+export default function Demo(props: DemoProps<typeof meta>) {
+  return <AccordionCards {...props} items={seasons} />;
 }

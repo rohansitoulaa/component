@@ -14,8 +14,11 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 
-/** How long all the characters take together, in seconds. */
-const revealTime = 0.2;
+const sizes = {
+  sm: { box: "h-9", text: "text-sm pointer-coarse:text-base" },
+  md: { box: "h-11", text: "text-base" },
+  lg: { box: "h-13", text: "text-lg" },
+};
 
 export interface PasswordRule {
   /** What the password needs, such as "A number". */
@@ -35,6 +38,10 @@ export interface PasswordFieldProps extends Omit<
   error?: string;
   /** A checklist under the field. Each line ticks itself as the password meets it. */
   rules?: readonly PasswordRule[];
+  /** How tall the field is. */
+  size?: "sm" | "md" | "lg";
+  /** How long the characters take to turn over, in milliseconds. */
+  revealDuration?: number;
   /** Styles the outer element. The rest of the props go to the input. */
   className?: string;
 }
@@ -44,6 +51,8 @@ export function PasswordField({
   hint,
   error,
   rules,
+  size = "md",
+  revealDuration = 200,
   className,
   id,
   ref,
@@ -136,7 +145,7 @@ export function PasswordField({
     setScrolled(field.scrollLeft);
     const from = turned ?? (shown ? text.length : 0);
     turning.current = animate(from, next ? text.length : 0, {
-      duration: revealTime,
+      duration: revealDuration / 1000,
       ease: "linear",
       onUpdate: (count) => setTurned(Math.round(count)),
       onComplete: () => setTurned(undefined),
@@ -177,7 +186,9 @@ export function PasswordField({
             rules && rulesId,
           )}
           className={cn(
-            "block h-11 w-full min-w-0 rounded-lg border border-input bg-card pr-12 pl-3 text-base text-card-foreground transition-[border-color] duration-(--duration) ease-(--ease) placeholder:text-muted-foreground focus:border-foreground focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:not-focus:border-destructive motion-reduce:transition-none [&::-ms-reveal]:hidden",
+            "block w-full min-w-0 rounded-lg border border-input bg-card pr-12 pl-3 text-card-foreground transition-[border-color] duration-(--duration) ease-(--ease) placeholder:text-muted-foreground focus:border-foreground focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:not-focus:border-destructive motion-reduce:transition-none [&::-ms-reveal]:hidden",
+            sizes[size].box,
+            sizes[size].text,
             // Browsers tint a field they filled in. This keeps the theme's colours.
             "autofill:shadow-[inset_0_0_0_100px_var(--card)] autofill:[-webkit-text-fill-color:var(--card-foreground)]",
             turned !== undefined &&
@@ -189,7 +200,10 @@ export function PasswordField({
           // stands in for it while the characters turn over.
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-y-px right-12 left-[13px] flex items-center overflow-hidden text-base whitespace-pre text-card-foreground"
+            className={cn(
+              "pointer-events-none absolute inset-y-px right-12 left-[13px] flex items-center overflow-hidden whitespace-pre text-card-foreground",
+              sizes[size].text,
+            )}
           >
             <span style={{ translate: `${-scrolled}px 0` }}>
               {text.slice(0, turned)}

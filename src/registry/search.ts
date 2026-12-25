@@ -147,11 +147,22 @@ export function search<T extends Searchable>(
     .map(({ entry }) => entry);
   if (bestInside > 0) return matches;
 
+  /* "icon button" only names categories, Icons and Buttons, so nothing is left
+     to rank by. The entry with that title is what was asked for. */
+  const titled = entries.filter(({ title }) => {
+    const stems = toWords(title).map(toStem);
+    return (
+      named.size > 1 && asked.every((word) => stems.includes(toStem(word)))
+    );
+  });
   // Nothing in the named category matched, so all of it follows the matches.
   return [
-    ...matches,
-    ...[...named].flatMap((name) =>
-      entries.filter(({ category }) => category === name),
-    ),
+    ...new Set([
+      ...titled,
+      ...matches,
+      ...[...named].flatMap((name) =>
+        entries.filter(({ category }) => category === name),
+      ),
+    ]),
   ];
 }

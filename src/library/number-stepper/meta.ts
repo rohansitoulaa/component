@@ -31,7 +31,32 @@ export default defineComponent({
     "The arrow keys add one step and Page Up and Page Down add ten. The buttons aren't Tab stops, as in a native number input.",
     "When the field loses focus, a typed number moves to the nearest one that min, max and step allow. Text that isn't a number goes back to the last one that was.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-25",
+  options: {
+    size: {
+      type: "select",
+      label: "Size",
+      values: ["sm", "md", "lg"],
+      default: "md",
+    },
+    step: {
+      type: "slider",
+      label: "Step",
+      min: 1,
+      max: 10,
+      step: 1,
+      default: 1,
+    },
+    max: {
+      type: "slider",
+      label: "Highest number",
+      min: 10,
+      max: 200,
+      step: 10,
+      default: 120,
+    },
+    disabled: { type: "switch", label: "Disabled", default: false },
+  },
 });

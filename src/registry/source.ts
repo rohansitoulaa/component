@@ -18,10 +18,12 @@ export function readSource(name: string) {
   return read(`${name}/${name}.tsx`);
 }
 
-/** The usage example, importing from where the component is installed. */
+/** The usage example, importing from where the components are installed. */
 export async function readUsage(name: string) {
   const usage = await read(`${name}/usage.tsx`);
-  return usage.replaceAll(`"./${name}"`, `"@/components/ui/${name}"`);
+  return usage
+    .replaceAll(`"./${name}"`, `"@/components/ui/${name}"`)
+    .replaceAll(/"@\/library\/([\w-]+)\/\1"/g, '"@/components/ui/$1"');
 }
 
 export function readDemo(name: string) {

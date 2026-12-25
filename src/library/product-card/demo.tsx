@@ -1,12 +1,15 @@
 import Image from "next/image";
+import type { DemoProps } from "@/registry/define";
+import type meta from "./meta";
 import kettle from "./kettle.svg";
 import pour from "./pour.svg";
 import { ProductCard } from "./product-card";
 import stove from "./stove.svg";
 
-export default function Demo() {
+export default function Demo(props: DemoProps<typeof meta>) {
   return (
     <ProductCard
+      {...props}
       className="max-w-xs"
       images={[
         <Image
@@ -21,8 +24,6 @@ export default function Demo() {
       imagesLabel="Pictures of the kettle"
       title="Enamel kettle"
       description="1.6 litres, for gas and induction"
-      price={48.5}
-      max={6}
     />
   );
 }

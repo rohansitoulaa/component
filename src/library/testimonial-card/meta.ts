@@ -20,7 +20,29 @@ export default defineComponent({
   ],
   whenNotToUse: ["Collecting a rating. The stars here only show one."],
   notes: ["Quote marks are added for you.", "It has no motion of its own."],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-25",
+  options: {
+    align: {
+      type: "select",
+      label: "Align",
+      values: ["start", "center"],
+      default: "start",
+    },
+    quoteSize: {
+      type: "select",
+      label: "Quote size",
+      values: ["auto", "sm", "lg"],
+      default: "auto",
+    },
+    rating: {
+      type: "slider",
+      label: "Rating",
+      min: 0,
+      max: 5,
+      step: 0.1,
+      default: 4.5,
+    },
+  },
 });

@@ -55,6 +55,10 @@ export interface TestimonialCardProps extends Omit<
   rating?: number;
   /** What screen readers hear for the stars. Without it, such as "4.5 out of 5 stars". */
   ratingLabel?: string;
+  /** Lines everything up at the start, or centers it with the photo above the name. */
+  align?: "start" | "center";
+  /** How large the quote is. Auto grows for short quotes. */
+  quoteSize?: "auto" | "sm" | "lg";
 }
 
 export function TestimonialCard({
@@ -64,9 +68,12 @@ export function TestimonialCard({
   photo,
   rating,
   ratingLabel,
+  align = "start",
+  quoteSize = "auto",
   className,
   ...props
 }: TestimonialCardProps) {
+  const centered = align === "center";
   const stars =
     rating === undefined || Number.isNaN(rating)
       ? undefined
@@ -80,7 +87,12 @@ export function TestimonialCard({
         className,
       )}
     >
-      <div className="flex h-full flex-col gap-5 p-6 @md:p-8">
+      <div
+        className={cn(
+          "flex h-full flex-col gap-5 p-6 @md:p-8",
+          centered && "items-center text-center",
+        )}
+      >
         {stars !== undefined && (
           <Rating
             value={stars}
@@ -89,14 +101,23 @@ export function TestimonialCard({
         )}
         <blockquote
           className={cn(
-            "-indent-[0.42em] font-medium text-pretty wrap-anywhere",
+            "max-w-full font-medium text-pretty wrap-anywhere",
+            !centered && "-indent-[0.42em]",
+            quoteSize === "sm" && "text-base",
+            quoteSize === "lg" && "text-2xl @md:text-3xl",
             // A long quote reads better small, a short one can speak up.
-            quote.length > 220 ? "text-base" : "text-lg @md:text-2xl",
+            quoteSize === "auto" &&
+              (quote.length > 220 ? "text-base" : "text-lg @md:text-2xl"),
           )}
         >
           “{quote}”
         </blockquote>
-        <figcaption className="mt-auto flex items-center gap-3 pt-1">
+        <figcaption
+          className={cn(
+            "mt-auto flex max-w-full items-center gap-3 pt-1",
+            centered && "flex-col",
+          )}
+        >
           {photo && (
             <span className="size-12 shrink-0 overflow-hidden rounded-full bg-muted [&_img]:size-full [&_img]:object-cover">
               {photo}

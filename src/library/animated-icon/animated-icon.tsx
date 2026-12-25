@@ -2,6 +2,8 @@
 
 import {
   useEffect,
+  useImperativeHandle,
+  useRef,
   useState,
   type ComponentProps,
   type CSSProperties,
@@ -9,18 +11,31 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 
+/** What an icon belongs to when it sits inside one. */
+const hosts =
+  "button, a, summary, [role=button], [role=link], [role=menuitem], [role=tab]";
+const off = ":disabled, [aria-disabled=true]";
+
 /* Two kinds of motion. Parts placed by --open (0 or 1) stay moved while the
    button is pointed at, and return after. The rest play once from start to
    finish, even if the pointer has left, and end where they began. */
 const styles = `
-.animated-icon-button :is(g, path) { transform-box: view-box; }
-.animated-icon-button .held {
-  transition: rotate 350ms, scale 350ms, translate 350ms, opacity 200ms;
+.animated-icon { --open: 0; }
+.animated-icon :is(g, path) { transform-box: view-box; }
+.animated-icon .held {
+  transition-property: rotate, scale, translate, opacity;
+  transition-duration: calc(350ms / var(--speed)), calc(350ms / var(--speed)), calc(350ms / var(--speed)), calc(200ms / var(--speed));
   transition-timing-function: cubic-bezier(0.34, 1.5, 0.64, 1);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .animated-icon-button[data-playing] .play {
-    animation: var(--name) var(--time) var(--curve) var(--wait) both;
+  .animated-icon[data-playing],
+  :is(${hosts}):focus-visible:not(${off}) .animated-icon { --open: 1; }
+  @media (hover: hover) {
+    :is(${hosts}):hover:not(${off}) .animated-icon,
+    .animated-icon:hover:not(:is(${hosts}) *) { --open: 1; }
+  }
+  .animated-icon[data-playing] .play {
+    animation: var(--name) calc(var(--time) / var(--speed)) var(--curve) calc(var(--wait) / var(--speed)) both;
   }
 }
 @keyframes animated-icon-drop {
@@ -112,7 +127,7 @@ function play(name: string, time: number, wait = 0, curve = "ease-in-out") {
 }
 
 /** Parts that show only while the icon moves take the accent colour. */
-const accent = "stroke-(--icon-accent)";
+const accented = "stroke-(--icon-accent)";
 
 const icons = {
   trash: (
@@ -133,7 +148,7 @@ const icons = {
       <path
         d="M8 9.5h8M8 13h5"
         className={cn(
-          accent,
+          accented,
           "held translate-y-[calc((1-var(--open))*5px)] opacity-(--open)",
         )}
       />
@@ -149,7 +164,7 @@ const icons = {
         <path d="M3.5 13.5h5l1.5 2.5h4l1.5-2.5h5v4a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-4l2.4-7A2 2 0 0 1 7.8 5h8.4a2 2 0 0 1 1.9 1.5l2.4 7" />
       </g>
       <g opacity={0} {...play("drop", 700, 0, "ease-in")}>
-        <path d="M9 7.5h6v4H9z" className={accent} />
+        <path d="M9 7.5h6v4H9z" className={accented} />
       </g>
     </>
   ),
@@ -197,7 +212,7 @@ const icons = {
         pathLength={1}
         strokeDasharray="0.1 2"
         opacity={0}
-        className={cn("play", accent)}
+        className={cn("play", accented)}
         style={play("blip", 900, 0, "linear").style}
       />
     </>
@@ -215,7 +230,7 @@ const icons = {
       >
         <path
           d="m6 6-1.5-1.5M18 6l1.5-1.5M6 18l-1.5 1.5M18 18l1.5 1.5"
-          className={accent}
+          className={accented}
         />
       </g>
     </>
@@ -233,37 +248,18 @@ const icons = {
   ),
 };
 
-const variants = {
-  primary:
-    "bg-primary text-primary-foreground [--icon-accent:currentColor] enabled:hover:bg-primary/85",
-  outline:
-    "border border-border bg-card text-card-foreground [--icon-accent:var(--primary)] enabled:hover:bg-accent enabled:hover:text-accent-foreground",
-  ghost:
-    "text-foreground [--icon-accent:var(--primary)] enabled:hover:bg-accent enabled:hover:text-accent-foreground",
-  destructive:
-    "text-destructive [--icon-accent:currentColor] enabled:hover:bg-destructive enabled:hover:text-destructive-foreground",
-};
-
-const sizes = {
-  sm: "size-8 [&_svg]:size-4",
-  md: "size-10 [&_svg]:size-5",
-  lg: "size-12 [&_svg]:size-6",
-};
-
 /** Sends an icon that is still playing back to its first frame. */
-function replay(button: HTMLButtonElement) {
-  for (const animation of button.getAnimations({ subtree: true })) {
+function replay(icon: HTMLElement) {
+  for (const animation of icon.getAnimations({ subtree: true })) {
     if (!(animation instanceof CSSAnimation)) continue;
     animation.currentTime = 0;
     animation.play();
   }
 }
 
-export interface AnimatedIconButtonProps extends ComponentProps<"button"> {
-  /** Says what the button does. Read by screen readers and shown on hover. */
-  label: string;
+export interface AnimatedIconProps extends ComponentProps<"span"> {
   /** A built-in icon, moving in its own way. */
-  icon?:
+  name?:
     | "trash"
     | "mail"
     | "inbox"
@@ -278,77 +274,102 @@ export interface AnimatedIconButtonProps extends ComponentProps<"button"> {
   children?: ReactNode;
   /** How your own icon moves. Built-in icons ignore it. */
   motion?: "wiggle" | "hop" | "pop" | "nudge" | "spin";
-  /** How much the button stands out. */
-  variant?: "primary" | "outline" | "ghost" | "destructive";
-  /** Width and height. */
-  size?: "sm" | "md" | "lg";
+  /** Width and height, in pixels or any CSS length. Without it, the icon is a little larger than the text. */
+  size?: number | string;
+  /** How fast it plays. 2 is twice as fast. */
+  speed?: number;
+  /** Any CSS colour, for the parts that show only while it moves. */
+  accent?: string;
+  /** Says what the icon means. Without it, screen readers skip the icon. */
+  label?: string;
 }
 
-export function AnimatedIconButton({
-  label,
-  icon = "plus",
+export function AnimatedIcon({
+  name = "plus",
   children,
   motion = "wiggle",
-  variant = "ghost",
-  size = "md",
-  type = "button",
+  size,
+  speed = 1,
+  accent = "var(--primary)",
+  label,
   className,
-  onPointerEnter,
-  onPointerDown,
-  onFocus,
+  style,
+  ref,
   ...props
-}: AnimatedIconButtonProps) {
+}: AnimatedIconProps) {
+  const root = useRef<HTMLSpanElement>(null);
   // Counts plays, so a second one starts the time again.
   const [plays, setPlays] = useState(0);
+
+  useImperativeHandle(ref, () => root.current as HTMLSpanElement, []);
+
+  // Listens on the button around it, so pointing anywhere on that plays it.
+  useEffect(() => {
+    const icon = root.current;
+    if (!icon) return;
+    const host = icon.closest<HTMLElement>(hosts) ?? icon;
+    function start() {
+      if (!host.matches(off)) setPlays((count) => count + 1);
+    }
+    function onPointerEnter(event: PointerEvent) {
+      if (event.pointerType === "mouse") start();
+    }
+    function onPointerDown(event: PointerEvent) {
+      if (event.pointerType === "mouse" || !icon) return;
+      replay(icon);
+      start();
+    }
+    function onFocus() {
+      if (host.matches(":focus-visible")) start();
+    }
+    host.addEventListener("pointerenter", onPointerEnter);
+    host.addEventListener("pointerdown", onPointerDown);
+    host.addEventListener("focus", onFocus);
+    return () => {
+      host.removeEventListener("pointerenter", onPointerEnter);
+      host.removeEventListener("pointerdown", onPointerDown);
+      host.removeEventListener("focus", onFocus);
+    };
+  }, []);
 
   // As long as the slowest icon.
   useEffect(() => {
     if (plays === 0) return;
-    const timer = setTimeout(() => setPlays(0), 1000);
+    const timer = setTimeout(() => setPlays(0), 1000 / speed);
     return () => clearTimeout(timer);
-  }, [plays]);
-
-  function start(button: HTMLButtonElement) {
-    if (!button.matches(":disabled")) setPlays(plays + 1);
-  }
+  }, [plays, speed]);
 
   return (
     <>
-      <style href="animated-icon-button" precedence="component">
+      <style href="animated-icon" precedence="component">
         {styles}
       </style>
-      <button
-        title={label}
+      <span
         {...props}
-        type={type}
+        ref={root}
+        role={label ? "img" : undefined}
         aria-label={label}
+        aria-hidden={label ? undefined : true}
         data-playing={plays > 0 || undefined}
-        onPointerEnter={(event) => {
-          if (event.pointerType === "mouse") start(event.currentTarget);
-          onPointerEnter?.(event);
-        }}
-        onPointerDown={(event) => {
-          if (event.pointerType !== "mouse") {
-            replay(event.currentTarget);
-            start(event.currentTarget);
-          }
-          onPointerDown?.(event);
-        }}
-        onFocus={(event) => {
-          if (event.currentTarget.matches(":focus-visible")) {
-            start(event.currentTarget);
-          }
-          onFocus?.(event);
-        }}
+        style={
+          {
+            "--speed": speed,
+            "--icon-accent": accent,
+            "--icon-size": typeof size === "number" ? `${size}px` : size,
+            ...style,
+          } as CSSProperties
+        }
         className={cn(
-          "animated-icon-button inline-grid shrink-0 cursor-pointer place-items-center rounded-lg transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none [--open:0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 motion-safe:focus-visible:[--open:1] motion-safe:enabled:hover:[--open:1] motion-safe:enabled:data-playing:[--open:1] motion-reduce:transition-none",
-          variants[variant],
-          sizes[size],
+          "animated-icon inline-block shrink-0 align-middle",
+          // Without a size of its own, the button it sits in may set one.
+          size === undefined
+            ? "[:where(&_svg)]:size-[1.25em]"
+            : "[&_svg]:size-(--icon-size)!",
           className,
         )}
       >
         {children ? (
-          <span aria-hidden {...play(motion, 600)}>
+          <span style={play(motion, 600).style} className="play block">
             {children}
           </span>
         ) : (
@@ -360,12 +381,12 @@ export function AnimatedIconButton({
             strokeWidth="1.75"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className={icon === "send" ? "overflow-hidden" : "overflow-visible"}
+            className={name === "send" ? "overflow-hidden" : "overflow-visible"}
           >
-            {icons[icon]}
+            {icons[name]}
           </svg>
         )}
-      </button>
+      </span>
     </>
   );
 }

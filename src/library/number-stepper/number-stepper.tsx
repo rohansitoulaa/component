@@ -31,6 +31,16 @@ const holdDelay = 400;
 const slowest = 110;
 const fastest = 35;
 
+const sizes = {
+  sm: {
+    box: "h-9 w-32",
+    button: "w-7",
+    text: "text-sm pointer-coarse:text-base",
+  },
+  md: { box: "h-11 w-36", button: "w-9", text: "text-base" },
+  lg: { box: "h-13 w-44", button: "w-11", text: "text-lg" },
+};
+
 export interface NumberStepperProps extends Omit<
   ComponentProps<"input">,
   "type" | "size" | "value" | "defaultValue" | "min" | "max" | "step"
@@ -51,6 +61,8 @@ export interface NumberStepperProps extends Omit<
   step?: number;
   /** Help shown under the field. An error takes its place. */
   hint?: ReactNode;
+  /** How tall the field is. */
+  size?: "sm" | "md" | "lg";
   /** What's wrong. A new one shakes the field once. */
   error?: string;
   /** Styles the outer element. The rest of the props go to the input. */
@@ -67,6 +79,7 @@ export function NumberStepper({
   step = 1,
   hint,
   error,
+  size = "md",
   className,
   id,
   ref,
@@ -174,7 +187,8 @@ export function NumberStepper({
       <div
         ref={box}
         className={cn(
-          "flex h-11 w-36 items-center rounded-lg border border-input bg-card p-1 text-card-foreground transition-colors duration-(--duration) ease-(--ease) has-[input:disabled]:opacity-50 has-[input:focus]:border-foreground motion-reduce:transition-none",
+          "flex items-center rounded-lg border border-input bg-card p-1 text-card-foreground transition-colors duration-(--duration) ease-(--ease) has-[input:disabled]:opacity-50 has-[input:focus]:border-foreground motion-reduce:transition-none",
+          sizes[size].box,
           error && "not-has-[input:focus]:border-destructive",
         )}
       >
@@ -184,8 +198,14 @@ export function NumberStepper({
           disabled={disabled}
           field={input}
           onStep={() => move(-1)}
+          className={sizes[size].button}
         />
-        <span className="relative h-full min-w-0 grow text-base tabular-nums">
+        <span
+          className={cn(
+            "relative h-full min-w-0 grow tabular-nums",
+            sizes[size].text,
+          )}
+        >
           <input
             {...props}
             ref={input}
@@ -264,6 +284,7 @@ export function NumberStepper({
           disabled={disabled}
           field={input}
           onStep={() => move(1)}
+          className={sizes[size].button}
         />
       </div>
       <div id={messageId} aria-live="polite" className="text-sm text-pretty">
@@ -285,6 +306,7 @@ function StepButton({
   disabled,
   field,
   onStep,
+  className,
 }: {
   steps: 1 | -1;
   atLimit: boolean;
@@ -292,6 +314,7 @@ function StepButton({
   field: RefObject<HTMLInputElement | null>;
   /** Returns whether there is anywhere left to go. */
   onStep: () => boolean;
+  className: string;
 }) {
   const again = useEffectEvent(onStep);
   const [held, setHeld] = useState(false);
@@ -365,7 +388,10 @@ function StepButton({
       // Focus stays where it was, so phones don't open or close the keyboard.
       onMouseDown={(event) => event.preventDefault()}
       onContextMenu={(event) => event.preventDefault()}
-      className="grid h-full w-9 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-md text-foreground transition-[scale,background-color,color] duration-150 ease-(--ease) select-none [-webkit-touch-callout:none] not-aria-disabled:hover:bg-muted not-aria-disabled:active:scale-90 disabled:pointer-events-none aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:opacity-50 motion-reduce:transition-none"
+      className={cn(
+        "grid h-full shrink-0 cursor-pointer touch-manipulation place-items-center rounded-md text-foreground transition-[scale,background-color,color] duration-150 ease-(--ease) select-none [-webkit-touch-callout:none] not-aria-disabled:hover:bg-muted not-aria-disabled:active:scale-90 disabled:pointer-events-none aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:opacity-50 motion-reduce:transition-none",
+        className,
+      )}
     >
       <svg aria-hidden viewBox="0 0 16 16" className="size-4">
         <path

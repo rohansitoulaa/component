@@ -22,8 +22,22 @@ function getSide(element: HTMLElement) {
   return getComputedStyle(element).direction === "rtl" ? -1 : 1;
 }
 
+const shapes = {
+  square: "aspect-square",
+  wide: "aspect-4/3",
+  tall: "aspect-4/5",
+};
+
 /** Pictures side by side in a strip that scrolls and snaps. */
-function Pictures({ images, label }: { images: ReactNode[]; label: string }) {
+function Pictures({
+  images,
+  label,
+  shape,
+}: {
+  images: ReactNode[];
+  label: string;
+  shape: keyof typeof shapes;
+}) {
   const strip = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; index: number; moving: boolean } | null>(
     null,
@@ -120,7 +134,8 @@ function Pictures({ images, label }: { images: ReactNode[]; label: string }) {
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         className={cn(
-          "flex aspect-square snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto overscroll-x-contain rounded-t-[calc(var(--radius)*1.8-1px)] bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+          "flex snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto overscroll-x-contain rounded-t-[calc(var(--radius)*1.8-1px)] bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+          shapes[shape],
           several && "cursor-grab active:cursor-grabbing",
         )}
       >
@@ -163,6 +178,8 @@ export interface ProductCardProps extends Omit<
   images?: readonly ReactNode[];
   /** Names the pictures for screen readers. */
   imagesLabel?: string;
+  /** How the pictures are cropped. */
+  imageShape?: "square" | "wide" | "tall";
   /** The product's name. */
   title: ReactNode;
   /** The heading's level on the page. */
@@ -192,6 +209,7 @@ export interface ProductCardProps extends Omit<
 export function ProductCard({
   images = [],
   imagesLabel = "Pictures",
+  imageShape = "square",
   title,
   headingLevel = 3,
   href,
@@ -264,7 +282,7 @@ export function ProductCard({
       )}
     >
       {images.length > 0 && (
-        <Pictures images={[...images]} label={imagesLabel} />
+        <Pictures images={[...images]} label={imagesLabel} shape={imageShape} />
       )}
       <div className="flex grow flex-col gap-4 p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

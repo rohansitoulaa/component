@@ -18,7 +18,7 @@ const widths = {
 };
 
 const pace =
-  "duration-[calc(var(--duration)*2.5)] ease-(--ease) motion-reduce:transition-none";
+  "duration-[calc(var(--duration)*2.5/var(--speed))] ease-(--ease) motion-reduce:transition-none";
 
 export type AccordionCardsItem = {
   title: string;
@@ -42,6 +42,12 @@ export interface AccordionCardsProps extends Omit<
   defaultOpenIndex?: number;
   /** Called with the panel that opens. */
   onOpenChange?: (index: number) => void;
+  /** Opens a panel on a press, or also when a mouse moves onto it. */
+  openOn?: "press" | "hover";
+  /** The height of the row, in pixels. Stacked, the open panel takes five eighths of it. */
+  height?: number;
+  /** How fast the panels move. 2 is twice as fast. */
+  speed?: number;
 }
 
 export function AccordionCards({
@@ -50,6 +56,9 @@ export function AccordionCards({
   openIndex,
   defaultOpenIndex = 0,
   onOpenChange,
+  openOn = "press",
+  height = 384,
+  speed = 1,
   className,
   style,
   ...props
@@ -60,50 +69,68 @@ export function AccordionCards({
   // Stays on a panel when there are fewer than before.
   const current = Math.min(openIndex ?? ownIndex, items.length - 1);
 
+  function open(index: number) {
+    if (index === current) return;
+    setOwnIndex(index);
+    onOpenChange?.(index);
+  }
+
   return (
     <div className="@container w-full min-w-0">
       <ul
         {...props}
         style={
-          { ...widths, "--count": items.length, ...style } as CSSProperties
+          {
+            ...widths,
+            "--count": items.length,
+            "--height": `${height}px`,
+            "--speed": speed,
+            ...style,
+          } as CSSProperties
         }
-        className={cn("flex flex-col gap-2 @lg:h-96 @lg:flex-row", className)}
+        className={cn(
+          "flex flex-col gap-2 @lg:h-(--height) @lg:flex-row",
+          className,
+        )}
       >
         {items.map(({ title, text, image }, index) => {
-          const open = index === current;
+          const isOpen = index === current;
           return (
             <li
               key={index}
+              onPointerEnter={(event) => {
+                if (openOn === "hover" && event.pointerType === "mouse") {
+                  open(index);
+                }
+              }}
               className={cn(
                 "relative shrink-0 transition-[width,height] @lg:h-full",
                 pace,
-                open ? "h-60 @lg:w-(--open)" : "h-14 @lg:w-(--closed)",
+                isOpen
+                  ? "h-[calc(var(--height)*0.625)] @lg:w-(--open)"
+                  : "h-14 @lg:w-(--closed)",
               )}
             >
-              <div className="absolute inset-0 overflow-hidden rounded-2xl border border-border bg-secondary shadow-base">
-                <div className="absolute top-1/2 left-1/2 h-60 w-full -translate-1/2 @lg:h-full @lg:w-(--open) [&_img]:size-full [&_img]:object-cover">
+              <div className="absolute inset-0 overflow-hidden rounded-2xl border border-border bg-muted shadow-base">
+                <div className="absolute top-1/2 left-1/2 h-[calc(var(--height)*0.625)] w-full -translate-1/2 @lg:h-full @lg:w-(--open) [&_img]:size-full [&_img]:object-cover">
                   {image}
                 </div>
               </div>
               <Heading className="contents">
                 <button
                   type="button"
-                  aria-expanded={open}
+                  aria-expanded={isOpen}
                   aria-controls={`${id}-${index}`}
-                  onClick={() => {
-                    if (open) return;
-                    setOwnIndex(index);
-                    onOpenChange?.(index);
-                  }}
+                  onClick={() => open(index)}
                   className={cn(
                     "absolute inset-0 z-10 flex items-center rounded-2xl p-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring @lg:items-end @lg:justify-center",
-                    !open && "cursor-pointer",
+                    !isOpen && "cursor-pointer",
                   )}
                 >
                   <span
                     className={cn(
                       "max-w-full truncate rounded-lg bg-card px-3 py-1.5 text-sm font-semibold text-card-foreground transition-opacity duration-(--duration) ease-(--ease) @lg:max-h-full @lg:max-w-none @lg:rotate-180 @lg:px-1.5 @lg:py-3 @lg:[writing-mode:vertical-rl]",
-                      open && "opacity-0",
+                      isOpen && "opacity-0",
                     )}
                   >
                     {title}
@@ -118,7 +145,7 @@ export function AccordionCards({
                   className={cn(
                     "pointer-events-auto absolute bottom-2 left-2 flex max-h-[calc(100%-1rem)] w-[calc(100%-1rem)] flex-col gap-1 overflow-y-auto rounded-lg bg-card p-4 text-card-foreground transition-[opacity,visibility,translate] @lg:w-[calc(var(--open)-1rem-2px)] @lg:max-w-md",
                     pace,
-                    open
+                    isOpen
                       ? "delay-(--duration)"
                       : "invisible translate-y-3 opacity-0 duration-(--duration)",
                   )}

@@ -1,4 +1,9 @@
-import type { ComponentProps, ElementType, ReactNode } from "react";
+import type {
+  CSSProperties,
+  ComponentProps,
+  ElementType,
+  ReactNode,
+} from "react";
 import { cn } from "@/lib/utils";
 
 export interface ArticleCardProps extends Omit<
@@ -25,7 +30,21 @@ export interface ArticleCardProps extends Omit<
   locale?: string;
   /** The link element, such as Next's `Link`. */
   linkComponent?: ElementType;
+  /** Where the picture goes. Auto puts it on top, or at the start when the card is wide. */
+  layout?: "auto" | "top" | "start" | "end";
+  /** How much the picture grows on hover, in percent. */
+  zoom?: number;
 }
+
+const layouts = {
+  auto: {
+    row: "flex-col @xl:flex-row",
+    picture: "aspect-video @xl:aspect-auto @xl:w-2/5",
+  },
+  top: { row: "flex-col", picture: "aspect-video" },
+  start: { row: "flex-row", picture: "w-2/5" },
+  end: { row: "flex-row-reverse", picture: "w-2/5" },
+};
 
 export function ArticleCard({
   href,
@@ -38,6 +57,8 @@ export function ArticleCard({
   formatReadingTime = (minutes) => `${minutes} min read`,
   locale = "en",
   linkComponent: Link = "a",
+  layout = "auto",
+  zoom = 5,
   className,
   ...props
 }: ArticleCardProps) {
@@ -53,9 +74,20 @@ export function ArticleCard({
         className,
       )}
     >
-      <div className="flex h-full flex-col overflow-hidden rounded-[calc(var(--radius)*1.8-1px)] @xl:flex-row">
+      <div
+        className={cn(
+          "flex h-full overflow-hidden rounded-[calc(var(--radius)*1.8-1px)]",
+          layouts[layout].row,
+        )}
+      >
         {image && (
-          <div className="aspect-video shrink-0 overflow-hidden bg-muted @xl:aspect-auto @xl:w-2/5 [&_img]:size-full [&_img]:object-cover [&_img]:transition-[scale] [&_img]:duration-[calc(var(--duration)*3)] [&_img]:ease-(--ease) motion-safe:group-focus-within:[&_img]:scale-105 motion-safe:group-hover:[&_img]:scale-105">
+          <div
+            style={{ "--zoom": 1 + zoom / 100 } as CSSProperties}
+            className={cn(
+              "shrink-0 overflow-hidden bg-muted [&_img]:size-full [&_img]:object-cover [&_img]:transition-[scale] [&_img]:duration-[calc(var(--duration)*3)] [&_img]:ease-(--ease) motion-safe:group-focus-within:[&_img]:scale-(--zoom) motion-safe:group-hover:[&_img]:scale-(--zoom)",
+              layouts[layout].picture,
+            )}
+          >
             {image}
           </div>
         )}

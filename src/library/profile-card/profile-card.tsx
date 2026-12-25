@@ -64,6 +64,12 @@ function sharedStart(a: string, b: string) {
   return length;
 }
 
+const photoSizes = {
+  sm: "size-16 text-xl @md:size-24 @md:text-3xl",
+  md: "size-24 text-3xl @md:size-36 @md:text-4xl",
+  lg: "size-32 text-4xl @md:size-48 @md:text-5xl",
+};
+
 export interface ProfileCardProps extends Omit<
   ComponentProps<"article">,
   "children"
@@ -94,6 +100,10 @@ export interface ProfileCardProps extends Omit<
   followingLabel?: string;
   /** The language numbers are written for. */
   locale?: string;
+  /** Start puts the photo beside the text when there is room. Center stacks everything. */
+  align?: "start" | "center";
+  /** How large the photo is. */
+  photoSize?: "sm" | "md" | "lg";
 }
 
 export function ProfileCard({
@@ -110,11 +120,14 @@ export function ProfileCard({
   followLabel = "Follow",
   followingLabel = "Following",
   locale = "en",
+  align = "start",
+  photoSize = "md",
   className,
   ...props
 }: ProfileCardProps) {
   const Heading = `h${headingLevel}` as const;
   const [ownFollowing, setOwnFollowing] = useState(defaultFollowing);
+  const centered = align === "center";
   const on = following ?? ownFollowing;
   const words = name.trim().split(/\s+/);
   const initials = [words[0], words.length > 1 ? words.at(-1)! : ""]
@@ -134,12 +147,27 @@ export function ProfileCard({
         className,
       )}
     >
-      <div className="flex h-full flex-col gap-5 p-5 @md:flex-row @md:gap-6 @md:p-6">
-        <div className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-full bg-secondary text-3xl font-semibold text-secondary-foreground @md:size-36 @md:text-4xl [&_img]:size-full [&_img]:object-cover">
+      <div
+        className={cn(
+          "flex h-full flex-col gap-5 p-5 @md:p-6",
+          centered ? "items-center text-center" : "@md:flex-row @md:gap-6",
+        )}
+      >
+        <div
+          className={cn(
+            "grid shrink-0 place-items-center overflow-hidden rounded-full bg-secondary font-semibold text-secondary-foreground [&_img]:size-full [&_img]:object-cover",
+            photoSizes[photoSize],
+          )}
+        >
           {photo ?? <span aria-hidden>{initials}</span>}
         </div>
 
-        <div className="flex min-w-0 grow flex-col gap-5">
+        <div
+          className={cn(
+            "flex min-w-0 grow flex-col gap-5",
+            centered && "w-full",
+          )}
+        >
           <div className="flex flex-col gap-1">
             <Heading className="text-2xl font-semibold text-balance wrap-anywhere">
               {name}
@@ -152,7 +180,12 @@ export function ProfileCard({
           </div>
 
           {(total !== undefined || stats.length > 0) && (
-            <dl className="flex flex-wrap gap-x-6 gap-y-3">
+            <dl
+              className={cn(
+                "flex flex-wrap gap-x-6 gap-y-3",
+                centered && "justify-center",
+              )}
+            >
               {total !== undefined && (
                 <div className="flex flex-col-reverse">
                   <dt className="text-sm text-muted-foreground">
@@ -188,7 +221,8 @@ export function ProfileCard({
               onFollowingChange?.(!on);
             }}
             className={cn(
-              "mt-auto inline-flex min-h-10 cursor-pointer items-center self-start rounded-full border px-5 text-sm font-semibold transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.97] motion-reduce:transition-none",
+              "mt-auto inline-flex min-h-10 cursor-pointer items-center rounded-full border px-5 text-sm font-semibold transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.97] motion-reduce:transition-none",
+              centered ? "self-center" : "self-start",
               on
                 ? "border-input bg-card text-card-foreground hover:bg-accent hover:text-accent-foreground"
                 : "border-primary bg-primary text-primary-foreground hover:bg-primary/85",

@@ -25,7 +25,29 @@ export default defineComponent({
     "Pass the followers without the viewer. Their own follow is added on top.",
     "The photo can have an empty alt, because the name is right beside it.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-25",
+  options: {
+    align: {
+      type: "select",
+      label: "Align",
+      values: ["start", "center"],
+      default: "start",
+    },
+    photoSize: {
+      type: "select",
+      label: "Photo size",
+      values: ["sm", "md", "lg"],
+      default: "md",
+    },
+    followers: {
+      type: "slider",
+      label: "Followers",
+      min: 0,
+      max: 5000,
+      step: 1,
+      default: 2489,
+    },
+  },
 });

@@ -31,7 +31,25 @@ export default defineComponent({
     "It asks password managers for a saved password, or for a new one when rules are set. Override that with autoComplete.",
     "Sending the form hides the password again.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-25",
+  options: {
+    size: {
+      type: "select",
+      label: "Size",
+      values: ["sm", "md", "lg"],
+      default: "md",
+    },
+    revealDuration: {
+      type: "slider",
+      label: "Reveal time",
+      min: 0,
+      max: 1000,
+      step: 50,
+      default: 200,
+      unit: "ms",
+    },
+    disabled: { type: "switch", label: "Disabled", default: false },
+  },
 });

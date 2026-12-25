@@ -24,7 +24,37 @@ export default defineComponent({
     "Pictures swipe on touch, drag with a mouse and move with the arrow keys.",
     "Taking the last one out brings the add button back, and calls onQuantityChange with 0.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-25",
+  options: {
+    imageShape: {
+      type: "select",
+      label: "Picture",
+      values: ["square", "wide", "tall"],
+      default: "square",
+    },
+    price: {
+      type: "slider",
+      label: "Price",
+      min: 0,
+      max: 200,
+      step: 0.5,
+      default: 48.5,
+    },
+    currency: {
+      type: "select",
+      label: "Currency",
+      values: ["USD", "EUR", "GBP", "NPR"],
+      default: "USD",
+    },
+    max: {
+      type: "slider",
+      label: "Most per order",
+      min: 0,
+      max: 12,
+      step: 1,
+      default: 6,
+    },
+  },
 });
