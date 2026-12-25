@@ -14,16 +14,16 @@ How the 29 page sections in Magpie look, what they say and how to build them. Ph
 
 ### Grid and width
 
-| | 375 | 768 | 1440 |
-|---|---|---|---|
-| Side space | 16 | 32 | 80 |
-| Content width | 343 | 704 | 1280, and never more |
-| Columns | 1 (cards may use 2) | 12, gap 24 | 12, gap 32 |
-| Space above and below a section | 48 | 64 | 80 |
-| Heading to its text | 12 | 16 | 16 |
-| Heading group to content | 32 | 40 | 48 |
-| Between items | 24 | 24 | 32 |
-| Inside a panel | 16 | 24 | 32 |
+|                                 | 375                 | 768        | 1440                 |
+| ------------------------------- | ------------------- | ---------- | -------------------- |
+| Side space                      | 16                  | 32         | 80                   |
+| Content width                   | 343                 | 704        | 1280, and never more |
+| Columns                         | 1 (cards may use 2) | 12, gap 24 | 12, gap 32           |
+| Space above and below a section | 48                  | 64         | 80                   |
+| Heading to its text             | 12                  | 16         | 16                   |
+| Heading group to content        | 32                  | 40         | 48                   |
+| Between items                   | 24                  | 24         | 32                   |
+| Inside a panel                  | 16                  | 24         | 32                   |
 
 ```tsx
 <section className="px-4 py-12 md:px-8 md:py-16 xl:px-20 xl:py-20">
@@ -44,16 +44,16 @@ How the 29 page sections in Magpie look, what they say and how to build them. Ph
 
 All sizes are Tailwind steps, in the theme's own font.
 
-| Role | 375 | 768 | 1440 | Weight and spacing |
-|---|---|---|---|---|
-| Display (big-headline hero, clock) | 48 | 72 | 96 | 700, -0.03em, line height 1 |
-| Hero | 48 | 60 | 72 | 700, -0.03em, line height 1 |
-| Hero in half a width | 36 | 48 | 60 | 700, -0.03em, line height 1 to 1.1 |
-| Section heading | 30 | 36 | 48 | 600, -0.02em |
-| Item heading | 20 | 20 | 24 | 600 |
-| Lead text | 18 | 18 | 20 | 400 |
-| Body | 16 | 16 | 16 | 400 |
-| Small: labels, prices per unit, legal | 14 | 14 | 14 | 400 or 500, never lighter |
+| Role                                  | 375 | 768 | 1440 | Weight and spacing                 |
+| ------------------------------------- | --- | --- | ---- | ---------------------------------- |
+| Display (big-headline hero, clock)    | 48  | 72  | 96   | 700, -0.03em, line height 1        |
+| Hero                                  | 48  | 60  | 72   | 700, -0.03em, line height 1        |
+| Hero in half a width                  | 36  | 48  | 60   | 700, -0.03em, line height 1 to 1.1 |
+| Section heading                       | 30  | 36  | 48   | 600, -0.02em                       |
+| Item heading                          | 20  | 20  | 24   | 600                                |
+| Lead text                             | 18  | 18  | 20   | 400                                |
+| Body                                  | 16  | 16  | 16   | 400                                |
+| Small: labels, prices per unit, legal | 14  | 14  | 14   | 400 or 500, never lighter          |
 
 - At most four sizes in one section. The largest is at least twice the next one in a hero.
 - Headings `text-wrap: balance`, text `text-wrap: pretty`. Prices, times and counts use tabular figures.
@@ -100,15 +100,15 @@ All sizes are Tailwind steps, in the theme's own font.
 
 One moving moment per section, and most have none on load.
 
-| Where | What moves | With |
-|---|---|---|
-| Hero with strong animation | Night opens into morning | `mask-transition` |
-| Roofline, road on the map, string on the parcel, tide curve | A line draws once when seen | `line-draw`, 900ms |
-| Price or total changes | The number rolls | `count-up`, 200 to 300ms |
-| Full-screen menu | Opens as a circle from its button | `clip-path`, 400ms, links 40ms apart |
-| Cart drawer, phone menu | Slides in and follows the finger | Base UI `drawer`, 300ms, `cubic-bezier(0.32,0.72,0,1)` |
-| Photo swaps with the list beside it | Crossfade | opacity, 200ms |
-| Everything you hover or press | Colour, or 0.97 on press | `duration-(--duration) ease-(--ease)` |
+| Where                                                       | What moves                        | With                                                   |
+| ----------------------------------------------------------- | --------------------------------- | ------------------------------------------------------ |
+| Hero with strong animation                                  | Night opens into morning          | `mask-transition`                                      |
+| Roofline, road on the map, string on the parcel, tide curve | A line draws once when seen       | `line-draw`, 900ms                                     |
+| Price or total changes                                      | The number rolls                  | `count-up`, 200 to 300ms                               |
+| Full-screen menu                                            | Opens as a circle from its button | `clip-path`, 400ms, links 40ms apart                   |
+| Cart drawer, phone menu                                     | Slides in and follows the finger  | Base UI `drawer`, 300ms, `cubic-bezier(0.32,0.72,0,1)` |
+| Photo swaps with the list beside it                         | Crossfade                         | opacity, 200ms                                         |
+| Everything you hover or press                               | Colour, or 0.97 on press          | `duration-(--duration) ease-(--ease)`                  |
 
 - Only transform, opacity and `clip-path` move. Nothing loops. Entrances are never needed to read the content, which is there with scripts off.
 - Closing is faster than opening. Everything can be stopped halfway and turned round. Nothing moves for a keyboard shortcut.
@@ -160,18 +160,18 @@ All invented, towns included. A web search on 2026-12-25 found no roofer called 
 - **Photos:** white pots, pale counter, dark wall.
 - **Sounds like:** "Bowls for soup eaten standing up." "It goes in the dishwasher. We aren't precious."
 
-| Product | Price | Size | Good for | Photo |
-|---|---|---|---|---|
-| Breakfast bowl | £26 | 14 cm, 550 ml | soup, porridge | `breakfast-bowl` |
-| Small bowl | £18 | 11 cm, 300 ml | soup, olives, ice cream | `small-bowl` |
-| Cup | £22 | 220 ml | coffee, tea | `cup` |
-| Mug | £28 | 350 ml | coffee, tea, soup | `mug` |
-| Pasta bowl | £32 | 21 cm | pasta, stew | `pasta-bowl` |
-| Serving bowl | £68 | 28 cm | pasta, salad | `serving-bowl` |
-| Lidded jar | £46 | 500 ml | salt, sugar | `jar` |
-| Pourer | £54 | 24 cm | oil, flowers | `pourer` |
-| Dark jug | £58 | 20 cm | water, flowers | `dark-jug` |
-| Tall bottle | £62, sold out, next firing 14 May | 27 cm | flowers | `bottle` |
+| Product        | Price                             | Size          | Good for                | Photo            |
+| -------------- | --------------------------------- | ------------- | ----------------------- | ---------------- |
+| Breakfast bowl | £26                               | 14 cm, 550 ml | soup, porridge          | `breakfast-bowl` |
+| Small bowl     | £18                               | 11 cm, 300 ml | soup, olives, ice cream | `small-bowl`     |
+| Cup            | £22                               | 220 ml        | coffee, tea             | `cup`            |
+| Mug            | £28                               | 350 ml        | coffee, tea, soup       | `mug`            |
+| Pasta bowl     | £32                               | 21 cm         | pasta, stew             | `pasta-bowl`     |
+| Serving bowl   | £68                               | 28 cm         | pasta, salad            | `serving-bowl`   |
+| Lidded jar     | £46                               | 500 ml        | salt, sugar             | `jar`            |
+| Pourer         | £54                               | 24 cm         | oil, flowers            | `pourer`         |
+| Dark jug       | £58                               | 20 cm         | water, flowers          | `dark-jug`       |
+| Tall bottle    | £62, sold out, next firing 14 May | 27 cm         | flowers                 | `bottle`         |
 
 Every demo cart holds 4 breakfast bowls (£104) and 2 mugs (£56). Total £160, delivery free, of which VAT £26.67.
 
@@ -245,13 +245,13 @@ A bar for a long page. When you scroll it shrinks to a small floating bar that t
 Only a name, "Book" and "Menu" over the page. The menu fills the screen with five large words and one picture.
 
 - **375:** links at 48, one under the other, from the bottom up so the thumb reaches them. Today's tide under them. No picture.
-- **1440:** links at 72 on columns 1 to 6, picture on 8 to 12 at full height to the right edge. The picture follows the link: Rooms, Kitchen, The house, Boats, Getting here.
+- **1440:** links at 72 on columns 1 to 6, picture from just past the middle at full height to the right edge. The picture follows the link: Rooms, Kitchen, The house, Boats, Getting here.
 - **Uses:** Base UI `dialog`, `button`.
 - **Remember it by:** the last line: "Low water today, 16:17. The mud walk is open from three until six."
-- **Motion:** opens as a circle from the Menu button, 400ms, closes in 250.
-- **States:** open, closed, current page, focus kept inside, Escape, page behind doesn't scroll, short screens scroll the list.
+- **Motion:** opens as a circle from the Menu button, 400ms, closes in 250. The links come in 40ms apart and leave together. Turns round halfway. Reduced motion fades in 150ms.
+- **States:** open, closed, current page, focus kept inside, Escape, page behind doesn't scroll, short screens scroll the list. Focus starts on the first link, or on the current page, and goes back to Menu.
 - **Options:** `pictures` switch, `origin` button/top, `tone` dark/light.
-- **Props:** `logo`, `links [{ label, href, image }]`, `action`, `footnote`, `origin`, `tone`, `openLabel`, `closeLabel`.
+- **Props:** `logo`, `links [{ label, href, current, image }]`, `action`, `footnote`, `origin`, `tone`, `barTone` (the words over the picture), `openLabel`, `closeLabel`.
 
 ### Hero
 
@@ -314,17 +314,17 @@ The product is the hero, and the headline is a note inside it. You're reading th
 
 #### 9. `hero-motion`, Leftnote
 
-A night kitchen opens into morning. A circle grows from the bottom corner like the sun coming in, and the clock and the note change with it.
+A night kitchen opens into morning. A circle rises over the night scene like the sun, and the clock and the note change with it.
 
-- **Copy:** "Written at 23:40. Read at 05:55." is the h1 in both scenes, so nothing jumps. Night shows Odile's note. Morning shows the same note with "Reyes fixed it. Dough's back in two. Marcus".
+- **Copy:** "Written at 23:40. Read at 05:55." is the h1 in both scenes, so nothing jumps. Night shows Odile's note. Morning shows the same note with "Reyes came at four. Dough's back in two. Marcus".
 - **375:** clock 96, headline 48, note, button. Text stays in the same place in both scenes.
-- **1440:** headline and button on columns 1 to 5, clock 128 and the note on 6 to 12.
-- **Uses:** `mask-transition` (`shape="circle"`, `from="corners"`, 900ms), `button`, `segmented-control` ("Night", "Morning").
+- **1440:** headline and button on columns 1 to 5, always on the night side. The clock and the note on the right half, where the sun comes up from the bottom corner. Morning leaves half night and half day, so it works as a still picture.
+- **Uses:** `button`, `segmented-control` ("Night", "Morning"). Not `mask-transition`: it scales the scene that comes in, so the text would move.
 - **Night** is `[color-scheme:dark]`, **morning** is `[color-scheme:light]`, whatever the page's mode.
 - **Remember it by:** the reader can turn it back to night.
-- **States:** plays once, 1.2 seconds after it's seen, then waits for the switch. Pressing during a change turns it round. Reduced motion fades and starts on morning.
-- **Options:** `shape` circle/diamond, `duration` 500 to 1500, `autoPlay` switch.
-- **Props:** `title`, `scenes [{ label, time, content, scheme }]`, `actions`, `autoPlay`, `shape`, `duration`.
+- **States:** plays once, 1.2 seconds after it's seen, then waits for the switch. Pressing during a change turns it round. Touching the switch before that stops it from playing. Reduced motion fades and starts on morning. Without scripts and on paper it is morning, without the switch.
+- **Options:** `duration` 500 to 1500, `autoPlay` switch.
+- **Props:** `title`, `description`, `scenes [{ label, time, content }]` (night, then morning), `actions`, `autoPlay`, `duration`.
 
 ### Cards
 
@@ -371,7 +371,7 @@ Three neighbours, all readable at once. The house beside them changes as you rea
   - "Josie went up, came down and said it had ten good years left. She charged me for the look and that was it." Marcus Bell, inspection, Quarry Road. Photo `house-lights`.
   - "They went over the driveway with a magnet. My son found one nail. He'd been looking all afternoon." Priya Raman, new roof, Sawmill Lane. Photo `house-valley`.
 - **375:** each quote under its own house, 4:3.
-- **1440:** quotes at 24 on columns 1 to 5, 80 apart, quote marks hanging. One 4:5 house on 7 to 12 stays in view and fades to the house of the quote nearest the middle of the screen.
+- **1440:** quotes at 28 on columns 1 to 5, 80 apart, quote marks hanging. One 4:5 house on 7 to 12 stays in view and fades to the house of the quote at the middle of the screen. That quote is in full color, the others are muted.
 - **Uses:** nothing. `testimonial-card` is built round a person's photo, so it doesn't fit.
 - **Remember it by:** the job and the street under each name, not a job title.
 - **States:** two to five quotes, no photos (quotes in two columns), one quote (photo beside it, nothing sticky), reduced motion (swaps at once).
@@ -440,13 +440,13 @@ A form, a map of five towns and the plain facts. Pick your town and the road fro
 
 - **Copy:** heading "Where's the roof?" Choose "Tilden" and it says "We're in Tilden on Tuesdays. 25 minutes from the yard." Not listed: "Ring us anyway. We've driven further for less." Button "Ask Josie to call".
 - **375:** town select, the line about it, map 4:3, form, then address, phone and hours.
-- **1440:** form on columns 1 to 5. Map on 6 to 12, 560 high, details in one row under it.
-- **Uses:** `select`, `text-field`, `file-upload` ("A photo of the ceiling"), `line-draw`, `copy-button`, `button`.
-- **Map:** an own SVG in tokens: creek, roads, five towns. No map service, no key. `map` takes any node, so a real map can go in.
+- **1440:** form on columns 1 to 4. Map on 6 to 12, always 4:3 so the towns stay on their roads, details in one row under it.
+- **Uses:** `select`, `text-field`, `file-upload` ("A photo of the ceiling, if you have one"), `copy-button`, `button`. The road draws itself with a line of its own, because it has to go back when another town is picked, and `line-draw` only plays forward from the start.
+- **Map:** an own SVG in tokens: creek, roads, hills, woods, five towns. The yard is in Marrow Creek, so that one has no road. Positions are in percent, roads are paths on 400 by 300. No map service, no key. `map` takes any node, so a real map can go in.
 - **Remember it by:** the road.
 - **States:** no town, each town (towns on the map are buttons too), unlisted, sending, sent ("Josie will ring (541) 555-0177 before 5."), failed, closed today.
-- **Options:** `town` select, `mapSide` end/start, `drawRoad` switch.
-- **Props:** `title`, `places [{ name, x, y, road, line }]`, `yard`, `map`, `details { address, phone, email, hours }`, `onSend`, `mapSide`.
+- **Options:** `town` select, `mapSide` end/start, `drawRoad` switch, `closed` switch, `sending` works/fails.
+- **Props:** `title`, `places [{ name, x, y, road, line }]`, `yard`, `map`, `details { address, phone, email, hours }`, `defaultTown`, `onSend`, `mapSide`, `drawRoad`, `text` (every other word).
 
 #### 18. `contact-booking`, Tidewaiter
 
@@ -454,12 +454,12 @@ Dates first, then the rooms that are free, then a name. Each day in the calendar
 
 - **Copy:** heading "When are you coming?" Shortcuts "This weekend", "Next weekend", "Three nights midweek". Rooms: "Room 2, with the desk, £165", "Room 5, over the garden, £145", "Room 7, under the eaves, £210". Button "Ask for Room 5". Sent: "Room 5 is yours from Friday if we don't ring by six."
 - **375:** shortcuts, one month, guests, rooms as rows with a 96 square photo. The total and button stay at the bottom of the screen.
-- **1440:** calendar on columns 1 to 6. On 8 to 12 the rooms, guests, name, email and total: "2 nights, £290, breakfast in".
-- **Uses:** `choice-chips` for shortcuts, `number-stepper`, `radio-group`, `text-field`, `button`. The month grid is part of this section: a table of buttons, arrow keys move by day and week. `booking-card` is for one visit at a time and doesn't fit nights.
-- **Remember it by:** "Low 16:17" under the date, so you can plan the walk.
-- **States:** nothing picked, only arrival, full nights (struck through and named "full"), one night on a Saturday ("Saturdays are two nights at least"), no room free ("Full that weekend. The 18th is open." with a button), sending, sent, failed.
-- **Options:** `showTides` switch, `minNights` slider 1 to 3, `weekStart` monday/sunday.
-- **Props:** `title`, `today`, `month`, `unavailable`, `dayNote`, `shortcuts`, `rooms [{ id, name, detail, price, image, sleeps }]`, `minNights`, `maxGuests`, `onRequest`, `locale`, `currency`, `weekStart`.
+- **1440:** calendar on columns 1 to 7. On 8 to 12 the rooms, guests, name, email and total: "2 nights, £290, breakfast in".
+- **Uses:** `choice-chips` for shortcuts, `number-stepper`, `text-field`, `button`. The rooms are radio buttons of its own, a whole row each. The month grid is part of this section: a grid of buttons, arrow keys move by day and week. `booking-card` is for one visit at a time and doesn't fit nights.
+- **Remember it by:** 16:17 under the date, so you can plan the walk. One line below says "The small times are low water. You can walk out an hour before."
+- **States:** nothing picked, only arrival, full nights (struck through and named "full"), one night on a Saturday ("Saturdays are two nights at least"), no room free ("Nothing is free for all of those nights." with a button for the next stay on the same weekday that is), a room somebody just took (the others stay, or that button), sending, sent, failed.
+- **Options:** `showTides` switch, `minNights` slider 1 to 3, `weekStart` monday/sunday, `answer` works/just taken/fails.
+- **Props:** `title`, `today`, `month`, `unavailable`, `dayNote`, `shortcuts`, `rooms [{ id, name, detail, price, image, sleeps }]`, `minNights`, `maxGuests`, `onRequest` (return `"taken"` when somebody was faster), `text` (every word), `locale`, `currency`, `weekStart`.
 
 #### 19. `contact-strip`, Leftnote
 
@@ -583,39 +583,41 @@ One page, three parts: where, how, pay. As you type the address, it's written on
 
 - **Copy:** "Where's it going?", "How soon?", "And the card". Delivery "Thursday's post, free", "Tomorrow before one, £9.50". Button "Pay £160.00". Gift: "Leave the prices out".
 - **375:** a line "6 pots, £160.00" on top opens the list. Then the parts. The label sits between address and delivery. Pay at full width.
-- **1440:** form on columns 1 to 7. On 9 to 12 the parcel label, then items and total, staying in view.
-- **Uses:** `text-field`, `select`, `radio-group`, `checkbox`, `button`. `payment` is a slot for the payment service's own card field.
+- **1440:** form on columns 1 to 7. On 9 to 12 the parcel label, then items and total. They stay in view when the window is 800 high or more.
+- **Uses:** `text-field`, `select`, `radio-group`, `checkbox`, `button`, `count-up`. `payment` is a slot for the payment service's own card field. The section never has a field for a card number.
 - **Remember it by:** the parcel label, in the theme's font on a `card` ground with a stamp showing the postage.
-- **States:** empty, errors on leaving a field and on Pay (goes to the first one), address the post can't find ("Is it 14 or 41 Lower Lane?"), card refused ("Your bank said no. Nothing was taken."), paying (the form locks, the button says "Paying"), different billing address.
+- **States:** empty bag, errors on Pay (goes to the first one), address the post can't find ("Is it 14 or 41 Lower Lane?", a button for each), card refused ("Your bank said no. Nothing was taken."), a price or number that changed on the way, no answer, paying (the form locks, the button spins, "Paying. Keep this page open." under it), paid (it stays locked), different billing address. Leaving a field only complains about what was typed, not about an empty one.
+- **Paying once:** a second press does nothing. Each try carries a key that stays the same until the shop answers that nothing was taken.
 - **Right input types** and `autocomplete` on every field. Email first, no account needed.
-- **Options:** `label` switch, `delivery` select, `state` ready/error/paying.
-- **Props:** `items`, `deliveries [{ value, label, detail, price }]`, `countries`, `payment`, `onPay`, `totals`, `showLabel`, `currency`, `locale`.
+- **Options:** `showLabel` switch, `defaultValues` switch (filled in or empty), `onPay` select with what the till answers.
+- **Props:** `items`, `deliveries [{ value, label, detail, price }]`, `lines`, `taxRate`, `countries`, `onCountryChange`, `payment`, `onPay`, `defaultValues`, `showLabel`, `stamp`, `texts`, `currency`, `locale`.
 
 #### 28. `order-summary`
 
 The bill before or after paying, set like a packing slip. One switch shows what the person who gets the gift will see.
 
-- **Copy:** "What's in the box". "Breakfast bowl, 14 cm, 4 at £26.00, £104.00". "Mug, 2 at £28.00, £56.00". "Delivery, free". "Total £160.00". "£26.67 of that is VAT." Switch "It's a present".
-- **375:** one panel over the full width. Amounts right-aligned, name wraps, price doesn't.
-- **1440:** panel on columns 1 to 7. On 9 to 12 the note for the present, 200 characters.
-- **Uses:** `switch`, `text-area`, `text-field` and `inline-confirm-button` for a code, `count-up`.
-- **Remember it by:** turn on "It's a present" and the prices fade away while your note is written at the foot of the slip.
-- **States:** present on and off, code right ("SECONDS, £16.00 off"), code wrong ("SECOND isn't one of ours. Did you mean SECONDS?"), code ran out, read only, long list.
+- **Copy:** "What's in the box". "4 × Breakfast bowl", "14 cm, £26.00 each", "£104.00". "2 × Mug", "£28.00 each", "£56.00". "Delivery, free". "Total £160.00". "£26.67 of that is VAT." Switch "It's a present". The number stands before the name, so it still reads well once the prices are gone.
+- **375:** the switch above one panel over the full width, so both are in view. Amounts right-aligned, name wraps, price doesn't. Code and note under it.
+- **1440:** panel on columns 1 to 7. On 9 to 12 the code, then the note for the present, 200 characters.
+- **Uses:** `switch`, `text-area`, `text-field` and `button` for a code, `count-up`. Taking a code off needs no second press, as it can be typed again.
+- **Remember it by:** turn on "It's a present" and the prices fade away while your note is written at the foot of the slip, where the total was. The slip keeps its size.
+- **States:** present on and off, code right ("SECONDS, £16.00 off"), code wrong ("SECOND isn't one of ours. Did you mean SECONDS?", with a button), code ran out, no answer, read only, long list.
 - **Options:** `present` switch, `editable` switch, `items` slider 1 to 6.
-- **Props:** `title`, `items`, `lines [{ label, amount }]`, `total`, `taxNote`, `present`, `onPresentChange`, `note`, `onNoteChange`, `onCode`, `editable`, `currency`, `locale`.
+- **Props:** `title`, `items`, `lines [{ label, amount }]`, `total`, `taxNote`, `present`, `onPresentChange`, `note`, `onNoteChange`, `onCode`, `code`, `onCodeRemove`, `editable`, `currency`, `locale`.
 
 #### 29. `order-confirmation`
 
 The parcel from checkout, now tied with string. Then what happens next, in sentences with days in them.
 
-- **Copy:** "Thank you, Nell. We're finding a box." "Order 2417. The receipt went to nell@post.example." "Wednesday, we wrap six pots in too much paper." "Thursday, the van comes at three." "Friday or Saturday, it's with you." Buttons "Track the parcel", "Change the address" (until Wednesday noon).
-- **375:** parcel, heading 36, text, three sentences, buttons, items.
-- **1440:** heading and the days on columns 1 to 7, parcel on 9 to 12, items under both in one row of small photos.
+- **Copy:** "Thank you, Nell. We're finding a box." "Order 2417". "The receipt went to nell@post.example." "Wednesday, we wrap six pots in too much paper." "Thursday, the van comes at three." "Friday or Saturday, it's with you." Buttons "Track the parcel", "Change the address" ("Until Wednesday noon"), "Print or save".
+- **375:** parcel, heading, text, three sentences, buttons, items.
+- **1440:** heading and the days on columns 1 to 7, parcel on 9 to 12, the slip under the days.
+- **On paper:** one light page with the address, the days and the slip. No parcel, no buttons.
 - **Uses:** `line-draw` for the string, `copy-button` for the order number, `button`, `order-summary` (read only) as `children`.
 - **Remember it by:** the string going round the parcel once and tying itself. No confetti.
-- **States:** on its way, delivered ("It's on your step"), late ("The van broke down. New day: Monday"), payment still open, cancelled and money back, opened again later (string already tied).
-- **Options:** `status` select, `drawString` switch, `parcel` switch.
-- **Props:** `name`, `orderNumber`, `email`, `address`, `steps [{ day, text, done }]`, `status`, `actions`, `drawString`, `children`.
+- **States:** on its way, delivered ("It's on your step"), late ("The van broke down. New day: Monday"), payment still open and cancelled (no string on the parcel), opened again later (string already tied).
+- **Options:** `status` select, `drawString` switch, `showParcel` switch.
+- **Props:** `title`, `text`, `orderNumber`, `status`, `steps [{ day, text, done }]`, `address`, `postage`, `stamp`, `showParcel`, `drawString`, `actions [{ label, href, hint }]`, `printLabel`, `children`.
 
 ## 4. What the gallery needs
 
@@ -658,14 +660,14 @@ Build this before the first section. Read the current code first, because the fi
 
 The gallery part of section 4 comes first, with `header-simple` as its test. After that each batch is a whole page or a whole step, so it can be judged as one.
 
-| Batch | Sections | Why now |
-|---|---|---|
-| 1 | `header-simple`, `hero-headline`, `feature-grid`, `footer-wordmark` | One Thackle page. Proves the frame, sticky, type sizes and one drawn line |
-| 2 | `hero-photo`, `team-grid`, `bento-grid`, `footer-newsletter` | Tidewaiter. Proves text on photos, forced dark parts and the tide data |
-| 3 | `hero-split`, `header-mega`, `article-list`, `contact-simple`, `footer-columns` | Dunnock. Proves menus, forms and sent, failed and empty states |
-| 4 | `shop-grid`, `product-detail`, `cart-drawer` | Choosing. One shared list of products and one cart shape |
-| 5 | `checkout`, `order-summary`, `order-confirmation` | Paying. Uses the same cart, and the parcel twice |
-| 6 | `header-floating`, `hero-product`, `pricing-row`, `contact-strip`, `footer-simple` | Leftnote. No photos, all product and numbers |
-| 7 | `hero-motion`, `testimonials`, `contact-map`, `contact-booking`, `header-fullscreen` | The hardest ones, once the parts are proven |
+| Batch | Sections                                                                             | Why now                                                                   |
+| ----- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| 1     | `header-simple`, `hero-headline`, `feature-grid`, `footer-wordmark`                  | One Thackle page. Proves the frame, sticky, type sizes and one drawn line |
+| 2     | `hero-photo`, `team-grid`, `bento-grid`, `footer-newsletter`                         | Tidewaiter. Proves text on photos, forced dark parts and the tide data    |
+| 3     | `hero-split`, `header-mega`, `article-list`, `contact-simple`, `footer-columns`      | Dunnock. Proves menus, forms and sent, failed and empty states            |
+| 4     | `shop-grid`, `product-detail`, `cart-drawer`                                         | Choosing. One shared list of products and one cart shape                  |
+| 5     | `checkout`, `order-summary`, `order-confirmation`                                    | Paying. Uses the same cart, and the parcel twice                          |
+| 6     | `header-floating`, `hero-product`, `pricing-row`, `contact-strip`, `footer-simple`   | Leftnote. No photos, all product and numbers                              |
+| 7     | `hero-motion`, `testimonials`, `contact-map`, `contact-booking`, `header-fullscreen` | The hardest ones, once the parts are proven                               |
 
 After each batch, put its sections on one test page in order. If two neighbours have the same heading and the same block under it, change one.

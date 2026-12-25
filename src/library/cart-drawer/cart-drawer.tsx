@@ -296,6 +296,7 @@ export function CartDrawer({
                       >
                         <Row
                           item={item}
+                          hasPhoto={items.some(({ image }) => image)}
                           taken={taken[item.id]}
                           undoTime={undoTime}
                           linkComponent={Link}
@@ -438,6 +439,7 @@ function Amount({ label, children }: { label: string; children: ReactNode }) {
 
 function Row({
   item,
+  hasPhoto,
   taken,
   undoTime,
   linkComponent: Link,
@@ -455,6 +457,8 @@ function Row({
   undoLabel,
 }: {
   item: CartDrawerItem;
+  /** One without a photo keeps the place of its own, unless none has one. */
+  hasPhoto: boolean;
   taken?: "waiting" | "leaving";
   undoTime: number;
   linkComponent: ElementType;
@@ -486,14 +490,16 @@ function Row({
 
   return (
     <div className="flex gap-4">
-      <div
-        className={cn(
-          "relative size-24 shrink-0 overflow-hidden rounded-xl bg-muted transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover",
-          out && "opacity-40",
-        )}
-      >
-        {image}
-      </div>
+      {hasPhoto && (
+        <div
+          className={cn(
+            "relative size-24 shrink-0 overflow-hidden rounded-xl bg-muted transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover",
+            out && "opacity-40",
+          )}
+        >
+          {image}
+        </div>
+      )}
       <div className="flex min-w-0 grow flex-col">
         <div
           className={cn(
