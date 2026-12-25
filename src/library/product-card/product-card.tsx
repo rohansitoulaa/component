@@ -103,6 +103,10 @@ function Pictures({
     drag.current = null;
     if (from === undefined) return;
     const element = event.currentTarget;
+    if (element.clientWidth === 0) {
+      element.style.scrollSnapType = "";
+      return;
+    }
     const position = Math.abs(element.scrollLeft) / element.clientWidth;
     // Holding still before letting go leaves nothing recent, so no speed.
     const recent = trail.find(({ time }) => event.timeStamp - time < 100);
@@ -127,6 +131,8 @@ function Pictures({
         tabIndex={several ? 0 : undefined}
         onScroll={(event) => {
           const { scrollLeft, clientWidth } = event.currentTarget;
+          // Without a width it is hidden, and there is nothing to work out.
+          if (clientWidth === 0) return;
           setIndex(Math.round(Math.abs(scrollLeft) / clientWidth));
         }}
         onPointerDownCapture={() => {

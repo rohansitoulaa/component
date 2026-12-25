@@ -9,7 +9,7 @@ const first = {
   likes: "like-button",
   favourite: "like-button",
   downloads: "download-button",
-  notification: "bell-toggle",
+  notification: "notification-card",
   "turn on notifications": "bell-toggle",
   "I want a button that follows the mouse": "magnetic-button",
   "I would like a dark mode button": "theme-toggle",

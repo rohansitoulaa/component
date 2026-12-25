@@ -20,6 +20,21 @@ const first = {
   "book an appointment": "booking-card",
   "pick a time slot": "booking-card",
   "table reservation": "booking-card",
+  "before and after": "before-after-card",
+  "compare two photos": "before-after-card",
+  "renovation results": "before-after-card",
+  "team member": "team-card",
+  "staff page": "team-card",
+  "contact person": "team-card",
+  "podcast episode": "player-card",
+  "music player": "player-card",
+  "now playing": "player-card",
+  "order tracking": "progress-card",
+  "course progress": "progress-card",
+  "project milestones": "progress-card",
+  "message inbox": "notification-card",
+  "swipe away messages": "notification-card",
+  "stack of notifications": "notification-card",
 };
 
 for (const [query, name] of Object.entries(first)) {

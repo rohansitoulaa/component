@@ -8,6 +8,7 @@ export default defineComponent({
   subCategory: "Toggle",
   tags: [
     "bell",
+    "turn on",
     "notify",
     "subscribe",
     "follow",
