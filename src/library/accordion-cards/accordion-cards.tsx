@@ -1,0 +1,141 @@
+"use client";
+
+import {
+  useId,
+  useState,
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { cn } from "@/lib/utils";
+
+/* The two widths are worked out up front. The picture and text take the open
+   width from the start, so nothing inside reflows while a panel grows. */
+const widths = {
+  "--closed":
+    "min(4rem, (100cqi - 14rem - (var(--count) - 1) * 0.5rem) / max(var(--count) - 1, 1))",
+  "--open": "calc(100cqi - (var(--count) - 1) * (var(--closed) + 0.5rem))",
+};
+
+const pace =
+  "duration-[calc(var(--duration)*2.5)] ease-(--ease) motion-reduce:transition-none";
+
+export type AccordionCardsItem = {
+  title: string;
+  /** Shows while the panel is open. */
+  text?: ReactNode;
+  /** A picture, such as an `<img>`. It is cropped to fit. */
+  image?: ReactNode;
+};
+
+export interface AccordionCardsProps extends Omit<
+  ComponentProps<"ul">,
+  "children"
+> {
+  /** The panels. Three to six work best. */
+  items: readonly AccordionCardsItem[];
+  /** The level of the panel titles on the page. */
+  headingLevel?: 2 | 3 | 4 | 5 | 6;
+  /** The open panel, from 0, when the parent keeps the state. */
+  openIndex?: number;
+  /** The panel that starts open, when the row keeps its own state. */
+  defaultOpenIndex?: number;
+  /** Called with the panel that opens. */
+  onOpenChange?: (index: number) => void;
+}
+
+export function AccordionCards({
+  items,
+  headingLevel = 3,
+  openIndex,
+  defaultOpenIndex = 0,
+  onOpenChange,
+  className,
+  style,
+  ...props
+}: AccordionCardsProps) {
+  const Heading = `h${headingLevel}` as const;
+  const id = useId();
+  const [ownIndex, setOwnIndex] = useState(defaultOpenIndex);
+  const current = openIndex ?? ownIndex;
+
+  return (
+    <div className="@container w-full min-w-0">
+      <ul
+        {...props}
+        style={
+          { ...widths, "--count": items.length, ...style } as CSSProperties
+        }
+        className={cn("flex flex-col gap-2 @lg:h-96 @lg:flex-row", className)}
+      >
+        {items.map(({ title, text, image }, index) => {
+          const open = index === current;
+          return (
+            <li
+              key={index}
+              className={cn(
+                "relative shrink-0 transition-[width,height] @lg:h-full",
+                pace,
+                open ? "h-60 @lg:w-(--open)" : "h-14 @lg:w-(--closed)",
+              )}
+            >
+              <div className="absolute inset-0 overflow-hidden rounded-2xl border border-border bg-secondary shadow-base">
+                <div className="absolute top-1/2 left-1/2 h-60 w-full -translate-1/2 @lg:h-full @lg:w-(--open) [&_img]:size-full [&_img]:object-cover">
+                  {image}
+                </div>
+                {/* The text sits on a solid plate, so any picture works. */}
+                <div
+                  id={`${id}-${index}`}
+                  className={cn(
+                    "absolute bottom-2 left-2 z-20 flex max-h-[calc(100%-1rem)] w-[calc(100%-1rem)] flex-col gap-1 overflow-y-auto rounded-lg bg-card p-4 text-card-foreground transition-[opacity,visibility,translate] @lg:w-[calc(var(--open)-1rem-2px)] @lg:max-w-md",
+                    pace,
+                    open
+                      ? "delay-(--duration)"
+                      : "invisible translate-y-3 opacity-0 duration-(--duration)",
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className="text-xl font-semibold text-balance wrap-anywhere"
+                  >
+                    {title}
+                  </span>
+                  {text && (
+                    <div className="text-sm text-pretty wrap-anywhere text-muted-foreground">
+                      {text}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <Heading className="contents">
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={`${id}-${index}`}
+                  onClick={() => {
+                    if (open) return;
+                    setOwnIndex(index);
+                    onOpenChange?.(index);
+                  }}
+                  className={cn(
+                    "absolute inset-0 z-10 flex items-center rounded-2xl p-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring @lg:items-end @lg:justify-center",
+                    !open && "cursor-pointer",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "max-w-full truncate rounded-lg bg-card px-3 py-1.5 text-sm font-semibold text-card-foreground transition-opacity duration-(--duration) ease-(--ease) @lg:max-h-full @lg:max-w-none @lg:rotate-180 @lg:px-1.5 @lg:py-3 @lg:[writing-mode:vertical-rl]",
+                      open && "opacity-0",
+                    )}
+                  >
+                    {title}
+                  </span>
+                </button>
+              </Heading>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

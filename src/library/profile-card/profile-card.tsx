@@ -1,0 +1,223 @@
+"use client";
+
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useState, type ComponentProps, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
+
+const spring = { type: "spring", bounce: 0.15, duration: 0.5 } as const;
+
+/** Only the characters that change roll, up when it grows and down when not. */
+function RollingCount({ text, up }: { text: string; up: boolean }) {
+  const reducedMotion = useReducedMotion();
+  const characters = [...text];
+
+  return (
+    <span className="inline-flex tabular-nums">
+      {characters.map((character, index) => (
+        <span
+          // Counted from the end, so the ones stay the ones.
+          key={characters.length - index}
+          className="relative inline-block overflow-hidden"
+        >
+          <AnimatePresence mode="popLayout" initial={false} custom={up}>
+            <motion.span
+              key={character}
+              className="inline-block"
+              custom={up}
+              variants={{
+                enter: (rise: boolean) => ({ y: rise ? "100%" : "-100%" }),
+                leave: (rise: boolean) => ({ y: rise ? "-100%" : "100%" }),
+              }}
+              initial="enter"
+              animate={{ y: 0 }}
+              exit="leave"
+              transition={reducedMotion ? { duration: 0 } : spring}
+            >
+              {character}
+            </motion.span>
+          </AnimatePresence>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Slides open to the width of its content, or shut. */
+function Fold({ open, children }: { open: boolean; children: ReactNode }) {
+  const reducedMotion = useReducedMotion();
+  return (
+    <motion.span
+      className="inline-flex overflow-hidden whitespace-pre"
+      initial={false}
+      animate={{ width: open ? "auto" : 0, opacity: open ? 1 : 0 }}
+      transition={reducedMotion ? { duration: 0 } : spring}
+    >
+      {children}
+    </motion.span>
+  );
+}
+
+/** How many letters two labels share at the start: Follow and Following, 6. */
+function sharedStart(a: string, b: string) {
+  let length = 0;
+  while (length < a.length && a[length] === b[length]) length++;
+  return length;
+}
+
+export interface ProfileCardProps extends Omit<
+  ComponentProps<"article">,
+  "children"
+> {
+  /** The person's name. */
+  name: string;
+  /** The heading's level on the page. */
+  headingLevel?: 2 | 3 | 4 | 5 | 6;
+  /** Their role, or a short line about them. */
+  jobTitle?: ReactNode;
+  /** Their picture, such as an `<img>`. Without one, their initials show. */
+  photo?: ReactNode;
+  /** Followers without this person. Their own follow is added on top. */
+  followers?: number;
+  /** The word under the follower count. */
+  followersLabel?: string;
+  /** More numbers beside the followers. */
+  stats?: readonly { label: string; value: ReactNode }[];
+  /** Followed or not, when the parent keeps the state. */
+  following?: boolean;
+  /** The starting state, when the card keeps its own. */
+  defaultFollowing?: boolean;
+  /** Called with the new state. */
+  onFollowingChange?: (following: boolean) => void;
+  /** The button before following. */
+  followLabel?: string;
+  /** The button while following. */
+  followingLabel?: string;
+  /** The language numbers are written for. */
+  locale?: string;
+}
+
+export function ProfileCard({
+  name,
+  headingLevel = 3,
+  jobTitle,
+  photo,
+  followers,
+  followersLabel = "Followers",
+  stats = [],
+  following,
+  defaultFollowing = false,
+  onFollowingChange,
+  followLabel = "Follow",
+  followingLabel = "Following",
+  locale = "en",
+  className,
+  ...props
+}: ProfileCardProps) {
+  const Heading = `h${headingLevel}` as const;
+  const [ownFollowing, setOwnFollowing] = useState(defaultFollowing);
+  const on = following ?? ownFollowing;
+  const words = name.trim().split(/\s+/);
+  const initials = [words[0], words.length > 1 ? words.at(-1)! : ""]
+    .map((word) => [...word][0] ?? "")
+    .join("");
+  const shared = sharedStart(followLabel, followingLabel);
+  const total =
+    followers === undefined
+      ? undefined
+      : new Intl.NumberFormat(locale).format(followers + (on ? 1 : 0));
+
+  return (
+    <article
+      {...props}
+      className={cn(
+        "@container w-full min-w-0 rounded-2xl border border-border bg-card text-card-foreground shadow-base",
+        className,
+      )}
+    >
+      <div className="flex h-full flex-col gap-5 p-5 @md:flex-row @md:gap-6 @md:p-6">
+        <div className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-full bg-secondary text-3xl font-semibold text-secondary-foreground @md:size-36 @md:text-4xl [&_img]:size-full [&_img]:object-cover">
+          {photo ?? <span aria-hidden>{initials}</span>}
+        </div>
+
+        <div className="flex min-w-0 grow flex-col gap-5">
+          <div className="flex flex-col gap-1">
+            <Heading className="text-2xl font-semibold text-balance wrap-anywhere">
+              {name}
+            </Heading>
+            {jobTitle && (
+              <p className="text-sm text-pretty wrap-anywhere text-muted-foreground">
+                {jobTitle}
+              </p>
+            )}
+          </div>
+
+          {(total !== undefined || stats.length > 0) && (
+            <dl className="flex flex-wrap gap-x-6 gap-y-3">
+              {total !== undefined && (
+                <div className="flex flex-col-reverse">
+                  <dt className="text-sm text-muted-foreground">
+                    {followersLabel}
+                  </dt>
+                  <dd className="text-lg font-semibold">
+                    <span className="sr-only">{total}</span>
+                    <span aria-hidden>
+                      <RollingCount text={total} up={on} />
+                    </span>
+                  </dd>
+                </div>
+              )}
+              {stats.map(({ label, value }) => (
+                <div key={label} className="flex flex-col-reverse">
+                  <dt className="text-sm text-muted-foreground">{label}</dt>
+                  <dd className="text-lg font-semibold tabular-nums">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setOwnFollowing(!on);
+              onFollowingChange?.(!on);
+            }}
+            className={cn(
+              "mt-auto inline-flex min-h-10 cursor-pointer items-center self-start rounded-full border px-5 text-sm font-semibold transition-[background-color,border-color,color,scale] duration-(--duration) ease-(--ease) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.97] motion-reduce:transition-none",
+              on
+                ? "border-input bg-card text-card-foreground hover:bg-accent hover:text-accent-foreground"
+                : "border-primary bg-primary text-primary-foreground hover:bg-primary/85",
+            )}
+          >
+            <span className="sr-only">
+              {on ? followingLabel : followLabel} {name}
+            </span>
+            <span aria-hidden className="inline-flex items-center">
+              <Fold open={on}>
+                <svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  className="mr-2 size-4 shrink-0"
+                >
+                  <path
+                    d="m3 8.5 3.5 3.5L13 4.5"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </Fold>
+              <span className="whitespace-pre">
+                {followLabel.slice(0, shared)}
+              </span>
+              <Fold open={!on}>{followLabel.slice(shared)}</Fold>
+              <Fold open={on}>{followingLabel.slice(shared)}</Fold>
+            </span>
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
