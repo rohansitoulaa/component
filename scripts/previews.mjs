@@ -7,21 +7,12 @@
  *
  * The site has to be running. It uses the Chrome on this computer.
  */
-import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import {
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  rm,
-  unlink,
-  writeFile,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { format } from "prettier";
+import { openChrome } from "./chrome.mjs";
 
 const site = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3100";
 const root = path.join(import.meta.dirname, "..");
@@ -30,7 +21,7 @@ const folder = path.join(root, "public", "previews");
 const listFile = path.join(root, "src", "registry", "pictures.json");
 
 /** Raise it when a change here makes the pictures different. */
-const version = 1;
+const version = 2;
 /**
  * 1200 wide is sharp in a tile on any screen. A section that nearly fills the
  * height has the page below it, and a shorter one is alone in its picture.
@@ -45,8 +36,14 @@ const frames = {
   desktop: [1440, 900],
 };
 
-/** What is opened first, where the closed state doesn't show what it is. */
-const clicks = { "header-mega": "button[aria-expanded]" };
+/** How far the page is scrolled first, where the top doesn't show what it is. */
+const scrolls = { "header-floating": 560 };
+
+/** What is opened then, where the closed state doesn't show what it is. */
+const clicks = {
+  "header-mega": "button[aria-expanded]",
+  "header-floating": "button[aria-haspopup]",
+};
 
 /**
  * What is caught while it moves, where the end doesn't show what it is: the
@@ -118,83 +115,6 @@ async function getState(name) {
     ...(await getCode(name)),
     ...(moments[name] ? [JSON.stringify(moments[name])] : []),
   ]);
-}
-
-function findChrome() {
-  const { CHROME_PATH, PROGRAMFILES, LOCALAPPDATA } = process.env;
-  const windows = ["Google", "Chrome", "Application", "chrome.exe"];
-  const file = [
-    CHROME_PATH,
-    PROGRAMFILES && path.join(PROGRAMFILES, ...windows),
-    LOCALAPPDATA && path.join(LOCALAPPDATA, ...windows),
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/usr/bin/google-chrome",
-    "/usr/bin/chromium",
-  ].find((place) => place && existsSync(place));
-  if (!file) throw new Error("Chrome not found. Set CHROME_PATH to its file.");
-  return file;
-}
-
-/** Chrome without a window, and a function that sends it commands. */
-async function openChrome() {
-  const profile = await mkdtemp(path.join(tmpdir(), "previews-"));
-  const chrome = spawn(
-    findChrome(),
-    [
-      "--headless=new",
-      "--remote-debugging-port=0",
-      `--user-data-dir=${profile}`,
-      "--hide-scrollbars",
-      "--no-first-run",
-      "about:blank",
-    ],
-    { stdio: "ignore" },
-  );
-  const gone = new Promise((resolve) => chrome.once("exit", resolve));
-
-  // Chrome writes where it listens to this file.
-  const portFile = path.join(profile, "DevToolsActivePort");
-  let address = [];
-  for (let tries = 0; address.length < 2; tries++) {
-    if (tries === 150) throw new Error("Chrome doesn't start");
-    await wait(100);
-    const text = await readFile(portFile, "utf8").catch(() => "");
-    address = text.trim().split("\n");
-  }
-  const socket = new WebSocket(
-    `ws://127.0.0.1:${address[0].trim()}${address[1].trim()}`,
-  );
-  await new Promise((resolve, reject) => {
-    socket.onopen = resolve;
-    socket.onerror = () => reject(new Error("Can't connect to Chrome"));
-  });
-
-  let count = 0;
-  const waiting = new Map();
-  socket.onmessage = ({ data }) => {
-    const { id, result, error } = JSON.parse(data);
-    const call = waiting.get(id);
-    if (!call) return;
-    waiting.delete(id);
-    if (error) call.reject(new Error(error.message));
-    else call.resolve(result);
-  };
-  const send = (method, params = {}, sessionId) =>
-    new Promise((resolve, reject) => {
-      const id = ++count;
-      waiting.set(id, { resolve, reject });
-      socket.send(JSON.stringify({ id, method, params, sessionId }));
-    });
-
-  async function close() {
-    await Promise.race([send("Browser.close").catch(() => {}), wait(2000)]);
-    await Promise.race([gone, wait(3000)]);
-    chrome.kill();
-    await rm(profile, { recursive: true, force: true, maxRetries: 5 }).catch(
-      () => console.warn(`Couldn't delete ${profile}`),
-    );
-  }
-  return { send, close };
 }
 
 /** Runs in the page: everything in view has loaded and stands still. */
@@ -289,22 +209,24 @@ async function openPage({ send }) {
 }
 
 /** At each size, with a mouse and with a finger, whose targets are larger. */
-async function measure(page, name) {
+async function measure(page, { name, fillsScreen }) {
   const heights = { fine: {}, coarse: {} };
   await page.open(`${site}/preview/${name}`);
   for (const pointer of ["fine", "coarse"]) {
     for (const [size, frame] of Object.entries(frames)) {
       await page.show(frame, pointer === "coarse");
-      heights[pointer][size] = await page.run(settle);
+      const tall = await page.run(settle);
+      heights[pointer][size] = fillsScreen ? Math.min(tall, frame[1]) : tall;
     }
   }
   return heights;
 }
 
-async function make(page, { name, fillsScreen }) {
+async function make(page, section) {
+  const { name } = section;
   // Lines are drawn and nothing is halfway.
   await page.allowMotion(false);
-  const heights = fillsScreen ? undefined : await measure(page, name);
+  const heights = await measure(page, section);
   const moment = moments[name];
   await page.allowMotion(Boolean(moment));
 
@@ -316,6 +238,11 @@ async function make(page, { name, fillsScreen }) {
     if (moment) await page.run(hold, moment);
     const tall = await page.run(settle);
     const shown = tall < nearlyFull ? tall : height;
+    const top = await page.run((to) => {
+      scrollTo(0, to);
+      return scrollY;
+    }, scrolls[name] ?? 0);
+    if (top > 0) await page.run(settle);
     if (clicks[name]) {
       await page.run(
         (target) => document.querySelector(target).click(),
@@ -328,7 +255,7 @@ async function make(page, { name, fillsScreen }) {
     const { data } = await page.call("Page.captureScreenshot", {
       format: "webp",
       quality,
-      clip: { x: 0, y: 0, width, height: shown, scale },
+      clip: { x: 0, y: top, width, height: shown, scale },
     });
     // Its content is in the name, so a changed one is never an old copy.
     const file = `${name}-${mode}-${toHash([data])}.webp`;

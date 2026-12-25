@@ -8,40 +8,28 @@ import {
   type RefObject,
 } from "react";
 import { cn } from "@/lib/utils";
-import { CopyButton } from "@/library/copy-button/copy-button";
 import { SegmentedControl } from "@/library/segmented-control/segmented-control";
 import type { Options } from "@/registry/define";
 import type { Heights } from "@/registry/pictures";
 import type { ThemeUse } from "@/registry/source";
+import {
+  CodeBlock,
+  languages,
+  type CodeFile,
+  type Language,
+} from "./code-block";
 import { Customize, isCustomColor, type Values } from "./customize";
 import { Demo } from "./demo";
 import { Panels } from "./panels";
 import { SectionPreview } from "./section-preview";
 import { switchClass } from "./styles";
 
-export type CodeFile = { name: string; code: string; html: string };
-export type Language = "ts" | "js";
 type View = "preview" | "code";
 
 const views = [
   { value: "preview", label: "Preview" },
   { value: "code", label: "Code" },
 ] satisfies { value: View; label: string }[];
-
-const languages = [
-  { value: "ts", label: <LanguageLabel name="TS" /> },
-  { value: "js", label: <LanguageLabel name="JS" /> },
-] satisfies { value: Language; label: ReactNode }[];
-
-/** Short on a phone, so both switches fit in one row. */
-function LanguageLabel({ name }: { name: string }) {
-  return (
-    <span>
-      {name}
-      <span className="max-sm:sr-only"> + Tailwind</span>
-    </span>
-  );
-}
 
 /** Today's --radius, in pixels. */
 const themeRadius = 6;
@@ -93,24 +81,6 @@ function useSteadyControls(
     observer.observe(element);
     return () => observer.disconnect();
   }, [preview, changedAt]);
-}
-
-export function CodeBlock({ file }: { file: CodeFile }) {
-  return (
-    <figure className="min-w-0 overflow-hidden rounded-xl border border-border bg-card text-card-foreground">
-      <figcaption className="flex items-center justify-between gap-4 border-b border-border py-2 pr-2 pl-4 font-mono text-sm">
-        <span className="min-w-0 wrap-anywhere">{file.name}</span>
-        <CopyButton value={file.code} size="sm" variant="ghost" />
-      </figcaption>
-      <div
-        role="region"
-        aria-label={file.name}
-        tabIndex={0}
-        className="max-h-144 overflow-auto p-4 text-sm leading-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&_pre]:w-max [&_pre]:bg-transparent!"
-        dangerouslySetInnerHTML={{ __html: file.html }}
-      />
-    </figure>
-  );
 }
 
 export function Workbench({

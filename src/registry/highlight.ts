@@ -48,7 +48,10 @@ const fewerElements: ShikiTransformer = {
   },
 };
 
-export function highlight(code: string, lang: "tsx" | "jsx" | "ts" | "js") {
+export function highlight(
+  code: string,
+  lang: "tsx" | "jsx" | "ts" | "js" | "css",
+) {
   return codeToHtml(code.trimEnd(), {
     lang,
     themes: { light: "github-light", dark: "github-dark" },

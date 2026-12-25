@@ -13,10 +13,13 @@ npm run lint
 npm run typecheck
 npm test
 npm run previews
+npm run fonts
 npm run build
 ```
 
 `npm run previews` makes the pictures of the page sections. It needs Node 22 or newer, Chrome, and the site running on port 3100, or at `NEXT_PUBLIC_SITE_URL`. Add names to make those again: `npm run previews -- hero-photo`.
+
+`npm run fonts` prepares the fonts in `src/fonts/` for the site. It needs Node 22.18 or newer and Chrome.
 
 `npm test` checks the search, the badges and the icons, and needs Node 22.18 or newer.
 
@@ -33,7 +36,7 @@ Make a folder in `src/library/`. Its name is the component's name everywhere: th
 
 The sidebar, home grid, search, component page and installer all read these folders, so there is no list to update. The categories are Buttons, Inputs, Cards, Sections, Icons, Text, Transitions and Effects. Effects wrap anything: a button, a card, a picture or a page section. Buttons has the sub-categories Animated, Toggle and Switch, and Sections has Header, Hero, Cards, Contact, Footer and Ecommerce. A button that isn't a toggle or a switch goes in Animated, and tags such as glow or liquid make it findable. `src/registry/groups.ts` holds the order: Button and Icon Button first, the rest by title.
 
-The home page shows one row of each category. `featured` in `groups.ts` picks what is in it, and a category without picks shows its first four. The rest is on the category's own page, such as `/buttons`. A new category gets both by itself.
+The home page shows one row of each category except Fonts, because every visitor would download those fonts. `featured` in `groups.ts` picks what is in it, and a category without picks shows its first four. The rest is on the category's own page, such as `/buttons`. A new category gets both by itself.
 
 Search tests go in `src/registry/`, one file per category, named `*.test.mjs`. `library.mjs` there gives them the entries and a `find` function.
 
@@ -41,7 +44,7 @@ A section is a whole part of a page, such as a header or a footer. What is diffe
 
 - `preview: "page"` in `meta.ts` shows it on a page of its own, `/preview/<name>`, where its breakpoints follow the window. Add `height: "screen"` when it needs a real window height, as sticky headers and heroes do.
 - It can import other components, as `@/library/<name>/<name>`. They are installed with it, and it goes to `components/sections/`.
-- Its tile shows a still picture. Run `npm run previews` after adding or changing a section, and commit what it writes: the pictures in `public/previews/` and `src/registry/pictures.json`, which also holds how tall each section is, so its page doesn't move while the preview loads. It makes only what is missing or changed. When a section is best shown opened, or halfway through its movement, say so in `clicks` or `moments` in `scripts/previews.mjs`. Until then the tile shows the title.
+- Its tile shows a still picture. Run `npm run previews` after adding or changing a section, and commit what it writes: the pictures in `public/previews/` and `src/registry/pictures.json`, which also holds how tall each section is, so its page doesn't move while the preview loads. It makes only what is missing or changed. When a section is best shown opened, or halfway through its movement, say so in `scrolls`, `clicks` or `moments` in `scripts/previews.mjs`. Until then the tile shows the title.
 - Photos come from `src/lib/photos.ts` and are credited in `docs/photos.md`. They stay in the demo and are never installed.
 
 While `npm run dev` is running, the first request for a new component's `/r/` address can answer 404. The next one works.
@@ -59,6 +62,16 @@ Rules the pages rely on:
 When you change a component, raise `version` and `updated`. New shows for the first 2 days, whatever the version. After that, Updated shows for 2 days after each new version. Both are counted from the viewer's own date.
 
 The JavaScript version is made from the TypeScript source when the page is built.
+
+## Add a font
+
+Add one file to `src/fonts/`, such as `lora.ts`, with the type in `src/registry/define-font.ts`. Its name is the font's name in lower case with hyphens, which is also its name at Fontsource. Check that the licence allows client work, and link to it. Then run `npm run fonts` and commit what it writes:
+
+- `src/gallery/font-files.ts` downloads the font when the site is built, so visitors never ask Google for it. Only the font pages use this file. A page that imports it gets the styles of every font.
+- `src/gallery/font-fallbacks.css` holds a stand-in of the same size for every weight, so nothing moves when the font arrives.
+- `src/registry/font-sizes.json` holds the size of each file.
+
+The sidebar, `/fonts`, the font's page, search, `llms.txt` and the installer read the folder. Fonts are Google Fonts, upright only. In the registry their names start with `font-`: `/r/font-lora.json` and `/r/font-lora.md`. A search shows fonts when it asks for one, such as "handwritten font" or "serif", and leaves the order of the components as it is.
 
 ## The icon collection
 

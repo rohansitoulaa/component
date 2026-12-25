@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { collectionPath } from "@/gallery/icons/address";
 import { Logo } from "@/gallery/logo";
 import { MobileNav } from "@/gallery/mobile-nav";
 import { ModeToggle } from "@/gallery/mode-toggle";
@@ -9,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { toDay } from "@/registry/badge";
 import { catalog } from "@/registry/catalog";
 import { getLiveNames } from "@/registry/define";
+import { fonts } from "@/registry/fonts";
 import { groupByCategory } from "@/registry/groups";
 
 function SkipLink({ href, children }: { href: string; children: ReactNode }) {
@@ -25,22 +27,40 @@ function SkipLink({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
+/** The page of a category that has more to show than its components. */
+const pages: Record<string, { href: string; label: string } | undefined> = {
+  Fonts: { href: "/fonts", label: "All fonts" },
+  Icons: { href: collectionPath, label: "Icon collection" },
+};
+
 export default function GalleryLayout({ children }: LayoutProps<"/">) {
+  const components = catalog.map(
+    ({ name, title, category, subCategory, version, added, updated }) => ({
+      name,
+      title,
+      category,
+      subCategory,
+      version,
+      added,
+      updated,
+      href: `/components/${name}`,
+    }),
+  );
   const nav: NavProps = {
     builtOn: toDay(new Date()),
-    categories: groupByCategory(
-      catalog.map(
-        ({ name, title, category, subCategory, version, added, updated }) => ({
-          name,
-          title,
-          category,
-          subCategory,
-          version,
-          added,
-          updated,
-        }),
-      ),
-    ),
+    categories: groupByCategory([
+      ...components,
+      ...fonts.map(({ name, title, group, added }) => ({
+        name,
+        title,
+        category: "Fonts",
+        subCategory: group,
+        version: "1.0.0",
+        added,
+        updated: added,
+        href: `/fonts/${name}`,
+      })),
+    ]).map((category) => ({ ...category, page: pages[category.name] })),
   };
 
   return (

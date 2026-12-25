@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Demo } from "@/gallery/demo";
+import { cn } from "@/lib/utils";
 import { getDefaults, type Options } from "@/registry/define";
 import {
   getTokenCss,
@@ -40,10 +41,12 @@ export function PreviewFrame({
   name,
   options,
   initial,
+  fillsScreen,
 }: {
   name: string;
   options: Options;
   initial: PreviewState;
+  fillsScreen: boolean;
 }) {
   const [{ values, tokens, mode }, setState] = useState(initial);
   const content = useRef<HTMLDivElement>(null);
@@ -100,7 +103,11 @@ export function PreviewFrame({
       <div
         ref={content}
         data-section
-        className="flow-root bg-background text-foreground"
+        className={cn(
+          "flow-root bg-background text-foreground",
+          // What opens over the page needs all of the screen.
+          fillsScreen && "has-[[aria-haspopup=dialog]]:min-h-svh",
+        )}
       >
         <Demo name={name} values={{ ...getDefaults(options), ...values }} />
       </div>

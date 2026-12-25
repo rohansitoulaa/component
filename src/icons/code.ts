@@ -1,5 +1,5 @@
 import "server-only";
-import type { CodeFile } from "@/gallery/workbench";
+import type { CodeFile } from "@/gallery/code-block";
 import { highlight } from "@/registry/highlight";
 import { findIcon, getDrawing } from "./data";
 import { getStroke, hasStroke, strokeRange, type Drawing } from "./drawing";

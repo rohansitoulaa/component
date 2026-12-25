@@ -1,12 +1,29 @@
 import { getIcons } from "@/icons/data";
 import { catalog } from "@/registry/catalog";
+import { fonts } from "@/registry/fonts";
 import { groupByCategory } from "@/registry/groups";
 import { registryName, siteName, siteUrl } from "@/site";
 
 export const dynamic = "force-static";
 
 export function GET() {
-  const sections = groupByCategory(catalog).flatMap((category) =>
+  const everything = [
+    ...catalog.map(({ name, title, description, category, subCategory }) => ({
+      name,
+      title,
+      description,
+      category,
+      subCategory,
+    })),
+    ...fonts.map(({ name, title, description, group }) => ({
+      name: `font-${name}`,
+      title,
+      description,
+      category: "Fonts",
+      subCategory: group,
+    })),
+  ];
+  const sections = groupByCategory(everything).flatMap((category) =>
     category.groups.map(({ name, items }) => {
       const links = items.map(
         (entry) =>
@@ -18,7 +35,7 @@ export function GET() {
   );
   const intro = `# ${siteName}
 
-React 19.2, TypeScript and Tailwind CSS 4 components, installed with shadcn.
+React 19.2, TypeScript and Tailwind CSS 4 components, and fonts, installed with shadcn.
 
 - Search: ${siteUrl}/r/registry.json?q=hold+to+delete&limit=10
 - Read one: ${siteUrl}/r/<name>.md
