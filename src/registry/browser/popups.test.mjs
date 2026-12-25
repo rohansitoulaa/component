@@ -33,7 +33,9 @@ const code = bundle(`
         open={outer} onOpenChange={setOuter}>
         <Menu trigger={<button id="menu">Menu</button>} items={[{ label: "Copy", onSelect: nothing }]} />
         <Popover trigger={<button id="popover">Popover</button>}>Text</Popover>
-        <Tooltip content="A hint"><button id="hint">Hint</button></Tooltip>
+        <Tooltip content="A hint">
+          <button id="hint" onClick={() => setInner(true)}>Hint</button>
+        </Tooltip>
         <Dialog title="Inner" open={inner}
           onOpenChange={(next) => (next || !keepsInner) && setInner(next)}>
           <Drawer title="Third" trigger={<button id="third">Third</button>}>Text</Drawer>
@@ -154,11 +156,12 @@ beforeEach(async () => {
     targetId,
     flatten: true,
   });
-  // A page that hangs fails its test, and doesn't hold up the rest.
+  // A page that hangs fails its test, and doesn't hold up the rest. A new tab
+  // on a busy computer can take more than 3 seconds.
   send = async (method, params) => {
     let timer;
     const late = new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error(`${method} hangs`)), 3000);
+      timer = setTimeout(() => reject(new Error(`${method} hangs`)), 10000);
     });
     try {
       return await Promise.race([chrome.send(method, params, sessionId), late]);
@@ -238,9 +241,31 @@ const getMiddle = (element) =>
     return [box.x + box.width / 2, box.y + box.height / 2];
   })()`);
 
-/** Presses it once it has stopped moving. */
+/** Waits until nothing moves and it is in front. A time isn't enough on a slow computer. */
+const settle = (element) =>
+  expect(
+    `(() => {
+      const element = ${element};
+      if (!element || document.getAnimations().length > 0) return false;
+      const { x, y, width, height } = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+      return element.contains(hit);
+    })()`,
+    true,
+    `${element} is ready`,
+  );
+
+/** From outside, because a pressed button shows no hint until the mouse has left. */
+async function moveOnto(element) {
+  await mouse("mouseMoved", 5, 5, 0);
+  await settle(element);
+  const [x, y] = await getMiddle(element);
+  await mouse("mouseMoved", x - 2, y, 0);
+  await mouse("mouseMoved", x, y, 0);
+}
+
 async function click(element) {
-  await wait(350);
+  await settle(element);
   await clickAt(...(await getMiddle(element)));
 }
 const byId = (id) => `document.getElementById("${id}")`;
@@ -269,19 +294,19 @@ for (const name of ["dialog", "drawer", "confirm", "commands"]) {
   test(`${name}: Escape and Back close it, the focus goes back, no history`, async () => {
     await show(name);
     await click(byId("trigger"));
-    await expect(modals, 1);
+    await expect(modals, 1, "it opens");
     await press("Escape");
-    await expect(isFree, true);
-    await expect(focus, "trigger");
+    await expect(isFree, true, "Escape closes it");
+    await expect(focus, "trigger", "the focus after Escape");
 
     await run(`history.pushState(null, "")`);
     const length = await run("history.length");
     await click(byId("trigger"));
-    await expect(modals, 1);
-    assert.equal(await run("history.length"), length);
+    await expect(modals, 1, "it opens again");
+    assert.equal(await run("history.length"), length, "no history");
     await run("history.back()");
-    await expect(isFree, true, "Back");
-    await expect(focus, "trigger");
+    await expect(isFree, true, "Back closes it");
+    await expect(focus, "trigger", "the focus after Back");
   });
 }
 
@@ -289,40 +314,56 @@ for (const name of ["menu", "popover"]) {
   test(`${name}: Escape closes it and the focus goes back`, async () => {
     await show(name);
     await click(byId("trigger"));
-    await expect(shown, 1);
+    await expect(shown, 1, "it opens");
     await press("Escape");
-    await expect(shown, 0);
-    await expect(focus, "trigger");
+    await expect(shown, 0, "Escape closes it");
+    await expect(focus, "trigger", "the focus goes back");
   });
 }
 
 test("Escape closes only the popup in front", async () => {
   await show("nested");
   await click(byId("trigger"));
-  await expect(modals, 1);
+  await expect(modals, 1, "the outer one opens");
   for (const id of ["menu", "popover", "hint"]) {
-    if (id === "hint") {
-      const [x, y] = await getMiddle(byId(id));
-      await mouse("mouseMoved", x - 2, y, 0);
-      await mouse("mouseMoved", x, y, 0);
-    } else await click(byId(id));
-    await expect(shown, 1, id);
+    if (id === "hint") await moveOnto(byId(id));
+    else await click(byId(id));
+    await expect(shown, 1, `${id} opens`);
     await press("Escape");
-    await expect(shown, 0, id);
-    assert.equal(await run(modals), 1, id);
+    await expect(shown, 0, `Escape closes ${id}`);
+    assert.equal(await run(modals), 1, `the outer one stays under ${id}`);
   }
   await run("setInner(true)");
-  await expect(modals, 2);
+  await expect(modals, 2, "the inner one opens");
   await press("Escape");
-  await expect(modals, 1);
+  await expect(modals, 1, "the first Escape closes the inner one");
   await press("Escape");
-  await expect(isFree, true);
+  await expect(isFree, true, "the second Escape closes the outer one");
+});
+
+test("a hint doesn't come back when a dialog closes over a mouse at rest", async () => {
+  await show("nested");
+  await click(byId("trigger"));
+  // Right after a hint the next one opens at once, and later after a delay.
+  for (const time of [0, 600]) {
+    await moveOnto(byId("hint"));
+    await expect(shown, 1, `the hint opens, ${time} ms`);
+    await clickAt(...(await getMiddle(byId("hint"))));
+    await expect(modals, 2, `the inner one opens, ${time} ms`);
+    await wait(time);
+    await press("Escape");
+    await expect(modals, 1, `Escape closes the inner one, ${time} ms`);
+    await wait(800);
+    assert.equal(await run(shown), 0, `no hint, ${time} ms`);
+  }
+  await moveOnto(byId("hint"));
+  await expect(shown, 1, "the hint opens when the mouse comes back");
 });
 
 test("a drawer can be caught on its way out", async () => {
   await show("drawer");
   await click(byId("trigger"));
-  await wait(350);
+  await settle(`document.querySelector("dialog").children[1]`);
   const left = `document.querySelector("dialog").children[1].getBoundingClientRect().left`;
   const atRest = await run(left);
   await send("Animation.setPlaybackRate", { playbackRate: 0.1 });
@@ -346,8 +387,8 @@ test("a drawer can be caught on its way out", async () => {
     await mouse("mouseReleased", 750, 400, 0);
   }
   await send("Animation.setPlaybackRate", { playbackRate: 1 });
-  await expect(left, atRest);
-  assert.equal(await run(modals), 1);
+  await expect(left, atRest, "it goes back to its place");
+  assert.equal(await run(modals), 1, "it is still open");
 });
 
 test("a long menu stays on a screen of 320, at every edge", async () => {
@@ -384,12 +425,12 @@ for (const name of ["nested", "keptOpen"]) {
       await click(byId("trigger"));
       await run("setInner(true)");
       await click(byId("third"));
-      await expect(modals, 3);
+      await expect(modals, 3, "all three open");
       await run(gone);
       await wait(300);
-      await expect(isFree, true);
+      await expect(isFree, true, "the page is free");
       if (gone === "setThere(false)") return;
-      await expect(focus, "trigger");
+      await expect(focus, "trigger", "the focus goes back");
       await click(byId("trigger"));
       await expect(modals, name === "keptOpen" ? 2 : 1, "opened again");
     });
@@ -398,10 +439,11 @@ for (const name of ["nested", "keptOpen"]) {
 
 test("of two that start open, the inner one is in front", async () => {
   await show("bothOpen");
-  await expect(modals, 2);
+  await expect(modals, 2, "both open");
   await expect(
     `document.elementFromPoint(500, 350).closest("dialog")?.textContent`,
     "Inner",
+    "the one in front",
   );
 });
 
@@ -409,7 +451,7 @@ for (const name of ["locked", "lockedFromTheStart"]) {
   test(`${name}: Escape never closes it`, async () => {
     await show(name);
     if (name === "locked") await click(byId("trigger"));
-    await expect(modals, 1);
+    await expect(modals, 1, "it opens");
     // The second time without closedby, as in Chrome before 134.
     for (const change of ["0", `dialog.removeAttribute("closedby")`]) {
       await run(
@@ -423,7 +465,7 @@ for (const name of ["locked", "lockedFromTheStart"]) {
     }
     if (name !== "locked") return;
     await click(byId("done"));
-    await expect(isFree, true);
+    await expect(isFree, true, "its own button closes it");
   });
 }
 
@@ -433,30 +475,40 @@ for (const name of ["Dialog", "Drawer", "Confirm", "Commands"]) {
     for (let times = 0; times < 3; times++) {
       await press("Escape");
       await wait(80);
-      await expect(modals, 1);
+      await expect(modals, 1, `Escape ${times + 1}`);
     }
   });
 }
 
-const confirm = `[...document.querySelectorAll("dialog button")].at(-1)`;
+async function pressConfirm() {
+  const button = `[...document.querySelectorAll("dialog button")].at(-1)`;
+  await settle(button);
+  // It takes no click right after it opened, so a double click can't confirm.
+  await wait(350);
+  await click(button);
+}
 
 for (const name of ["rowAtOnce", "rowLater"]) {
   test(`${name}: finalFocus has the focus when the row is gone`, async () => {
     await show(name);
     await click(byId("trigger"));
-    await click(confirm);
-    await expect(focus, "add");
-    await expect(isFree, true);
+    await pressConfirm();
+    await expect(focus, "add", "the focus goes to Add");
+    await expect(isFree, true, "the page is free");
   });
 }
 
 test("a confirm that failed gives the focus back to its button", async () => {
   await show("rowThatStays");
   await click(byId("trigger"));
-  await click(confirm);
-  await expect(`!!document.querySelector("[role=alert] p")`, true);
+  await pressConfirm();
+  await expect(
+    `!!document.querySelector("[role=alert] p")`,
+    true,
+    "it says that it failed",
+  );
   await press("Escape");
-  await expect(focus, "trigger");
+  await expect(focus, "trigger", "the focus goes back");
 });
 
 const pick = {
@@ -477,14 +529,15 @@ for (const [how, choose] of Object.entries(pick)) {
       await show("commands");
       await click(byId("trigger"));
       await choose(index);
-      await expect(isFree, true);
-      await expect(focus, wanted);
+      await expect(isFree, true, `the page is free, ${wanted}`);
+      await expect(focus, wanted, `the focus goes to ${wanted}`);
     }
     await click(byId("trigger"));
     await choose(2);
     await expect(
       `document.querySelector("dialog:modal")?.textContent`,
       "Window",
+      "the window opens",
     );
     await press("Escape");
     await expect(focus, "trigger", "after the window it opened");
@@ -495,13 +548,13 @@ test("a popover shows again when the parent doesn't let it close", async () => {
   const state = `${shown} + " " + ${byId("trigger")}.ariaExpanded`;
   await show("pinned");
   await click(byId("trigger"));
-  await expect(state, "1 true");
+  await expect(state, "1 true", "it opens");
   for (let times = 0; times < 2; times++) {
     await clickAt(900, 600);
     await wait(150);
-    await expect(state, "1 true");
+    await expect(state, "1 true", `it stays, click ${times + 1}`);
   }
   await run("setPinned(false)");
   await clickAt(900, 600);
-  await expect(state, "0 false");
+  await expect(state, "0 false", "it closes once it may");
 });

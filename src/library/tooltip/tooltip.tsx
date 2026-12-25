@@ -71,6 +71,7 @@ export function Tooltip({
   const [open, setOpen] = useState(false);
   /** Without moving, because another one was there or a key asked for it. */
   const instant = useRef(false);
+  const isOver = useRef(false);
   useImperativeHandle(ref, () => tip.current as HTMLDivElement, []);
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -138,15 +139,20 @@ export function Tooltip({
         element={children}
         tipId={tipId}
         content={content}
-        onPointerEnter={(event) => {
-          if (event.pointerType === "touch") return;
+        // Not on enter: a dialog that closes over a mouse at rest causes one too.
+        onPointerMove={(event) => {
+          if (event.pointerType === "touch" || isOver.current) return;
+          isOver.current = true;
           const isWarm =
             closeOpenOne !== undefined ||
             performance.now() - lastClosed < warmTime;
           instant.current = isWarm;
           show(event.currentTarget, isWarm ? 0 : delay);
         }}
-        onPointerLeave={() => hide(open ? closeDelay : 0)}
+        onPointerLeave={() => {
+          isOver.current = false;
+          hide(open ? closeDelay : 0);
+        }}
         // Pressing the button is the answer to what it does.
         onPointerDown={() => hide()}
         onFocus={(event) => {
@@ -191,7 +197,7 @@ export function Tooltip({
 type AnchorEvents = Required<
   Pick<
     DOMAttributes<HTMLElement>,
-    "onPointerEnter" | "onPointerLeave" | "onPointerDown" | "onFocus" | "onBlur"
+    "onPointerMove" | "onPointerLeave" | "onPointerDown" | "onFocus" | "onBlur"
   >
 >;
 
@@ -218,9 +224,9 @@ function Anchor({
     // The browser would show a second one after this.
     title: undefined,
     "aria-describedby": describedBy.filter(Boolean).join(" ") || undefined,
-    onPointerEnter(event) {
-      own.onPointerEnter?.(event);
-      events.onPointerEnter(event);
+    onPointerMove(event) {
+      own.onPointerMove?.(event);
+      events.onPointerMove(event);
     },
     onPointerLeave(event) {
       own.onPointerLeave?.(event);

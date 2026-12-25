@@ -31,7 +31,7 @@ export default defineComponent({
     "A button with the disabled attribute gets no mouse, so use aria-disabled when it has to explain itself.",
     "Escape closes it, and the mouse can move onto it.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {
