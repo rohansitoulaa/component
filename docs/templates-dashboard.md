@@ -1,0 +1,531 @@
+# The dashboard template
+
+The third Magpie template: the inside of a small web app, installed with one command and filled with one made-up product. How a template works is in [templates.md](templates.md), what is shared in [templates-hotel.md](templates-hotel.md), the look and the voice in [design.md](design.md). This file only says what is new or different.
+
+**The idea:** the first page is the notebook by the back door. What was written last night stands first, in the order it has to be dealt with. What nobody has dealt with is on yellow paper, and when there is no yellow left, you're done. Figures have a page of their own, because nobody acts on a percentage at five to six in the morning.
+
+- [1. Change first](#1-change-first)
+- [2. The person, and what real ones do](#2-the-person-and-what-real-ones-do)
+- [3. The pages](#3-the-pages)
+- [4. Every state of every page](#4-every-state-of-every-page)
+- [5. Where the data comes from](#5-where-the-data-comes-from)
+- [6. Signing in, without pretending](#6-signing-in-without-pretending)
+- [7. The look](#7-the-look)
+- [8. One chart](#8-one-chart)
+- [9. New parts, and parts that grow](#9-new-parts-and-parts-that-grow)
+- [10. What a builder replaces](#10-what-a-builder-replaces)
+- [11. What must never happen](#11-what-must-never-happen)
+- [12. Build order](#12-build-order)
+- [13. For Rohan to decide](#13-for-rohan-to-decide)
+
+## 1. Change first
+
+The machinery was built for websites. Read in the code on 2026-12-26.
+
+| #   | What                                                                                                                                                             | Why                                                                                                                                                                          | Where                                                     |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| 1   | **The order of work comes from `meta.ts`**, as `steps: string[]`. The two website templates share one function that makes theirs                                 | The page for agents always talks about photos, a form and the icon. An app has none of the first two, and its real steps are types, API and sign-in                          | `define-template.ts`, `getTemplateMarkdown`               |
+| 2   | **`import "server-only"` is allowed** in template files                                                                                                          | `getUsed` stops with "is not installed with it". The door to the data has to stay on the server                                                                              | `template-item.ts`                                        |
+| 3   | **Split `launch.ts`.** `Leftover`, `findPlaces`, `isMadeUpNumber` and `getReport` move to `shared/lib/leftovers.ts`                                              | `getLeftovers` takes a whole `Site` with an address and reviews. An app needs the search for made-up things, not the business. `getReport` also has to take its own headline | `shared/lib/`                                             |
+| 4   | **A state can be picked in the template's page.** `states` in `meta.ts`, a select beside the pages, `?state=` in the address, kept by `keepSettings` like `demo` | Loading, empty, failed and slow are half of an app. They have to be seen without pulling out the network cable                                                               | `define-template.ts`, `template-viewer.tsx`, `preview.ts` |
+| 5   | **The preview passes a `navigate` function** beside `base` and `search`                                                                                          | A filter, a sort and "after saving" change the address without a link. `follow` only catches links                                                                           | `template-preview.tsx`, `TemplatePreviewProps`            |
+| 6   | **The command says `my-app`** and not `client-site`, when `meta.ts` has `kind: "app"`                                                                            | Small, but it is the first line somebody copies                                                                                                                              | `getInitCommand`                                          |
+| 7   | **Try a folder in brackets first.** `app/(app)/today/page.tsx` as a target of `shadcn init`                                                                      | It wasn't tried. If the brackets are a problem, the plan in section 5 changes: the frame then goes into the root layout and leaves itself out at `/sign-in`                  | A small test item, before anything else                   |
+
+The starter brings `app/page.tsx`, and a page in `app/(app)/page.tsx` would be a second one for `/`. So the first page is at `/today`, and `app/page.tsx` is five lines that lead there.
+
+## 2. The person, and what real ones do
+
+**Monday, 05:55, coat still on.** Marcus opens the kitchen with one hand and the phone with the other. He wants to know what went wrong, what can't wait, and who to ring. He has ninety seconds. At 09:00 he sits down at a computer and does the rest: orders the boxes, looks up when the freezer last broke.
+
+**Sunday, 23:40, floury thumb.** Odile writes. One field, one button, back to the dough.
+
+**Wednesday afternoon, before her shift.** Odile owns the place and works its nights. She opens the figures once a week and wants to know one thing: repair the freezer again, or buy one.
+
+Those are three uses and three pages: read, write, look back. Most dashboards mix the first and the third on one page and serve neither.
+
+### What makes one good, and what makes it tiring
+
+Looked at on 2026-12-26: the public demo of [Plausible](https://plausible.io/plausible.io) and [a list of issues on GitHub](https://github.com/vercel/next.js/issues), also at the width of a phone. The rest is from knowing Linear, Stripe and Vercel, not from looking today.
+
+- **A sentence as the title of a row.** GitHub's rows can be read. "R-318, open, high" can't, and somebody has to click to find out.
+- **One number, one place.** Plausible has a single chart, and the figures above it choose what it draws. No second chart competes.
+- **The address is the state.** On GitHub a filter can be sent to a colleague. This is worth more than any setting for saved views.
+- **Counts on the filters.** "Open 1,153, closed 24,778" answers a question before it is asked.
+- **Tiring: everything has the same weight.** Six cards in a row, each with an arrow, green or red. The eye reads all six every morning and nothing follows from it.
+- **Tiring: red for everything.** After a week nobody sees it.
+- **Tiring: the list jumps** when something is done, and the next press hits the wrong row.
+- **Tiring: motion on what is done a hundred times.** Numbers that count up each time the page opens.
+- **Tiring: a phone that gets the leftovers.** GitHub cuts its filters down to two and a "...", and two to three issues fit on the first screen.
+
+## 3. The pages
+
+Nine, and each has a person who comes for it. Held back on purpose: a calendar, messages, a page for notifications, export, a plan and payment page, a switch for light and dark (it follows the device).
+
+The frame on all of them except `/sign-in`: `app-sidebar` with `app-header` on top. On a phone there is one bar, with `AppSidebarButton` in it. Groups: Last night (4), All notes, To fix (2), Who's on, The week. At the end Settings, and Help, which writes to hello@leftnote.example. One kitchen only: "Other kitchens" from the demo would need a switch between places in every question, and most first versions don't have one. **"To fix" isn't a page.** It is `/notes?kind=broken&state=open`, which shows a builder how to add a view without building one.
+
+The clock of the example stands at Monday 14 June 2027, 05:55, in Portland (`2027-06-14T05:55-07:00`). Marcus Bell is signed in.
+
+### Last night, `/today`
+
+**Came for:** what do I have to do now. **First:** the number of notes he hasn't read, and the one that can't wait.
+
+| Part                      | Content                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app-header`              | `h1` "Four you haven't read". Detail "Sunday 13 June, five notes. Freezer two can't wait." Button "Leave a note", in outline. The one filled button on the page is on the note that can't wait                                                                                                                                                                                                                                                            |
+| `inbox-list`, new         | **Lead:** 23:40, "Freezer two is acting up again." "It's at 26°F and climbing. Moved the dough to one. Reyes is coming at seven." "Odile, for Reyes. Two answers, the last at 02:15." Buttons "Got it", "Ring Reyes", "Open". **Then:** 23:05 "The rye is slow tonight." 22:30 "Out of small boxes." 21:15 "The school wants 40 rolls, not 30." **Read, without paper:** 22:05 "The good knives are locked in the office." "Odile. You read it at 22:20." |
+| Beside it, "Still broken" | Freezer two, "Reyes comes at seven". The mixer that hums, "Friday". Each leads to its note                                                                                                                                                                                                                                                                                                                                                                |
+| Beside it, "On today"     | Marcus, 05:30 to 13:30. Priya, 07:00 to 15:00                                                                                                                                                                                                                                                                                                                                                                                                             |
+
+- **1440:** list on 680, the two short lists on 300 beside it, 56 between. No boxes around either, only lines. The rest of the width stays empty.
+- **375:** title, detail, list from edge to edge. "Still broken" and "On today" come after it. "Leave a note" is in a bar at the bottom, where the thumb is. The lead note with its buttons fits the first screen of 375 by 667.
+- **"Got it" takes the paper away and nothing moves.** The row stays where it is, plain, with "You read it at 05:56." The title counts down. The page keeps the order it was opened with, also when fresh data comes from the server. Read notes stand below only when it is opened again.
+- **All read:** "That's all of it." "Five notes, and you've read every one. The last at 05:57." No confetti, he has bread to make.
+- More than eight unread: eight on paper, then the link "12 more from last night", to the list.
+
+### All notes, `/notes`
+
+**Came for:** a note he remembers, or every note of one kind. **First:** the search field.
+
+| Part              | Content                                                                                                                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app-header`      | "All notes". Detail: "72 at Alder Street."                                                                                                                                                   |
+| `filter-bar`, new | Search "Search notes". Then Kind (Broken 11, To do 21, To know 40), State (Open, Done, Thrown away), By (a person). Chosen ones say so: "Broken, open". "Clear" when anything is chosen      |
+| `table`           | Note (the title is a link, the first line of the text under it), Kind, By, For, Written. Rows can be chosen: "Mark as read", "Throw away". `sortRows={false}`, because the data comes sorted |
+| `pagination`      | 25 a page. Before it "26 to 50 of 72"                                                                                                                                                        |
+
+- **The address:** `?q=freezer&kind=broken&state=open&by=p2&sort=-written&page=2`. Anything unknown in it is dropped, a page after the last one becomes the last one. A new filter goes back to page 1. Typing replaces the entry in the history after 300 ms, everything else adds one, so Back does what people think.
+- **1440:** table over the whole width, up to 1200, `density="compact"`.
+- **375:** `inbox-list` without paper, with a dot in `primary` for what isn't read, because pale yellow can't be seen that small. The table is there from 768. Choosing many at once is for a computer. The filters are one button, "Filter, 2 chosen", that opens a `drawer`.
+- While new rows come, the old ones stay and are dimmed. That is what `table` does already.
+
+### One note, `/notes/n318`
+
+**Came for:** what happened, and what do I do with it. **First:** the title, then who has it.
+
+| Part                 | Content                                                                                                                                                                                                                                        |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app-header`         | Way back "All notes". "Freezer two is acting up again." Detail "Third time since October. It was the door seal both times before." Buttons "Ring Reyes" and "It's fixed". In a `menu`: "Give it to somebody", "Change the words", "Throw away" |
+| `history`, new       | 23:40 Odile "26°F and climbing. Moved the dough to one." 23:52 Reyes "Keep it shut till I'm there." 02:15 Odile "28°F. I put a chair in front of the door." 05:55 "Marcus read it." At the end a field: "Tell the others", button "Add"        |
+| Beside it            | Kind, state, for whom, written, read by (a group of `avatar`). As a `<dl>`, changed with a small `select` that saves at once                                                                                                                   |
+| "It was here before" | The other notes about freezer two: 9 March, 21 October. Only if there are any                                                                                                                                                                  |
+
+- **1440:** history on 680, details on 300. **375:** title, the two buttons, for whom and state in one line, history, field. The rest of the details at the end.
+- Opening a note counts as reading it. In the example Marcus does it at 05:55.
+- "It's fixed" adds a line to the history and offers "Undo" in a `toast`. No question first, because it can be taken back.
+- What the app writes by itself ("Marcus read it") is quieter than what a person wrote, and has no paper.
+
+### A new note, `/notes/new`
+
+**Came for:** writing it down before it's forgotten. **First:** the field, already waiting for the thumb.
+
+One `text-area`, "What happened?". The first line becomes the title. Then three `choice-chips`, "Something's broken", "Somebody has to do it", "Just so you know", a `select` "For", a `switch` "It can't wait". Button "Leave it for the morning".
+
+- A page and not a dialog: it has an address, works without scripts, and the keyboard of a phone has room.
+- `?to=p3` fills in the person, from the page of somebody.
+- Nothing is lost when it fails: the words stay, the line says "That didn't get through. It's all still here." Leaving with words in it asks first.
+
+### Who's on, `/people` and `/people/p3`
+
+**Came for:** a phone number. **First:** who is there now.
+
+- **List:** `table` with `avatar` and name, what they do, "On now" or "From 07:00", phone. Search over it works in the page and is never in the address. "Let somebody in" opens a `dialog` with an email field and what they may do. At 375 the first two columns fit, and the row leads to the person.
+- **One person:** `profile-member` as it is, with Reyes. "Leave a note" leads to `/notes/new?to=p3`.
+- People: Odile Marchetti, nights, owner. Marcus Bell, mornings, lead, signed in. Priya Raman, mornings. Reyes Okafor, repairs. Tomas Varga, evenings. The phones are 555-01 numbers.
+
+### The week, `/week`
+
+**Came for:** repair or replace. **First:** the figures of the week, with the days they are from.
+
+| Part                       | Content                                                                                                                                                                                |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stats-row`                | "Nights at Alder Street", "Monday 7 to Sunday 13 June". Notes left at night 38, read before six 34, still broken 2. Without `data` for the first one, because the chart is right below |
+| `bar-chart`, new           | "How many notes a night." Fourteen nights, 32 and then 38. See section 8                                                                                                               |
+| `table`, "What comes back" | Thing, times since October, last time, what it was. Freezer two, 3, last night, "Door seal, both times before". Sorted by times                                                        |
+
+- `?week=2027-06-07` in the address, with "Week before" and "Week after". A week that isn't over says so: "Until now."
+- **375:** the same order. The chart keeps all fourteen bars.
+- **Every figure is counted from the notes** by one function in the example, `countWeek(notes, week)`. None is typed in. So "Still broken" is 2 here and 2 in the menu. The demo of `stats-row` says 3 and has a fourth figure, calls to someone asleep. Neither can be counted from the notes, so both stay in the demo.
+- The numbers don't count up: `duration={0}`.
+- A night belongs to the day it started on. A note from 02:15 on Monday counts for Sunday, and the settings say when a night starts and ends.
+
+### Settings, `/settings`
+
+**Came for:** not being rung at night. `settings-form` as in its demo: "You", "While you're asleep". For the owner a third group, "Alder Street": name, time zone, when the night starts and ends. "No way back" at the end.
+
+### Signing in, `/sign-in`
+
+The only page without the frame. See section 6.
+
+### The first start
+
+Not a page. It is `/today` with nothing in the data at all, and it is the first thing every new customer sees.
+
+- `empty-state`, large: "Leave the first note." "Somebody reads it tonight before the lights are on." Button "Write a note".
+- Under it, two lines: "Let somebody in", "Say when your night ends". A line is ticked once it's done. All ticked, it goes for good.
+- The menu is complete from the start, without counts. `/notes` says "Nothing yet. The first note goes here.", `/week` says "Come back after the first night." and draws no zeros.
+
+## 4. Every state of every page
+
+A page gets a `result` and draws all of it. `undefined` is loading. So `loading.tsx` is the same page without a result, and it can't look different from it.
+
+| State                 | What the person sees                                                                                                                                                                                     | Carried by                                                                         |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Loading, first time   | The frame at once, with the menu usable. The title is there where it is known ("All notes"). Grey lines in the size of what comes                                                                        | `skeleton`, `table` `state="loading"`, `stats-row` `loading`                       |
+| Loading again         | What was there stays and is dimmed. Nothing for the first 150 ms                                                                                                                                         | `table`, `useTransition`                                                           |
+| Empty from the start  | What to do, and one button                                                                                                                                                                               | `empty-state`                                                                      |
+| Empty because done    | A sentence that says it's done. Not the same words as above                                                                                                                                              | `empty-state`, no button                                                           |
+| Nobody wrote anything | "Nobody wrote anything last night." "It was quiet, or the tablet is flat. Odile was on." Button "Ring Odile"                                                                                             | `empty-state`                                                                      |
+| Nothing found         | "No broken things by Priya." It names the filters, and the button takes the last one away. "Show all 72" beside it                                                                                       | `empty-state`, small, in the `table`                                               |
+| Failed                | "The notes didn't come through. Nothing was changed." Button "Try again". Only the part that failed, the rest of the page works                                                                          | `alert`, `table` `onRetry`                                                         |
+| The code broke        | "This page fell over. The others are fine." "Try again", "Last night"                                                                                                                                    | `error.tsx` with `alert`                                                           |
+| Not allowed           | "The week is for Odile." "Ask her if you need it. She's up from three." Never a button that fails, never an empty table that looks like there is no data                                                 | `empty-state`, `not-allowed` page                                                  |
+| Not there             | "There's no note here." "It may have been thrown away. Those stay for 30 days." Button "Look there"                                                                                                      | `not-found.tsx`                                                                    |
+| Very much             | 12,400 notes, 240 people, a title of 200 letters, a name of 60. Pages from the server, numbers with a comma, `99+` in the menu, no text that pushes a button out                                         | `pagination`, `table`                                                              |
+| Slow saving           | The change shows at once. After 1 second "Saving", after 8 "Still trying. You can go on."                                                                                                                | `useOptimistic`, `toast.loading`                                                   |
+| Saving failed         | The change goes back, and it says which: "Freezer two is still open. That didn't get through." Button "Again"                                                                                            | `toast.error`                                                                      |
+| No connection         | A line under the header: "No connection. You can read what's here. What you write waits until it's back." Buttons that save stay usable for writing, and wait. Nothing is thrown away or deleted offline | `alert`, a small hook: `navigator.onLine`, and a save that didn't reach the server |
+| Signed out meanwhile  | "You've been signed out. What you wrote is still here." The button opens sign-in in a new tab                                                                                                            | `dialog` that can't be closed                                                      |
+
+Next.js has a hook for the connection, `useOffline`. It is marked as experimental in 16.5, and so is `forbidden()`. Neither is used here.
+
+`?state=` in the preview: `ready`, `loading`, `first`, `done`, `quiet`, `failed`, `not-allowed`, `much`, `slow`, `save-fails`, `offline`, `signed-out`. The list is in `meta.ts`, so the gallery, the tests and the example read the same one.
+
+## 5. Where the data comes from
+
+One door. Pages and actions never know what is behind it.
+
+```
+install/
+  app/
+    layout.tsx  page.tsx  icon.tsx  not-found.tsx
+    (app)/layout.tsx  error.tsx
+    (app)/today/  notes/  notes/new/  notes/[id]/  people/  people/[id]/  week/  settings/
+                          each with page.tsx and loading.tsx
+    sign-in/page.tsx
+  components/app/
+    app-frame.tsx  app-context.tsx  example-bar.tsx  not-allowed.tsx  connection-line.tsx
+    today-page.tsx  notes-page.tsx  note-page.tsx  note-form.tsx  people-page.tsx
+    person-page.tsx  week-page.tsx  settings-page.tsx  sign-in-page.tsx
+  lib/
+    app.ts                the name, the words, the menu, the time zone
+    app-type.ts
+    setup.ts              data: "example" | "own", signIn: "none" | "own" | "elsewhere"
+    actions.ts            "use server". One function per thing that can be done
+    query.ts              reads and writes the address of the list
+    may.ts                who may do what
+    data/types.ts         what a note and a person are
+    data/api.ts           every question and every change, as one type
+    data/index.ts         the door. "server-only"
+    data/example.ts       the only place with made-up data
+    data/own.ts           yours, with every function there and saying "not built yet"
+    leftovers.ts  fonts.ts  dates.ts
+  next.config.ts
+```
+
+```ts
+export type Problem =
+  "not-found" | "not-allowed" | "signed-out" | "read-only" | "failed";
+
+/** Everything that can go wrong comes back as a value. Nothing is thrown. */
+export type Result<T> =
+  | { ok: true; data: T }
+  | { ok: false; problem: Problem; fields?: Record<string, string> };
+
+export type Note = {
+  /** Never a name or a title: it stands in the address. */
+  id: string;
+  title: string;
+  text: string;
+  kind: "broken" | "to-do" | "to-know";
+  state: "open" | "done";
+  /** It can't wait. */
+  urgent: boolean;
+  /** What it is about, such as "Freezer two". The page of the week counts by this. */
+  thing?: string;
+  by: PersonId;
+  for?: PersonId;
+  /** With its offset, such as "2027-06-13T23:40-07:00". */
+  writtenAt: string;
+  readBy: { person: PersonId; at: string }[];
+  thrownAwayAt?: string;
+};
+
+export type NoteQuery = {
+  q?: string;
+  kind?: Note["kind"];
+  state?: Note["state"] | "thrown-away";
+  by?: PersonId;
+  sort: "-written" | "written" | "title";
+  page: number;
+};
+
+export type Api = {
+  getMe(): Promise<Result<Me>>;
+  getToday(): Promise<Result<Today>>;
+  /** One page of them, how many there are, and how many each filter would show. */
+  getNotes(query: NoteQuery): Promise<Result<NotePage>>;
+  getNote(id: string): Promise<Result<NoteWithHistory>>;
+  getPeople(): Promise<Result<Person[]>>;
+  getPerson(id: PersonId): Promise<Result<PersonPage>>;
+  getWeek(monday: string): Promise<Result<Week>>;
+  getSettings(): Promise<Result<Settings>>;
+
+  addNote(note: NewNote): Promise<Result<{ id: string }>>;
+  addAnswer(id: string, text: string): Promise<Result<void>>;
+  markRead(ids: string[]): Promise<Result<void>>;
+  change(id: string, change: NoteChange): Promise<Result<void>>;
+  throwAway(ids: string[]): Promise<Result<void>>;
+  /** Without this, `throwAway` may not be on any page. */
+  bringBack(ids: string[]): Promise<Result<void>>;
+  saveSettings(group: string, values: SettingsValues): Promise<Result<void>>;
+  invite(email: string, role: Role): Promise<Result<void>>;
+};
+```
+
+- **Why values and not errors:** in production Next.js replaces the message of an error from the server with a general one, so a page could never say "that's Odile's address". `error.tsx` is only for broken code.
+- **Pages** in `app/` are short. They read the address, ask the door, and hand the result to a function in `components/app/`: `<NotesPage result={await api.getNotes(query)} query={query} />`. The same functions are drawn by Magpie's preview, in the browser, with the same example behind them.
+- **Actions** check three things in this order: who is it, may they, is what they sent all right. Then they ask the door, then call `refresh()`. An action is an address that anybody can post to, so nothing counts that was only checked in the page. Next.js sends them one after another, so four quick presses on "Got it" wait in line. The rows change at once all the same.
+- **The frame** asks for `getMe` and the counts inside `<Suspense>`, or the page would wait for them. It doesn't decide who may see a page: a layout isn't drawn again when somebody moves on, so that check belongs to every question at the door.
+- **Nothing is cached** that belongs to a person. A builder who wants a cache adds it in `own.ts`.
+- **Actions reach the pages through `app-context`.** In the app the frame puts the server's actions into it, in the gallery the preview puts the example's functions there. So no page imports `actions.ts`, and `example.ts` doesn't import `server-only`; `index.ts` does.
+- **The example** is a list in memory, made once: 72 notes. Five from last night with their answers, 65 from the thirteen nights before, and two older ones about freezer two, from 21 October and 9 March. The plain ones come from twenty short sentences in a fixed order. No chance in it, so pictures and tests are always the same. Notes a night, from Monday 31 May: 5, 4, 4, 3, 5, 6, 5, then 4, 6, 5, 3, 7, 8, 5.
+- **"A live address" means a production build**, so `npm start` on your own computer counts too.
+- **In development** changes stay until the server starts again. **On a live address the example can only be read:** every change comes back as `read-only`, and the toast says "This is example data, so nothing was saved." Otherwise strangers would write on the same board.
+- **In the preview** the page is there at once, and changes, filters and page numbers take 400 ms. `?state=slow` makes it 9 seconds.
+
+### Who may do what
+
+`may(me, "throw-away", note)` in one file, used by the pages to leave a button out and by the actions to refuse.
+
+|                                     | Owner | Lead | Everybody else |
+| ----------------------------------- | ----- | ---- | -------------- |
+| Read, write, answer, mark as done   | Yes   | Yes  | Yes            |
+| Throw away or change                | Yes   | Yes  | Their own      |
+| See the week                        | Yes   | Yes  | No             |
+| Let somebody in, change the kitchen | Yes   | No   | No             |
+
+## 6. Signing in, without pretending
+
+The template has no login service, and it says so in the places where somebody could think otherwise.
+
+- **`/sign-in`** has one field, an email address, and "Send me a link". Above it an `alert`: "Nobody checks this yet." "Anybody with this address can open the example." The button answers with the same sentence. It never lets anybody in, and there is a plain link, "Open the example". No password field, because people would type a real one into it.
+- **The door decides, and it fails shut.** `data/index.ts` looks at `setup.ts`:
+
+| `data`    | `signIn`    | In development                        | On a live address                                                                    |
+| --------- | ----------- | ------------------------------------- | ------------------------------------------------------------------------------------ |
+| `example` | `none`      | Works, with the bar                   | Can be read, with the bar                                                            |
+| `own`     | `none`      | Works, with a warning in the terminal | **Every question answers `signed-out`.** The page says why, in words for the builder |
+| `own`     | `own`       | `getMe` asks the login service        | The same                                                                             |
+| `own`     | `elsewhere` | Works                                 | Works. For a company network or a proxy that lets only the right people through      |
+
+- `elsewhere` has to be written by hand, with a comment on what it means. Nothing sets it by itself. `getMe` still has to say who it is, from what the proxy sends.
+- **The bar** is on every page as long as `data` is `example`: "Example data. The people and the notes are made up." It can't be closed. It is quiet, 32 high, on `muted`.
+- "Sign out" in the account menu is there only with `signIn: "own"`.
+- All pages of the app say `noindex`, always. That keeps search engines out and nobody else, so it is never mentioned as protection.
+- `next.config.ts` sends `Referrer-Policy: same-origin`, so what somebody searched for doesn't travel to other sites.
+
+## 7. The look
+
+**A plain desk with yellow paper on it.** Everything that is always there is nearly without colour. Yellow means one thing, "nobody has dealt with this", and it is nowhere else. Green is what you press, and what is fine. Red is only for what can't be taken back or didn't work.
+
+It was tried as a sketch of `/today`: 1440 in light and dark, 375 in dark. The first yellow was too loud with four notes, so it became one step paler. In the sketch "Leave a note" was filled too, and two green buttons fought over the page. That is why it is an outline here.
+
+How it differs from the usual grid of grey cards:
+
+- **No cards on `/today`, `/notes` and a note.** Rows, lines and one sheet of paper. A box means "this is one thing", and a row already says that. Only the figures of the week are cards.
+- **Size follows urgency.** The note that can't wait is set at 22, the others at 16. Everything else on the page is 14 or 16.
+- **The title of a page is an answer:** "Four you haven't read", not "Dashboard".
+- **Empty space on the right stays empty.** Text is never wider than 680.
+- **Nothing blinks, counts or slides** when a page opens. Moving is for what the hand did: the paper fades to plain in 200 ms, a toast comes in, a drawer opens. Keys open things at once.
+
+| Token                                             | Light   | Dark    |     | Token                  | Light   | Dark    |
+| ------------------------------------------------- | ------- | ------- | --- | ---------------------- | ------- | ------- |
+| background                                        | #f5f6f4 | #131615 |     | muted                  | #ecefec | #1f2422 |
+| foreground (and all other -foreground not listed) | #1c211f | #e9ece9 |     | muted-foreground       | #565f5a | #a6afaa |
+| card                                              | #ffffff | #1b1f1d |     | accent                 | #dcebe2 | #24392f |
+| popover                                           | #ffffff | #252a28 |     | destructive            | #a92a1f | #ff9488 |
+| primary                                           | #1d5c42 | #86cda8 |     | destructive-foreground | #fffafa | #2e0b08 |
+| primary-foreground                                | #f8fffb | #0b2015 |     | border                 | #d3d9d4 | #343b38 |
+| secondary                                         | #e3e7e3 | #2e3532 |     | input                  | #77817b | #7c8781 |
+| **mark, new**                                     | #fbedb6 | #393320 |     | ring                   | #185ec8 | #7ab8ff |
+| radius                                            | 0.5rem  |         |     |                        |         |         |
+
+This is the theme **`ledger`**, `src/themes/ledger.css`. Measured on background, card, popover, secondary, muted, accent and mark, the lowest of all seven:
+
+| Pair                                                | Light    | Dark     |
+| --------------------------------------------------- | -------- | -------- |
+| Text                                                | 13.0     | 10.3     |
+| Quiet text                                          | 5.2      | 5.4      |
+| Primary as text                                     | 6.3      | 6.6      |
+| Error as text                                       | 5.5      | 5.7      |
+| Words on the button, on the red button              | 7.8, 6.7 | 9.2, 8.4 |
+| Field border, on background, card, secondary, muted | 3.2      | 3.3      |
+| Focus ring                                          | 4.8      | 5.9      |
+
+- **`mark` is a new token,** because `accent` is already the hover of every button and the open page in the menu. Yellow there would be everywhere. It goes into all four themes and one line of `globals.css`.
+- The paper hardly stands out from the ground when measured (1.08 to 1 in light), so it is never the only sign. An unread title is semibold, and screen readers hear "not read".
+- Green as `primary` also makes sense of what the library does already: `badge` and `stat-card` draw "good" in the primary colour.
+- **Font: Inter** for everything, with `tabular-nums` in the whole app. It is on very many sites, and here that is right: somebody reads it for eight hours, most of it is 14, and the product of the builder should be what people recognise. One file instead of two.
+- **Density:** `/today` and a note are for reading, 16 with 14 above and below a row. Lists are for finding, 14 in the `compact` table. Everything a finger can reach is 44 high at `pointer: coarse`, and 36 or 40 with a mouse. There is no setting for it.
+- **At night** dark is the normal case for Odile, so both modes are designed and tested, not one of them derived.
+
+## 8. One chart
+
+**Needed once.** "Is it getting worse" is a question about fourteen numbers next to each other, and a table answers it slowly. Everywhere else a number with its change is enough, and `stat-card` already draws a small line. The library has no chart for a page, and dashboards are what it is used for most, so it becomes a part of the library and not of the template.
+
+#### 37. `bar-chart`, in Data
+
+- **Form:** upright bars from zero, one series, the week before in a quieter colour. No second axis, no stacking, no pie. Those come when a page needs one.
+- **1440:** 240 high. Bars at most 24 wide, 4 round at the top, square at the ground. Three lines at 0, 4 and 8 in `border`, solid, 1 thick. The week before in `input`, which is 3.7 to 1 on the ground in light and 4.8 in dark, this week in `primary`. Two weeks are two colours, so their names stand above the chart with a small square each. The highest bar has its number on top, the others show theirs.
+- **375:** 180 high, all fourteen bars, every second day named: "Mon 7".
+- **Built with:** `<div>`s in a CSS grid with their height in percent, and nothing else. No SVG to stretch, no package. The server draws it completely.
+- **Pointing at a bar or reaching it with the arrow keys** shows "Saturday 12 June, 8 notes" in one line that stands above the chart, so nothing covers the bars. A finger does the same with a tap. The whole column is the target, not only the bar.
+- **For screen readers** it is a table with a caption, and "Show as a table" does the same for everybody.
+- **States:** loading (the last bars dimmed, or a `skeleton` block), one bar, all zero ("Nothing in these two weeks." and no flat line), 60 bars, a value missing (a gap and "no figure", never a zero), numbers of a million.
+- **Options:** `bars` slider 7 to 30, `compare` switch, `loading` switch.
+- **Props:** `title`, `headingLevel`, `items [{ label, longLabel, value }]` where a missing value is `null`, `compareFrom`, `format`, `locale`, `summary`, `loading`, `className`.
+- **`summary` is required:** "38 notes this week, 32 the week before. Saturday 12 June had the most, eight." It stands under the title. Whoever can't say it in a sentence doesn't need the chart.
+- **Motion:** none when it appears. With another week the bars change height in 200 ms by `scale`, not with reduced motion.
+- **Forced colours:** bars get a border.
+
+## 9. New parts, and parts that grow
+
+Each new one is a normal component with `meta.ts`, `demo.tsx`, `usage.tsx` and pictures. The rules "For all of them" in design.md apply. The demos are Leftnote.
+
+#### 38. `inbox-list`, in Sections, App
+
+What came in, with what isn't read on paper, and the one that can't wait first.
+
+- **Row:** time in a column of 56, title at 16, text, who. The action at the end, on a phone below. **Lead:** title at 22 and up to three actions.
+- **Look:** `paper` for a page to work through, `dot` for a long list. Paper is `mark` with 2 between the sheets.
+- **Doing it:** `onRead` changes the row at once and leaves it in its place. If the promise fails, the paper comes back and `errorText` stands in the row.
+- **Remember it by:** the last yellow sheet going plain.
+- **States:** one to fifty rows, all read, no lead, loading, long titles, no text.
+- **Props:** `label`, `headingLevel`, `items [{ id, title, text, time, dateTime, detail, href, isRead, isLead, actions }]`, `look`, `onRead`, `readLabel`, `unreadLabel`, `errorText`, `state`, `linkComponent`.
+- **Watch:** the title is the link, not the whole row, because there are buttons in it. Focus stays on the row after "Got it", also when the button goes.
+
+#### 39. `history`, in Sections, App
+
+What happened to one thing, oldest first, with a field at the end.
+
+- **Entry:** time in a column, words, who. A new day starts with its name. What the app wrote is one quiet line. More than twelve: the first two, "Show 9 more", the last ten.
+- **Field:** `text-area` with a button. The entry stands there at once with "Sending". If it fails, it stays with "Didn't get through. Again?"
+- **States:** one entry, none, long words, sending, failed, nobody may write (no field, and a line that says why).
+- **Props:** `entries [{ id, time, dateTime, day, who, text, isSystem }]`, `onAdd`, `action`, `addLabel`, `placeholder`, `closedText`, `showFirst`, `label`.
+- **Watch:** no rail, no dots. The times are the line.
+
+#### 40. `filter-bar`, in Inputs
+
+Search and two to five filters over a list, with how many each would show.
+
+- **From 768:** field, then buttons that open a `popover` with choices and counts. **Below:** the field and one button, "Filter, 2 chosen", with a `drawer`. The drawer's button says what comes: "Show 9 notes".
+- **It is a `<form method="get">`.** Without scripts the filters are plain `<select>`s with a button "Show", and work through the address.
+- **States:** nothing chosen, all chosen, a count of zero (stays, quiet, and can be chosen), counts still loading, a very long name.
+- **Props:** `action`, `search { name, label, value }`, `filters [{ name, label, options [{ value, label, count }], value, anyLabel }]`, `onChange`, `clearHref`, `resultLabel`, `delay` (300).
+
+#### 41. `sign-in-form`, in Sections, App
+
+One field, one button, and a place for a sentence above. No picture on one half of the screen.
+
+- **States:** empty, not an address, sending, sent ("Look in your inbox. The link works for 15 minutes." only if the caller says how long), failed, a notice.
+- **Props:** `title`, `description`, `notice`, `onSubmit`, `action`, `submitLabel`, `sentText`, `errorText`, `children` for other ways in.
+- **Watch:** it never says whether an address is known.
+
+### Parts that grow
+
+| Part                           | What                                                                                                                  | Why                                                                                            |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `table`                        | `chosenActions(ids)`: while rows are chosen, their count and the buttons stand in the header row. The rows don't move | There is a way to choose rows, but no place for what to do with them                           |
+| `command-menu`, `app-header`   | `getSearchHref(query)`: a last line, "Search all notes for rye"                                                       | It only finds what it was given. Nobody gives it 12,400 notes                                  |
+| `app-header`                   | `status` under the bar, over the whole width                                                                          | A place for "Example data" and "No connection"                                                 |
+| `stats-row`, `stat-card`       | `duration={0}` shows the number at once                                                                               | The prop is there. Look whether nothing flashes at zero, neither the number nor the small line |
+| All four themes, `globals.css` | The token `mark`                                                                                                      | Section 7                                                                                      |
+
+Not missing: `dialog`, `confirm-dialog`, `toast`, `menu`, `pagination`, `profile-member` and `settings-form` do what is needed as they are.
+
+## 10. What a builder replaces
+
+In this order. After each step the app runs.
+
+1. **`lib/app.ts`:** name, words, menu, time zone. Take pages out here that the product doesn't have.
+2. **`lib/data/types.ts`:** what one row is. The compiler then shows every place that shows a note.
+3. **`lib/data/example.ts`:** twenty rows of the new kind, still made up. Now the product can be looked at before there is a server.
+4. **`lib/may.ts`:** who may do what.
+5. **`lib/data/own.ts`:** one function after the other. Then `data: "own"` in `setup.ts`.
+6. **The login service:** `getMe`, the sign-in form and signing out. Then `signIn: "own"`.
+7. **The look:** a theme, the font, the icon.
+8. **Delete `example.ts`.** The build is quiet then.
+
+What it turns into:
+
+| Here            | An order desk         | Customers             | Calls                        |
+| --------------- | --------------------- | --------------------- | ---------------------------- |
+| Note            | Order                 | Customer              | Call                         |
+| Can't wait      | Promised for today    | Waiting for an answer | Missed, not rung back        |
+| Got it          | Packed                | Answered              | Rung back                    |
+| Thing           | Product               | Company               | Number, never in the address |
+| What comes back | What is returned most | Who asks most         | Who rings most               |
+
+### What the build lists
+
+Printed at the end of `npm run build`, with this headline: "Don't put real people into this until the first group is gone."
+
+- **First group:** `data` is still `example`. `signIn` is `none`. `signIn` is `elsewhere` (always listed, as a reminder of what it leans on). A function in `own.ts` that isn't built, by name. The words "Leftnote", "Alder Street", "Odile", "Reyes" anywhere in the files, with their place. Addresses in `.example`, phones with 555-01.
+- **Also look at:** `example.ts` is still there. Nothing clears what was thrown away after 30 days: that is a job on your server. `bringBack` isn't built, so "Throw away" is hidden. The icon is still the letter L. "Marcus", "Priya" and "Tomas", because they can be real.
+
+### What an agent has to ask
+
+It asks what it can't know, all at once, before the first change:
+
+1. What is one row, in one word, and what does its first line say?
+2. Who opens it first in the day, and what do they do in the first minute?
+3. When can't something wait? Who says so?
+4. Which states can it have? Two to four.
+5. Who may see it, who may change it, who may throw it away?
+6. Does the list hold people? Then searches stay out of the address (section 11).
+7. Where is the data, and is there a copy to try things with? Never the live one.
+8. Who signs people in?
+9. How long does something thrown away stay?
+10. Which number has changed what somebody did? No answer means no page with figures.
+
+What it doesn't know stays in the example's words, where the build finds it. It never invents a figure, a customer or a rule for who may see something.
+
+## 11. What must never happen
+
+Each has a test, or it isn't done.
+
+| Never                                                                 | How it is kept                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Made-up figures that look real**                                    | Made-up data is in one file. The bar shows as long as it is used, on every page and in every state, and no prop turns it off. A function that isn't built answers `failed`, never 0 and never example data. There is no mix: `own` never falls back to `example`                                                                                                                                                                           |
+| **A figure without its days**                                         | `period` is required in the type of the week. A figure that couldn't be had is an empty place with words, not a zero                                                                                                                                                                                                                                                                                                                       |
+| **A delete without a way back**                                       | "Throw away" only hides, for 30 days, with "Undo" in the toast and a place to find it. The button is there only if `bringBack` is built. What really can't be taken back is in Settings, behind `confirm-dialog` with the number and the name in its button                                                                                                                                                                                |
+| **Personal data in the address**                                      | People are `p3`, notes are `n318`. The app itself puts no name, email or phone in a path or after the "?". What somebody types into the search of notes can still be a name, and that is what question 6 is for. Search over people stays in the page. For a list of people `app.ts` has `searchInAddress: false`: the search is then sent as an action and isn't in history, logs or links. A test looks through every link of every page |
+| **Something that looks protected and isn't**                          | Section 6. A test builds with `own` and `none`, and no page may have a note in its HTML, nor may an action answer with one                                                                                                                                                                                                                                                                                                                 |
+| **A button that isn't allowed but there, or allowed but not checked** | `may` decides both. A test calls every action as somebody without the right and gets `not-allowed`                                                                                                                                                                                                                                                                                                                                         |
+| **Words lost**                                                        | A failed save keeps them in the field, and leaving asks. They are kept in the page only, not in the browser's storage: a kitchen has one tablet for everybody                                                                                                                                                                                                                                                                              |
+| **"Saved" when it wasn't**                                            | Only `ok: true` says so. In the example an invitation says "Nobody was written to. This is the example."                                                                                                                                                                                                                                                                                                                                   |
+| **Personal data in the log**                                          | Actions log the name of the action and the problem, never what was sent                                                                                                                                                                                                                                                                                                                                                                    |
+
+## 12. Build order
+
+One developer. The parts of batch 1 are useful even if the template waits.
+
+| Batch                    | What                                                                                                     | Done when                                                                                                                                                                                                                                              |
+| ------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0. Machinery             | Section 1, first of all the test with the folder in brackets                                             | Both website templates install and look as before, and their tests pass. Their pages for agents say the same as today                                                                                                                                  |
+| 1. Parts                 | `mark` and `ledger`, `inbox-list`, `filter-bar`, `history`, what grows in `table` and `command-menu`     | Each installs alone into an empty app, passes the checks at the end of section 4 in design.md and has pictures. `filter-bar` works with scripts off. "Got it" on row three doesn't move row four by a pixel                                            |
+| 2. One way through       | Types, door, example, actions, frame, `/today`, `/notes`, `/notes/[id]`, `/notes/new`                    | `init` in a new folder, `npm run build` passes. Read a note, find it, answer, mark it as fixed, undo it, all by keyboard and with a thumb at 375. The address of a filtered list opens the same list in a new window. Back works through three filters |
+| 3. Every state           | `?state=` in the gallery, all rows of section 4, `error.tsx`, `not-found.tsx`, first start               | One picture for each state and page at 375 and 1440, looked at one by one. Nothing moves between loading and there: a shift of 0 measured on every page. With `much` the list answers in under 200 ms from the example                                 |
+| 4. The rest of the pages | `bar-chart`, `/week`, people, settings, `sign-in-form`, `/sign-in`                                       | Figures agree with the list: a test counts "Still broken" in the menu, on `/today`, in `/notes` and in `/week`. The chart can be read with a keyboard, a screen reader and in black and white                                                          |
+| 5. Safety                | `setup.ts`, `may.ts`, the bar, leftovers, everything in section 11                                       | All tests of section 11 pass against a production build. A fresh install prints the list. Axe finds nothing on any page in both modes. No sideways scroll from 320 to 1920                                                                             |
+| 6. An agent tries it     | A fresh agent gets the link and an invented workshop that frames pictures, with a small made-up JSON API | It asks the questions of section 10 before it starts. Then orders come from the API, a wrong status shows the failed state, no word of Leftnote is left, and it hasn't invented a figure. What it stumbled over goes into the page for agents          |
+
+There is no second made-up product. Two of them would mean two kinds of data and twice the code in every page, only for the gallery. Batch 6 proves the same thing better.
+
+## 13. For Rohan to decide
+
+- **Which login service your dashboards use.** The template stays without one either way. I'd write one tried guide for the one you use most, as a file beside `own.ts`, after batch 5. Until then every builder does step 6 alone, and it is the step where mistakes cost most.
+- **Green and Inter, or something louder.** I'd keep them. An app is looked at for eight hours, and the yellow is what people remember. The price is that a picture of it is less striking than Tidewaiter.
+- **Whether the page of the week belongs in every app.** I'd ship it and tell agents to take it out when question 10 has no answer. The price is one more page that is in the way of a small product.
+- **Leftnote as the example.** I'd keep it: its people and notes are in the demos of the library already. The price is that a kitchen is far from most of your clients, so the table in section 10 has to do that work.
