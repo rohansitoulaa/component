@@ -31,7 +31,7 @@ export default defineComponent({
     "Pass your own svg as children and pick a motion for it. The whole icon moves as one piece.",
     "Reduced motion keeps the icons still.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

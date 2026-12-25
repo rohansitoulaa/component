@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 const digits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
-type Character = { key: string; text: string; place: number };
+type Character = { key: string; text: string };
 
 /**
  * Splits a price into characters. Digits are keyed by their place, counted
@@ -20,11 +20,11 @@ function toCharacters(parts: Intl.NumberFormatPart[]): Character[] {
     if (type === "integer" || type === "fraction") {
       return [...value].map((text) => {
         place -= 1;
-        return { key: `digit${place}`, text, place };
+        return { key: `digit${place}`, text };
       });
     }
     const key = type === "group" ? `group${place}` : `${type}${index}`;
-    return [{ key, text: value, place }];
+    return [{ key, text: value }];
   });
 }
 
@@ -39,7 +39,7 @@ function RollingPrice({ parts }: { parts: Intl.NumberFormatPart[] }) {
       className="inline-flex whitespace-pre select-none tabular-nums"
     >
       <AnimatePresence initial={false}>
-        {toCharacters(parts).map(({ key, text, place }) => (
+        {toCharacters(parts).map(({ key, text }) => (
           <motion.span
             key={key}
             className="inline-block h-[1lh] overflow-hidden"
@@ -60,12 +60,7 @@ function RollingPrice({ parts }: { parts: Intl.NumberFormatPart[] }) {
                 transition={
                   reducedMotion
                     ? instant
-                    : {
-                        type: "spring",
-                        bounce: 0.12,
-                        duration: 0.7,
-                        delay: Math.max(0, 3 - place) * 0.04,
-                      }
+                    : { type: "spring", bounce: 0.12, duration: 0.45 }
                 }
               >
                 {digits.map((digit) => (
@@ -147,7 +142,7 @@ export function PricingCard({
   );
   const quiet = highlighted ? "text-background/75" : "text-muted-foreground";
   const action = cn(
-    "inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg px-4 py-2 text-center text-base font-semibold wrap-anywhere transition-[background-color,scale] duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.98] motion-reduce:transition-none",
+    "inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg px-4 py-2 text-center text-base font-semibold whitespace-nowrap transition-[background-color,scale] duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.98] motion-reduce:transition-none",
     highlighted
       ? "bg-background text-foreground hover:bg-background/85 focus-visible:outline-background"
       : "bg-secondary text-secondary-foreground hover:bg-secondary/70 focus-visible:outline-ring",

@@ -98,7 +98,7 @@ export function FlipCard({
       ref={side === "front" ? frontButton : backButton}
       type="button"
       onClick={flip}
-      className="mt-auto shrink-0 -mb-2 -ml-3 inline-flex min-h-10 cursor-pointer items-center gap-2 self-start rounded-lg px-3 py-2 text-left text-sm font-semibold wrap-anywhere transition-colors duration-(--duration) ease-(--ease) hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+      className="mt-auto shrink-0 -mb-2 -ml-3 inline-flex min-h-10 cursor-pointer items-center gap-2 self-start rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap transition-colors duration-(--duration) ease-(--ease) hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
     >
       {side === "front" ? flipLabel : returnLabel}
       <svg

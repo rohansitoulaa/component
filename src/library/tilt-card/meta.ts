@@ -22,7 +22,7 @@ export default defineComponent({
     "The depth shows best with a foreground picture that has a see-through background. Keep its subject away from the sides.",
     "Touch screens and reduced motion get a flat card.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

@@ -84,8 +84,8 @@ export interface ProfileCardProps extends Omit<
   photo?: ReactNode;
   /** Followers without this person. Their own follow is added on top. */
   followers?: number;
-  /** The word under the follower count. */
-  followersLabel?: string;
+  /** The word under the follower count. Pass a function when it depends on the count. */
+  followersLabel?: string | ((count: number) => string);
   /** More numbers beside the followers. */
   stats?: readonly { label: string; value: ReactNode }[];
   /** Followed or not, when the parent keeps the state. */
@@ -112,7 +112,7 @@ export function ProfileCard({
   jobTitle,
   photo,
   followers,
-  followersLabel = "Followers",
+  followersLabel = (count) => (count === 1 ? "Follower" : "Followers"),
   stats = [],
   following,
   defaultFollowing = false,
@@ -132,12 +132,14 @@ export function ProfileCard({
   const words = name.trim().split(/\s+/);
   const initials = [words[0], words.length > 1 ? words.at(-1)! : ""]
     .map((word) => [...word][0] ?? "")
-    .join("");
+    .join("")
+    .toLocaleUpperCase(locale);
   const shared = sharedStart(followLabel, followingLabel);
-  const total =
-    followers === undefined
-      ? undefined
-      : new Intl.NumberFormat(locale).format(followers + (on ? 1 : 0));
+  const count = (followers ?? 0) + (on ? 1 : 0);
+  const total = new Intl.NumberFormat(locale).format(count);
+  // Which way the number last went, whoever changed it.
+  const [last, setLast] = useState({ count, up: true });
+  if (last.count !== count) setLast({ count, up: count > last.count });
 
   return (
     <article
@@ -179,17 +181,19 @@ export function ProfileCard({
             )}
           </div>
 
-          {(total !== undefined || stats.length > 0) && (
+          {(followers !== undefined || stats.length > 0) && (
             <dl
               className={cn(
                 "flex flex-wrap gap-x-6 gap-y-3",
                 centered && "justify-center",
               )}
             >
-              {total !== undefined && (
+              {followers !== undefined && (
                 <div className="flex flex-col-reverse">
                   <dt className="text-sm text-muted-foreground">
-                    {followersLabel}
+                    {typeof followersLabel === "string"
+                      ? followersLabel
+                      : followersLabel(count)}
                   </dt>
                   <dd className="relative text-lg font-semibold">
                     {/* The real count, for reading and copying. */}
@@ -197,7 +201,7 @@ export function ProfileCard({
                       {total}
                     </span>
                     <span aria-hidden>
-                      <RollingCount text={total} up={on} />
+                      <RollingCount text={total} up={last.up} />
                     </span>
                   </dd>
                 </div>

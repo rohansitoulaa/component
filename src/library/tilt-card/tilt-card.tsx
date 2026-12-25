@@ -3,7 +3,6 @@
 import {
   animate,
   motion,
-  useMotionTemplate,
   useMotionValue,
   useReducedMotion,
   useTransform,
@@ -13,6 +12,10 @@ import { cn } from "@/lib/utils";
 
 const follow = { type: "spring", stiffness: 220, damping: 24 } as const;
 const settle = { type: "spring", stiffness: 160, damping: 16 } as const;
+
+/** A round glow with its middle on the corner, so moving it needs no repaint. */
+const light =
+  "pointer-events-none absolute -top-64 -left-64 size-128 bg-[radial-gradient(closest-side,white,transparent)]";
 
 export interface TiltCardProps extends Omit<ComponentProps<"div">, "title"> {
   /** The picture at the back, such as an `<img>`. It is cropped to fit. */
@@ -53,33 +56,35 @@ export function TiltCard({
 }: TiltCardProps) {
   const Heading = `h${headingLevel}` as const;
   const reducedMotion = useReducedMotion();
-  const rotateX = useMotionValue(0);
-  const rotateY = useMotionValue(0);
+  // Where the pointer is, from -0.5 to 0.5. The tilt and the light share it.
+  const pointerX = useMotionValue(0);
+  const pointerY = useMotionValue(0);
+  const width = useMotionValue(0);
+  const height = useMotionValue(0);
+  const rotateX = useTransform(pointerY, (value) => value * -2 * maxTilt);
+  const rotateY = useTransform(pointerX, (value) => value * 2 * maxTilt);
+  const lightX = useTransform(() => (pointerX.get() + 0.5) * width.get());
+  const lightY = useTransform(() => (pointerY.get() + 0.5) * height.get());
   // 0 is flat, 1 has every layer at its full distance.
   const raised = useMotionValue(0);
   const front = useTransform(raised, (value) => value * depth);
   const middle = useTransform(raised, (value) => value * depth * 0.35);
-  const glareX = useMotionValue(0);
-  const glareY = useMotionValue(0);
-  const light = useMotionTemplate`radial-gradient(circle 16rem at ${glareX}px ${glareY}px, white, transparent)`;
   const strongLight = useTransform(raised, (value) => value * 0.35);
   const softLight = useTransform(raised, (value) => value * 0.07);
 
   function tilt(event: PointerEvent<HTMLDivElement>) {
     if (reducedMotion || event.pointerType === "touch") return;
     const box = event.currentTarget.getBoundingClientRect();
-    const x = event.clientX - box.left;
-    const y = event.clientY - box.top;
-    glareX.set(x);
-    glareY.set(y);
-    animate(rotateX, (0.5 - y / box.height) * 2 * maxTilt, follow);
-    animate(rotateY, (x / box.width - 0.5) * 2 * maxTilt, follow);
+    width.set(box.width);
+    height.set(box.height);
+    animate(pointerX, (event.clientX - box.left) / box.width - 0.5, follow);
+    animate(pointerY, (event.clientY - box.top) / box.height - 0.5, follow);
     animate(raised, 1, follow);
   }
 
   function flatten() {
-    animate(rotateX, 0, settle);
-    animate(rotateY, 0, settle);
+    animate(pointerX, 0, settle);
+    animate(pointerY, 0, settle);
     animate(raised, 0, { duration: 0.4, ease: "easeOut" });
   }
 
@@ -109,8 +114,8 @@ export function TiltCard({
               {glare && (
                 <motion.div
                   aria-hidden
-                  style={{ backgroundImage: light, opacity: strongLight }}
-                  className="pointer-events-none absolute inset-0"
+                  style={{ x: lightX, y: lightY, opacity: strongLight }}
+                  className={light}
                 />
               )}
             </div>
@@ -126,11 +131,13 @@ export function TiltCard({
         )}
         {/* Under the text, so the light never washes it out. */}
         {glare && !image && (
-          <motion.div
-            aria-hidden
-            style={{ backgroundImage: light, opacity: softLight }}
-            className="pointer-events-none absolute inset-0 rounded-[inherit]"
-          />
+          <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+            <motion.div
+              aria-hidden
+              style={{ x: lightX, y: lightY, opacity: softLight }}
+              className={light}
+            />
+          </div>
         )}
         <motion.div
           style={{ z: middle }}

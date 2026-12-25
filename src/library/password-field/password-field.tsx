@@ -72,8 +72,10 @@ export function PasswordField({
   const [typed, setTyped] = useState(String(defaultValue ?? ""));
   const text = value === undefined ? typed : String(value);
   const [shown, setShown] = useState(false);
-  /** How many characters are readable, while they turn over one by one. */
-  const [turned, setTurned] = useState<number>();
+  /** How many characters of a text are readable, while they turn over. */
+  const [turn, setTurn] = useState<{ of: string; count: number }>();
+  // Another text, from typing or from code, ends the turn.
+  const turned = turn?.of === text ? turn.count : undefined;
   const [scrolled, setScrolled] = useState(0);
   const turning = useRef<{ stop: () => void }>(undefined);
 
@@ -89,7 +91,7 @@ export function PasswordField({
 
   function settle() {
     turning.current?.stop();
-    setTurned(undefined);
+    setTurn(undefined);
   }
 
   const onReset = useEffectEvent(() => {
@@ -139,7 +141,7 @@ export function PasswordField({
     }
 
     if (text === "" || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setTurned(undefined);
+      setTurn(undefined);
       return;
     }
     setScrolled(field.scrollLeft);
@@ -147,8 +149,8 @@ export function PasswordField({
     turning.current = animate(from, next ? text.length : 0, {
       duration: revealDuration / 1000,
       ease: "linear",
-      onUpdate: (count) => setTurned(Math.round(count)),
-      onComplete: () => setTurned(undefined),
+      onUpdate: (count) => setTurn({ of: text, count: Math.round(count) }),
+      onComplete: () => setTurn(undefined),
     });
   }
 
@@ -207,7 +209,7 @@ export function PasswordField({
           >
             <span style={{ translate: `${-scrolled}px 0` }}>
               {text.slice(0, turned)}
-              {"•".repeat(text.length - turned)}
+              {"•".repeat(Math.max(0, text.length - turned))}
             </span>
           </span>
         )}
@@ -219,7 +221,7 @@ export function PasswordField({
           // The caret stays in the field when the button is clicked.
           onMouseDown={(event) => event.preventDefault()}
           onClick={toggle}
-          className="absolute inset-y-1 right-1 grid w-9 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors duration-(--duration) ease-(--ease) hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+          className="absolute inset-y-1 right-1 grid w-9 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors duration-(--duration) ease-(--ease) hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:top-1/2 pointer-coarse:after:left-1/2 pointer-coarse:after:size-11 pointer-coarse:after:-translate-1/2"
         >
           <svg
             aria-hidden
@@ -247,7 +249,11 @@ export function PasswordField({
           </svg>
         </button>
       </div>
-      <div id={messageId} aria-live="polite" className="text-sm text-pretty">
+      <div
+        id={messageId}
+        aria-live="polite"
+        className="text-sm text-pretty wrap-anywhere"
+      >
         {error ? (
           <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
             {error}

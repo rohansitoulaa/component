@@ -248,10 +248,14 @@ const icons = {
   ),
 };
 
-/** Sends an icon that is still playing back to its first frame. */
-function replay(icon: HTMLElement) {
-  for (const animation of icon.getAnimations({ subtree: true })) {
-    if (!(animation instanceof CSSAnimation)) continue;
+/** Plays an icon from its first frame. While it still moves, only if asked to. */
+function replay(icon: HTMLElement, midway: boolean) {
+  const animations = icon
+    .getAnimations({ subtree: true })
+    .filter((animation) => animation instanceof CSSAnimation);
+  const over = animations.every(({ playState }) => playState === "finished");
+  if (!over && !midway) return;
+  for (const animation of animations) {
     animation.currentTime = 0;
     animation.play();
   }
@@ -308,16 +312,16 @@ export function AnimatedIcon({
     const icon = root.current;
     if (!icon) return;
     const host = icon.closest<HTMLElement>(hosts) ?? icon;
-    function start() {
-      if (!host.matches(off)) setPlays((count) => count + 1);
+    function start(midway = false) {
+      if (!icon || host.matches(off)) return;
+      replay(icon, midway);
+      setPlays((count) => count + 1);
     }
     function onPointerEnter(event: PointerEvent) {
       if (event.pointerType === "mouse") start();
     }
     function onPointerDown(event: PointerEvent) {
-      if (event.pointerType === "mouse" || !icon) return;
-      replay(icon);
-      start();
+      if (event.pointerType !== "mouse") start(true);
     }
     function onFocus() {
       if (host.matches(":focus-visible")) start();

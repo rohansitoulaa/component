@@ -23,8 +23,9 @@ export default defineComponent({
   notes: [
     "Pictures swipe on touch, drag with a mouse and move with the arrow keys.",
     "Taking the last one out brings the add button back, and calls onQuantityChange with 0.",
+    "The add label stays on one line. On a 280px card it has room for about 20 characters.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

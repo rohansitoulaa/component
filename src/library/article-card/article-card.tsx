@@ -39,11 +39,11 @@ export interface ArticleCardProps extends Omit<
 const layouts = {
   auto: {
     row: "flex-col @xl:flex-row",
-    picture: "aspect-video @xl:aspect-auto @xl:w-2/5",
+    picture: "aspect-video @xl:w-2/5",
   },
   top: { row: "flex-col", picture: "aspect-video" },
-  start: { row: "flex-row", picture: "w-2/5" },
-  end: { row: "flex-row-reverse", picture: "w-2/5" },
+  start: { row: "flex-row", picture: "aspect-video w-2/5" },
+  end: { row: "flex-row-reverse", picture: "aspect-video w-2/5" },
 };
 
 export function ArticleCard({
@@ -70,7 +70,7 @@ export function ArticleCard({
     <article
       {...props}
       className={cn(
-        "group @container relative w-full min-w-0 rounded-2xl border border-border bg-card text-card-foreground shadow-base transition-[border-color] duration-(--duration) ease-(--ease) focus-within:border-input hover:border-input motion-reduce:transition-none",
+        "group @container relative w-full min-w-0 rounded-2xl border border-border bg-card text-card-foreground shadow-base transition-[border-color] duration-(--duration) ease-(--ease) has-focus-visible:border-input hover:border-input motion-reduce:transition-none",
         className,
       )}
     >
@@ -84,7 +84,7 @@ export function ArticleCard({
           <div
             style={{ "--zoom": 1 + zoom / 100 } as CSSProperties}
             className={cn(
-              "shrink-0 overflow-hidden bg-muted [&_img]:size-full [&_img]:object-cover [&_img]:transition-[scale] [&_img]:duration-[calc(var(--duration)*3)] [&_img]:ease-(--ease) motion-safe:group-focus-within:[&_img]:scale-(--zoom) motion-safe:group-hover:[&_img]:scale-(--zoom)",
+              "relative shrink-0 overflow-hidden bg-muted [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover [&_img]:transition-[scale] [&_img]:duration-[calc(var(--duration)*1.5)] [&_img]:ease-(--ease) motion-safe:group-has-focus-visible:[&_img]:scale-(--zoom) motion-safe:group-hover:[&_img]:scale-(--zoom)",
               layouts[layout].picture,
             )}
           >

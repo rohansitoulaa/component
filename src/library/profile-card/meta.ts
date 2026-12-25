@@ -25,7 +25,7 @@ export default defineComponent({
     "Pass the followers without the viewer. Their own follow is added on top.",
     "The photo can have an empty alt, because the name is right beside it.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

@@ -3,6 +3,7 @@
 import {
   motion,
   useMotionValue,
+  useMotionValueEvent,
   useReducedMotion,
   useTransform,
 } from "motion/react";
@@ -20,13 +21,29 @@ import {
 import { cn } from "@/lib/utils";
 
 const settle = { type: "spring", stiffness: 260, damping: 26 } as const;
-const leave = { duration: 0.28, ease: [0.4, 0, 0.7, 1] } as const;
+/** How much further than its own width a card aims, so it is quick to get there. */
+const beyond = 1.25;
 
 /** A card on its way out: thrown from the front, or fetched from the back. */
-type Trip = { key: Key; x: number; kind: "next" | "previous" };
+type Trip = {
+  key: Key;
+  x: number;
+  kind: "next" | "previous";
+  /** How fast it left the hand, in pixels a second. */
+  speed?: number;
+};
 
-/** Cards go by key, so they keep their place when others come and go. */
-type Deck = { keys: Key[]; front?: Key; trip: Trip | null };
+/** No bounce. It starts at the speed the card already has. */
+function getLeave({ speed }: Trip) {
+  const spring = { type: "spring", stiffness: 170, damping: 26 } as const;
+  return speed === undefined ? spring : { ...spring, velocity: speed };
+}
+
+/**
+ * Cards go by key, so they keep their place when others come and go. The trips
+ * are in the order they began.
+ */
+type Deck = { keys: Key[]; front?: Key; trips: Trip[] };
 
 function getKey(card: ReactNode, index: number): Key {
   return isValidElement(card) && card.key !== null ? card.key : index;
@@ -37,7 +54,7 @@ function getNeighbour(keys: Key[], key: Key, step: 1 | -1) {
 }
 
 /** The deck with a new set of cards. */
-function replaceCards({ keys: old, front, trip }: Deck, keys: Key[]): Deck {
+function replaceCards({ keys: old, front, trips }: Deck, keys: Key[]): Deck {
   const from = front === undefined ? 0 : old.indexOf(front);
   // The front card, or the first one behind it that is still there.
   const kept = [...old.slice(from), ...old.slice(0, from)].find((key) =>
@@ -46,8 +63,52 @@ function replaceCards({ keys: old, front, trip }: Deck, keys: Key[]): Deck {
   return {
     keys,
     front: kept ?? keys[0],
-    trip: trip && keys.length > 1 && keys.includes(trip.key) ? trip : null,
+    trips: keys.length > 1 ? trips.filter(({ key }) => keys.includes(key)) : [],
   };
+}
+
+/** The deck after a step. A throw takes the front card, whatever is on its way. */
+function step(deck: Deck, kind: Trip["kind"], x: number, speed?: number): Deck {
+  const { keys, front, trips } = deck;
+  if (front === undefined) return deck;
+  const fetched = trips.findLast((trip) => trip.kind === "previous");
+
+  if (kind === "next") {
+    // It hasn't reached the front yet, so it only has to turn back.
+    if (fetched && speed === undefined) {
+      return { ...deck, trips: trips.filter((trip) => trip !== fetched) };
+    }
+    const leaving = trips.filter(
+      (trip) => trip.kind === "next" && trip.key !== front,
+    );
+    return {
+      keys,
+      front: getNeighbour(keys, front, 1),
+      trips: [...leaving, { key: front, x, kind, speed }],
+    };
+  }
+
+  const key = getNeighbour(keys, fetched?.key ?? front, -1);
+  const others = trips.filter((trip) => trip.key !== key);
+  // Still on its way out, so it comes straight back.
+  if (others.length < trips.length && !fetched) {
+    return { keys, front: key, trips: others };
+  }
+  return { ...deck, trips: [...others, { key, x, kind }] };
+}
+
+/** The deck once a card has reached the end of its trip. */
+function land(deck: Deck, key: Key): Deck {
+  const index = deck.trips.findIndex((trip) => trip.key === key);
+  if (index === -1) return deck;
+  if (deck.trips[index].kind === "next") {
+    return { ...deck, trips: deck.trips.filter((trip) => trip.key !== key) };
+  }
+  // Cards fetched before this one belong under it.
+  const trips = deck.trips.filter(
+    (trip, position) => trip.kind === "next" || position > index,
+  );
+  return { ...deck, front: key, trips };
 }
 
 /** Controls and text that use the arrow keys themselves. */
@@ -76,9 +137,8 @@ function keepsArrows(target: Element, stack: Element) {
 function StackCard({
   depth,
   visible,
-  dealing,
+  trip,
   zIndex,
-  exit,
   draggable,
   onThrow,
   onArrive,
@@ -88,13 +148,11 @@ function StackCard({
   depth: number;
   /** How many cards show at once. */
   visible: number;
-  /** Whether this card is on a trip. */
-  dealing: boolean;
+  /** The trip this card is on. */
+  trip?: Trip;
   zIndex: number;
-  /** Where the card goes on its trip, in pixels from its place. */
-  exit: number;
   draggable: boolean;
-  onThrow: (x: number) => void;
+  onThrow: (x: number, speed: number) => void;
   onArrive: () => void;
   children: ReactNode;
 }) {
@@ -109,6 +167,13 @@ function StackCard({
     return Math.min(1, Math.max(0, 2.4 - (Math.abs(value) / width) * 2.4));
   });
   const place = Math.min(depth, visible);
+  const exit = trip?.x ?? 0;
+  const loose = draggable && depth === 0 && !trip;
+
+  // Its width away it can't be seen, so there is no need to wait for a stop.
+  useMotionValueEvent(x, "change", (value) => {
+    if (trip && Math.abs(value) >= Math.abs(exit) / beyond) onArrive();
+  });
 
   return (
     <motion.li
@@ -126,13 +191,10 @@ function StackCard({
       transition={
         reducedMotion
           ? { duration: 0 }
-          : { default: settle, x: dealing ? leave : settle }
+          : { default: settle, x: trip ? getLeave(trip) : settle }
       }
-      onAnimationComplete={() => {
-        if (dealing) onArrive();
-      }}
       // Motion keeps up and down swipes for scrolling the page.
-      drag={draggable && depth === 0 ? "x" : false}
+      drag={loose ? "x" : false}
       dragSnapToOrigin
       dragElastic={1}
       dragConstraints={{ left: 0, right: 0 }}
@@ -144,7 +206,9 @@ function StackCard({
         if (event.type === "pointercancel") return;
         const width = card.current?.offsetWidth ?? 400;
         const reach = offset.x + velocity.x * 0.2;
-        if (Math.abs(reach) > width * 0.35) onThrow(Math.sign(reach) * width);
+        if (Math.abs(reach) > width * 0.35) {
+          onThrow(Math.sign(reach) * width, velocity.x);
+        }
       }}
       onPointerDownCapture={() => {
         dragged.current = false;
@@ -158,13 +222,14 @@ function StackCard({
       }}
       className={cn(
         "pointer-events-auto col-start-1 row-start-1 min-w-0",
-        draggable && depth === 0 && "cursor-grab active:cursor-grabbing",
+        loose && "cursor-grab active:cursor-grabbing",
       )}
     >
       <div
         className={cn(
           "h-full overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-base transition-opacity duration-(--duration) ease-(--ease) select-none [&_img]:pointer-events-none",
-          depth >= visible && "opacity-0",
+          // A card on its way out fades with the distance instead.
+          depth >= visible && trip?.kind !== "next" && "opacity-0",
         )}
       >
         {children}
@@ -203,13 +268,13 @@ export function CardStack({
   const title = useRef<HTMLSpanElement>(null);
   const previousButton = useRef<HTMLButtonElement>(null);
   const nextButton = useRef<HTMLButtonElement>(null);
-  const [saved, setDeck] = useState<Deck>({ keys, front: keys[0], trip: null });
+  const [saved, setDeck] = useState<Deck>({ keys, front: keys[0], trips: [] });
   const changed =
     keys.length !== saved.keys.length ||
     keys.some((key, index) => key !== saved.keys[index]);
   const deck = changed ? replaceCards(saved, keys) : saved;
   if (changed) setDeck(deck);
-  const { front, trip } = deck;
+  const { front, trips } = deck;
   const several = total > 1;
   const current = front === undefined ? -1 : keys.indexOf(front);
 
@@ -229,42 +294,19 @@ export function CardStack({
   });
   useEffect(() => announce(), [front, current]);
 
-  function move(kind: Trip["kind"], x: number) {
+  function move(kind: Trip["kind"], x: number, speed?: number) {
     if (!several) return;
     // The front card is about to be out of reach, with whatever has focus.
     if (list.current?.contains(document.activeElement)) {
       const button = kind === "next" ? nextButton : previousButton;
       button.current?.focus({ preventScroll: true });
     }
-    setDeck((now) => {
-      // A fetched card that hasn't landed yet already counts as the front one.
-      const top = now.trip?.kind === "previous" ? now.trip.key : now.front;
-      if (top === undefined) return now;
-      return kind === "next"
-        ? {
-            ...now,
-            front: getNeighbour(now.keys, top, 1),
-            trip: { key: top, x, kind },
-          }
-        : {
-            ...now,
-            front: top,
-            trip: { key: getNeighbour(now.keys, top, -1), x, kind },
-          };
-    });
-  }
-
-  function arrive(key: Key) {
-    setDeck((now) => {
-      if (now.trip?.key !== key) return now;
-      const front = now.trip.kind === "previous" ? key : now.front;
-      return { ...now, front, trip: null };
-    });
+    setDeck((now) => step(now, kind, x * beyond, speed));
   }
 
   const width = () => list.current?.offsetWidth ?? 400;
   const round =
-    "grid size-10 cursor-pointer place-items-center rounded-full border border-border bg-card text-card-foreground transition-[background-color,scale] duration-(--duration) ease-(--ease) hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95 motion-reduce:transition-none";
+    "relative grid size-10 cursor-pointer touch-manipulation place-items-center rounded-full border border-border bg-card text-card-foreground transition-[background-color,scale] duration-(--duration) ease-(--ease) hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:-inset-1";
   const chevron = {
     "aria-hidden": true,
     viewBox: "0 0 16 16",
@@ -315,20 +357,23 @@ export function CardStack({
           {cards.map((card, index) => {
             const key = keys[index];
             const depth = (index - current + total) % total;
-            const dealing = trip?.key === key;
+            const turn = trips.findIndex((trip) => trip.key === key);
+            const trip: Trip | undefined = trips[turn];
             return (
               <StackCard
                 key={key}
                 depth={depth}
                 visible={visible}
-                dealing={dealing}
+                trip={trip}
                 zIndex={
-                  dealing && trip.kind === "next" ? total + 1 : total - depth
+                  // The one that left first stays on top.
+                  trip?.kind === "next"
+                    ? total + trips.length - turn
+                    : total - depth
                 }
-                exit={dealing ? trip.x : 0}
                 draggable={several}
-                onThrow={(x) => move("next", x)}
-                onArrive={() => arrive(key)}
+                onThrow={(x, speed) => move("next", x, speed)}
+                onArrive={() => setDeck((now) => land(now, key))}
               >
                 {card}
               </StackCard>

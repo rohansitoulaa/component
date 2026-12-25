@@ -22,8 +22,9 @@ export default defineComponent({
   notes: [
     "One panel is always open.",
     "The panels stack when their container is narrower than 32rem.",
+    "Titles stay on one line. Stacked at 280px they have room for about 28 characters.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

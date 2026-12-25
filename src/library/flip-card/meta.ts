@@ -24,8 +24,9 @@ export default defineComponent({
     "Both sides are as tall as the taller one. If you set a height, a longer back scrolls.",
     "The side facing away is skipped by the keyboard and screen readers, and focus moves to the button on the new side.",
     "Reduced motion swaps the sides without turning.",
+    "The turn labels stay on one line. On a 280px card they have room for about 24 characters.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

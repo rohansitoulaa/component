@@ -23,8 +23,9 @@ export default defineComponent({
     "The switch between monthly and yearly is yours, because one switch usually drives several cards. Pass its value as billing.",
     "Both prices are per period, so give the yearly plan's price per month and put the total in billingNote.",
     "Highlight one plan only.",
+    "The button's label stays on one line. On a 280px card it has room for about 20 characters.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

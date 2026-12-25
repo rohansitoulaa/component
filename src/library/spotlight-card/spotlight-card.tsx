@@ -1,25 +1,37 @@
 "use client";
 
-import type { ComponentProps, CSSProperties, ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /** Keeps the padding of a box and cuts out its middle. */
 const borderOnly =
   "linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)";
 
-/** Moves the light. It is written to the element, so React has no work to do. */
+/** Written to the lights alone, so nothing else on the card has work to do. */
+function setLight(card: HTMLElement, values: Record<string, string>) {
+  for (const light of card.querySelectorAll<HTMLElement>(
+    ":scope > [data-light]",
+  )) {
+    for (const [name, value] of Object.entries(values)) {
+      light.style.setProperty(name, value);
+    }
+  }
+}
+
 function moveLight(card: HTMLElement, clientX: number, clientY: number) {
   const box = card.getBoundingClientRect();
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const x = still ? box.width / 2 : clientX - box.left;
   const y = still ? 0 : clientY - box.top;
-  card.style.setProperty("--light-x", `${x}px`);
-  card.style.setProperty("--light-y", `${y}px`);
-  card.style.setProperty("--light", "1");
+  setLight(card, {
+    "--light-x": `${x}px`,
+    "--light-y": `${y}px`,
+    opacity: "1",
+  });
 }
 
 function hideLight(card: HTMLElement) {
-  card.style.setProperty("--light", "0");
+  setLight(card, { opacity: "0" });
 }
 
 export interface SpotlightCardProps extends Omit<
@@ -62,7 +74,6 @@ export function SpotlightCard({
   const Heading = `h${headingLevel}` as const;
   const light = (share: number, reach: number) =>
     `radial-gradient(circle ${reach}px at var(--light-x, 50%) var(--light-y, 0px), color-mix(in oklab, ${color} ${share}%, transparent), transparent)`;
-  const lit: CSSProperties = { opacity: "var(--light, 0)" };
 
   return (
     <div
@@ -105,17 +116,18 @@ export function SpotlightCard({
     >
       <span
         aria-hidden
-        style={{ ...lit, backgroundImage: light(strength, size) }}
-        className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] transition-opacity duration-(--duration) ease-(--ease)"
+        data-light
+        style={{ backgroundImage: light(strength, size) }}
+        className="opacity-0 pointer-events-none absolute inset-0 -z-10 rounded-[inherit] transition-opacity duration-(--duration) ease-(--ease)"
       />
       <span
         aria-hidden
+        data-light
         style={{
-          ...lit,
           backgroundImage: light(100, size * 0.8),
           mask: borderOnly,
         }}
-        className="pointer-events-none absolute -inset-px rounded-[inherit] p-px transition-opacity duration-(--duration) ease-(--ease)"
+        className="opacity-0 pointer-events-none absolute -inset-px rounded-[inherit] p-px transition-opacity duration-(--duration) ease-(--ease)"
       />
       <div className="flex h-full flex-col gap-3 p-6 @md:p-8">
         {title && (

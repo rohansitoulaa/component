@@ -89,7 +89,7 @@ export function AccordionCards({
           } as CSSProperties
         }
         className={cn(
-          "flex flex-col gap-2 @lg:h-(--height) @lg:flex-row",
+          "flex h-[calc(var(--height)*0.625+(var(--count)-1)*4rem)] flex-col gap-2 @lg:h-(--height) @lg:flex-row",
           className,
         )}
       >
@@ -103,12 +103,12 @@ export function AccordionCards({
                   open(index);
                 }
               }}
+              // The panels share out the space, so they fill the row at every
+              // moment, however many are on the move.
               className={cn(
-                "relative shrink-0 transition-[width,height] @lg:h-full",
+                "relative shrink-0 basis-14 transition-[flex-grow] @lg:basis-(--closed)",
                 pace,
-                isOpen
-                  ? "h-[calc(var(--height)*0.625)] @lg:w-(--open)"
-                  : "h-14 @lg:w-(--closed)",
+                isOpen ? "grow-1000" : "grow-0",
               )}
             >
               <div className="absolute inset-0 overflow-hidden rounded-2xl border border-border bg-muted shadow-base">
@@ -129,7 +129,7 @@ export function AccordionCards({
                 >
                   <span
                     className={cn(
-                      "max-w-full truncate rounded-lg bg-card px-3 py-1.5 text-sm font-semibold text-card-foreground transition-opacity duration-(--duration) ease-(--ease) @lg:max-h-full @lg:max-w-none @lg:rotate-180 @lg:px-1.5 @lg:py-3 @lg:[writing-mode:vertical-rl]",
+                      "rounded-lg bg-card px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-card-foreground transition-opacity duration-(--duration) ease-(--ease) @lg:rotate-180 @lg:px-1.5 @lg:py-3 @lg:[writing-mode:vertical-rl]",
                       isOpen && "opacity-0",
                     )}
                   >
@@ -146,8 +146,8 @@ export function AccordionCards({
                     "pointer-events-auto absolute bottom-2 left-2 flex max-h-[calc(100%-1rem)] w-[calc(100%-1rem)] flex-col gap-1 overflow-y-auto rounded-lg bg-card p-4 text-card-foreground transition-[opacity,visibility,translate] @lg:w-[calc(var(--open)-1rem-2px)] @lg:max-w-md",
                     pace,
                     isOpen
-                      ? "delay-(--duration)"
-                      : "invisible translate-y-3 opacity-0 duration-(--duration)",
+                      ? "delay-[calc(var(--duration)/var(--speed))]"
+                      : "invisible translate-y-3 opacity-0 duration-[calc(var(--duration)/var(--speed))]",
                   )}
                 >
                   <span

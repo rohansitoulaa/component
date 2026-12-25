@@ -14,8 +14,8 @@ import { cn } from "@/lib/utils";
 
 /** How far a mouse moves before a press becomes a drag, in pixels. */
 const dragStart = 5;
-/** How far it drags before the picture changes. */
-const dragDistance = 40;
+/** How fast it has to go to change the picture, in pixels a millisecond. */
+const flick = 0.2;
 
 /** Scroll positions count down from 0 in right-to-left pages. */
 function getSide(element: HTMLElement) {
@@ -39,9 +39,13 @@ function Pictures({
   shape: keyof typeof shapes;
 }) {
   const strip = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x: number; index: number; moving: boolean } | null>(
-    null,
-  );
+  const drag = useRef<{
+    x: number;
+    /** Where the strip was when it began to follow. */
+    from?: number;
+    /** Where the mouse has been, for the speed. */
+    trail: { x: number; time: number }[];
+  } | null>(null);
   const dragged = useRef(false);
   const snapAgain = useRef<number>(undefined);
   const [index, setIndex] = useState(0);
@@ -66,7 +70,8 @@ function Pictures({
   // Touch and trackpads scroll the strip by themselves. A mouse needs help.
   function startDrag(event: PointerEvent<HTMLDivElement>) {
     if (!several || event.pointerType !== "mouse" || event.button !== 0) return;
-    drag.current = { x: event.clientX, index, moving: false };
+    const x = event.clientX;
+    drag.current = { x, trail: [{ x, time: event.timeStamp }] };
   }
 
   function moveDrag(event: PointerEvent<HTMLDivElement>) {
@@ -74,7 +79,8 @@ function Pictures({
     if (!current) return;
     const element = event.currentTarget;
     const moved = current.x - event.clientX;
-    if (!current.moving) {
+    current.trail.push({ x: event.clientX, time: event.timeStamp });
+    if (current.from === undefined) {
       if (event.buttons === 0) {
         // Let go outside the strip, before it was a drag.
         drag.current = null;
@@ -85,21 +91,27 @@ function Pictures({
       element.setPointerCapture(event.pointerId);
       element.style.scrollSnapType = "none";
       window.clearTimeout(snapAgain.current);
-      current.moving = true;
+      current.from = element.scrollLeft;
       dragged.current = true;
     }
-    element.scrollLeft =
-      current.index * element.clientWidth * getSide(element) + moved;
+    element.scrollLeft = current.from + moved;
   }
 
   function endDrag(event: PointerEvent<HTMLDivElement>) {
     if (!drag.current) return;
-    const { x, index: from, moving } = drag.current;
+    const { from, trail } = drag.current;
     drag.current = null;
-    if (!moving) return;
+    if (from === undefined) return;
     const element = event.currentTarget;
-    const moved = (x - event.clientX) * getSide(element);
-    goTo(Math.abs(moved) > dragDistance ? from + Math.sign(moved) : from);
+    const position = Math.abs(element.scrollLeft) / element.clientWidth;
+    // Holding still before letting go leaves nothing recent, so no speed.
+    const recent = trail.find(({ time }) => event.timeStamp - time < 100);
+    const speed = recent
+      ? ((recent.x - event.clientX) * getSide(element)) /
+        Math.max(event.timeStamp - recent.time, 1)
+      : 0;
+    if (Math.abs(speed) < flick) goTo(Math.round(position));
+    else goTo(speed > 0 ? Math.ceil(position) : Math.floor(position));
     // Snapping stops a smooth scroll, so it waits until that is over.
     snapAgain.current = window.setTimeout(() => {
       element.style.scrollSnapType = "";
@@ -149,7 +161,7 @@ function Pictures({
         ))}
       </div>
       {several && (
-        <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 rounded-full bg-card px-1">
+        <div className="absolute inset-x-2 bottom-2 mx-auto flex w-fit max-w-[calc(100%-1rem)] rounded-full bg-card px-1">
           {images.map((_, position) => (
             // The keyboard has the arrow keys, so these are not tab stops.
             <button
@@ -159,9 +171,9 @@ function Pictures({
               aria-label={`Picture ${position + 1} of ${images.length}`}
               aria-current={position === index || undefined}
               onClick={() => goTo(position)}
-              className="group grid size-6 cursor-pointer place-items-center rounded-full"
+              className="group relative grid size-6 min-w-0 cursor-pointer place-items-center rounded-full pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2.5"
             >
-              <span className="size-2 rounded-full bg-input transition-[background-color,scale] duration-(--duration) ease-(--ease) group-aria-[current]:scale-125 group-aria-[current]:bg-primary" />
+              <span className="size-2 rounded-full bg-input transition-[background-color,scale] duration-(--duration) ease-(--ease) group-aria-[current]:scale-125 group-aria-[current]:bg-primary motion-reduce:transition-none" />
             </button>
           ))}
         </div>
@@ -237,6 +249,8 @@ export function ProductCard({
   const addButton = useRef<HTMLButtonElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const actions = useRef<HTMLDivElement>(null);
+  /** The click that swapped the button and the stepper. */
+  const swapped = useRef(false);
   const money = new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
@@ -247,6 +261,7 @@ export function ProductCard({
     if (next > count && next > max) return;
     // Going down from above the limit lands on the limit.
     const allowed = Math.max(Math.min(next, max), 0);
+    if (allowed > 0 !== added) swapped.current = true;
     setOwnQuantity(allowed);
     onQuantityChange?.(allowed);
   }
@@ -262,7 +277,7 @@ export function ProductCard({
   }, [added]);
 
   const step =
-    "grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg transition-[background-color,scale] duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 motion-reduce:transition-none";
+    "grid size-11 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-lg transition-[background-color,scale] duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 motion-reduce:transition-none";
   const icon = {
     "aria-hidden": true,
     viewBox: "0 0 16 16",
@@ -308,11 +323,19 @@ export function ProductCard({
           )}
         </div>
 
-        <div ref={actions} className="relative mt-auto h-11">
+        <div
+          ref={actions}
+          onClickCapture={(event) => {
+            // The rest of a double click lands on what the first one brought.
+            if (event.detail <= 1) swapped.current = false;
+            else if (swapped.current) event.stopPropagation();
+          }}
+          className="relative mt-auto h-11"
+        >
           <span
             aria-hidden
             className={cn(
-              "absolute inset-0 rounded-lg border border-input transition-opacity duration-(--duration) ease-(--ease)",
+              "absolute inset-0 rounded-lg border border-input transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none",
               !added && "opacity-0",
             )}
           />
@@ -320,7 +343,7 @@ export function ProductCard({
           <span
             aria-hidden
             className={cn(
-              "absolute inset-0 bg-primary transition-[clip-path] duration-[calc(var(--duration)*2)] ease-(--ease)",
+              "absolute inset-0 bg-primary transition-[clip-path] duration-[calc(var(--duration)*2)] ease-(--ease) motion-reduce:transition-none",
               added
                 ? "[clip-path:inset(0_0_0_calc(100%-2.75rem)_round_var(--radius))] rtl:[clip-path:inset(0_calc(100%-2.75rem)_0_0%_round_var(--radius))]"
                 : cn(
@@ -336,7 +359,7 @@ export function ProductCard({
             aria-disabled={max <= 0 || undefined}
             onClick={() => change(1)}
             className={cn(
-              "absolute inset-0 cursor-pointer truncate rounded-lg px-4 text-base font-semibold text-primary-foreground transition-[opacity,background-color] duration-(--duration) ease-(--ease) not-aria-disabled:hover:bg-primary-foreground/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-not-allowed",
+              "absolute inset-0 cursor-pointer touch-manipulation rounded-lg px-4 text-base font-semibold whitespace-nowrap text-primary-foreground transition-[opacity,background-color] duration-(--duration) ease-(--ease) not-aria-disabled:hover:bg-primary-foreground/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-not-allowed motion-reduce:transition-none",
               added && "opacity-0",
             )}
           >
@@ -347,7 +370,7 @@ export function ProductCard({
             aria-label="Quantity"
             inert={!added}
             className={cn(
-              "absolute inset-0 flex items-center justify-between transition-opacity duration-(--duration) ease-(--ease)",
+              "absolute inset-0 flex items-center justify-between transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none",
               !added && "opacity-0",
             )}
           >

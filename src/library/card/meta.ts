@@ -25,7 +25,7 @@ export default defineComponent({
     "Leave lift off when the card has nothing to open.",
     "Installing it replaces an existing components/ui/card.tsx, such as the one from shadcn.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

@@ -23,7 +23,7 @@ export default defineComponent({
     "On touch screens the light appears under the finger. With the keyboard it moves to the focused link or button.",
     "With reduced motion the light fades in at the top and stays there.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-25",
   updated: "2026-12-25",
   options: {

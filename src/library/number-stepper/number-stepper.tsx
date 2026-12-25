@@ -19,7 +19,6 @@ import {
   type ComponentProps,
   type PointerEvent,
   type ReactNode,
-  type RefObject,
 } from "react";
 import { cn } from "@/lib/utils";
 
@@ -33,12 +32,12 @@ const fastest = 35;
 
 const sizes = {
   sm: {
-    box: "h-9 w-32",
+    box: "h-9 min-w-32",
     button: "w-7",
     text: "text-sm pointer-coarse:text-base",
   },
-  md: { box: "h-11 w-36", button: "w-9", text: "text-base" },
-  lg: { box: "h-13 w-44", button: "w-11", text: "text-lg" },
+  md: { box: "h-11 min-w-36", button: "w-9", text: "text-base" },
+  lg: { box: "h-13 min-w-44", button: "w-11", text: "text-lg" },
 };
 
 export interface NumberStepperProps extends Omit<
@@ -187,7 +186,7 @@ export function NumberStepper({
       <div
         ref={box}
         className={cn(
-          "flex items-center rounded-lg border border-input bg-card p-1 text-card-foreground transition-colors duration-(--duration) ease-(--ease) has-[input:disabled]:opacity-50 has-[input:focus]:border-foreground motion-reduce:transition-none",
+          "flex w-fit max-w-full items-center rounded-lg border border-input bg-card p-1 text-card-foreground transition-colors duration-(--duration) ease-(--ease) has-[input:disabled]:opacity-50 has-[input:focus]:border-foreground motion-reduce:transition-none",
           sizes[size].box,
           error && "not-has-[input:focus]:border-destructive",
         )}
@@ -196,13 +195,12 @@ export function NumberStepper({
           steps={-1}
           atLimit={atLimit(-1, min)}
           disabled={disabled}
-          field={input}
           onStep={() => move(-1)}
           className={sizes[size].button}
         />
         <span
           className={cn(
-            "relative h-full min-w-0 grow tabular-nums",
+            "grid h-full min-w-0 grow tabular-nums",
             sizes[size].text,
           )}
         >
@@ -262,16 +260,17 @@ export function NumberStepper({
               (error || hint) && messageId,
             )}
             className={cn(
-              "size-full [appearance:textfield] bg-transparent text-center caret-foreground placeholder:text-muted-foreground focus:outline-hidden disabled:cursor-not-allowed [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+              "col-start-1 row-start-1 h-full w-0 min-w-full [appearance:textfield] bg-transparent text-center caret-foreground placeholder:text-muted-foreground focus:outline-hidden disabled:cursor-not-allowed [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
               stepped &&
                 "text-transparent selection:bg-transparent selection:text-transparent",
             )}
           />
-          {/* Stands in for the text after a step, and stays ready while typing. */}
+          {/* Stands in for the text after a step. Hidden while typing, but its
+              width still makes room for a long number. */}
           <span
             aria-hidden
             className={cn(
-              "pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden",
+              "pointer-events-none col-start-1 row-start-1 flex min-w-0 items-center justify-center-safe overflow-hidden px-1 *:shrink-0",
               !stepped && "invisible",
             )}
           >
@@ -282,12 +281,15 @@ export function NumberStepper({
           steps={1}
           atLimit={atLimit(1, max)}
           disabled={disabled}
-          field={input}
           onStep={() => move(1)}
           className={sizes[size].button}
         />
       </div>
-      <div id={messageId} aria-live="polite" className="text-sm text-pretty">
+      <div
+        id={messageId}
+        aria-live="polite"
+        className="text-sm text-pretty wrap-anywhere"
+      >
         {error ? (
           <p className="mt-1.5 text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
             {error}
@@ -304,14 +306,12 @@ function StepButton({
   steps,
   atLimit,
   disabled,
-  field,
   onStep,
   className,
 }: {
   steps: 1 | -1;
   atLimit: boolean;
   disabled?: boolean;
-  field: RefObject<HTMLInputElement | null>;
   /** Returns whether there is anywhere left to go. */
   onStep: () => boolean;
   className: string;
@@ -321,8 +321,6 @@ function StepButton({
   const press = useRef<{
     x: number;
     y: number;
-    /** What the field held when the press began. */
-    text: string;
     /** A finger may be scrolling, so its first step waits. */
     waiting: boolean;
   }>(undefined);
@@ -346,36 +344,28 @@ function StepButton({
     setHeld(false);
   }
 
-  /** The press turned out to be a scroll, so it never happened. */
-  function undo() {
-    const { text } = press.current ?? {};
-    release();
-    if (!field.current || text === undefined) return;
-    if (field.current.value !== text) type(field.current, text);
-  }
-
   return (
     <button
       disabled={disabled}
       onPointerDown={(event: PointerEvent) => {
         if (event.button !== 0) return;
         const waiting = event.pointerType !== "mouse";
-        const text = field.current?.value ?? "";
-        press.current = { x: event.clientX, y: event.clientY, text, waiting };
+        press.current = { x: event.clientX, y: event.clientY, waiting };
         if (!waiting) onStep();
         setHeld(true);
       }}
       onPointerMove={(event) => {
         if (!press.current || event.pointerType === "mouse") return;
         const { x, y } = press.current;
-        if (Math.hypot(event.clientX - x, event.clientY - y) > swipe) undo();
+        // A press that hasn't stepped yet was a scroll, and never steps.
+        if (Math.hypot(event.clientX - x, event.clientY - y) > swipe) release();
       }}
       onPointerUp={() => {
         if (press.current?.waiting) onStep();
         release();
       }}
       onPointerLeave={release}
-      onPointerCancel={undo}
+      onPointerCancel={release}
       // A click with no pointer behind it comes from assistive tech.
       onClick={(event) => {
         if (event.detail === 0) onStep();
@@ -389,7 +379,7 @@ function StepButton({
       onMouseDown={(event) => event.preventDefault()}
       onContextMenu={(event) => event.preventDefault()}
       className={cn(
-        "grid h-full shrink-0 cursor-pointer touch-manipulation place-items-center rounded-md text-foreground transition-[scale,background-color,color] duration-150 ease-(--ease) select-none [-webkit-touch-callout:none] not-aria-disabled:hover:bg-muted not-aria-disabled:active:scale-90 disabled:pointer-events-none aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:opacity-50 motion-reduce:transition-none",
+        "relative pointer-coarse:after:absolute pointer-coarse:after:top-1/2 pointer-coarse:after:left-1/2 pointer-coarse:after:size-11 pointer-coarse:after:-translate-1/2 grid h-full shrink-0 cursor-pointer touch-manipulation place-items-center rounded-md text-foreground transition-[scale,background-color,color] duration-150 ease-(--ease) select-none [-webkit-touch-callout:none] not-aria-disabled:hover:bg-muted not-aria-disabled:active:scale-90 disabled:pointer-events-none aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:opacity-50 motion-reduce:transition-none",
         className,
       )}
     >
