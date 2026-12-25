@@ -66,6 +66,8 @@ export interface TableProps<Row> extends Omit<
   selected?: readonly string[];
   /** Called with the ids of the chosen rows. Shift chooses a whole run. */
   onSelectedChange?: (ids: string[]) => void;
+  /** What can be done with the chosen rows: one or two small buttons. While there are any, their count and these stand in the header row. */
+  chosenActions?: (ids: string[]) => ReactNode;
   /** What can be done with a row, at its end, such as a Menu. */
   rowAction?: (row: Row) => ReactNode;
   /** Left out, it is empty when there are no rows. Loading keeps rows that are there. */
@@ -91,6 +93,7 @@ export interface TableProps<Row> extends Omit<
 const words = {
   selectAll: "Choose all rows",
   selectRow: (name: string) => `Choose ${name}`,
+  chosen: (count: number) => `${count} chosen`,
   actions: "Actions",
   loading: "Loading",
   empty: "No rows",
@@ -111,6 +114,7 @@ export function Table<Row>({
   locale = "en",
   selected,
   onSelectedChange,
+  chosenActions,
   rowAction,
   state,
   loadingRows = 5,
@@ -149,6 +153,16 @@ export function Table<Row>({
   const span = columns.length + Number(canChoose) + Number(!!rowAction);
   const ids = shown.map(getRowId);
   const count = ids.filter((id) => chosen.has(id)).length;
+  const hasBar = canChoose && chosenActions !== undefined && chosen.size > 0;
+  /** Whether the focus is on one of the buttons for the chosen rows. */
+  const inBar = useRef(false);
+
+  // They go when nothing is chosen any more, so the focus goes to the table.
+  useEffect(() => {
+    if (hasBar || !inBar.current) return;
+    inBar.current = false;
+    box.current?.focus({ preventScroll: true });
+  }, [hasBar]);
 
   useEffect(() => {
     const element = box.current;
@@ -216,7 +230,8 @@ export function Table<Row>({
     "after:pointer-events-none after:absolute after:inset-y-0 after:-end-px after:w-px after:bg-border after:opacity-0 after:transition-opacity after:duration-150 group-data-aside/table:after:opacity-100",
   );
   const heldBox =
-    "relative w-12 min-w-12 bg-inherit p-0 @lg:sticky @lg:left-0 @lg:z-10 @lg:rtl:right-0 @lg:rtl:left-auto";
+    // One percent keeps it from getting a share of the room that is left.
+    "relative w-[1%] min-w-12 bg-inherit p-0 @lg:sticky @lg:left-0 @lg:z-10 @lg:rtl:right-0 @lg:rtl:left-auto";
   const line = "border-b border-border";
 
   return (
@@ -249,7 +264,27 @@ export function Table<Row>({
       {/* Read out when it changes, and not with the table. */}
       <span role="status" className="sr-only">
         {now === "loading" && text.loading}
+        {now !== "loading" && hasBar && text.chosen(chosen.size)}
       </span>
+      {hasBar && (
+        // Lies over the header row and takes no room, so no row moves.
+        <div className="sticky top-0 left-0 z-40 h-0 w-[100cqw] rtl:right-0 rtl:left-auto">
+          <div
+            onFocus={() => {
+              inBar.current = true;
+            }}
+            onBlur={() => {
+              inBar.current = false;
+            }}
+            className="flex h-11 items-center gap-1 overflow-x-auto border-b border-border bg-muted ps-12 pe-2 text-sm whitespace-nowrap [scrollbar-width:none]"
+          >
+            <span aria-hidden className="pe-2 font-semibold tabular-nums">
+              {text.chosen(chosen.size)}
+            </span>
+            {chosenActions([...chosen])}
+          </div>
+        </div>
+      )}
       <table className="w-full border-separate border-spacing-0 text-sm">
         <caption className="sr-only">{label}</caption>
         <thead>
@@ -257,7 +292,12 @@ export function Table<Row>({
             {canChoose && (
               <th
                 scope="col"
-                className={cn(heldBox, line, "sticky top-0 z-20 h-11 @lg:z-30")}
+                className={cn(
+                  heldBox,
+                  line,
+                  "sticky top-0 z-20 h-11 @lg:z-30",
+                  hasBar && "z-50 @lg:z-50",
+                )}
               >
                 <Check
                   label={text.selectAll}
@@ -298,6 +338,8 @@ export function Table<Row>({
                   {column.sortBy ? (
                     <button
                       type="button"
+                      // Out of sight, while the names stay for the cells.
+                      tabIndex={hasBar ? -1 : undefined}
                       onClick={() => changeSort(column)}
                       className={cn(
                         "relative -mx-2 inline-flex h-8 cursor-pointer touch-manipulation items-center gap-1 rounded-lg px-2 whitespace-nowrap transition-colors duration-(--duration) ease-(--ease) select-none [-webkit-tap-highlight-color:transparent] hover:bg-foreground/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring active:bg-foreground/10 motion-reduce:duration-150 pointer-coarse:h-11",

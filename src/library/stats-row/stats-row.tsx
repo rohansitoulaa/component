@@ -45,7 +45,7 @@ export interface StatsRowProps extends Omit<
   error?: ReactNode;
   /** The language numbers are written for. */
   locale?: string;
-  /** How long the counting takes, in milliseconds. */
+  /** How long the counting takes, in milliseconds. With 0 the figures are there at once. */
   duration?: number;
 }
 

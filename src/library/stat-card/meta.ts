@@ -27,10 +27,11 @@ export default defineComponent({
     "The line runs from its lowest to its highest value, so it shows the shape and not the size of the change.",
     "It counts once, when it is first seen. Later changes count from the old value.",
     "A number the server already put on screen stays still on load, so it never flashes or restarts. The line still draws.",
+    "With a duration of 0 nothing counts or draws, for a page people open many times a day.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   options: {
     graphPosition: {
       type: "select",

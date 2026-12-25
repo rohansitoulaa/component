@@ -28,7 +28,7 @@ export default defineComponent({
     "Screen readers, search engines and copying get the final number, once.",
     "Use format for a currency or a percentage. It puts the sign where the language wants it.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-25",
   updated: "2026-12-26",
   options: {

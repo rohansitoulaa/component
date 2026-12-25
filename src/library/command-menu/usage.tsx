@@ -10,6 +10,9 @@ export function AppSearch({ signOut }: { signOut: () => void }) {
       trigger={<Button variant="ghost">Search</Button>}
       linkComponent={Link}
       recentKey="app-search"
+      // For what isn't in the list below.
+      getSearchHref={(query) => `/search?q=${encodeURIComponent(query)}`}
+      getSearchLabel={(query) => `Search everything for “${query}”`}
       items={[
         { id: "home", group: "Go to", label: "Dashboard", href: "/" },
         { id: "bills", group: "Go to", label: "Invoices", href: "/invoices" },

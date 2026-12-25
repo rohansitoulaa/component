@@ -117,6 +117,24 @@ export default function Demo({ state, ...props }: DemoProps<typeof meta>) {
       getRowLabel={({ bike }) => bike}
       selected={chosen}
       onSelectedChange={setChosen}
+      chosenActions={(tickets) => (
+        <>
+          <Button size="sm" variant="ghost" className="pointer-coarse:h-11">
+            Print
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="pointer-coarse:h-11"
+            onClick={() => {
+              setCollected((all) => [...all, ...tickets]);
+              setChosen([]);
+            }}
+          >
+            Collected
+          </Button>
+        </>
+      )}
       rowAction={({ ticket, bike }) => (
         <Menu
           align="end"

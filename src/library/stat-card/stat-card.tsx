@@ -78,7 +78,7 @@ function CountUp({
   });
 
   useLayoutEffect(() => {
-    if (reducedMotion || !Number.isFinite(value)) {
+    if (reducedMotion || duration <= 0 || !Number.isFinite(value)) {
       started.current = true;
       show(value);
       return;
@@ -159,7 +159,7 @@ function Graph({
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
           className="absolute inset-0 size-full overflow-visible print:[clip-path:none]! [@media(scripting:none)]:[clip-path:none]!"
-          initial={{ clipPath: "inset(-10% 104% -10% -2%)" }}
+          initial={duration > 0 && { clipPath: "inset(-10% 104% -10% -2%)" }}
           animate={seen ? { clipPath: "inset(-10% -2% -10% -2%)" } : undefined}
           transition={
             reducedMotion ? { duration: 0 } : { duration, ease: glide }
@@ -178,12 +178,12 @@ function Graph({
         <motion.span
           className="absolute size-2 -translate-1/2 rounded-full bg-primary ring-2 ring-card"
           style={{ left: `${last.x}%`, top: `${last.y}%` }}
-          initial={{ opacity: 0 }}
+          initial={duration > 0 && { opacity: 0 }}
           animate={seen ? { opacity: 1 } : undefined}
           transition={
             reducedMotion
               ? { duration: 0 }
-              : { duration: 0.3, delay: duration * 0.58 }
+              : { duration: Math.min(0.3, duration), delay: duration * 0.58 }
           }
         />
       </div>
@@ -217,7 +217,7 @@ export interface StatCardProps extends Omit<
   dataLabel?: string;
   /** Where the line goes. Auto puts it below, or beside the number when the card is wide. */
   graphPosition?: "auto" | "below" | "beside";
-  /** How long the counting and drawing take, in milliseconds. */
+  /** How long the counting and drawing take, in milliseconds. With 0 both are there at once. */
   duration?: number;
 }
 

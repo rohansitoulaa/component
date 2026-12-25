@@ -59,6 +59,10 @@ export interface CommandMenuProps extends Omit<
   recentKey?: string;
   /** The heading above the last picks. */
   recentLabel?: string;
+  /** Where a search over everything leads, for what isn't among the items. It gets a last line of its own. */
+  getSearchHref?: (query: string) => string;
+  /** What that line says. */
+  getSearchLabel?: (query: string) => string;
   /** Shown when nothing matches. */
   getEmptyText?: (query: string) => ReactNode;
   /** What screen readers hear as the list changes. */
@@ -84,6 +88,8 @@ export function CommandMenu({
   recent = 3,
   recentKey,
   recentLabel = "Recent",
+  getSearchHref,
+  getSearchLabel = (query) => `Search for “${query}”`,
   getEmptyText = (query) => `Nothing called “${query}”.`,
   getCountText = (count) => `${count} ${count === 1 ? "result" : "results"}`,
   speed = 150,
@@ -132,13 +138,24 @@ export function CommandMenu({
   }, []);
 
   const isSearch = query.trim() !== "";
-  const groups = isSearch
-    ? [{ name: undefined, items: find(items, query) }]
+  const found = isSearch ? find(items, query) : [];
+  const searchAll = isSearch &&
+    getSearchHref && {
+      id: `${ownId}-search`,
+      label: getSearchLabel(query.trim()),
+      href: getSearchHref(query.trim()),
+    };
+  const groups: Group[] = isSearch
+    ? [{ items: found }, ...(searchAll ? [{ items: [searchAll] }] : [])]
     : getGroups(items, picked.slice(0, recent), recentLabel);
   const shown = groups.flatMap((group) => group.items);
   const current = Math.min(active, shown.length - 1);
 
   function pick(item: CommandMenuItem) {
+    if (item === searchAll) {
+      flushSync(() => change(false));
+      return;
+    }
     const next = [item.id, ...picked.filter((each) => each !== item.id)];
     // More than are shown, in case one of them is gone next time.
     const kept = next.slice(0, 10);
@@ -330,8 +347,10 @@ export function CommandMenu({
             </p>
           )}
           <span role="status" className="sr-only">
-            {open && isSearch && shown.length > 0 && getCountText(shown.length)}
-            {open && shown.length === 0 && getEmptyText(query.trim())}
+            {open && found.length > 0 && getCountText(found.length)}
+            {open &&
+              (isSearch ? found : shown).length === 0 &&
+              getEmptyText(query.trim())}
           </span>
         </div>
       </dialog>

@@ -86,7 +86,7 @@ export interface CountUpProps extends Omit<ComponentProps<"span">, "children"> {
   value: number;
   /** The number it starts from the first time. */
   from?: number;
-  /** How long a count takes, in milliseconds. */
+  /** How long a count takes, in milliseconds. With 0 the number is there at once. */
   duration?: number;
   /** How many decimals to show. Without it, as many as the value has. */
   decimals?: number;
@@ -120,7 +120,7 @@ export function CountUp({
   const shown = useRef(from);
   const seen = useRef(false);
   /** With nothing to count, the number needn't wait for the scripts. */
-  const [waits] = useState(from !== value);
+  const [waits] = useState(from !== value && duration > 0);
   const reducedMotion = useReducedMotion();
   const number = getNumberFormat(value, locale, format, decimals);
 
@@ -128,7 +128,7 @@ export function CountUp({
 
   const write = (next: number) => addPrefix(prefix, number, next) + suffix;
   const writeLatest = useEffectEvent(write);
-  const getDuration = useEffectEvent(() => Math.max(duration, 1));
+  const getDuration = useEffectEvent(() => duration);
 
   useLayoutEffect(() => {
     const box = root.current;
@@ -153,6 +153,7 @@ export function CountUp({
     box.dataset.countUp = "ready";
     if (
       reducedMotion ||
+      getDuration() <= 0 ||
       read ||
       !Number.isFinite(value) ||
       !Number.isFinite(shown.current) ||

@@ -13,6 +13,7 @@
   --muted-foreground: light-dark(#625b52, #a4b7b7);
   --accent: light-dark(#dce8f6, #173a52);
   --accent-foreground: light-dark(#1f1e20, #f7eddc);
+  --mark: light-dark(#fae8a8, #3b361a);
   --destructive: light-dark(#b3261e, #ff9086);
   --destructive-foreground: light-dark(#fffaf0, #2e0b08);
   --border: light-dark(#dfd3be, #27454f);

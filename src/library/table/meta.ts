@@ -34,10 +34,11 @@ export default defineComponent({
     "When the server sorts, set sortRows to false and use sort with onSortChange.",
     "Give every column a width when it loads its rows, and nothing moves when they come.",
     "Loading again keeps the rows and dims them. Only the first time shows grey ones.",
+    "chosenActions puts buttons into the header row while rows are chosen. Two short ones fit on a phone, and it scrolls sideways with more.",
     "Hold Shift to choose everything between two rows.",
     "It has the name of shadcn's own table and takes its place when installed.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

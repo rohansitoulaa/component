@@ -80,6 +80,7 @@ A template is a whole website. The plan is in [docs/templates.md](docs/templates
 - `src/templates/<name>/install/` has the files as they are installed. The path is the target. Import sections from `@/library/...`, and other template files by a relative path.
 - `src/templates/shared/` has what every template needs, imported as `@/templates/shared/lib/site` and installed as `@/lib/site`.
 - `meta.ts` uses `defineTemplate`. `demos` are the businesses it is shown with, each with a theme from `src/themes/`, a clock and the paths that `preview.tsx` can show, at `/site/<name>`. The theme of the first one is installed. `work` is what the page for agents says to do.
+- `kind: "app"`, `steps`, `questions` and `states` in `meta.ts` are for a template that isn't a website. See section 1 of docs/templates-dashboard.md.
 - `preview.tsx` takes the props of `TemplatePreviewProps`, and shows the site's own 404 for a path it doesn't have.
 - It is in the sidebar, on the home page and at `/templates/<name>`. Run `npm run previews` for its tiles, one for each business. The clock is stopped there, so it is the same at any hour.
 - `/r/<name>.json` and `/r/<name>.md` follow from the folder.
@@ -128,6 +129,7 @@ The names are the standard shadcn ones. Each colour token has a class of the sam
 | `secondary`                | Less important actions                                                               |
 | `muted`                    | A quiet background. Quiet text is `muted-foreground`                                 |
 | `accent`                   | The pale fill on hover. Not the brand colour                                         |
+| `mark`                     | What nobody has dealt with yet, like a sheet of yellow paper. Nothing else           |
 | `destructive`              | Delete and errors                                                                    |
 | `border`, `input`          | Lines, and the border of a form field                                                |
 | `ring`                     | Keyboard focus on buttons only. Never on inputs, whose border changes colour instead |

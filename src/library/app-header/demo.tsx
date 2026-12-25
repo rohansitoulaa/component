@@ -20,6 +20,7 @@ export default function Demo({
   sticky,
   searchItems,
   actions,
+  status,
 }: DemoProps<typeof meta>) {
   return (
     <main className="min-h-svh bg-background">
@@ -32,7 +33,13 @@ export default function Demo({
           { label: "To fix", href: "/fix" },
           { label: "Freezer two", href: "/fix/freezer-two" },
         ]}
+        status={
+          status &&
+          "No connection. You can read what’s here. What you write waits until it’s back."
+        }
         searchLabel="Search notes"
+        getSearchHref={(query) => `/notes?q=${encodeURIComponent(query)}`}
+        getSearchLabel={(query) => `Search all notes for “${query}”`}
         searchItems={
           searchItems
             ? [

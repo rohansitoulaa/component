@@ -38,6 +38,10 @@ export interface AppHeaderProps extends Omit<
   searchLabel?: string;
   /** Keeps the last picks in the browser under this name. */
   searchRecentKey?: string;
+  /** Where a search over everything leads. It is the last line of the search. */
+  getSearchHref?: (query: string) => string;
+  /** What that line says, such as "Search all notes for rye". */
+  getSearchLabel?: (query: string) => string;
   /** Who is signed in, and what their menu holds. */
   account?: {
     name: string;
@@ -48,6 +52,8 @@ export interface AppHeaderProps extends Omit<
   };
   /** What screen readers hear before the name on the account button. */
   accountLabel?: string;
+  /** A quiet line under the bar, over the whole width, such as "No connection." It is read out when it changes. */
+  status?: ReactNode;
   /** Goes first in the bar, such as an `AppSidebarButton`. */
   start?: ReactNode;
   /** The bar stays at the top while the page scrolls. */
@@ -67,8 +73,11 @@ export function AppHeader({
   searchItems,
   searchLabel = "Search",
   searchRecentKey,
+  getSearchHref,
+  getSearchLabel,
   account,
   accountLabel = "Account",
+  status,
   start,
   sticky = true,
   linkComponent = "a",
@@ -104,6 +113,8 @@ export function AppHeader({
             label={searchLabel}
             placeholder={searchLabel}
             recentKey={searchRecentKey}
+            getSearchHref={getSearchHref}
+            getSearchLabel={getSearchLabel}
             linkComponent={linkComponent}
             trigger={
               <button
@@ -167,6 +178,13 @@ export function AppHeader({
           />
         )}
       </header>
+      {/* There while empty, or what comes later isn't read out. */}
+      <div
+        role="status"
+        className="bg-muted text-sm text-pretty wrap-anywhere text-foreground"
+      >
+        {status && <div className="px-4 py-1.5 md:px-8">{status}</div>}
+      </div>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 bg-background px-4 pt-6 pb-4 text-foreground md:px-8 md:pt-8 md:pb-6">
         <div className="min-w-0">
           <Heading className="text-2xl font-semibold tracking-[-0.02em] text-balance wrap-anywhere md:text-3xl">

@@ -20,17 +20,29 @@ The third Magpie template: the inside of a small web app, installed with one com
 
 ## 1. Change first
 
-The machinery was built for websites. Read in the code on 2026-12-26.
+The machinery was built for websites. Read in the code on 2026-12-26, and all seven done the same day.
 
-| #   | What                                                                                                                                                             | Why                                                                                                                                                                          | Where                                                     |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| 1   | **The order of work comes from `meta.ts`**, as `steps: string[]`. The two website templates share one function that makes theirs                                 | The page for agents always talks about photos, a form and the icon. An app has none of the first two, and its real steps are types, API and sign-in                          | `define-template.ts`, `getTemplateMarkdown`               |
-| 2   | **`import "server-only"` is allowed** in template files                                                                                                          | `getUsed` stops with "is not installed with it". The door to the data has to stay on the server                                                                              | `template-item.ts`                                        |
-| 3   | **Split `launch.ts`.** `Leftover`, `findPlaces`, `isMadeUpNumber` and `getReport` move to `shared/lib/leftovers.ts`                                              | `getLeftovers` takes a whole `Site` with an address and reviews. An app needs the search for made-up things, not the business. `getReport` also has to take its own headline | `shared/lib/`                                             |
-| 4   | **A state can be picked in the template's page.** `states` in `meta.ts`, a select beside the pages, `?state=` in the address, kept by `keepSettings` like `demo` | Loading, empty, failed and slow are half of an app. They have to be seen without pulling out the network cable                                                               | `define-template.ts`, `template-viewer.tsx`, `preview.ts` |
-| 5   | **The preview passes a `navigate` function** beside `base` and `search`                                                                                          | A filter, a sort and "after saving" change the address without a link. `follow` only catches links                                                                           | `template-preview.tsx`, `TemplatePreviewProps`            |
-| 6   | **The command says `my-app`** and not `client-site`, when `meta.ts` has `kind: "app"`                                                                            | Small, but it is the first line somebody copies                                                                                                                              | `getInitCommand`                                          |
-| 7   | **Try a folder in brackets first.** `app/(app)/today/page.tsx` as a target of `shadcn init`                                                                      | It wasn't tried. If the brackets are a problem, the plan in section 5 changes: the frame then goes into the root layout and leaves itself out at `/sign-in`                  | A small test item, before anything else                   |
+| #   | What                                                                                                                                                                                                                     | Why                                                                                                                                                                                                                                  | Where                                                     |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| 1   | **The order of work comes from `meta.ts`**, as `steps: string[]`. The two website templates share one function that makes theirs                                                                                         | The page for agents always talks about photos, a form and the icon. An app has none of the first two, and its real steps are types, API and sign-in                                                                                  | `define-template.ts`, `getTemplateMarkdown`               |
+| 2   | **`import "server-only"` is allowed** in template files                                                                                                                                                                  | `getUsed` stops with "is not installed with it". The door to the data has to stay on the server                                                                                                                                      | `template-item.ts`                                        |
+| 3   | **Split `launch.ts`.** `Leftover`, `findPlaces`, `isMadeUpNumber` and `getReport` move to `shared/lib/find-leftovers.ts`, with `findMadeUp`. Not `leftovers.ts`: every template has a file of that name for its own list | `getLeftovers` takes a whole `Site` with an address and reviews. An app needs the search for made-up things, not the business. `getReport` also has to take its own headline                                                         | `shared/lib/`                                             |
+| 4   | **A state can be picked in the template's page.** `states` in `meta.ts`, a select beside the pages, `?state=` in the address, kept by `keepSettings` like `demo`                                                         | Loading, empty, failed and slow are half of an app. They have to be seen without pulling out the network cable                                                                                                                       | `define-template.ts`, `template-viewer.tsx`, `preview.ts` |
+| 5   | **The preview passes a `navigate` function** beside `base` and `search`                                                                                                                                                  | A filter, a sort and "after saving" change the address without a link. `follow` only catches links                                                                                                                                   | `template-preview.tsx`, `TemplatePreviewProps`            |
+| 6   | **The command says `my-app`** and not `client-site`, when `meta.ts` has `kind: "app"`                                                                                                                                    | Small, but it is the first line somebody copies                                                                                                                                                                                      | `getInitCommand`                                          |
+| 7   | **Try a folder in brackets first.** `app/(app)/today/page.tsx` as a target of `shadcn init`                                                                                                                              | Tried on Windows with `init`, with `add`, and with `add` in a project with `src/`: `(app)/layout.tsx`, `error.tsx`, `loading.tsx` and `notes/[id]/page.tsx` land where they belong, and the project builds. Section 5 stays as it is | A small test item, before anything else                   |
+
+What `meta.ts` of an app can say, beside what a website says:
+
+- `kind: "app"`. The folder is `my-app`, and the page for agents says "app" and "Parts".
+- `steps`, its own order of work. `{magpie}` in a step becomes the address of this site, `{themes}` the names of the themes.
+- `questions`, what an agent asks before the first change. They come before the steps.
+- `states`, each with a `name` for the address and a `title` for the select. The first one is how the app normally is. `preview.tsx` gets its name as `state`, and never one that isn't in the list.
+- The first of `demos[0].pages` is where the preview opens, so `/today` goes first.
+
+`navigate(href, { replace, scroll })` takes an address that starts with `base`, or `?kind=broken` for the same page. It keeps `demo`, `mode`, `now` and `state`, and does nothing with an address outside the template. A filter passes `scroll: false`. In the installed app the same prop is the router.
+
+`getReport(leftovers, { headline, nothingLeft })` takes the words over the list and the ones for an empty one.
 
 The starter brings `app/page.tsx`, and a page in `app/(app)/page.tsx` would be a second one for `/`. So the first page is at `/today`, and `app/page.tsx` is five lines that lead there.
 
@@ -399,10 +411,10 @@ What came in, with what isn't read on paper, and the one that can't wait first.
 
 - **Row:** time in a column of 56, title at 16, text, who. The action at the end, on a phone below. **Lead:** title at 22 and up to three actions.
 - **Look:** `paper` for a page to work through, `dot` for a long list. Paper is `mark` with 2 between the sheets.
-- **Doing it:** `onRead` changes the row at once and leaves it in its place. If the promise fails, the paper comes back and `errorText` stands in the row.
+- **Doing it:** `onRead` changes the row at once and leaves it in its place. "Read" stands where the button was, and the row keeps the lines its bold title and its first detail took. If the promise fails, the paper comes back and `errorText` stands where the detail was.
 - **Remember it by:** the last yellow sheet going plain.
 - **States:** one to fifty rows, all read, no lead, loading, long titles, no text.
-- **Props:** `label`, `headingLevel`, `items [{ id, title, text, time, dateTime, detail, href, isRead, isLead, actions }]`, `look`, `onRead`, `readLabel`, `unreadLabel`, `errorText`, `state`, `linkComponent`.
+- **Props:** `label`, `headingLevel`, `items [{ id, title, text, time, dateTime, detail, href, isRead, isLead, actions }]`, `look`, `hideLabel`, `onRead`, `readLabel`, `doneLabel`, `unreadLabel`, `errorText`, `allReadText`, `emptyText`, `state`, `linkComponent`.
 - **Watch:** the title is the link, not the whole row, because there are buttons in it. Focus stays on the row after "Got it", also when the button goes.
 
 #### 39. `history`, in Sections, App
@@ -410,19 +422,19 @@ What came in, with what isn't read on paper, and the one that can't wait first.
 What happened to one thing, oldest first, with a field at the end.
 
 - **Entry:** time in a column, words, who. A new day starts with its name. What the app wrote is one quiet line. More than twelve: the first two, "Show 9 more", the last ten.
-- **Field:** `text-area` with a button. The entry stands there at once with "Sending". If it fails, it stays with "Didn't get through. Again?"
+- **Field:** `text-area` with a button. The entry stands there at once with "Sending". If it fails, it stays with "That didn't get through." and a button "Send it again". `onAdd` gives back the saved entry, which takes its place.
 - **States:** one entry, none, long words, sending, failed, nobody may write (no field, and a line that says why).
-- **Props:** `entries [{ id, time, dateTime, day, who, text, isSystem }]`, `onAdd`, `action`, `addLabel`, `placeholder`, `closedText`, `showFirst`, `label`.
+- **Props:** `entries [{ id, time, dateTime, day, who, text, isSystem }]`, `onAdd`, `action`, `addLabel`, `fieldLabel`, `placeholder`, `closedText`, `showFirst` (2), `showLast` (10), `label`, `headingLevel`, and the words.
 - **Watch:** no rail, no dots. The times are the line.
 
-#### 40. `filter-bar`, in Inputs
+#### 40. `filter-bar`, in Sections, App
 
-Search and two to five filters over a list, with how many each would show.
+Search and two to five filters over a list, with how many each would show. It is made of `search-field`, `popover` and `drawer`, and only a section may import others, so it isn't in Inputs.
 
-- **From 768:** field, then buttons that open a `popover` with choices and counts. **Below:** the field and one button, "Filter, 2 chosen", with a `drawer`. The drawer's button says what comes: "Show 9 notes".
+- **From 672 of its own width,** which is a window of 768 without a menu beside it: field, then buttons that open a `popover` with choices and counts. **Below:** the field and one button, "Filter, 2 chosen", with a `drawer`. The drawer's button says what comes: "Show 9 notes".
 - **It is a `<form method="get">`.** Without scripts the filters are plain `<select>`s with a button "Show", and work through the address.
 - **States:** nothing chosen, all chosen, a count of zero (stays, quiet, and can be chosen), counts still loading, a very long name.
-- **Props:** `action`, `search { name, label, value }`, `filters [{ name, label, options [{ value, label, count }], value, anyLabel }]`, `onChange`, `clearHref`, `resultLabel`, `delay` (300).
+- **Props:** `action`, `search { name, label, value }`, `filters [{ name, label, options [{ value, label, count }], value, anyLabel }]`, `onChange(values, { isTyping })`, `clearHref`, `resultLabel`, `delay` (300). `isTyping` says whether the address replaces its entry in the history or adds one.
 
 #### 41. `sign-in-form`, in Sections, App
 
@@ -437,8 +449,8 @@ One field, one button, and a place for a sentence above. No picture on one half 
 | Part                           | What                                                                                                                  | Why                                                                                            |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `table`                        | `chosenActions(ids)`: while rows are chosen, their count and the buttons stand in the header row. The rows don't move | There is a way to choose rows, but no place for what to do with them                           |
-| `command-menu`, `app-header`   | `getSearchHref(query)`: a last line, "Search all notes for rye"                                                       | It only finds what it was given. Nobody gives it 12,400 notes                                  |
-| `app-header`                   | `status` under the bar, over the whole width                                                                          | A place for "Example data" and "No connection"                                                 |
+| `command-menu`, `app-header`   | `getSearchHref(query)` and `getSearchLabel(query)`: a last line, "Search all notes for rye"                           | It only finds what it was given. Nobody gives it 12,400 notes                                  |
+| `app-header`                   | `status` under the bar, over the whole width. It scrolls away with the title                                          | A place for "Example data" and "No connection"                                                 |
 | `stats-row`, `stat-card`       | `duration={0}` shows the number at once                                                                               | The prop is there. Look whether nothing flashes at zero, neither the number nor the small line |
 | All four themes, `globals.css` | The token `mark`                                                                                                      | Section 7                                                                                      |
 
