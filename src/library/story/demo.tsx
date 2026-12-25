@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { photo } from "@/lib/photos";
 import type { DemoProps } from "@/registry/define";
 import type meta from "./meta";
 import { Story } from "./story";
@@ -25,8 +26,7 @@ export default function Demo({ list, ...props }: DemoProps<typeof meta>) {
       list={list ? people : []}
       image={
         <Image
-          // `roofer-orange-wall` in docs/photos.md.
-          src="https://images.unsplash.com/photo-1722619734320-9daad59bac19?w=1200&q=75&auto=format&fit=crop"
+          src={photo("roofer-orange-wall", 1200)}
           alt="A roofer, tiny at the edge of an orange building, under a wide blue sky"
           fill
           loading="eager"

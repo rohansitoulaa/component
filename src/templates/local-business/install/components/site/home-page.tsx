@@ -4,12 +4,14 @@ import { HeroHeadline } from "@/library/hero-headline/hero-headline";
 import { HeroSplit } from "@/library/hero-split/hero-split";
 import { Steps } from "@/library/steps/steps";
 import { Testimonials } from "@/library/testimonials/testimonials";
-import type { Business, Look, Review } from "../../lib/business-type";
-import { getPrice, getReviews, to } from "../../lib/site";
+import type { Business, Look } from "../../lib/business-type";
+import type { Review } from "../../lib/site-type";
+import { getClock, getReviews, to } from "../../lib/site";
 import { AnswerStrip } from "./answer-strip";
 import { SiteFrame } from "./site-frame";
 import { SiteLink } from "./site-link";
 import { SitePhoto } from "./site-photo";
+import { toSpotted } from "./spotted";
 
 export function HomePage({
   business,
@@ -20,7 +22,6 @@ export function HomePage({
   demoReviews?: Review[];
 }) {
   const { answers, phone, email, photos, look, copy } = business;
-  const { hours, timeZone, locale } = business;
   const reviews = demoReviews ?? getReviews(business);
 
   const hero = {
@@ -49,15 +50,7 @@ export function HomePage({
         title={copy.home.spottedTitle}
         items={business.services
           .filter(({ onHome }) => onHome)
-          .map((service) => ({
-            title: service.seen ?? service.name,
-            description: service.summary,
-            detail: getPrice(business, service),
-            href: to(
-              business,
-              service.page ? `/services/${service.slug}` : "/contact",
-            ),
-          }))}
+          .map((service) => toSpotted(business, service))}
         image={
           <SitePhoto
             photo={photos.spotted}
@@ -84,7 +77,7 @@ export function HomePage({
     ),
     answer: (
       <AnswerStrip
-        opening={{ hours, timeZone, locale }}
+        clock={getClock(business)}
         answers={answers}
         phone={phone}
         email={email}

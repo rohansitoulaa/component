@@ -26,13 +26,15 @@ function subscribe(onChange: () => void) {
 
 /**
  * The time, a new one every minute. It is null in the first HTML: the page is
- * built once, and the hour of the build would stay in it.
+ * built once, and the hour of the build would stay in it. A stopped clock is the
+ * same everywhere.
  */
-export function useNow() {
+export function useNow(stopped?: string) {
   const now = useSyncExternalStore(
     subscribe,
     () => Math.floor(Date.now() / minute),
     () => null,
   );
+  if (stopped) return new Date(stopped);
   return now === null ? null : new Date(now * minute);
 }

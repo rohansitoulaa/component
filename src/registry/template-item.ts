@@ -139,12 +139,28 @@ function list(items: readonly string[]) {
   return items.map((item) => `- ${item}`).join("\n");
 }
 
+/** The type of the one file to change. */
+export async function readTypeFiles({ name, typeFiles }: TemplateEntry) {
+  const files = await readFiles(name);
+  return typeFiles.map((typeFile) => {
+    const found = files.find(({ file }) => file === typeFile);
+    if (!found) throw new Error(`${name}: ${typeFile} isn't in install/`);
+    return found;
+  });
+}
+
+/** The names of the sections it is made of. */
+export async function getTemplateSections(template: TemplateEntry) {
+  return getUsed(await readFiles(template.name));
+}
+
 /** The page an agent reads before making a site with it. */
 export async function getTemplateMarkdown(template: TemplateEntry) {
-  const { name, title, mainFile, typeFile } = template;
-  const files = await readFiles(name);
-  const type = files.find(({ file }) => file === typeFile);
-  if (!type) throw new Error(`${name}: ${typeFile} isn't in install/`);
+  const { name, title, mainFile, work } = template;
+  const [files, types] = await Promise.all([
+    readFiles(name),
+    readTypeFiles(template),
+  ]);
   const sections = [
     `# ${title}`,
     template.description,
@@ -158,12 +174,14 @@ export async function getTemplateMarkdown(template: TemplateEntry) {
     `\`\`\`bash\n${getInitCommand(name)}\n\`\`\``,
     `In a project that already exists, \`npx shadcn@latest add ${siteUrl}/r/${name}.json\` asks before it replaces each file. Say no to anything the client has changed. With the \`@${registryName}\` registry in \`components.json\` (see ${siteUrl}/llms.txt), \`@${registryName}/${name}\` is the same.`,
     "## Order of work",
-    `1. \`${mainFile}\`: replace every fact and sentence. Ask for what you don't know, and never make up a review, a price or a license.\n2. Photos: put the client's own in \`public/photos\` and use their paths.\n3. Look: \`look\` in \`${mainFile}\`, the font in \`lib/fonts.ts\`, the colours in \`app/globals.css\`.\n4. The form: set \`REQUEST_URL\`.\n5. \`npm run build\`.`,
+    `1. \`${mainFile}\`: ${work.facts}\n2. Photos: put the client's own in \`public/photos\` and use their paths.\n3. Look: \`look\` in \`${mainFile}\`, the font in \`lib/fonts.ts\`, the colours in \`app/globals.css\`.\n4. The form: ${work.form}\n5. \`npm run build\`. It lists what is still from the example. Go on until the list is empty.`,
     list(template.notes),
     "## Pages",
     list(template.pages.map(({ path, title }) => `\`${path}\` ${title}`)),
     `## The type of ${mainFile}`,
-    `\`\`\`ts\n${type.code.trim()}\n\`\`\``,
+    ...types.map(
+      ({ file, code }) => `\`\`\`ts\n// ${file}\n${code.trim()}\n\`\`\``,
+    ),
     "## Sections in it",
     list(
       getUsed(files).map(

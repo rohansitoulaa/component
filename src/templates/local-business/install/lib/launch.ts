@@ -1,0 +1,261 @@
+import type { MetadataRoute } from "next";
+import type { Site } from "./site-type";
+
+/* What search engines and assistants read, and what has to go before they may.
+   Only for the server: it reads the whole file about the business. */
+
+function toAddress({ url }: Pick<Site, "url">, path: string) {
+  return path.startsWith("/") ? url + (path === "/" ? "" : path) : path;
+}
+
+export type Page = { path: string; title: string; description: string };
+
+export function getSitemap(
+  site: Pick<Site, "url">,
+  paths: string[],
+): MetadataRoute.Sitemap {
+  return paths.map((path) => ({ url: toAddress(site, path) }));
+}
+
+/**
+ * Everything may be read, also before the launch. A page that can't be read
+ * can't say `noindex` either.
+ */
+export function getRobots(site: Pick<Site, "url">): MetadataRoute.Robots {
+  return {
+    rules: { userAgent: "*", allow: "/" },
+    sitemap: toAddress(site, "/sitemap.xml"),
+  };
+}
+
+/** The site in plain words, for assistants. */
+export function getLlmsText(
+  site: Pick<
+    Site,
+    "name" | "what" | "url" | "phone" | "email" | "address" | "hoursLabel"
+  >,
+  { intro, pages, facts }: { intro: string; pages: Page[]; facts: string[] },
+) {
+  const { street, town, region, postalCode } = site.address;
+  return `# ${site.name}
+
+> ${site.what}. ${intro}
+
+## Pages
+
+${pages.map((page) => `- [${page.title}](${toAddress(site, page.path)}): ${page.description}`).join("\n")}
+
+## Facts
+
+${[
+  `Phone: ${site.phone.label}`,
+  `Email: ${site.email}`,
+  `Address: ${street}, ${town}, ${region} ${postalCode}`,
+  `Hours: ${site.hoursLabel}`,
+  ...facts,
+]
+  .map((fact) => `- ${fact}`)
+  .join("\n")}
+`;
+}
+
+const toId = (site: Pick<Site, "url">) => `${site.url}/#business`;
+const toCity = (name: string) => ({ "@type": "City", name });
+
+/**
+ * The business for search engines. Reviews are never in it: Google doesn't
+ * allow a business to mark up reviews on its own site.
+ */
+export function getBusinessData(
+  site: Pick<
+    Site,
+    | "schemaType"
+    | "name"
+    | "url"
+    | "email"
+    | "phone"
+    | "address"
+    | "hours"
+    | "geo"
+    | "profiles"
+  >,
+  {
+    image,
+    towns,
+    ...extra
+  }: { image: string; towns?: string[] } & Record<string, unknown>,
+) {
+  const { street, town, region, postalCode, country } = site.address;
+  return {
+    "@context": "https://schema.org",
+    "@type": site.schemaType,
+    "@id": toId(site),
+    name: site.name,
+    url: site.url,
+    email: site.email,
+    image: toAddress(site, image),
+    telephone: site.phone.href.replace("tel:", ""),
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: street,
+      addressLocality: town,
+      addressRegion: region,
+      postalCode,
+      addressCountry: country,
+    },
+    openingHoursSpecification: site.hours.map(({ days, opens, closes }) => ({
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: days,
+      opens,
+      closes,
+    })),
+    areaServed: towns?.map(toCity),
+    geo: site.geo && {
+      "@type": "GeoCoordinates",
+      latitude: site.geo.lat,
+      longitude: site.geo.lng,
+    },
+    sameAs: site.profiles,
+    ...extra,
+  };
+}
+
+/** One service. It has no price, because "from" isn't an offer. */
+export function getServiceData(
+  site: Pick<Site, "url">,
+  {
+    path,
+    towns,
+    ...service
+  }: { name: string; description: string; path: string; towns: string[] },
+) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    ...service,
+    url: toAddress(site, path),
+    areaServed: towns.map(toCity),
+    provider: { "@id": toId(site) },
+  };
+}
+
+/** For a script element. A "<" in a text can't end it. */
+export function toJsonLd(data: object) {
+  return JSON.stringify(data).replaceAll("<", "\\u003c");
+}
+
+export type Leftover = {
+  text: string;
+  /** It keeps the site out of search engines until it is gone. */
+  hides: boolean;
+};
+
+/** Numbers that are kept free for films and examples, without separators. */
+const madeUpNumbers = [
+  /(?<!\d)(?:1)?\d{3}55501\d\d(?!\d)/,
+  // British ones, with 0 or the country code: 01632 960, 07700 900,
+  // 020 7946 0 and 0808 157 0.
+  /(?<!\d)(?:44|0)(?:1632960\d{3}|7700900\d{3}|2079460\d{3}|8081570\d{3})(?!\d)/,
+];
+
+const isMadeUpNumber = (text: string) => {
+  const digits = text.replaceAll(/(?<=[\d(+])[\s().\-\u00a0]+(?=[\d(])/g, "");
+  return madeUpNumbers.some((number) => number.test(digits));
+};
+
+/** Every text in the file about the business, with its place in it. */
+function getTexts(value: unknown, place = ""): [place: string, text: string][] {
+  if (typeof value === "string") return [[place, value]];
+  if (typeof value !== "object" || value === null) return [];
+  return Object.entries(value).flatMap(([key, inside]) =>
+    getTexts(inside, place ? `${place}.${key}` : key),
+  );
+}
+
+/**
+ * What is still made up or missing, for the one who builds the site. `words`
+ * are the names from the example, and `checks` what only this trade needs.
+ */
+export function getLeftovers(
+  site: Site,
+  { words, checks = [] }: { words: string[]; checks?: Leftover[] },
+): Leftover[] {
+  const texts = getTexts(site);
+  /** The first three places. The others follow from the same edit. */
+  const where = (test: (text: string) => boolean) => {
+    const places = texts.flatMap(([place, text]) => (test(text) ? place : []));
+    if (places.length === 0) return undefined;
+    const more = places.length - 3;
+    return (
+      places.slice(0, 3).join(", ") + (more > 0 ? ` and ${more} more` : "")
+    );
+  };
+  const isAddress = (text: string) => /^(https?:|tel:|\/)/.test(text);
+  const add = (places: string | undefined, text: string): Leftover[] =>
+    places ? [{ text: `${text}: ${places}`, hides: true }] : [];
+
+  return [
+    ...add(
+      where(
+        (text) =>
+          (!isAddress(text) || text.startsWith("tel:")) && isMadeUpNumber(text),
+      ),
+      "A made-up phone number",
+    ),
+    ...add(
+      where((text) => /\.example(?![\w.-])/.test(text)),
+      "An address that ends in .example",
+    ),
+    ...add(
+      site.address.postalCode === "00000" ? "address.postalCode" : undefined,
+      "A made-up postal code",
+    ),
+    ...add(
+      where((text) => text.includes("images.unsplash.com")),
+      "A sample photo from Unsplash",
+    ),
+    ...add(
+      site.reviews
+        .flatMap(({ source, name }) => (source === "made-up" ? name : []))
+        .join(", ") || undefined,
+      "A made-up review, which a production build leaves out",
+    ),
+    ...words.flatMap((word) =>
+      add(
+        where((text) => new RegExp(`\\b${word}\\b`, "i").test(text)),
+        `"${word}" from the example`,
+      ),
+    ),
+    ...checks,
+    ...(site.privacyHref
+      ? []
+      : [{ text: "No privacy page: privacyHref", hides: false }]),
+    ...(process.env.REQUEST_URL
+      ? []
+      : [
+          {
+            text: "REQUEST_URL isn't set, so the form tells visitors to ring",
+            hides: false,
+          },
+        ]),
+  ];
+}
+
+/** Said at the end of a build. */
+export function getReport(leftovers: Leftover[]) {
+  if (leftovers.length === 0) return "Nothing made up is left in this site.";
+  const list = (hides: boolean) =>
+    leftovers
+      .filter((leftover) => leftover.hides === hides)
+      .map(({ text }) => `  - ${text}`);
+  const [made, missing] = [list(true), list(false)];
+  return [
+    ...(made.length > 0
+      ? [
+          "Still from the example. Search engines are told to stay away until it is gone:",
+          ...made,
+        ]
+      : []),
+    ...(missing.length > 0 ? ["Also missing:", ...missing] : []),
+  ].join("\n");
+}

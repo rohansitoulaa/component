@@ -130,6 +130,37 @@ export function getPreviewHref(
   return `/preview/${name}${search.size > 0 ? `?${search}` : ""}`;
 }
 
+/** What an address of a template's page may ask of the preview itself. */
+const siteSettings = ["demo", "mode", "now"];
+
+/**
+ * The address a link in a template leads to. The settings of the preview go
+ * along, unless the link has its own.
+ */
+export function keepSettings(href: string, search: string) {
+  const [address, hash] = href.split("#");
+  const [path, own] = address.split("?");
+  const next = new URLSearchParams(own);
+  const current = new URLSearchParams(search);
+  for (const name of siteSettings) {
+    const value = current.get(name);
+    if (value !== null && !next.has(name)) next.set(name, value);
+  }
+  return (
+    path +
+    (next.size > 0 ? `?${next}` : "") +
+    (hash === undefined ? "" : `#${hash}`)
+  );
+}
+
+/** What a template's page and the gallery tell each other. */
+export type SiteMessage =
+  /** The page that shows now, on its way out of the frame. */
+  | { type: "magpie:path"; path: string }
+  /** The page to go to. */
+  | { type: "magpie:go"; path: string }
+  | { type: "magpie:mode"; mode: "light" | "dark" };
+
 /** The tokens as a rule. Lists that open outside the section follow too. */
 export function getTokenCss(tokens: PreviewState["tokens"]) {
   const rules = Object.entries(tokens).map(

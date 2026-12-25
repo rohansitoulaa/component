@@ -17,10 +17,23 @@ export type TemplateMeta = {
   pages: readonly { path: `/${string}`; title: string }[];
   /** The one file to change, from the root of the installed project. */
   mainFile: `lib/${string}.ts`;
-  /** Its type. The page for agents shows all of it. */
-  typeFile: `lib/${string}.ts`;
+  /** Its type. The pages for people and agents show all of it. */
+  typeFiles: readonly `lib/${string}.ts`[];
+  /** What to do in the main file, and to make the form work. */
+  work: { facts: string; form: string };
   /** What shadcn says once it is installed. */
   nextSteps: string;
+};
+
+/** What `preview.tsx` gets. */
+export type TemplatePreviewProps = {
+  path: string;
+  /** Where the preview is, so its links stay in it. */
+  base: string;
+  /** What the address asks for, such as "?arrive=2027-06-11". */
+  search: string;
+  /** Stops the clock, for the pictures. */
+  now?: string;
 };
 
 export function defineTemplate(meta: TemplateMeta) {

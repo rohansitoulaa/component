@@ -1,4 +1,10 @@
 {
+  "local-business": {
+    "state": "c649bfab2a74",
+    "light": "local-business-light-ffa4e0b278ff.webp",
+    "height": 750,
+    "dark": "local-business-dark-323f60e7dacb.webp"
+  },
   "article-list": {
     "state": "554ad4799f12",
     "light": "article-list-light-8f70e9adcaf5.webp",
@@ -17,6 +23,16 @@
     "heights": {
       "fine": { "phone": 1480, "tablet": 1212, "desktop": 1048 },
       "coarse": { "phone": 1480, "tablet": 1212, "desktop": 1048 }
+    }
+  },
+  "call-bar": {
+    "state": "a5ed077511af",
+    "light": "call-bar-light-8f1a9fdc01bb.webp",
+    "height": 750,
+    "dark": "call-bar-dark-3f988d31d3d8.webp",
+    "heights": {
+      "fine": { "phone": 812, "tablet": 1024, "desktop": 900 },
+      "coarse": { "phone": 812, "tablet": 1024, "desktop": 900 }
     }
   },
   "cart-drawer": {
@@ -151,6 +167,16 @@
     "height": 750,
     "dark": "hero-split-dark-78c976ebde3e.webp"
   },
+  "price-list": {
+    "state": "1563abfab9cc",
+    "light": "price-list-light-f46269d0ccf4.webp",
+    "height": 750,
+    "dark": "price-list-dark-8f56aecd8f56.webp",
+    "heights": {
+      "fine": { "phone": 1920, "tablet": 1436, "desktop": 1314 },
+      "coarse": { "phone": 1920, "tablet": 1436, "desktop": 1314 }
+    }
+  },
   "pricing-row": {
     "state": "d1519b9416b0",
     "light": "pricing-row-light-9e922ddc51e2.webp",
@@ -167,46 +193,6 @@
     "height": 750,
     "dark": "product-detail-dark-6b86a337f951.webp"
   },
-  "shop-grid": {
-    "state": "b5885808ff21",
-    "light": "shop-grid-light-e85206272bec.webp",
-    "height": 750,
-    "dark": "shop-grid-dark-888df8597f53.webp",
-    "heights": {
-      "fine": { "phone": 1641, "tablet": 1618, "desktop": 1291 },
-      "coarse": { "phone": 1641, "tablet": 1618, "desktop": 1291 }
-    }
-  },
-  "team-grid": {
-    "state": "bd49e477e844",
-    "light": "team-grid-light-f4ee125ebe01.webp",
-    "height": 750,
-    "dark": "team-grid-dark-92353d4db70a.webp",
-    "heights": {
-      "fine": { "phone": 684, "tablet": 618, "desktop": 858 },
-      "coarse": { "phone": 684, "tablet": 618, "desktop": 858 }
-    }
-  },
-  "call-bar": {
-    "state": "a5ed077511af",
-    "light": "call-bar-light-8f1a9fdc01bb.webp",
-    "height": 750,
-    "dark": "call-bar-dark-3f988d31d3d8.webp",
-    "heights": {
-      "fine": { "phone": 812, "tablet": 1024, "desktop": 900 },
-      "coarse": { "phone": 812, "tablet": 1024, "desktop": 900 }
-    }
-  },
-  "price-list": {
-    "state": "1563abfab9cc",
-    "light": "price-list-light-f46269d0ccf4.webp",
-    "height": 750,
-    "dark": "price-list-dark-8f56aecd8f56.webp",
-    "heights": {
-      "fine": { "phone": 1920, "tablet": 1436, "desktop": 1314 },
-      "coarse": { "phone": 1920, "tablet": 1436, "desktop": 1314 }
-    }
-  },
   "questions": {
     "state": "b07401d6ae4a",
     "light": "questions-light-f30be7726dfe.webp",
@@ -215,6 +201,16 @@
     "heights": {
       "fine": { "phone": 479, "tablet": 499, "desktop": 459 },
       "coarse": { "phone": 479, "tablet": 499, "desktop": 459 }
+    }
+  },
+  "shop-grid": {
+    "state": "b5885808ff21",
+    "light": "shop-grid-light-e85206272bec.webp",
+    "height": 750,
+    "dark": "shop-grid-dark-888df8597f53.webp",
+    "heights": {
+      "fine": { "phone": 1641, "tablet": 1618, "desktop": 1291 },
+      "coarse": { "phone": 1641, "tablet": 1618, "desktop": 1291 }
     }
   },
   "steps": {
@@ -228,13 +224,23 @@
     }
   },
   "story": {
-    "state": "844144d71984",
+    "state": "9f61c0279869",
     "light": "story-light-311b7b4dbeb0.webp",
     "height": 750,
     "dark": "story-dark-fceff731484e.webp",
     "heights": {
       "fine": { "phone": 1075, "tablet": 649, "desktop": 804 },
       "coarse": { "phone": 1075, "tablet": 649, "desktop": 804 }
+    }
+  },
+  "team-grid": {
+    "state": "bd49e477e844",
+    "light": "team-grid-light-f4ee125ebe01.webp",
+    "height": 750,
+    "dark": "team-grid-dark-92353d4db70a.webp",
+    "heights": {
+      "fine": { "phone": 684, "tablet": 618, "desktop": 858 },
+      "coarse": { "phone": 684, "tablet": 618, "desktop": 858 }
     }
   }
 }

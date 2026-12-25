@@ -1,25 +1,4 @@
-export type Photo = {
-  /** An address, or a file in /public such as "/photos/truck.jpg". */
-  src: string;
-  /** What is in the picture. */
-  alt: string;
-  /** The part to keep, as object-position: "50% 42%". */
-  focus?: string;
-  /** The same on a phone, when it differs. */
-  focusPhone?: string;
-};
-
-export type Day =
-  | "Monday"
-  | "Tuesday"
-  | "Wednesday"
-  | "Thursday"
-  | "Friday"
-  | "Saturday"
-  | "Sunday";
-
-export type Question = { question: string; answer: string };
-export type Step = { when?: string; title: string; text: string };
+import type { Photo, Question, Site, Step } from "./site-type";
 
 export type Service = {
   /** The end of its address: /services/ceiling-stain. */
@@ -40,71 +19,21 @@ export type Service = {
   onHome?: boolean;
   /** Without this it has no page of its own, only a line in the price list. */
   page?: {
+    /** For the tab and search results. The price comes after it. */
+    title: string;
     /** For search results, 70 to 160 characters. */
     description: string;
     intro: string;
     photo: Photo;
+    /** On the photo, before the price. Without it, the name. */
+    tag?: string;
     stepsTitle: string;
     steps: Step[];
     questions: Question[];
   };
 };
 
-export type Review = {
-  /** Without quote marks. */
-  quote: string;
-  name: string;
-  /** What was done and where. */
-  detail: string;
-  /** The house or the work, never a face. */
-  photo?: Photo;
-  /** The slug of the service it is about. */
-  service?: string;
-  /** "made-up", or where the real one can be read and when they said yes. */
-  source: "made-up" | { where: string; url?: string; allowedOn: string };
-};
-
-export type Business = {
-  /** Only Magpie's preview sets this. */
-  base?: string;
-  name: string;
-  /** The word in the footer, 3 to 16 letters. */
-  shortName: string;
-  /** What it is, in a few words, for titles: "Roof repairs in Marrow Creek". */
-  what: string;
-  /** Its own address, https://... without a slash at the end. */
-  url: string;
-  /** The closest type at schema.org: RoofingContractor, Plumber, Electrician. */
-  schemaType: string;
-  phone: { label: string; href: `tel:+${string}` };
-  email: string;
-  address: {
-    place: string;
-    street: string;
-    town: string;
-    region: string;
-    postalCode: string;
-    country: string;
-  };
-  /** Only when the client gave it. Never guessed. */
-  geo?: { lat: number; lng: number };
-  /** Of the business, such as "America/Los_Angeles". */
-  timeZone: string;
-  locale: string;
-  currency: string;
-  /** As 24-hour HH:MM. Days that aren't in it are closed. */
-  hours: { days: Day[]; opens: string; closes: string }[];
-  hoursLabel: string;
-  /** What to say about who picks up. */
-  answers: {
-    /** In the first HTML, true at any hour. */
-    always: string;
-    open: string;
-    closed: string;
-    /** In the header, next to the number. {time} is when it closes. */
-    openShort: string;
-    closedShort: string;
-  };
+export type Business = Site & {
   area: {
     yard: { label: string; x: number; y: number };
     places: {
@@ -117,16 +46,10 @@ export type Business = {
     /** The drawn country with the roads above, or a picture of a real map, 4 by 3. */
     map: "drawing" | Photo;
   };
-  /** The person who rings back, and the others. */
-  owner: string;
   people: { name: string; role: string }[];
   services: Service[];
-  reviews: Review[];
   photos: { hero: Photo; spotted: Photo; process: Photo; about: Photo };
   license?: string;
-  /** Pages elsewhere that belong to the business. */
-  profiles?: string[];
-  privacyHref?: string;
   copy: Copy;
   look: Look;
 };
@@ -147,6 +70,8 @@ export type Copy = {
     intro: string;
     metaTitle: string;
     metaDescription: string;
+    /** Under the name of a group, what holds for all of its prices. */
+    groupNotes?: Record<string, string>;
     processTitle: string;
     process: Step[];
   };
@@ -169,7 +94,7 @@ export type Copy = {
     /** Under the form: what their number is used for. */
     privacy: string;
   };
-  notFound: { title: string; text: string };
+  notFound: { title: string; text: string; home: string };
   /** On the main button. {phone} is the number. */
   call: string;
   callShort: string;

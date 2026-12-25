@@ -17,7 +17,7 @@ npm run fonts
 npm run build
 ```
 
-`npm run previews` makes the pictures of the page sections. It needs Node 22 or newer, Chrome, and the site running on port 3100, or at `NEXT_PUBLIC_SITE_URL`. Add names to make those again: `npm run previews -- hero-photo`.
+`npm run previews` makes the pictures of the page sections and templates. It needs Node 22 or newer, Chrome, and the site running on port 3100, or at `NEXT_PUBLIC_SITE_URL`. Add names to make those again: `npm run previews -- hero-photo`.
 
 `npm run fonts` prepares the fonts in `src/fonts/` for the site. It needs Node 22.18 or newer and Chrome.
 
@@ -78,7 +78,9 @@ The sidebar, `/fonts`, the font's page, search, `llms.txt` and the installer rea
 A template is a whole website. The plan is in [docs/templates.md](docs/templates.md).
 
 - `src/templates/<name>/install/` has the files as they are installed. The path is the target. Import sections from `@/library/...`, and other template files by a relative path.
-- `meta.ts` uses `defineTemplate`. `pages` are the paths that `preview.tsx` can show, at `/site/<name>`.
+- `meta.ts` uses `defineTemplate`. `pages` are the paths that `preview.tsx` can show, at `/site/<name>`. `work` is what the page for agents says to do.
+- `preview.tsx` takes the props of `TemplatePreviewProps`, and shows the site's own 404 for a path it doesn't have.
+- It is in the sidebar, on the home page and at `/templates/<name>`. Run `npm run previews -- <name>` for its tile. The clock is stopped there, so it is the same at any hour.
 - `/r/<name>.json` and `/r/<name>.md` follow from the folder.
 
 ## Install from another project

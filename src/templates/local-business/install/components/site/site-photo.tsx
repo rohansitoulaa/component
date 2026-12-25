@@ -1,6 +1,6 @@
 import Image from "next/image";
 import type { CSSProperties } from "react";
-import type { Photo } from "../../lib/business-type";
+import type { Photo } from "../../lib/site-type";
 
 /** A photo that fills the frame a section gives it, with its best part in view. */
 export function SitePhoto({

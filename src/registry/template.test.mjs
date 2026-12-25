@@ -40,9 +40,17 @@ const code = bundle(
   `
   import { renderToString } from "react-dom/server";
   import { HomePage } from "@/templates/local-business/install/components/site/home-page";
+  import { ServicesPage } from "@/templates/local-business/install/components/site/services-page";
+  import { ServicePage } from "@/templates/local-business/install/components/site/service-page";
+  import { AboutPage } from "@/templates/local-business/install/components/site/about-page";
+  import { NotFoundPage } from "@/templates/local-business/install/components/site/not-found-page";
   import { ContactPage } from "@/templates/local-business/install/components/site/contact-page";
   globalThis.pages = {
     home: (props) => renderToString(<HomePage {...props} />),
+    services: (props) => renderToString(<ServicesPage {...props} />),
+    service: (props) => renderToString(<ServicePage {...props} />),
+    about: (props) => renderToString(<AboutPage {...props} />),
+    notFound: (props) => renderToString(<NotFoundPage {...props} />),
     contact: (props) => renderToString(<ContactPage {...props} />),
   };
 `,
@@ -229,4 +237,204 @@ test("a search finds the template by the trade, and first when it asks for a sit
     assert.deepEqual(find(query), { templates: [meta], templatesFirst: true });
   }
   assert.deepEqual(find("button").templates, []);
+});
+
+const {
+  getBusinessData,
+  getLeftovers,
+  getLlmsText,
+  getReport,
+  getServiceData,
+  getSitemap,
+  toJsonLd,
+} = await import(`${install}/lib/launch.ts`);
+const { getPages } = await import(`${install}/lib/pages.ts`);
+const { formatPrice } = await import(`${install}/lib/site.ts`);
+const { keepSettings } = await import("./preview.ts");
+
+const withPage = business.services.filter(({ page }) => page);
+
+/** The HTML of every page, as a production build makes it. */
+function renderAll(business) {
+  process.env.NODE_ENV = "production";
+  const { services, service, ...others } = pages;
+  return [
+    services({ business }),
+    ...business.services
+      .filter(({ page }) => page)
+      .map((one) => service({ business, service: one })),
+    ...Object.values(others).map((render) => render({ business })),
+  ].map(strip);
+}
+
+/** A copy with every text changed, for a business that isn't the example. */
+function mapTexts(value, change) {
+  if (typeof value === "string") return change(value);
+  if (Array.isArray(value)) return value.map((one) => mapTexts(one, change));
+  if (typeof value !== "object" || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, one]) => [key, mapTexts(one, change)]),
+  );
+}
+
+const ready = {
+  ...mapTexts(business, (text) =>
+    text
+      .replaceAll("Thackle", "Corran")
+      .replaceAll("thackle.example", "corranroofs.com")
+      .replaceAll("josie@", "ada@")
+      .replaceAll("Josie", "Ada")
+      .replaceAll("Marrow Creek", "Bend")
+      .replaceAll(/\(541\) 555-01(\d\d)/g, "(541) 382-01$1")
+      .replaceAll(/541555(01\d\d)/g, "541382$1")
+      .replaceAll(/https:\/\/images\.unsplash\.com[^"]*/g, "/photos/roof.jpg"),
+  ),
+  license: "CCB 218804",
+  privacyHref: "/privacy",
+  reviews: [real],
+};
+ready.address.postalCode = "97701";
+const words = ["Thackle", "Josie", "Marrow Creek"];
+
+test("the pages in meta.ts are the pages of the site", () => {
+  assert.deepEqual(
+    meta.pages.map(({ path }) => path).filter((path) => path !== "/404"),
+    getPages(business).map(({ path }) => path),
+  );
+});
+
+test("titles and descriptions fit in search results", () => {
+  const { services, about, contact } = business.copy;
+  const titles = [
+    `${business.name} | ${business.what}`,
+    ...[services, about, contact].map(
+      ({ metaTitle }) => `${metaTitle} | ${business.name}`,
+    ),
+    ...withPage.map(
+      ({ page, price }) =>
+        `${page.title}, ${formatPrice(business, price)} | ${business.name}`,
+    ),
+  ];
+  for (const title of titles) assert.ok(title.length <= 64, title);
+  for (const { description } of getPages(business)) {
+    assert.ok(
+      description.length >= 70 && description.length <= 160,
+      `${description.length}: ${description}`,
+    );
+  }
+});
+
+test("another business has no word of the example on any page", () => {
+  for (const html of renderAll(ready)) {
+    assert.doesNotMatch(html, /thackle|josie|marrow|555-01|unsplash/i);
+    assert.equal(html.match(/<h1/g)?.length, 1);
+  }
+});
+
+test("the build lists what is still from the example, with its place", () => {
+  process.env.REQUEST_URL = "https://forms.test/abc";
+  assert.deepEqual(getLeftovers(ready, { words }), []);
+  assert.match(getReport([]), /Nothing made up/);
+
+  const found = getLeftovers(business, { words });
+  const report = getReport(found);
+  for (const text of [
+    "phone number: phone.label",
+    ".example: url",
+    "address.postalCode",
+    "from Unsplash: services.0.page.photo.src",
+    business.reviews[0].name,
+    '"Thackle"',
+    '"Josie"',
+    '"Marrow Creek"',
+  ]) {
+    assert.ok(report.includes(text), `${text} in\n${report}`);
+  }
+  assert.ok(found.filter(({ hides }) => hides).length >= 8);
+
+  // Missing isn't made up, so it doesn't hide the site.
+  delete process.env.REQUEST_URL;
+  const missing = getLeftovers({ ...ready, privacyHref: undefined }, { words });
+  assert.equal(missing.length, 2);
+  assert.ok(missing.every(({ hides }) => !hides));
+});
+
+test("made-up numbers are found however they are written", () => {
+  process.env.REQUEST_URL = "https://forms.test/abc";
+  const find = (label) =>
+    getLeftovers({ ...ready, phone: { label, href: "/" } }, { words }).length;
+  for (const label of [
+    "(541) 555-0142",
+    "+1 541 555 0142",
+    "541.555.0142",
+    "01632 960 123",
+    "+44 1632 960123",
+    "07700 900456",
+    "020 7946 0018",
+    "+44 (0)20 7946 0018".replace("(0)", ""),
+    "0808 157 0999",
+  ]) {
+    assert.equal(find(label), 1, label);
+  }
+  for (const label of ["(541) 382-0142", "01865 960123", "07701 900456"]) {
+    assert.equal(find(label), 0, label);
+  }
+});
+
+test("search data has the facts and no review, and can't end its script", () => {
+  const data = getBusinessData(business, { image: "/a.jpg", towns: ["Bend"] });
+  assert.equal(data["@type"], business.schemaType);
+  assert.equal(data.image, `${business.url}/a.jpg`);
+  assert.match(data.telephone, /^\+?\d+$/);
+  assert.equal(data.openingHoursSpecification.length, business.hours.length);
+  assert.deepEqual(data.areaServed, [{ "@type": "City", name: "Bend" }]);
+  const service = getServiceData(business, {
+    name: "Tarp",
+    description: "</script>",
+    path: "/services/tarp",
+    towns: ["Bend"],
+  });
+  assert.equal(service.provider["@id"], data["@id"]);
+  const all = toJsonLd([data, service]);
+  assert.doesNotMatch(all, /<|review|rating|FAQPage|offer|price"/i);
+});
+
+test("the sitemap and llms.txt have every page", () => {
+  const list = getPages(business);
+  const sitemap = getSitemap(
+    business,
+    list.map(({ path }) => path),
+  );
+  assert.equal(sitemap.length, 4 + withPage.length);
+  const text = getLlmsText(business, { intro: "x", pages: list, facts: [] });
+  for (const { url } of sitemap) {
+    assert.ok(url.startsWith("https://"));
+    assert.ok(text.includes(`(${url})`), url);
+  }
+  assert.ok(text.includes(business.phone.label));
+});
+
+test("a stopped clock is in the first HTML", () => {
+  // The other lines are in there too, hidden, so that nothing moves.
+  const at = (now) =>
+    strip(pages.home({ business: { ...business, now } })).replaceAll(
+      /<span aria-hidden="true"[^>]*>[^<]*/g,
+      "",
+    );
+  assert.ok(at("2026-12-21T14:30-08:00").includes("Open until 5"));
+  assert.ok(!at("2026-12-21T22:30-08:00").includes("Open until 5"));
+  assert.ok(!at(undefined).includes("Open until 5"));
+});
+
+test("a link keeps the preview's settings, and its own win", () => {
+  const search = "?mode=dark&now=x&town=Bend";
+  assert.equal(
+    keepSettings("/site/a/contact", search),
+    "/site/a/contact?mode=dark&now=x",
+  );
+  assert.equal(
+    keepSettings("/site/a?mode=light&room=2#top", search),
+    "/site/a?mode=light&room=2&now=x#top",
+  );
+  assert.equal(keepSettings("/site/a#top", ""), "/site/a#top");
 });

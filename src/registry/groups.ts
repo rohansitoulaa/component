@@ -3,6 +3,7 @@
  * appears, after the listed ones.
  */
 const categoryOrder = [
+  "Templates",
   "Buttons",
   "Inputs",
   "Cards",

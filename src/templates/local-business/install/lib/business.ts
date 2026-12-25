@@ -100,6 +100,7 @@ export const business: Business = {
       time: "One morning",
       onHome: true,
       page: {
+        title: "Brown ring on the ceiling",
         description:
           "A brown ring on the ceiling is usually the metal round a chimney or vent. We find it, fix it in a morning and hose it down before we leave. From $380.",
         intro:
@@ -109,6 +110,7 @@ export const business: Business = {
           alt: "Rain pouring off a gutter onto dark shingles",
           focus: "70% 45%",
         },
+        tag: "Flashing repair",
         stepsTitle: "How the morning goes",
         steps: [
           {
@@ -174,6 +176,7 @@ export const business: Business = {
       time: "One hour",
       onHome: true,
       page: {
+        title: "Grit in the gutter after rain",
         description:
           "Grit in the gutter is the coating washing off old shingles. An hour on the roof, photos of what we found, and how many winters it has left. $95.",
         intro:
@@ -220,6 +223,7 @@ export const business: Business = {
       time: "Same week",
       onHome: true,
       page: {
+        title: "Shingles on the lawn",
         description:
           "Shingles on the lawn after a storm? Photograph them and the roof from the ground. Most wind damage is patched the same week, from $450.",
         intro:
@@ -263,6 +267,7 @@ export const business: Business = {
       time: "Same day",
       onHome: true,
       page: {
+        title: "Daylight through the attic",
         description:
           "Daylight through the attic boards means rain gets in too. We tie a tarp over the hole the same day and fix it properly in daylight. $240.",
         intro: "Put a bucket under it and call. There are tarps on the truck.",
@@ -448,6 +453,9 @@ export const business: Business = {
       metaTitle: "Repairs and prices",
       metaDescription:
         "What a roof repair costs around Marrow Creek: leaks from $380, wind damage from $450, a look for $95. New roofs in asphalt, cedar and metal.",
+      groupNotes: {
+        "A new roof": "For a house of about 1,600 square feet.",
+      },
       processTitle: "From your call to the last nail",
       process: [
         {
@@ -510,6 +518,7 @@ export const business: Business = {
     notFound: {
       title: "This page blew off.",
       text: "The number still works: (541) 555-0142.",
+      home: "Back to the start",
     },
     call: "Call {phone}",
     callShort: "Call Josie",

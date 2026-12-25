@@ -1,6 +1,7 @@
 /**
- * Takes the pictures of the page sections for their tiles, and measures how
- * tall they are, so a preview has its final height before it has loaded.
+ * Takes the pictures of the page sections and templates for their tiles, and
+ * measures how tall sections are, so a preview has its final height before it
+ * has loaded.
  *
  *   npm run previews                  what is new or changed
  *   npm run previews -- hero-photo    these ones, changed or not
@@ -17,6 +18,7 @@ import { openChrome } from "./chrome.mjs";
 const site = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3100";
 const root = path.join(import.meta.dirname, "..");
 const library = path.join(root, "src", "library");
+const templates = path.join(root, "src", "templates");
 const folder = path.join(root, "public", "previews");
 const listFile = path.join(root, "src", "registry", "pictures.json");
 
@@ -31,6 +33,8 @@ const nearlyFull = 750;
 /** For a section that isn't there on a computer, at the end of its page. */
 const small = { ...picture, width: 640, height: 400, scale: 1200 / 640 };
 const modes = ["light", "dark"];
+/** The clock of the templates, so a tile is the same at any hour. */
+const stopped = "2026-12-21T14:30-08:00";
 /** The frames of the gallery. The same sizes are in section-preview.tsx. */
 const frames = {
   phone: [375, 812],
@@ -76,6 +80,7 @@ async function getSections() {
       return [
         {
           name,
+          address: `/preview/${name}`,
           fillsScreen: /^\s*height: "screen"/m.test(meta),
           isSmall: /^\s*frame: "phone"/m.test(meta),
         },
@@ -85,8 +90,20 @@ async function getSections() {
   return found.flat();
 }
 
+/** The home page of each template. It always shows a full screen. */
+async function getTemplates() {
+  const names = await readdir(templates);
+  return names
+    .filter((name) => existsSync(path.join(templates, name, "meta.ts")))
+    .map((name) => ({
+      name,
+      address: `/site/${name}?now=${encodeURIComponent(stopped)}`,
+      isTemplate: true,
+    }));
+}
+
 /** The code of a section and of every component in it. */
-async function getCode(name) {
+async function getCode({ name, isTemplate }) {
   const seen = new Set();
   const code = [];
   async function add(file) {
@@ -98,6 +115,13 @@ async function getCode(name) {
       await add(path.join(library, used, `${used}.tsx`));
     }
   }
+  if (isTemplate) {
+    const folder = path.join(templates, name, "install", "components");
+    for (const file of await readdir(folder, { recursive: true })) {
+      if (file.endsWith(".tsx")) await add(path.join(folder, file));
+    }
+    return code;
+  }
   await add(path.join(library, name, `${name}.tsx`));
   await add(path.join(library, name, "demo.tsx"));
   return code;
@@ -107,20 +131,19 @@ async function getCode(name) {
  * Changes when the section looks different. Its HTML shows a change in the
  * photos and sample products too, which the sections share.
  */
-async function getState(name) {
-  const response = await fetch(`${site}/preview/${name}`);
-  if (!response.ok) {
-    throw new Error(`/preview/${name} answers ${response.status}`);
-  }
+async function getState(section) {
+  const { name, address } = section;
+  const response = await fetch(site + address);
+  if (!response.ok) throw new Error(`${address} answers ${response.status}`);
   const html = await response.text();
   const start = html.indexOf("data-section");
-  if (start === -1) throw new Error(`/preview/${name} shows no section`);
+  if (start === -1) throw new Error(`${address} shows no section`);
   const theme = await read(path.join(root, "src", "themes", "default.css"));
   return toHash([
     String(version),
     html.slice(start, html.indexOf("<script", start)),
     theme,
-    ...(await getCode(name)),
+    ...(await getCode(section)),
     ...(moments[name] ? [JSON.stringify(moments[name])] : []),
   ]);
 }
@@ -231,10 +254,10 @@ async function measure(page, { name, fillsScreen }) {
 }
 
 async function make(page, section) {
-  const { name } = section;
+  const { name, address } = section;
   // Lines are drawn and nothing is halfway.
   await page.allowMotion(false);
-  const heights = await measure(page, section);
+  const heights = section.isTemplate ? undefined : await measure(page, section);
   const moment = moments[name];
   await page.allowMotion(Boolean(moment));
 
@@ -242,7 +265,9 @@ async function make(page, section) {
   await page.show([width, height], false);
   const files = {};
   for (const mode of modes) {
-    await page.open(`${site}/preview/${name}?mode=${mode}`);
+    await page.open(
+      `${site}${address}${address.includes("?") ? "&" : "?"}mode=${mode}`,
+    );
     if (moment) await page.run(hold, moment);
     const tall = await page.run(settle);
     const shown = !section.isSmall && tall < nearlyFull ? tall : height;
@@ -278,12 +303,12 @@ async function make(page, section) {
 }
 
 const asked = process.argv.slice(2);
-const sections = await getSections();
+const sections = [...(await getTemplates()), ...(await getSections())];
 const unknown = asked.filter(
   (asking) => !sections.some(({ name }) => name === asking),
 );
 if (unknown.length > 0) {
-  throw new Error(`Not a page section: ${unknown.join(", ")}`);
+  throw new Error(`Not a page section or template: ${unknown.join(", ")}`);
 }
 await fetch(site).catch(() => {
   throw new Error(`${site} doesn't answer. Run npm run dev -- -p 3100 first.`);
@@ -301,7 +326,7 @@ for (const section of sections) {
   if (before) list[name] = before;
   if (asked.length > 0 && !asked.includes(name)) continue;
   try {
-    const state = await getState(name);
+    const state = await getState(section);
     const isThere = modes.every(
       (mode) => before && existsSync(path.join(folder, before[mode])),
     );

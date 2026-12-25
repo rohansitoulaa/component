@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { ContactMap } from "@/library/contact-map/contact-map";
 import type { Business, Copy } from "../../lib/business-type";
 import type { RequestAnswer } from "../../lib/send-request";
-import { getRingBack, type OpeningHours } from "../../lib/site";
+import { getRingBack, type Clock } from "../../lib/site";
 
 /** Wide enough to see a stain, and small enough to send. */
 const photoWidth = 1600;
@@ -34,7 +34,7 @@ async function shrink(file: File) {
 export function RequestForm({
   words,
   owner,
-  opening,
+  clock,
   area,
   map,
   phone,
@@ -47,7 +47,7 @@ export function RequestForm({
 }: {
   words: Copy["contact"];
   owner: string;
-  opening: OpeningHours;
+  clock: Clock;
   area: Pick<Business["area"], "yard" | "places">;
   map: ReactNode;
   phone: Business["phone"];
@@ -63,59 +63,28 @@ export function RequestForm({
   const [answer, setAnswer] = useState({ ringBack: "", lostPhoto: false });
 
   return (
-    <>
-      <ContactMap
-        headingLevel={1}
-        className="pb-6 md:pb-6 xl:pb-6"
-        title={words.title}
-        yard={area.yard}
-        places={area.places}
-        map={map}
-        details={{
-          address: (
-            <>
-              {address.street}
-              <br />
-              {address.town}
-            </>
-          ),
-          phone,
-          email,
-          hours: hoursLabel,
-        }}
-        maxPhotoSize={25_000_000}
-        action={action}
-        onSend={async ({ town, name, phone, photo }) => {
-          const form = new FormData();
-          form.set("town", town ?? "elsewhere");
-          form.set("name", name);
-          form.set("phone", phone);
-          const small = photo && (await shrink(photo).catch(() => undefined));
-          if (small) form.set("photo", small, "photo.jpg");
-          const { sent } = await onSend(form);
-          if (!sent) throw new Error("Not sent");
-          setAnswer({
-            ringBack: getRingBack(opening, new Date()),
-            lostPhoto: !!photo && !small,
-          });
-        }}
-        text={{
-          elsewhereLine: words.elsewhere,
-          needsName: `Who should ${owner} ask for?`,
-          needsPhone: `${owner} needs a number to ring.`,
-          photo: words.photoLabel,
-          send: words.send,
-          sent: (number) =>
-            `${owner} will ring ${number} ${answer.ringBack}.${
-              answer.lostPhoto
-                ? " The photo didn’t make it, but your number did."
-                : ""
-            }`,
-          failed: `That didn’t send. Ring ${phone.label} instead, your number is still here.`,
-        }}
-      />
-      <div className="bg-background px-4 pb-12 text-foreground md:px-8 md:pb-16 xl:px-20 xl:pb-20">
-        <p className="mx-auto w-full max-w-7xl text-base text-pretty text-muted-foreground">
+    <ContactMap
+      headingLevel={1}
+      title={words.title}
+      yard={area.yard}
+      places={area.places}
+      map={map}
+      details={{
+        address: (
+          <>
+            {address.street}
+            <br />
+            {address.town}
+          </>
+        ),
+        phone,
+        email,
+        hours: hoursLabel,
+      }}
+      maxPhotoSize={25_000_000}
+      action={action}
+      note={
+        <>
           {words.privacy}
           {privacyHref && (
             <>
@@ -128,8 +97,39 @@ export function RequestForm({
               </a>
             </>
           )}
-        </p>
-      </div>
-    </>
+        </>
+      }
+      onSend={async ({ town, name, phone, photo }) => {
+        const form = new FormData();
+        form.set("town", town ?? "elsewhere");
+        form.set("name", name);
+        form.set("phone", phone);
+        const small = photo && (await shrink(photo).catch(() => undefined));
+        if (small) form.set("photo", small, "photo.jpg");
+        const { sent } = await onSend(form);
+        if (!sent) throw new Error("Not sent");
+        setAnswer({
+          ringBack: getRingBack(
+            clock,
+            clock.now ? new Date(clock.now) : new Date(),
+          ),
+          lostPhoto: !!photo && !small,
+        });
+      }}
+      text={{
+        elsewhereLine: words.elsewhere,
+        needsName: `Who should ${owner} ask for?`,
+        needsPhone: `${owner} needs a number to ring.`,
+        photo: words.photoLabel,
+        send: words.send,
+        sent: (number) =>
+          `${owner} will ring ${number} ${answer.ringBack}.${
+            answer.lostPhoto
+              ? " The photo didn’t make it, but your number did."
+              : ""
+          }`,
+        failed: `That didn’t send. Ring ${phone.label} instead, your number is still here.`,
+      }}
+    />
   );
 }

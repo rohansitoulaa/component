@@ -2,54 +2,92 @@
 
 import { useRouter } from "next/navigation";
 import { lazy, useEffect, type ComponentType } from "react";
+import type { TemplatePreviewProps } from "@/registry/define-template";
+import { keepSettings, type SiteMessage } from "@/registry/preview";
+import { frameStyles } from "./frame-styles";
+import type { Mode } from "./mode";
 
 const previews: Record<
   string,
-  ComponentType<{ path: string; base: string }>
+  ComponentType<TemplatePreviewProps>
 > = Object.fromEntries(
   Object.entries(
-    import.meta.glob<{
-      default: ComponentType<{ path: string; base: string }>;
-    }>("../templates/*/preview.tsx"),
+    import.meta.glob<{ default: ComponentType<TemplatePreviewProps> }>(
+      "../templates/*/preview.tsx",
+    ),
   ).map(([file, load]) => [file.split("/").at(-2), lazy(load)]),
 );
+
+function setMode(mode: Mode) {
+  document.documentElement.dataset.mode = mode;
+}
 
 /** A page of a template. Its links lead to its other pages, and nowhere else. */
 export function TemplatePreview({
   name,
   path,
+  search,
   mode,
+  now,
 }: {
   name: string;
   path: string;
-  mode?: "light" | "dark";
+  /** What is after the "?" in the address. */
+  search: string;
+  mode?: Mode;
+  /** Stops the clock at this time. */
+  now?: string;
 }) {
   const base = `/site/${name}`;
   const router = useRouter();
 
   useEffect(() => {
-    if (mode) document.documentElement.dataset.mode = mode;
+    if (mode) setMode(mode);
   }, [mode]);
 
+  // The gallery's list of pages follows a link that is used in here.
   useEffect(() => {
+    if (window.parent === window) return;
+    const message: SiteMessage = { type: "magpie:path", path };
+    window.parent.postMessage(message, window.location.origin);
+  }, [path]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const go = (href: string) =>
+      router.push(keepSettings(href, window.location.search));
+
+    window.addEventListener(
+      "message",
+      ({ origin, source, data }: MessageEvent<SiteMessage>) => {
+        if (origin !== window.location.origin) return;
+        if (source !== window.parent) return;
+        if (data?.type === "magpie:go") {
+          go(data.path === "/" ? base : base + data.path);
+        }
+        if (data?.type === "magpie:mode") setMode(data.mode);
+      },
+      { signal },
+    );
+
     // Caught on the way down, before the router's own link can act on it.
     function follow(event: MouseEvent) {
       if (!(event.target instanceof Element)) return;
       const href = event.target.closest("a[href]")?.getAttribute("href") ?? "";
       if (href === "" || href.startsWith("#")) return;
-      const isInside = href === base || href.startsWith(`${base}/`);
-      // The settings in the address go along to the next page.
+      const { pathname } = new URL(href, window.location.origin);
+      const isInside = pathname === base || pathname.startsWith(`${base}/`);
       if (isInside && event.type === "click") {
         const { ctrlKey, metaKey, shiftKey } = event;
         if (ctrlKey || metaKey || shiftKey) return;
         event.preventDefault();
-        router.push(href + window.location.search);
+        go(href);
       } else if (!isInside) {
         event.preventDefault();
       }
     }
-    const controller = new AbortController();
-    const options = { signal: controller.signal, capture: true };
+    const options = { signal, capture: true };
     document.addEventListener("click", follow, options);
     document.addEventListener("auxclick", follow, options);
     return () => controller.abort();
@@ -57,5 +95,13 @@ export function TemplatePreview({
 
   const Preview = previews[name];
   if (!Preview) throw new Error(`src/templates/${name} has no preview.tsx`);
-  return <Preview path={path} base={base} />;
+  return (
+    <>
+      <style>{frameStyles}</style>
+      {/* scripts/previews.mjs waits for this one. */}
+      <div data-section className="bg-background text-foreground">
+        <Preview path={path} base={base} search={search} now={now} />
+      </div>
+    </>
+  );
 }

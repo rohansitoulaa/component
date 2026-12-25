@@ -50,7 +50,7 @@ const fewerElements: ShikiTransformer = {
 
 export function highlight(
   code: string,
-  lang: "tsx" | "jsx" | "ts" | "js" | "css",
+  lang: "tsx" | "jsx" | "ts" | "js" | "css" | "bash",
 ) {
   return codeToHtml(code.trimEnd(), {
     lang,

@@ -12,3 +12,9 @@ const text = Bricolage_Grotesque({
  * and add its `variable` here.
  */
 export const fontClass = text.variable;
+
+/** The same family on the icon and the picture of a shared link. */
+export const shareFont = {
+  family: "Bricolage Grotesque",
+  weight: 700,
+} as const;

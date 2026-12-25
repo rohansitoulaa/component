@@ -2,7 +2,7 @@
 
 import { HeaderSimple } from "@/library/header-simple/header-simple";
 import type { Business, Look } from "../../lib/business-type";
-import { getClosingTime, isOpen, type OpeningHours } from "../../lib/site";
+import { getClosingTime, isOpen, type Clock } from "../../lib/site";
 import { SiteLink } from "./site-link";
 import { useNow } from "./use-now";
 
@@ -11,7 +11,7 @@ export function SiteHeader({
   homeHref,
   links,
   phone,
-  opening,
+  clock,
   hoursLabel,
   openShort,
   closedShort,
@@ -21,18 +21,18 @@ export function SiteHeader({
   homeHref: string;
   links: { label: string; href: string; current: boolean }[];
   phone: Business["phone"];
-  opening: OpeningHours;
+  clock: Clock;
   hoursLabel: string;
   openShort: string;
   closedShort: string;
   linksAlign: Look["linksAlign"];
 }) {
-  const now = useNow();
+  const now = useNow(clock.now);
   const open = openShort.replace(
     "{time}",
-    now ? getClosingTime(opening, now) : "",
+    now ? getClosingTime(clock, now) : "",
   );
-  const label = !now ? hoursLabel : isOpen(opening, now) ? open : closedShort;
+  const label = !now ? hoursLabel : isOpen(clock, now) ? open : closedShort;
 
   return (
     <HeaderSimple

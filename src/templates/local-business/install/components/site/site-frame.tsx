@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { CallBar } from "@/library/call-bar/call-bar";
 import { FooterWordmark } from "@/library/footer-wordmark/footer-wordmark";
 import type { Business } from "../../lib/business-type";
-import { to } from "../../lib/site";
+import { getClock, to } from "../../lib/site";
 import { SiteHeader } from "./site-header";
 import { SiteLink } from "./site-link";
 
@@ -24,7 +24,6 @@ export function SiteFrame({
 }) {
   const { name, phone, email, address, answers, license, copy, look } =
     business;
-  const { hours, timeZone, locale, hoursLabel } = business;
   const pages: Page[] = ["services", "about", "contact"];
   const links = pages.map((page) => ({
     label: copy.nav[page],
@@ -45,8 +44,8 @@ export function SiteFrame({
         homeHref={to(business, "/")}
         links={links}
         phone={phone}
-        opening={{ hours, timeZone, locale }}
-        hoursLabel={hoursLabel}
+        clock={getClock(business)}
+        hoursLabel={business.hoursLabel}
         openShort={answers.openShort}
         closedShort={answers.closedShort}
         linksAlign={look.linksAlign}

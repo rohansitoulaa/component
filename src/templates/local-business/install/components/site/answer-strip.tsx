@@ -2,27 +2,27 @@
 
 import { ContactStrip } from "@/library/contact-strip/contact-strip";
 import type { Business } from "../../lib/business-type";
-import { isOpen, type OpeningHours } from "../../lib/site";
+import { isOpen, type Clock } from "../../lib/site";
 import { useNow } from "./use-now";
 
 /** Who picks up right now. */
 export function AnswerStrip({
-  opening,
+  clock,
   answers,
   phone,
   email,
   tone,
 }: {
-  opening: OpeningHours;
+  clock: Clock;
   answers: Pick<Business["answers"], "always" | "open" | "closed">;
   phone: Business["phone"];
   email: string;
   tone: "dark" | "muted";
 }) {
-  const now = useNow();
+  const now = useNow(clock.now);
   const line = !now
     ? answers.always
-    : isOpen(opening, now)
+    : isOpen(clock, now)
       ? answers.open
       : answers.closed;
 

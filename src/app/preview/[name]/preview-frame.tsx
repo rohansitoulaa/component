@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Demo } from "@/gallery/demo";
+import { frameStyles } from "@/gallery/frame-styles";
 import { cn } from "@/lib/utils";
 import { getDefaults, type Options } from "@/registry/define";
 import {
@@ -10,15 +11,6 @@ import {
   type PreviewReport,
   type PreviewState,
 } from "@/registry/preview";
-
-/* The gallery keeps room for a scrollbar on every page. Here it would make a
-   375 pixel phone 360 wide, so in a frame there is none to see. */
-const styles = `
-html { scrollbar-gutter: auto; }
-html[data-framed] { scrollbar-width: none; }
-/* The button of the dev server, which the gallery already has. */
-html[data-framed] nextjs-portal { display: none; }
-`;
 
 function report(message: PreviewReport) {
   if (window.parent !== window) {
@@ -98,7 +90,7 @@ export function PreviewFrame({
 
   return (
     <>
-      <style>{styles + getTokenCss(tokens)}</style>
+      <style>{frameStyles + getTokenCss(tokens)}</style>
       {/* scripts/previews.mjs measures this one. */}
       <div
         ref={content}

@@ -3,6 +3,7 @@ import { Cards, withoutFourthTile } from "@/gallery/cards";
 import { LoadDemos } from "@/gallery/demo";
 import { HomeSearch } from "@/gallery/home-search";
 import { focusRing } from "@/gallery/styles";
+import { TemplateTiles } from "@/gallery/template-tiles";
 import { cn } from "@/lib/utils";
 import { toDay } from "@/registry/badge";
 import { catalog, type Entry } from "@/registry/catalog";
@@ -15,6 +16,13 @@ import {
   toSlug,
   type Category,
 } from "@/registry/groups";
+import { templates } from "@/registry/templates";
+
+const headingClass = "min-w-0 text-4xl font-bold tracking-tight";
+const viewAllClass = cn(
+  "-mr-3 flex min-h-11 shrink-0 items-center rounded-lg px-3 text-base font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:text-foreground",
+  focusRing,
+);
 
 /** A category on the home page: its heading and one row of picks. */
 function CategoryRow({
@@ -30,17 +38,13 @@ function CategoryRow({
   return (
     <section aria-labelledby={id} className="@container flex flex-col gap-6">
       <div className="flex items-center justify-between gap-4">
-        <h2 id={id} className="min-w-0 text-4xl font-bold tracking-tight">
+        <h2 id={id} className={headingClass}>
           {name}
         </h2>
         {count >= rowSize && (
           <Link
             href={`/${id}`}
-            className={cn(
-              "-mr-3 flex min-h-11 shrink-0 items-center rounded-lg px-3 text-base font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:text-foreground",
-              focusRing,
-              count === rowSize && withoutFourthTile,
-            )}
+            className={cn(viewAllClass, count === rowSize && withoutFourthTile)}
           >
             View all {count}
             <span className="sr-only"> {name.toLowerCase()}</span>
@@ -66,6 +70,45 @@ const fontTiles = fonts.map(
   }),
 );
 
+const templateTiles = templates.map(({ name, title, description, tags }) => ({
+  name,
+  title,
+  description,
+  tags,
+}));
+
+/** Their names only, so the home page doesn't download a font. */
+function FontsRow() {
+  return (
+    <section aria-labelledby="fonts" className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-4">
+        <h2 id="fonts" className={headingClass}>
+          Fonts
+        </h2>
+        <Link href="/fonts" className={viewAllClass}>
+          View all {fonts.length}
+          <span className="sr-only"> fonts</span>
+        </Link>
+      </div>
+      <ul className="-mx-2 flex flex-wrap gap-x-2">
+        {fonts.map(({ name, title }) => (
+          <li key={name}>
+            <Link
+              href={`/fonts/${name}`}
+              className={cn(
+                "flex min-h-11 items-center rounded-lg px-2 text-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:text-foreground",
+                focusRing,
+              )}
+            >
+              {title}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** A row for each category, or everything that matches the search. */
 export default function HomePage() {
   const builtOn = toDay(new Date());
@@ -75,8 +118,19 @@ export default function HomePage() {
     <>
       <h1 className="sr-only">Components</h1>
       <LoadDemos names={getLiveNames(categories.flatMap(getFeatured))} />
-      <HomeSearch entries={catalog} fonts={fontTiles} builtOn={builtOn}>
+      <HomeSearch
+        entries={catalog}
+        fonts={fontTiles}
+        templates={templateTiles}
+        builtOn={builtOn}
+      >
         <div className="flex flex-col gap-16">
+          <section aria-labelledby="templates" className="flex flex-col gap-6">
+            <h2 id="templates" className={headingClass}>
+              Templates
+            </h2>
+            <TemplateTiles templates={templateTiles} />
+          </section>
           {categories.map((category) => (
             <CategoryRow
               key={category.name}
@@ -84,6 +138,7 @@ export default function HomePage() {
               builtOn={builtOn}
             />
           ))}
+          <FontsRow />
         </div>
       </HomeSearch>
     </>

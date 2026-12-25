@@ -13,10 +13,12 @@ import {
 } from "react";
 import type { Entry } from "@/registry/catalog";
 import { searchAll } from "@/registry/search-all";
+import { searchTemplates } from "@/registry/search-templates";
 import { cn } from "@/lib/utils";
 import { Cards } from "./cards";
 import type { FontTile } from "./font-tiles";
 import { focusRing } from "./styles";
+import { TemplateTiles, type TemplateTile } from "./template-tiles";
 
 /* Its styles name every font, so they stay off the home page until a search
    finds one. */
@@ -69,11 +71,13 @@ function ReadQuery({ onRead }: { onRead: (query: string) => void }) {
 export function HomeSearch({
   entries,
   fonts,
+  templates,
   builtOn,
   children,
 }: {
   entries: Entry[];
   fonts: FontTile[];
+  templates: TemplateTile[];
   builtOn: string;
   children: ReactNode;
 }) {
@@ -86,7 +90,13 @@ export function HomeSearch({
     [],
   );
   const matches = query ? searchAll(entries, fonts, query) : undefined;
-  const count = matches ? matches.components.length + matches.fonts.length : 0;
+  const sites = query ? searchTemplates(templates, query) : undefined;
+  const count =
+    matches && sites
+      ? matches.components.length +
+        matches.fonts.length +
+        sites.templates.length
+      : 0;
 
   return (
     <>
@@ -102,19 +112,29 @@ export function HomeSearch({
           isLoading && "opacity-60 delay-150",
         )}
       >
-        {!matches ? (
+        {!matches || !sites ? (
           children
         ) : count > 0 ? (
           <div
             className={cn(
               "flex gap-4",
-              matches.fontsFirst ? "flex-col-reverse" : "flex-col",
+              sites.templatesFirst ? "flex-col" : "flex-col-reverse",
             )}
           >
-            {matches.components.length > 0 && (
-              <Cards entries={matches.components} builtOn={builtOn} />
+            {sites.templates.length > 0 && (
+              <TemplateTiles templates={sites.templates} />
             )}
-            {matches.fonts.length > 0 && <FontTiles fonts={matches.fonts} />}
+            <div
+              className={cn(
+                "flex gap-4",
+                matches.fontsFirst ? "flex-col-reverse" : "flex-col",
+              )}
+            >
+              {matches.components.length > 0 && (
+                <Cards entries={matches.components} builtOn={builtOn} />
+              )}
+              {matches.fonts.length > 0 && <FontTiles fonts={matches.fonts} />}
+            </div>
           </div>
         ) : (
           <NoMatches query={query} entries={entries} />

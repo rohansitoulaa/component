@@ -1,5 +1,6 @@
 import type { Business } from "../../lib/business-type";
 import type { RequestAnswer } from "../../lib/send-request";
+import { getClock } from "../../lib/site";
 import { AnswerStrip } from "./answer-strip";
 import { RequestForm } from "./request-form";
 import { SiteFrame } from "./site-frame";
@@ -18,13 +19,12 @@ export function ContactPage({
   action?: string;
 }) {
   const { answers, area, address, phone, email, copy } = business;
-  const { hours, timeZone, locale } = business;
-  const opening = { hours, timeZone, locale };
+  const clock = getClock(business);
 
   return (
     <SiteFrame business={business} current="contact">
       <AnswerStrip
-        opening={opening}
+        clock={clock}
         answers={answers}
         phone={phone}
         email={email}
@@ -33,7 +33,7 @@ export function ContactPage({
       <RequestForm
         words={copy.contact}
         owner={business.owner}
-        opening={opening}
+        clock={clock}
         area={{ yard: area.yard, places: area.places }}
         map={
           area.map === "drawing" ? (

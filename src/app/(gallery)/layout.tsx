@@ -11,6 +11,7 @@ import { catalog } from "@/registry/catalog";
 import { getLiveNames } from "@/registry/define";
 import { fonts } from "@/registry/fonts";
 import { groupByCategory } from "@/registry/groups";
+import { templates } from "@/registry/templates";
 
 function SkipLink({ href, children }: { href: string; children: ReactNode }) {
   return (
@@ -42,6 +43,15 @@ export default function GalleryLayout({ children }: LayoutProps<"/">) {
   const nav: NavProps = {
     builtOn: toDay(new Date()),
     categories: groupByCategory([
+      ...templates.map(({ name, title, version, added, updated }) => ({
+        name,
+        title,
+        category: "Templates",
+        version,
+        added,
+        updated,
+        href: `/templates/${name}`,
+      })),
       ...components,
       ...fonts.map(({ name, title, group, added }) => ({
         name,
