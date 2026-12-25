@@ -99,6 +99,17 @@ test("the list for the page holds every version once", () => {
   );
 });
 
+test("a line version leads wherever an icon has one", () => {
+  const isFilled = ({ style }) => style === "kubai-two-tone";
+  const all = unpackWall(JSON.parse(getWallText()));
+  for (const { name, versions } of all) {
+    const filled = versions.findIndex(isFilled);
+    if (filled !== -1) assert.ok(versions.slice(filled).every(isFilled), name);
+  }
+  // Some icons exist only in two tones, and they stay.
+  assert.ok(all.some(({ versions }) => isFilled(versions[0])));
+});
+
 test("another line width keeps thinner parts thinner", () => {
   const drawing = getDrawing("lucide-animated-airplane");
   const { svg, children } = withStroke(drawing, 3);

@@ -26,7 +26,7 @@ import {
   type Range,
 } from "./rows";
 import { Tile, type Flash, type TileActions } from "./tile";
-import { getSlug, type Section } from "./view";
+import { getLabels, getSlug, type Section } from "./view";
 
 /* As many columns as fit: 76px each on a phone and 96px from 768, with 8px
    between two. Written out, because a height can't be worked out from the
@@ -37,16 +37,17 @@ const columnClass =
 /** The last lists of names that were cut, by their icons and the room. */
 const cuts = new WeakMap<
   readonly IconConcept[],
-  { room: number; names: string[] }
+  { room: number; labels: string[]; names: string[] }
 >();
 
 function getNames(icons: readonly IconConcept[], room: number) {
   let cut = cuts.get(icons);
   if (cut?.room !== room) {
-    cut = { room, names: cutNames(icons.map(getSlug), room) };
+    const labels = getLabels(icons);
+    cut = { room, labels, names: cutNames(labels, room) };
     cuts.set(icons, cut);
   }
-  return cut.names;
+  return cut;
 }
 
 /** The room for a name in a tile, as it would be with letters of 12px. */
@@ -251,7 +252,7 @@ export function Wall({
         // A grid needs a row. Far from the screen, one with one icon will do.
         const isFar = rows.length === 0;
         if (isFar) rows.push(0);
-        const names = isFar ? [] : getNames(icons, room);
+        const cut = isFar ? undefined : getNames(icons, room);
 
         return (
           <section key={id} aria-labelledby={id}>
@@ -298,7 +299,9 @@ export function Wall({
                   {icons
                     .slice(row * perRow, isFar ? 1 : (row + 1) * perRow)
                     .map((icon, column) => {
-                      const index = starts[at] + row * perRow + column;
+                      const place = row * perRow + column;
+                      const index = starts[at] + place;
+                      const label = cut?.labels[place] ?? getSlug(icon);
                       return (
                         <div
                           key={icon.name}
@@ -311,7 +314,8 @@ export function Wall({
                             key={icon.versions[0].id}
                             dataUrl={dataUrl}
                             icon={icon}
-                            name={names[row * perRow + column] ?? getSlug(icon)}
+                            label={label}
+                            name={cut?.names[place] ?? label}
                             index={index}
                             isStop={index === stop}
                             isPicked={icon.name === picked?.name}

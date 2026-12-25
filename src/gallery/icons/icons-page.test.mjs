@@ -7,7 +7,7 @@ const { readAddress, toHref } = await import("./address.ts");
 const { createBatches } = await import("./batches.ts");
 const { cutNames } = await import("./names.ts");
 const { fitCode, getHeight, getRange, move } = await import("./rows.ts");
-const { createCollection, getStyles, toWaitingView, trimView } =
+const { createCollection, getLabels, getStyles, toWaitingView, trimView } =
   await import("./view.ts");
 
 const read = (search) => readAddress(new URLSearchParams(search));
@@ -249,6 +249,25 @@ test("suggests near words, or common icons that exist", () => {
   const view = (search) => collection.getView(collection.settle(read(search)));
   assert.deepEqual(view("q=zzzzzz").suggestions, ["bell"]);
   assert.equal(view("q=sun&category=communication").suggestions, undefined);
+});
+
+test("two icons with the same slug go by their own names", () => {
+  const same = ["trash", "backspace"].map((name) => ({
+    ...icon("delete", "Interface", ["one line"]),
+    name,
+  }));
+  const bell = icon("bell", "Interface", ["one line"]);
+  assert.deepEqual(getLabels([...same, bell]), ["trash", "backspace", "bell"]);
+});
+
+test("no two of the real tiles say the same", async () => {
+  const { getWallText } = await import("../../icons/data.ts");
+  const { unpackWall } = await import("../../icons/wall.ts");
+  const all = unpackWall(JSON.parse(getWallText()));
+  for (const width of [68, 71, 75, 82, 88, 94]) {
+    const shown = cutNames(getLabels(all), width);
+    assert.equal(new Set(shown).size, all.length, `${width}px`);
+  }
 });
 
 test("cuts long names in the middle and keeps the last word", () => {

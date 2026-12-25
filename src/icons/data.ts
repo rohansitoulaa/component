@@ -89,6 +89,15 @@ export const searchIcons = once(() =>
   })),
 );
 
+/** Next to icons drawn with lines, these look like another set. */
+const filledStyles = ["kubai-two-tone"];
+
+/** Line drawings first, otherwise in the order they were in. */
+function putLinesFirst(entries: readonly IconEntry[]) {
+  const isFilled = ({ style }: IconEntry) => filledStyles.includes(style);
+  return entries.toSorted((a, b) => Number(isFilled(a)) - Number(isFilled(b)));
+}
+
 /** One entry for each icon, with its versions, sorted by name. */
 const getConcepts = once(() => {
   const groups = Map.groupBy(getIcons(), ({ concept }) => concept);
@@ -108,12 +117,14 @@ const getConcepts = once(() => {
         name,
         category: entries[0].category,
         words: [...words].filter((word) => !names.has(word)),
-        versions: entries.map(({ id, slug, library, style }) => ({
-          id,
-          slug,
-          library,
-          style,
-        })),
+        versions: putLinesFirst(entries).map(
+          ({ id, slug, library, style }) => ({
+            id,
+            slug,
+            library,
+            style,
+          }),
+        ),
       };
     })
     .sort((a, b) => (a.name < b.name ? -1 : 1));

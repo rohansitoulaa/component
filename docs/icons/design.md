@@ -88,7 +88,7 @@ Why not a second field: two fields 100px apart, both starting "Search", make peo
 
 ## The tile
 
-Drawing 28px, 20 from the top, always in `foreground`. Name 12 below it, two lines at most, breaking at a hyphen, centred, in `muted-foreground`. Show the slug (`bell-ring`), because that is what an agent or a file is called. A name that is too long is cut in the middle, and its last word always stays whole: `chart-no-axes…` / `decreasing`. No two tiles in one list may show the same text. No border and no fill: hundreds of outlined boxes read as a cage.
+Drawing 28px, 20 from the top, always in `foreground`. Name 12 below it, two lines at most, breaking at a hyphen, centred, in `muted-foreground`. Show the slug (`bell-ring`), because that is what an agent or a file is called. A name that is too long is cut in the middle, and its last word always stays whole: `chart-no-axes…` / `decreasing`. No two tiles in one list may show the same text. Where two icons have the same slug, both tiles show the icon's own name instead: `trash` and `backspace`, not `delete` twice. No border and no fill: hundreds of outlined boxes read as a cage.
 
 | State | What it looks like |
 |---|---|
@@ -136,7 +136,7 @@ The tray isn't a dialog. It is a `region` named "Picked icon", with no backdrop,
 
 ## Several libraries
 
-**Concepts.** The same icon in several libraries is one tile on the wall and several versions in the tray. The index decides what belongs together. A tile draws the first version that passes the filters, in this library order: Lucide Animated, AnimateIcons, Kubai, and within a library in the index's order.
+**Concepts.** The same icon in several libraries is one tile on the wall and several versions in the tray. The index decides what belongs together. A tile draws the first version that passes the filters, in this library order: Lucide Animated, AnimateIcons, Kubai, and within a library in the index's order. Two-tone drawings come after every line drawing, so a two-tone one leads only when there is no line version or the style filter asks for it.
 
 - A tile carries no number or badge. Its accessible name says "bell, 4 versions".
 - In the tray, versions are a row of 44px buttons with 24px drawings that play on hover, focus or tap. Choosing one follows the tile's rules: click copies, tap only shows. The source line changes with it, including the style when that library has several: "AnimateIcons, Hugeicons style, MIT and ISC".

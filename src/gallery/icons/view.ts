@@ -73,6 +73,19 @@ export function getSlug(icon: IconConcept) {
   return icon.versions[0].slug;
 }
 
+/**
+ * What the tiles of one list are called: the slug, or the icon's own name
+ * where another icon in the list has the same slug.
+ */
+export function getLabels(icons: readonly IconConcept[]) {
+  const slugs = icons.map(getSlug);
+  const counts = new Map<string, number>();
+  for (const slug of slugs) counts.set(slug, (counts.get(slug) ?? 0) + 1);
+  return slugs.map((slug, at) =>
+    counts.get(slug) === 1 ? slug : icons[at].name,
+  );
+}
+
 /** The latest result, for as long as the same is asked for. */
 function keepLast<T>() {
   let last: { key: string; value: T } | undefined;

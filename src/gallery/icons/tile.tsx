@@ -15,7 +15,6 @@ import type { IconConcept } from "@/icons/wall";
 import { cn } from "@/lib/utils";
 import { focusRing } from "../styles";
 import { getDrawings } from "./load";
-import { getSlug } from "./view";
 
 /** Crossing the wall must not leave a trail of moving icons. */
 const playDelay = 80;
@@ -97,6 +96,7 @@ export type Flash = "copied" | "failed";
 export const Tile = memo(function Tile({
   dataUrl,
   icon,
+  label,
   name,
   index,
   isStop,
@@ -106,7 +106,9 @@ export const Tile = memo(function Tile({
 }: {
   dataUrl: string;
   icon: IconConcept;
-  /** Its slug as it fits here, with a line break. */
+  /** Different from every other tile in its list. */
+  label: string;
+  /** The label as it fits here, with a line break. */
   name: string;
   /** Counted through all sections. */
   index: number;
@@ -117,7 +119,6 @@ export const Tile = memo(function Tile({
   actions: TileActions;
 }) {
   const { id } = icon.versions[0];
-  const slug = getSlug(icon);
   const { drawing, hasFailed } = useDrawing(dataUrl, id);
   const [hadDrawing] = useState(!!drawing);
   const button = useRef<HTMLButtonElement>(null);
@@ -143,10 +144,10 @@ export const Tile = memo(function Tile({
       aria-pressed={isPicked}
       aria-label={
         hasFailed
-          ? `${slug}, didn't load, try again`
+          ? `${label}, didn't load, try again`
           : count > 1
-            ? `${slug}, ${count} versions`
-            : slug
+            ? `${label}, ${count} versions`
+            : label
       }
       onPointerEnter={(event: PointerEvent) => {
         if (event.pointerType !== "touch") start();
