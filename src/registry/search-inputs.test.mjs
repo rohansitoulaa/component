@@ -75,6 +75,12 @@ test("Inputs has the thirteen", () => {
 test("form finds inputs before anything else", () => {
   const inputs = namesIn("Inputs");
   const found = find("form field");
-  assert.ok(found.length > 0);
-  assert.ok(found.slice(0, 5).every((name) => inputs.includes(name)));
+  assert.ok(inputs.includes(found[0]));
+  // Not just the first few: an input never comes after something else.
+  const firstOther = found.findIndex((name) => !inputs.includes(name));
+  assert.ok(
+    firstOther < 0 ||
+      found.slice(firstOther).every((name) => !inputs.includes(name)),
+    found.join(", "),
+  );
 });
