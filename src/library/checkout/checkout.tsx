@@ -2,9 +2,12 @@
 
 import {
   useEffect,
+  useEffectEvent,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ElementType,
   type FocusEvent,
   type FormEvent,
@@ -152,6 +155,10 @@ export interface CheckoutProps {
   onPay: (
     order: CheckoutOrder,
   ) => void | CheckoutProblem | Promise<void | CheckoutProblem>;
+  /** A URL that takes the form as a POST with every field by its name, so it also works before the scripts load or without them. `total` is what the button said, with the first way to send it, so show the real sum before you take it. Without `action`, the button waits for the scripts. */
+  action?: string;
+  /** Where scripts are off and there is no `action`: how else to reach you, such as an address to write to. */
+  noScript?: ReactNode;
   /** What you know already, for someone who has been here before. */
   defaultValues?: Partial<CheckoutAddress & { email: string; phone: string }>;
   /** Shows the parcel label that fills in as they type. */
@@ -174,6 +181,8 @@ export interface CheckoutProps {
 
 type Failure = CheckoutProblem | { problem: "no answer" };
 
+const subscribeToNothing = () => () => {};
+
 export function Checkout({
   items,
   deliveries,
@@ -184,6 +193,8 @@ export function Checkout({
   onCountryChange,
   payment,
   onPay,
+  action,
+  noScript,
   defaultValues,
   showLabel = true,
   stamp,
@@ -215,6 +226,12 @@ export function Checkout({
   const isBusy = useRef(false);
   const isPressing = useRef(false);
   const key = useRef("");
+  /** False in the server's HTML, and until the scripts have taken over. */
+  const ready = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
 
   const money = getMoney(currency, locale);
   const bought = items.filter(({ quantity }) => quantity > 0);
@@ -249,6 +266,28 @@ export function Checkout({
     ...addressNames,
     ...(otherAddress ? addressNames.map((name) => `billing-${name}`) : []),
   ];
+
+  // What was filled in before the scripts came is in the fields, but not here.
+  const readFields = useEffectEvent(() => {
+    if (!form.current) return;
+    // Only these. What the payment service has in there stays there.
+    const early = new FormData(form.current);
+    const typed = Object.fromEntries(
+      [...names, "phone"].flatMap((name) => {
+        const value = early.get(name);
+        const isNew =
+          typeof value === "string" && value !== (values[name] ?? "");
+        return isNew ? [[name, value]] : [];
+      }),
+    );
+    setValues((before) => ({ ...before, ...typed }));
+    if (typed.country) onCountryChange?.(typed.country);
+    const way = early.get("delivery");
+    if (typeof way === "string" && way !== delivery?.value) setPicked(way);
+    if (early.has("hide-prices")) setHidePrices(true);
+    if (early.has("other-address")) setOtherAddress(true);
+  });
+  useLayoutEffect(() => readFields(), []);
 
   function getError(name: string, value: string) {
     const text = value.trim();
@@ -448,6 +487,7 @@ export function Checkout({
     values,
     errors,
     countries,
+    hasPlainList: Boolean(action),
     onChange: change,
     onLeave: leave,
   };
@@ -491,7 +531,10 @@ export function Checkout({
 
         <form
           ref={form}
-          noValidate
+          // The browser checks it until the scripts can.
+          noValidate={ready}
+          method="post"
+          action={action}
           aria-labelledby={`${id}-where`}
           onSubmit={pay}
           className="min-w-0 lg:col-span-7"
@@ -554,7 +597,8 @@ export function Checkout({
               <RadioGroup
                 aria-labelledby={`${id}-how`}
                 name="delivery"
-                className="mt-4"
+                // Without scripts the dot can't travel, so the ring fills in.
+                className="mt-4 noscript:[&_input+span]:hidden noscript:[&_input:checked]:border-6"
                 value={delivery?.value ?? null}
                 onValueChange={(value) => setPicked(value ?? undefined)}
                 options={deliveries.map(({ value, label: when, ...each }) => ({
@@ -590,10 +634,19 @@ export function Checkout({
                   <AddressFields {...fields} prefix="billing-" />
                 </div>
               )}
+              {action && !otherAddress && (
+                // Nothing can open them without scripts, so they are there.
+                <noscript>
+                  <div className="mt-4 grid gap-4">
+                    <AddressFields {...fields} prefix="billing-" />
+                  </div>
+                </noscript>
+              )}
             </div>
           </div>
 
           <div className="mt-8">
+            <input type="hidden" name="total" value={total} />
             <div role="alert" className="text-base text-pretty">
               {failure && failure.problem !== "address" && (
                 <p className="mb-4 text-destructive">
@@ -619,7 +672,10 @@ export function Checkout({
               loading={status === "paying"}
               loadingLabel={words.paying}
               aria-disabled={isLocked || undefined}
-              className="w-full px-4"
+              // Without an `action` a press would only reload the page. The wait
+              // until the scripts are here is short, and it doesn't show.
+              disabled={!ready && !action}
+              className="w-full px-4 disabled:cursor-pointer disabled:opacity-100"
             >
               {status === "paid" ? (
                 words.paid
@@ -636,6 +692,13 @@ export function Checkout({
             <p role="status" className="sr-only">
               {status === "paid" && words.paid}
             </p>
+            {!action && noScript && (
+              <noscript>
+                <div className="mt-4 text-base text-pretty wrap-anywhere">
+                  {noScript}
+                </div>
+              </noscript>
+            )}
           </div>
         </form>
 
@@ -654,6 +717,7 @@ function AddressFields({
   values,
   errors,
   countries,
+  hasPlainList,
   onChange,
   onLeave,
   streetError,
@@ -665,6 +729,8 @@ function AddressFields({
   values: Record<string, string>;
   errors: Record<string, string>;
   countries: CheckoutProps["countries"];
+  /** The browser's own list of countries, which works without scripts. */
+  hasPlainList: boolean;
   onChange: (name: string, value: string) => void;
   onLeave: (event: FocusEvent<HTMLInputElement>) => void;
   streetError?: string;
@@ -741,7 +807,43 @@ function AddressFields({
           aria-required
         />
       </div>
-      {countries.length > 1 && (
+      {countries.length > 1 && hasPlainList && (
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-medium">
+            {words.country}
+          </span>
+          <span className="relative block">
+            <select
+              name={`${prefix}country`}
+              autoComplete={`${kind} country`}
+              value={values[`${prefix}country`]}
+              onChange={(event) =>
+                onChange(`${prefix}country`, event.target.value)
+              }
+              className="block h-11 w-full cursor-pointer appearance-none truncate rounded-lg border border-input bg-card pr-9 pl-3 text-base text-card-foreground transition-colors duration-(--duration) ease-(--ease) focus:border-foreground focus:outline-hidden motion-reduce:transition-none"
+            >
+              {countries.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <svg
+              aria-hidden
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
+            >
+              <path d="m4 6 4 4 4-4" />
+            </svg>
+          </span>
+        </label>
+      )}
+      {countries.length > 1 && !hasPlainList && (
         <Select
           name={`${prefix}country`}
           autoComplete={`${kind} country`}

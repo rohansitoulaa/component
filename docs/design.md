@@ -211,7 +211,7 @@ A bar for a trade where people want to ring. The phone number is the button, and
 - **1440:** 80 high. Wordmark on column 1, links from column 5, then "Open until 5" and the number at the right edge. Links that don't fit go into the menu at any width, all of them together.
 - **Uses:** `icon-button`, `copy-button`.
 - **Remember it by:** from 1024 with a mouse, where a tap can't call, the number has a copy button that turns into a tick.
-- **States:** closed ("Back at 7 tomorrow"), current page (weight and `aria-current`), menu open, stuck to the top with a border.
+- **States:** closed ("Back at 7 tomorrow"), current page (weight and `aria-current`), menu open, stuck to the top with a border. The browser's Back closes the menu. Without scripts the links stand open under the bar, which then doesn't stick.
 - **Options:** `sticky` switch, `linksAlign` start/end, `showHours` switch.
 - **Props:** `logo`, `links`, `phone { label, href }`, `hoursLabel`, `sticky`, `linksAlign`, `menuLabel`.
 
@@ -225,7 +225,7 @@ A shop menu sorted by what's for dinner, not by product type. The panel has one 
 - **Remember it by:** point at "Pasta and stew" and the pasta bowl is there before you click.
 - **States:** panel open (hover after 100ms, or click), arrow keys and Escape, bag with a count ("Bag, 6 items"), empty bag, drawer swiped away. A key press opens and closes at once.
 - **Options:** `pictures` switch, `columns` 2/3, `bagCount` slider 0 to 12.
-- **Props:** `logo`, `menus [{ label, groups: [{ label, href, links: [{ label, href, detail, image }] }], all }]`, `links`, `bagCount`, `bagHref`, `onSearch`, `columns`, `pictures`.
+- **Props:** `logo`, `menus [{ label, groups: [{ label, href, links: [{ label, href, detail, image }] }], all }]`, `links`, `bagCount`, `bagHref`, `onSearch`, `columns`, `pictures`, `action`.
 
 #### 3. `header-floating`, Leftnote
 
@@ -236,7 +236,7 @@ A bar for a long page. When you scroll it shrinks to a small floating bar that t
 - **Uses:** `button`, Base UI `menu`.
 - **How it shrinks:** the ground is a full layer, and a second one a pixel larger for its edge, both cut by `clip-path: inset(0 X round R)`, and the two ends move with transform. Width is never animated. 300ms.
 - **Remember it by:** the bar knows where you are.
-- **States:** top of page, shrunk, back to full when scrolling up 80 or more, list open, no parts found (stays whole). It waits while someone presses it, has the keyboard in it or has the list open. The page gets `scroll-padding`, so a focused element stops clear of it.
+- **States:** top of page, shrunk, back to full when scrolling up 80 or more, list open, no parts found (stays whole). The browser's Back closes the list. Without scripts the links stand under the bar below 1024. It waits while someone presses it, has the keyboard in it or has the list open. The page gets `scroll-padding`, so a focused element stops clear of it.
 - **Options:** `shrinkAfter` slider 0 to 200, `expandOnScrollUp` switch, `position` top/bottom.
 - **Props:** `logo`, `sections [{ id, label }]`, `action`, `shrinkAfter`, `expandOnScrollUp`, `position`.
 
@@ -249,7 +249,7 @@ Only a name, "Book" and "Menu" over the page. The menu fills the screen with fiv
 - **Uses:** Base UI `dialog`, `button`.
 - **Remember it by:** the last line: "Low water today, 16:17. The mud walk is open from three until six."
 - **Motion:** opens as a circle from the Menu button, 400ms, closes in 250. The links come in 40ms apart and leave together. Turns round halfway. Reduced motion fades in 150ms.
-- **States:** open, closed, current page, focus kept inside, Escape, page behind doesn't scroll, short screens scroll the list. Focus starts on the first link, or on the current page, and goes back to Menu.
+- **States:** open, closed, current page, focus kept inside, Escape, page behind doesn't scroll, short screens scroll the list. Focus starts on the first link, or on the current page, and goes back to Menu. The browser's Back closes it, and a press while it closes opens it again. Without scripts the links stand under the bar.
 - **Options:** `pictures` switch, `origin` button/top, `tone` dark/light.
 - **Props:** `logo`, `links [{ label, href, current, image }]`, `action`, `footnote`, `origin`, `tone`, `barTone` (the words over the picture), `openLabel`, `closeLabel`.
 
@@ -289,40 +289,41 @@ A headline beside one pot. The photo runs off the right edge of the screen, and 
 One dusk photo fills the screen. The words sit in the empty sky and the booking bar on the mud, so nothing covers the boat.
 
 - **Copy:** "The tide leaves at four. You don't have to." "Nine rooms in the old customs house at Saltreath." Button "See free rooms".
-- **375:** `min-height: max(44rem, 90svh)`. Headline 48 from 80 down. Photo at `30% 100%`, up to 1024, so the mast stands clear of the headline. The bar becomes a panel with its button at full width. The photo ends behind it, so the boat stays above it.
+- **375:** `min-height: max(44rem, 90svh)`. Headline 48 from 80 down. Photo at `30% 100%`, up to 1024, so the mast stands clear of the headline. The text breaks after "customs", so it stays clear too. The bar becomes a panel with its button at full width. The photo ends behind it, so the boat stays above it.
 - **1440:** headline 72 in columns 1 to 5, from 96 down. The bar sits 32 above the bottom over all 12 columns: Arrive, Leave, Guests, button. An answer appears above the fields, so the button stays put.
 - **Uses:** `text-field` (`type="date"`), `number-stepper`, `button`. Video: pass a `<video>` as `media`. It plays muted, has a pause button, and shows its poster with reduced motion.
 - **Remember it by:** the headline is a time, and the photo is what it looks like then.
-- **States:** no bar, leaving before arriving ("Leave after Fri 11 Jun"), nothing free, video paused.
+- **Dates** read "Fri 11 Jun" until someone is in the field, since a browser may turn day and month round.
+- **States:** no bar, leaving before arriving ("Leave after Fri 11 Jun"), before `minDate` ("Arrive on Fri 11 Jun or later."), rooms free (the button becomes "Choose a room" and leads to the booking, until something changes), nothing free, video paused.
 - **Options:** `scrim` slider 70 to 95 (default 80, below 70 the words get hard to read), `textPosition` top/bottom, `bookingBar` switch.
-- **Props:** `title`, `description`, `actions`, `media`, `focus`, `narrowFocus`, `scrim`, `textPosition`, `children` (the bar). Exports `HeroBookingBar` with `onSearch`, `defaultValue`, `minDate`, `maxGuests`, `locale`.
+- **Props:** `title`, `description`, `actions`, `media`, `focus`, `narrowFocus`, `scrim`, `textPosition`, `children` (the bar). Exports `HeroBookingBar` with `action` (a GET, works without scripts), `onSearch` (returns text, or `{ text, action { label, href } }`), `defaultValue`, `minDate`, `maxGuests`, `locale`.
 - **Watch:** measure contrast again for each new photo. The scrim is always dark, in both modes.
 
 #### 8. `hero-product`, Leftnote
 
 The product is the hero, and the headline is a note inside it. You're reading the thing before you know it's an advert.
 
-- **Copy (as the open note):** "Freezer two is acting up again." By "Odile, 23:40". "It's at 26°F and climbing. Moved the dough to one. Reyes is coming at 7." Under the note, outside it: "Leftnote is where the night shift writes it down and the morning reads it first." Button "Start a free month".
+- **Copy (as the open note):** "Freezer two is acting up again." By "Odile, 23:40". "It's at 26°F and climbing. Moved the dough to one. Reyes is coming at seven." Under the note, outside it: "Leftnote is where the night shift writes it down and the morning reads it first." Button "Start a free month".
 - **375:** the open note only, headline 36, then "Seen" with "05:55 Marcus" beside it, then the sentence and the button.
-- **1440:** one surface over 12 columns, 570 high. The night is dark in both modes: tonight's five notes on the left four columns, the open note with the headline at 60 and its replies on the right eight. The morning is a lighter strip under it with "Seen". All times share one column, so 05:55 lands under 23:52. Sentence and button on one line under the surface.
+- **1440:** one surface over 12 columns, 570 high. The night is dark in both modes: tonight's five notes on the left four columns, the open note with the headline at 60 and its replies on the right eight. The morning is a strip under it with "Seen", light in both modes. All times share one column, so 05:55 lands under 23:52. Sentence and button on one line under the surface.
 - **Uses:** `button`, `checkbox` for "Seen".
-- **Remember it by:** press "Seen" and Marcus's name and time appear on the note.
+- **Remember it by:** "05:55 Marcus" stands under the night from the start. Take the tick off and he hasn't read it.
 - **States:** another note picked (the h1 stays in the page, the reader's view changes), seen and unseen, long note.
 - **Options:** `showList` switch, `openNote` slider, `seen` switch.
-- **Props:** `title`, `note { author, time, body }`, `notes`, `seenLabel`, `seenBy`, `seenText`, `onSeenChange`, `defaultOpen`, `onOpenChange`, `description`, `actions`, `showList`.
+- **Props:** `title`, `note { author, time, body }`, `notes` (each with an `id`, which "Seen" belongs to), `seenLabel`, `seenBy`, `seenText`, `onSeenChange`, `defaultOpen`, `onOpenChange`, `description`, `actions`, `showList`.
 - **Watch:** no window bar, no coloured buttons, no fake cursor. It's a surface, not a drawing of a screen.
 
 #### 9. `hero-motion`, Leftnote
 
 A night kitchen opens into morning. A circle rises over the night scene like the sun, and the clock and the note change with it.
 
-- **Copy:** "Written at 23:40. Read at 05:55." is the h1 in both scenes, so nothing jumps. Night shows Odile's note. Morning shows the same note with "Reyes came at four. Dough's back in two. Marcus".
+- **Copy:** "Written at 23:40. Read at 05:55." is the h1 in both scenes, so nothing jumps. Night shows Odile's note. Morning shows the same note with "Read it on the bus. Reyes comes at seven. Marcus".
 - **375:** clock 96, headline 48, note, button. Text stays in the same place in both scenes.
-- **1440:** headline and button on columns 1 to 5, always on the night side. The clock and the note on the right half, where the sun comes up from the bottom corner. Morning leaves half night and half day, so it works as a still picture.
-- **Uses:** `button`, `segmented-control` ("Night", "Morning"). Not `mask-transition`: it scales the scene that comes in, so the text would move.
+- **1440:** headline, text and the button under it on columns 1 to 5, always on the night side. The clock and the note on the right half, where the sun comes up from the bottom corner. Morning leaves half night and half day, so it works as a still picture.
+- **Uses:** `button`, `segmented-control` ("Night", "Morning"). The sun's edge cuts the switch like everything else: each scene has a picture of it, and the one that works lies unseen on top. Not `mask-transition`: it scales the scene that comes in, so the text would move.
 - **Night** is `[color-scheme:dark]`, **morning** is `[color-scheme:light]`, whatever the page's mode.
 - **Remember it by:** the reader can turn it back to night.
-- **States:** plays once, 1.2 seconds after it's seen, then waits for the switch. Pressing during a change turns it round. Touching the switch before that stops it from playing. Reduced motion fades and starts on morning. Without scripts and on paper it is morning, without the switch.
+- **States:** plays once, 1.2 seconds after it's seen, then waits for the switch. Pressing during a change turns it round. Touching the switch before that stops it from playing. Reduced motion fades and starts on morning. Without scripts and on paper it is morning, without the switch. Links in the scene that is hidden can't take focus.
 - **Options:** `duration` 500 to 1500, `autoPlay` switch.
 - **Props:** `title`, `description`, `scenes [{ label, time, content }]` (night, then morning), `actions`, `autoPlay`, `duration`.
 
@@ -344,7 +345,7 @@ Not what the roofer offers, but what you've seen at home and what it usually tur
 - **1440:** on `muted`. Photo on columns 1 to 4, at least 4:5 and as tall as the items when they need more. Heading and a two by two grid of items on 5 to 12. No boxes, no icons.
 - **Uses:** nothing. Text and one picture.
 - **Remember it by:** you find your own ceiling in the list.
-- **States:** three to six items, no photo (grid over 12 columns, three across), items as links (the title is the link, the whole item is the target).
+- **States:** three to six items, no photo (grid over 12 columns, three across), items as links (the title is the link with a thin line under it, the whole item is the target).
 - **Options:** `columns` 2/3, `imageSide` start/end, `prices` switch.
 - **Props:** `title`, `items [{ title, description, detail, href }]`, `image`, `columns`, `imageSide`.
 
@@ -354,7 +355,7 @@ Pricing as a sentence you finish. Say how many places you run and the right plan
 
 - **Copy:** "We run [3] places." Then "$49 a month, everyone included." Plans: "One place" $19, "Two to five" $49, "Six or more" $9 each. Toggle "Monthly", "Yearly, two months free".
 - **375:** sentence at 30 with the stepper in it, price at 48, button, then the three plans as rows of one table.
-- **1440:** sentence and stepper on columns 1 to 7 at 48, price at 72 on 8 to 12 with "a month, everyone included." and the sum in one line under it, then the button. The button stays where it is for every number. Below, one bordered table with three columns. The matching column has the `secondary` ground (the section itself is `muted`) and a tick beside its name.
+- **1440:** sentence and stepper on columns 1 to 7 at 48, price at 72 on 8 to 12 with "a month, everyone included." and the sum in one line under it, then the button. The button stays where it is for every number. Below, one bordered table with three columns. The matching column has the brightest ground and a tick beside its name: in light `card` with `muted` beside it, in dark `secondary` with `card` beside it.
 - **Uses:** `number-stepper`, `segmented-control`, `count-up`, `button`.
 - **Remember it by:** the price answers your number, not the other way round.
 - **States:** 1 to 50 places, over 50 ("Ring us, we'll work it out"), yearly ($490 for three places), price announced to screen readers after 500ms.
@@ -409,8 +410,8 @@ A journal with one lead story and a plain list beside it. How long it takes is t
 Mixed sizes, because the things differ: a view is wide, a time is small and exact, a dog rule is one line. The tide tile is live.
 
 - **Copy:** tide tile "Low water 16:17", "The mud walk is open from three until six". Breakfast "Breakfast is until eleven. Nobody has been turned away at five past." Room "Nine rooms, no two the same shape." Dogs "Two dogs at most. Yours and ours." Large photo without words.
-- **375:** one column: cove photo, tide, breakfast, dogs, room.
-- **1440:** 12 columns, rows of 280, gap 24. `cove` on 1 to 8 over two rows. Tide on 9 to 12, row 1, dark on the card color, so it still shows in dark mode. `breakfast-table` with its line under it on 9 to 12, row 2. Row 3: dogs 1 to 3 on `muted`, `room-lamp` 4 to 8, the room line 9 to 12.
+- **375:** one column: harbour photo, tide, breakfast, dogs, room.
+- **1440:** 12 columns, rows of 280, gap 24. `harbour-dusk` on 1 to 8 over two rows. Tide on 9 to 12, row 1, dark on the card color, so it still shows in dark mode. `breakfast-window` with its line under it on 9 to 12, row 2. Rows 3 and 4 turn that round: `dog-dusk` on 1 to 4 and `room-lamp` on 5 to 12, each with its line under it.
 - **Uses:** `line-draw` for the day's tide curve.
 - **Remember it by:** the curve with a mark at the time you're looking.
 - **States:** four to seven tiles, no tide data (the tile leaves and the row closes), after the last tide ("Low water tomorrow 04:41").
@@ -432,21 +433,21 @@ A form that starts with what happened. Your answer changes the next field and th
 - **Remember it by:** the picture is a pot that didn't make it.
 - **States:** each choice (the first is picked at the start, and typed text survives a change), empty field on send ("We need the order number. It's on the packing slip."), sending, sent (takes the form's place, same height), failed ("It didn't send. Your text is still here. Try again.").
 - **Options:** `image` switch, `topic` select, `photoUpload` switch, `sending` works/fails.
-- **Props:** `title`, `topics [{ value, label, fields, submitLabel, sentText }]`, `image`, `onSend`, `sentTitle`, `sentText`, `failedText`.
+- **Props:** `title`, `topics [{ value, label, fields, submitLabel, sentText }]`, `image`, `onSend`, `sentTitle`, `sentText`, `failedText`, `action`, `noScript`.
 
 #### 17. `contact-map`, Thackle Roofing
 
 A form, a map of five towns and the plain facts. Pick your town and the road from the yard draws itself.
 
-- **Copy:** heading "Where's the roof?" Choose "Tilden" and it says "We're in Tilden on Tuesdays. 25 minutes from the yard." Not listed: "Ring us anyway. We've driven further for less." Button "Ask Josie to call".
+- **Copy:** heading "Where's the roof?" Choose "Tilden" and it says "We're in Tilden on Tuesdays. 25 minutes from the yard." Not listed: "Ring us anyway. We've driven further for less." Fields "Your name", "Your number". Button "Ask Josie to call".
 - **375:** town select, the line about it, map 4:3, form, then address, phone and hours.
 - **1440:** form on columns 1 to 4. Map on 6 to 12, always 4:3 so the towns stay on their roads, details in one row under it.
 - **Uses:** `select`, `text-field`, `file-upload` ("A photo of the ceiling, if you have one"), `copy-button`, `button`. The road draws itself with a line of its own, because it has to go back when another town is picked, and `line-draw` only plays forward from the start.
-- **Map:** an own SVG in tokens: creek, roads, hills, woods, five towns. The yard is in Marrow Creek, so that one has no road. Positions are in percent, roads are paths on 400 by 300. No map service, no key. `map` takes any node, so a real map can go in.
+- **Map:** an own SVG in tokens: creek, roads, hills, woods, five towns. The yard is in Marrow Creek, so that one has no road. Positions are in percent, roads are paths on 400 by 300. Solid mixed colours, rivers under roads, solid ground behind the names, so nothing shows through where two meet. No map service, no key. `map` takes any node, so a real map can go in.
 - **Remember it by:** the road.
-- **States:** no town, each town (towns on the map are buttons too), unlisted, sending, sent ("Josie will ring (541) 555-0177 before 5."), failed, closed today.
+- **States:** no name ("Who should Josie ask for?"), no town, each town (towns on the map are buttons too), unlisted, sending, sent ("Josie will ring (541) 555-0177 before 5."), failed, closed today.
 - **Options:** `town` select, `mapSide` end/start, `drawRoad` switch, `closed` switch, `sending` works/fails.
-- **Props:** `title`, `places [{ name, x, y, road, line }]`, `yard`, `map`, `details { address, phone, email, hours }`, `defaultTown`, `onSend`, `mapSide`, `drawRoad`, `text` (every other word).
+- **Props:** `title`, `places [{ name, x, y, road, line }]`, `yard`, `map`, `details { address, phone, email, hours }`, `defaultTown`, `action`, `onSend` (`town`, `name`, `phone`, `photo`), `mapSide`, `drawRoad`, `text` (every other word).
 
 #### 18. `contact-booking`, Tidewaiter
 
@@ -457,17 +458,17 @@ Dates first, then the rooms that are free, then a name. Each day in the calendar
 - **1440:** calendar on columns 1 to 7. On 8 to 12 the rooms, guests, name, email and total: "2 nights, £290, breakfast in".
 - **Uses:** `choice-chips` for shortcuts, `number-stepper`, `text-field`, `button`. The rooms are radio buttons of its own, a whole row each. The month grid is part of this section: a grid of buttons, arrow keys move by day and week. `booking-card` is for one visit at a time and doesn't fit nights.
 - **Remember it by:** 16:17 under the date, so you can plan the walk. One line below says "The small times are low water. You can walk out an hour before."
-- **States:** nothing picked, only arrival, full nights (struck through and named "full"), one night on a Saturday ("Saturdays are two nights at least"), no room free ("Nothing is free for all of those nights." with a button for the next stay on the same weekday that is), a room somebody just took (the others stay, or that button), sending, sent, failed.
+- **States:** nothing picked, only arrival (asking then says "Pick the day you leave." and focuses the day), full nights (struck through and named "full"), one night on a Saturday ("Saturdays are two nights at least"), no room free ("Nothing is free for all of those nights." with a button for the next stay on the same weekday that is), a room somebody just took (the others stay, or that button), sending, sent (stays as it was sent, also when that room leaves `rooms`), failed. Without scripts and with an `action`, two date fields take the calendar's place.
 - **Options:** `showTides` switch, `minNights` slider 1 to 3, `weekStart` monday/sunday, `answer` works/just taken/fails.
-- **Props:** `title`, `today`, `month`, `unavailable`, `dayNote`, `shortcuts`, `rooms [{ id, name, detail, price, image, sleeps }]`, `minNights`, `maxGuests`, `onRequest` (return `"taken"` when somebody was faster), `text` (every word), `locale`, `currency`, `weekStart`.
+- **Props:** `title`, `today`, `month`, `unavailable`, `dayNote`, `shortcuts`, `rooms [{ id, name, detail, price, image, sleeps }]`, `minNights`, `maxGuests`, `action`, `noScript`, `onRequest` (return `"taken"` when somebody was faster), `text` (every word), `locale`, `currency`, `weekStart`.
 
 #### 19. `contact-strip`, Leftnote
 
 One dark band between two sections that says who will pick up right now.
 
 - **Copy:** at 23:00 "Odile's on until six. Ring her." At 10:00 "Marcus is on until two. Ring him." Button "(503) 555-0188", then "or write to hello@leftnote.example".
-- **375:** sentence 30, full-width button, email under it. `night-counter` 21:9 on top.
-- **1440:** 320 high, always dark. Sentence at 48 on columns 1 to 7, button and email on 9 to 12, bottom lines level. No photo by default.
+- **375:** sentence 30, full-width button with the number at 24, email under it. `night-counter` 21:9 on top.
+- **1440:** 320 high, always dark. Sentence at 48 on columns 1 to 7, on 9 to 12 a button as wide as its number, at 36, and the email. The row is centred in the band. A number over 16 characters is set smaller, because buttons never wrap. No photo by default.
 - **Uses:** `button`, `copy-button`.
 - **Remember it by:** a person's name and when they go home.
 - **States:** each shift, nobody on, 14:00 to 21:00 ("Nobody's on until nine tonight. Write, Odile reads it first."), copied.
@@ -482,7 +483,7 @@ One line, a filing cabinet, a letter, a sign.
 
 The smallest footer. Its last word is the light switch for the whole page.
 
-- **Copy:** "Leftnote", links "Pricing", "Help", "Privacy", "Terms", "Last one out, turn off the light."
+- **Copy:** "Leftnote", links "Pricing", "Help", "Privacy", "Terms", "Last one out, turn off the light." In dark: "First one in, get the light."
 - **375:** wordmark, links in two columns, the line with its switch, then the year.
 - **1440:** one row, 96 high: wordmark on 1, links right behind it, line, switch and year at the end.
 - **Uses:** `theme-toggle`.
@@ -495,7 +496,7 @@ The smallest footer. Its last word is the light switch for the whole page.
 
 Many links, sorted by where you are with your pot, not by department.
 
-- **Copy:** columns "Before you buy" (Sizes, Gift cards, Visit the workshop), "While you wait" (Track a parcel, Delivery, Change an order), "Once it's home" (Dishwasher and oven, Freckles explained, Spare lids), "If it breaks" (Get a new one, Mending with gold, Plant pot ideas). Under the wordmark: "A small brown bird nobody notices, until you find its bright blue eggs."
+- **Copy:** columns "Before you buy" (Sizes, Gift cards, Visit the workshop), "While you wait" (Track a parcel, Delivery, Change an order), "Once it's home" (Dishwasher and oven, Freckles explained, Spare lids), "If it breaks" (Get a new one, Mending with gold, Plant pot ideas). Under the wordmark: "A small brown bird nobody notices, until you find its bright blue eggs." A small drawn egg after it.
 - **375:** two columns of two, everything open. Nothing hides behind a plus.
 - **1440:** wordmark and address on columns 1 to 3, four columns on 5 to 12. Under a line: year, privacy, terms, "Prices in pounds, VAT in."
 - **Uses:** nothing.
@@ -508,14 +509,14 @@ Many links, sorted by where you are with your pot, not by department.
 
 The footer shows last Sunday's letter, so you know what you'd be getting. The field comes after it.
 
-- **Copy:** heading "Next week's tides, every Sunday". Letter: "Low water is at four on Friday, so the boat goes early. Tom has too many courgettes. Room 5 is free on the 18th." Button "Send me Sunday's". Sent: "The next one leaves on Sunday at nine."
+- **Copy:** heading "Next week's tides, every Sunday". Letter: "Sunday 6 June 2027" and "Tidewaiter" over a line, "Low water Fri 16:17, Sat 17:06, Sun 17:55", "The boat goes early on Friday. Tom has too many courgettes. Room 5 is free on the 18th.", signed "Maud, at the desk". Button "Send me Sunday's". Sent: "The next one leaves on Sunday at nine."
 - **375:** photo `green-boat` 4:3, heading, letter, field and button stacked, links.
 - **1440:** letter on columns 1 to 6 at 24. Field and button side by side on 8 to 12, links and address under them. Always dark. No photo.
 - **Uses:** `text-field`, `button`.
 - **Remember it by:** a real letter instead of "Stay up to date".
 - **States:** empty, not an email ("That email is missing its ending, such as .com"), sending, sent (takes the field's place), already on the list ("You're on the list already."), failed.
 - **Options:** `letter` switch, `photo` switch (phones and tablets only), `tone` dark/muted.
-- **Props:** `title`, `letter`, `letterDate`, `onSubscribe`, `sentText`, `links`, `address`, `legal`, `image`, `tone`.
+- **Props:** `title`, `letter`, `letterDate`, `letterFrom`, `letterFacts { label, items }`, `letterSign`, `action`, `noScript`, `onSubscribe`, `sentText`, `links`, `address`, `legal`, `image`, `tone`.
 
 #### 23. `footer-wordmark`, Thackle Roofing
 
@@ -555,12 +556,12 @@ One pot, its size shown against what goes in it. No tabs: the four things people
 
 - **Copy:** "Breakfast bowl", "Deep enough that the milk stays in." Price "£26 to £32" until a size is picked. Sizes "14 cm, £26" and "17 cm, £32". Under the drawing: "Holds 550 ml. That's a can of soup and a bit." and "Holds 950 ml. That's two cans and the bread." Facts: "Dishwasher, yes. Oven, to 220°C. Leaves on Thursday. Broken on arrival, we send another."
 - **375:** photos swipe, 4:3, with "1 of 2", which is also a button to the next. Name, price, sizes, drawing, amount, Add. While Add is off the screen, a bar with price and Add stays at the bottom.
-- **1440:** two photos under each other on columns 1 to 7. On 9 to 12 the name and choices, staying in view when the screen is at least 960 high.
+- **1440:** photos under each other on columns 1 to 7, up to four and only of this pot. The demo has one. On 9 to 12 the name and choices, staying in view when the screen is at least 960 high.
 - **Uses:** `choice-chips` for size, `number-stepper`, `button`, `text-field`, `count-up` for the price. The drawing isn't a `line-draw`: it already moves when a size is picked, and one thing moves per section.
 - **Remember it by:** a side view drawn to scale beside a soup can. It grows with the size you pick, and the other sizes stay as an outline.
 - **States:** size not picked (none is picked for you if prices differ, and Add leads to the sizes), one size sold out (still listed, with when it's back), all sold out (a field and "Email me on 14 May"), adding, added ("In the bag, 4", for four seconds), didn't go in, at most 12.
 - **Options:** `size` select, `soldOut` select none/17 cm/both, `drawing` switch.
-- **Props:** `title`, `headline`, `images`, `sizes [{ value, label, price, note, across, soldOut }]`, `size`, `defaultSize`, `onSizeChange`, `facts`, `drawing { path, width, height }`, `beside`, `onAdd`, `onNotify`, `max`, `currency`, `locale`.
+- **Props:** `title`, `headline`, `images`, `sizes [{ value, label, price, note, across, soldOut }]`, `size`, `defaultSize`, `onSizeChange`, `facts`, `drawing { path, width, height }`, `beside`, `onAdd`, `onNotify`, `max`, `currency`, `locale`, `inBag`, `action`, `noScript`.
 
 #### 26. `cart-drawer`
 
@@ -590,7 +591,7 @@ One page, three parts: where, how, pay. As you type the address, it's written on
 - **Paying once:** a second press does nothing. Each try carries a key that stays the same until the shop answers that nothing was taken.
 - **Right input types** and `autocomplete` on every field. Email first, no account needed.
 - **Options:** `showLabel` switch, `defaultValues` switch (filled in or empty), `onPay` select with what the till answers.
-- **Props:** `items`, `deliveries [{ value, label, detail, price }]`, `lines`, `taxRate`, `countries`, `onCountryChange`, `payment`, `onPay`, `defaultValues`, `showLabel`, `stamp`, `texts`, `currency`, `locale`.
+- **Props:** `items`, `deliveries [{ value, label, detail, price }]`, `lines`, `taxRate`, `countries`, `onCountryChange`, `payment`, `onPay`, `defaultValues`, `showLabel`, `stamp`, `texts`, `currency`, `locale`, `action`, `noScript`.
 
 #### 28. `order-summary`
 
@@ -603,7 +604,7 @@ The bill before or after paying, set like a packing slip. One switch shows what 
 - **Remember it by:** turn on "It's a present" and the prices fade away while your note is written at the foot of the slip, where the total was. The slip keeps its size.
 - **States:** present on and off, code right ("SECONDS, £16.00 off"), code wrong ("SECOND isn't one of ours. Did you mean SECONDS?", with a button), code ran out, no answer, read only, long list.
 - **Options:** `present` switch, `editable` switch, `items` slider 1 to 6.
-- **Props:** `title`, `items`, `lines [{ label, amount }]`, `total`, `taxNote`, `present`, `onPresentChange`, `note`, `onNoteChange`, `onCode`, `code`, `onCodeRemove`, `editable`, `currency`, `locale`.
+- **Props:** `title`, `items`, `lines [{ label, amount }]`, `total`, `taxNote`, `present`, `onPresentChange`, `note`, `onNoteChange`, `onCode`, `code`, `onCodeRemove`, `editable`, `currency`, `locale`, `action`.
 
 #### 29. `order-confirmation`
 

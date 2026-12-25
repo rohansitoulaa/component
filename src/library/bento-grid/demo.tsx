@@ -32,15 +32,16 @@ export default function Demo({
       rowHeight={rowHeight}
       items={[
         {
-          id: "cove",
+          id: "harbour",
           size: "wide",
           image: (
             <Image
-              src={photo("cove", 1800)}
-              alt="Fishing boats pulled up on a shingle beach below a small village"
+              src={photo("harbour-dusk", 1800)}
+              alt="Stone houses above a beach at low tide, small boats on the sand at dusk"
               fill
               sizes="(min-width: 1440px) 850px, (min-width: 1024px) 66vw, 100vw"
-              className="object-[60%_60%]"
+              // Someone stands at the left edge, so it starts further in.
+              className="origin-[100%_60%] scale-118 object-[100%_60%]"
             />
           ),
         },
@@ -61,11 +62,11 @@ export default function Demo({
           id: "breakfast",
           image: (
             <Image
-              src={photo("breakfast-table", 1200)}
-              alt="Eggs, tomatoes, salmon and tea on a marble table"
+              src={photo("breakfast-window", 1200)}
+              alt="Tea, blue and white plates and a newspaper on a wooden table by a window"
               fill
               sizes="(min-width: 1024px) 34vw, (min-width: 768px) 50vw, 100vw"
-              className="object-[45%_65%]"
+              className="object-[50%_75%]"
             />
           ),
           content:
@@ -73,32 +74,30 @@ export default function Demo({
         },
         {
           id: "dogs",
-          tone: "muted",
-          content: (
-            <p className="mt-auto text-2xl leading-tight font-semibold tracking-[-0.01em] text-balance">
-              Two dogs at most. Yours and ours.
-            </p>
+          image: (
+            <Image
+              src={photo("dog-dusk", 1200)}
+              alt="A black dog wading along a flat shore at dusk"
+              fill
+              sizes="(min-width: 1024px) 34vw, 100vw"
+              className="object-[60%_48%]"
+            />
           ),
+          content: "Two dogs at most. Yours and ours.",
         },
         {
           id: "room",
+          size: "wide",
           image: (
             <Image
-              src={photo("room-lamp", 1200)}
+              src={photo("room-lamp", 1800)}
               alt="A bed with blue cushions beside a warm lamp, a picture of the sea on the wall"
               fill
-              sizes="(min-width: 1024px) 42vw, (min-width: 768px) 50vw, 100vw"
+              sizes="(min-width: 1440px) 850px, (min-width: 1024px) 66vw, 100vw"
               className="object-[40%_60%]"
             />
           ),
-        },
-        {
-          id: "rooms",
-          content: (
-            <p className="mt-auto text-3xl leading-tight font-semibold tracking-[-0.02em] text-balance xl:text-4xl xl:leading-tight">
-              Nine rooms, no two the same shape.
-            </p>
-          ),
+          content: "Nine rooms, no two the same shape.",
         },
       ]}
     />

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
 import { find } from "./library.mjs";
 
 const { cart, code, delivery, getTotals, nextDay, pots, toCartLine, uses } =
@@ -145,4 +150,146 @@ test("browsers can fill in every line of an address", () => {
   ]) {
     assert.ok(source.includes(fill), fill);
   }
+});
+
+// The components themselves, as a server would write them.
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier.startsWith("@/")) {
+      const file = new URL(`../${specifier.slice(2)}.tsx`, import.meta.url);
+      if (existsSync(file)) return { url: file.href, shortCircuit: true };
+    }
+    return next(specifier, context);
+  },
+  load(url, context, next) {
+    if (!url.endsWith(".tsx")) return next(url, context);
+    const { outputText } = ts.transpileModule(
+      readFileSync(fileURLToPath(url), "utf8"),
+      {
+        compilerOptions: {
+          jsx: ts.JsxEmit.ReactJSX,
+          module: ts.ModuleKind.ESNext,
+          target: ts.ScriptTarget.ESNext,
+        },
+      },
+    );
+    return { format: "module", source: outputText, shortCircuit: true };
+  },
+});
+const load = (name) =>
+  import(new URL(`../library/${name}/${name}.tsx`, import.meta.url));
+const { BookingCard } = await load("booking-card");
+const { Checkout } = await load("checkout");
+const { ContactSimple } = await load("contact-simple");
+const { HeaderMega } = await load("header-mega");
+const { OrderSummary } = await load("order-summary");
+const { ProductDetail } = await load("product-detail");
+const noop = () => {};
+const html = (component, props) =>
+  renderToStaticMarkup(createElement(component, props));
+
+const forms = {
+  "booking-card": [
+    BookingCard,
+    { title: "Cut", days: [{ date: "2027-01-28", times: ["09:30"] }] },
+  ],
+  checkout: [
+    Checkout,
+    {
+      items: [{ id: "mug", name: "Mug", price: 2800, quantity: 1 }],
+      deliveries: [{ value: "post", label: "Thursday", price: 0 }],
+      countries: [{ value: "GB", label: "United Kingdom" }],
+      payment: null,
+      onPay: noop,
+    },
+  ],
+  "contact-simple": [
+    ContactSimple,
+    {
+      title: "Did it arrive?",
+      topics: [
+        {
+          value: "other",
+          label: "Something else",
+          submitLabel: "Send it",
+          fields: [{ name: "email", label: "Email", type: "email" }],
+        },
+      ],
+      onSend: noop,
+    },
+  ],
+  "order-summary": [OrderSummary, { items: [], total: 0, onCode: noop }],
+  "product-detail": [
+    ProductDetail,
+    {
+      title: "Bowl",
+      images: [],
+      sizes: [{ value: "s", label: "S", price: 1, soldOut: "Gone" }],
+      onNotify: noop,
+    },
+  ],
+};
+for (const [name, [component, props]] of Object.entries(forms)) {
+  test(`before the scripts, ${name} never writes what was typed in the address`, () => {
+    const getForm = (more) => {
+      const [form] = /<form[\s\S]*<\/form>/.exec(
+        html(component, { ...props, ...more }),
+      );
+      return {
+        form: form.slice(0, form.indexOf(">")),
+        submit: /<button[^>]*type="submit"[^>]*>/.exec(form)[0],
+      };
+    };
+    const waiting = getForm();
+    assert.match(waiting.form, /method="post"/);
+    assert.match(waiting.submit, / disabled=""/);
+    const posting = getForm({ action: "/post" });
+    assert.match(posting.form, /method="post"/);
+    assert.match(posting.form, /action="\/post"/);
+    assert.doesNotMatch(posting.submit, / disabled=""/);
+  });
+}
+
+test("the menu's links are in the page before it opens, and without scripts", () => {
+  const link = { label: "Mug", href: "/mug", image: createElement("img") };
+  const page = html(HeaderMega, {
+    logo: "Dunnock",
+    menus: [{ label: "Shop", groups: [{ label: "Tea", links: [link] }] }],
+    action: "/search",
+  });
+  const [plain] = /<noscript>[\s\S]*<\/noscript>/.exec(page);
+  assert.match(plain, /href="\/mug"/);
+  assert.match(plain, /<form[^>]*action="\/search"/);
+  assert.match(page.replace(plain, ""), /href="\/mug"/);
+  assert.doesNotMatch(page, /<img/, "pictures wait for the menu");
+});
+
+test("another product starts over, a new price doesn't", () => {
+  const sizes = [{ value: "s", label: "S", price: 100 }];
+  const getKey = (props) => ProductDetail({ images: [], sizes, ...props }).key;
+  const bowl = getKey({ title: "Bowl" });
+  assert.notEqual(getKey({ title: "Jug" }), bowl);
+  assert.equal(getKey({ title: createElement("b", null, "Bowl") }), bowl);
+  const dearer = [{ ...sizes[0], price: 120 }];
+  assert.equal(getKey({ title: "Bowl", sizes: dearer }), bowl);
+});
+
+test("null is no size, and the bag of the parent decides what still fits", () => {
+  const show = (props) =>
+    html(ProductDetail, {
+      title: "Bowl",
+      images: [],
+      sizes: [
+        { value: "s", label: "S", price: 100 },
+        { value: "l", label: "L", price: 200 },
+      ],
+      defaultSize: "s",
+      max: 3,
+      onAdd: noop,
+      ...props,
+    });
+  assert.match(show(), / checked=""/);
+  assert.doesNotMatch(show({ size: null }), / checked=""/);
+  assert.match(show({ inBag: { s: 3 } }), /In the bag, 3/);
+  assert.doesNotMatch(show({ inBag: { s: 2 } }), /In the bag/);
 });

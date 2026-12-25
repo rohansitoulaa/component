@@ -33,14 +33,6 @@ export default function Demo({
           sizes="(min-width: 1024px) 58vw, (min-width: 768px) 50vw, 100vw"
           style={{ objectPosition: bowl.focus }}
         />,
-        <Image
-          key="family"
-          src={photo("bowl-family", 1600)}
-          alt="A large bowl with two small grey-green ones in front"
-          fill
-          sizes="(min-width: 1024px) 58vw, (min-width: 768px) 50vw, 100vw"
-          className="object-[55%_65%]"
-        />,
       ]}
       sizes={[
         {
@@ -78,6 +70,7 @@ export default function Demo({
       ]}
       onAdd={() => {}}
       onNotify={() => {}}
+      noScript="This needs JavaScript. Write to hello@dunnock.example and we’ll tell you when it’s back."
       notifyLabel="Email me on 14 May"
       getNotifiedText={(email) => `We’ll write to ${email} on 14 May.`}
     />

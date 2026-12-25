@@ -1,10 +1,14 @@
 "use client";
 
 import {
+  Children,
+  isValidElement,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentProps,
   type FormEvent,
   type ReactNode,
@@ -58,6 +62,7 @@ export interface ProductDetailProps extends Omit<
   ComponentProps<"section">,
   "title" | "children"
 > {
+  /** The product's name. Another name is another product, so the size, the number and the photo start over. */
   title: ReactNode;
   headingLevel?: 1 | 2;
   /** One sentence under the name. */
@@ -81,8 +86,14 @@ export interface ProductDetailProps extends Omit<
   onAdd?: (choice: { size: string; quantity: number }) => unknown;
   /** The most of one size in one order. */
   max?: number;
-  /** Called with an address when everything is sold out. Without it there is no field. */
+  /** How many of each size are in the bag, when the parent keeps it. What is taken out can be added again. */
+  inBag?: Readonly<Record<string, number>>;
+  /** Called with an address when everything is sold out. Without this and `action` there is no field. */
   onNotify?: (email: string) => unknown;
+  /** A URL that takes the address as a POST with `email`, so asking also works before the scripts load or without them. Without `onNotify` it always goes there. Without `action`, the button waits for the scripts. */
+  action?: string;
+  /** Where scripts are off and there is no `action`: how else to ask, such as an address to write to. */
+  noScript?: ReactNode;
   currency?: string;
   /** The language prices are written for. */
   locale?: string;
@@ -109,7 +120,17 @@ export interface ProductDetailProps extends Omit<
   nextPhotoLabel?: string;
 }
 
-export function ProductDetail({
+const subscribeToNothing = () => () => {};
+
+export function ProductDetail(props: ProductDetailProps) {
+  // What someone picked was for the product before. A name that can't be read
+  // is told apart by its sizes.
+  const product =
+    getText(props.title) || props.sizes.map(({ value }) => value).join();
+  return <Product key={product} {...props} />;
+}
+
+function Product({
   title,
   headingLevel = 1,
   headline,
@@ -123,7 +144,10 @@ export function ProductDetail({
   facts = [],
   onAdd,
   max = 12,
+  inBag: givenInBag,
   onNotify,
+  action,
+  noScript,
   currency = "GBP",
   locale = "en-GB",
   sizeLabel = "Size",
@@ -154,7 +178,7 @@ export function ProductDetail({
   );
   const [quantity, setQuantity] = useState<number | null>(1);
   /** How many of each size went in from here. */
-  const [bag, setBag] = useState<Record<string, number>>({});
+  const [ownBag, setOwnBag] = useState<Record<string, number>>({});
   /** The size that was just added, until something changes. */
   const [added, setAdded] = useState<string>();
   const [adding, setAdding] = useState(false);
@@ -163,10 +187,13 @@ export function ProductDetail({
   const picker = useRef<HTMLFieldSetElement>(null);
   const addArea = useRef<HTMLDivElement>(null);
 
-  const chosen = sizes.find(({ value }) => value === (size ?? ownSize));
+  const chosen = sizes.find(
+    ({ value }) => value === (size === undefined ? ownSize : size),
+  );
   const allSoldOut = sizes.every(({ soldOut }) => soldOut);
   const canBuy = Boolean(onAdd) && !allSoldOut;
   const money = getMoney(currency, locale);
+  const bag = givenInBag ?? ownBag;
   const inBag = chosen ? (bag[chosen.value] ?? 0) : 0;
   const room = Math.max(max - inBag, 0);
   const amount = Math.min(quantity ?? 1, Math.max(room, 1));
@@ -224,7 +251,7 @@ export function ProductDetail({
         setAdding(true);
         await result;
       }
-      setBag((all) => ({ ...all, [value]: (all[value] ?? 0) + amount }));
+      setOwnBag((all) => ({ ...all, [value]: (all[value] ?? 0) + amount }));
       setAdded(value);
       setQuantity(1);
     } catch {
@@ -238,7 +265,8 @@ export function ProductDetail({
   const justAdded = Boolean(chosen) && added === chosen?.value;
   // With no room left it keeps saying what is in there. Turning it off would
   // take the focus from someone who has just pressed it.
-  const label = justAdded || room === 0 ? getAddedText(inBag) : addLabel;
+  const label =
+    inBag > 0 && (justAdded || room === 0) ? getAddedText(inBag) : addLabel;
   const blocked = Boolean(chosen?.soldOut);
 
   return (
@@ -380,7 +408,7 @@ export function ProductDetail({
                     </span>
                   )}
                   <span className="sr-only">
-                    {justAdded && getAddedText(inBag)}
+                    {justAdded && inBag > 0 && getAddedText(inBag)}
                   </span>
                 </p>
               </div>
@@ -390,6 +418,8 @@ export function ProductDetail({
               <Notify
                 soldOut={sizes[0]?.soldOut}
                 onNotify={onNotify}
+                action={action}
+                noScript={noScript}
                 label={notifyLabel}
                 emailLabel={emailLabel}
                 emailErrorText={emailErrorText}
@@ -632,6 +662,8 @@ function Drawing({
 function Notify({
   soldOut,
   onNotify,
+  action,
+  noScript,
   label,
   emailLabel,
   emailErrorText,
@@ -640,6 +672,8 @@ function Notify({
 }: {
   soldOut?: string;
   onNotify?: (email: string) => unknown;
+  action?: string;
+  noScript?: ReactNode;
   label: string;
   emailLabel: string;
   emailErrorText: string;
@@ -650,6 +684,18 @@ function Notify({
   const [error, setError] = useState<string>();
   const [status, setStatus] = useState<"open" | "sending" | "done">("open");
   const done = useRef<HTMLParagraphElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  /** False in the server's HTML, and until the scripts have taken over. */
+  const ready = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
+
+  // What was typed before the scripts came is in the field, but not here.
+  useLayoutEffect(() => {
+    if (field.current?.value) setEmail(field.current.value);
+  }, []);
 
   useEffect(() => {
     // The button that had the focus is gone.
@@ -657,12 +703,15 @@ function Notify({
   }, [status]);
 
   async function send(event: FormEvent<HTMLFormElement>) {
+    const address = email.trim();
+    const isRight = /^\S+@\S+\.\S+$/.test(address);
+    // Nobody here takes it, so the browser sends it to `action`.
+    if (isRight && action && !onNotify) return;
     event.preventDefault();
     if (status === "sending") return;
-    const address = email.trim();
-    if (!/^\S+@\S+\.\S+$/.test(address)) {
+    if (!isRight) {
       setError(emailErrorText);
-      event.currentTarget.querySelector("input")?.focus();
+      field.current?.focus();
       return;
     }
     setError(undefined);
@@ -690,9 +739,17 @@ function Notify({
           {getDoneText(email)}
         </p>
       ) : (
-        onNotify && (
-          <form noValidate onSubmit={send} className="mt-4">
+        (onNotify || action) && (
+          <form
+            method="post"
+            action={action}
+            // The browser checks it until the scripts can.
+            noValidate={ready}
+            onSubmit={send}
+            className="mt-4"
+          >
             <TextField
+              ref={field}
               label={emailLabel}
               type="email"
               name="email"
@@ -710,15 +767,36 @@ function Notify({
               type="submit"
               size="lg"
               loading={status === "sending"}
-              className="mt-4 w-full"
+              // Without an `action` a press would only reload the page. The wait
+              // until the scripts are here is short, and it doesn't show.
+              disabled={!ready && !action}
+              className="mt-4 w-full disabled:cursor-pointer disabled:opacity-100"
             >
               {label}
             </Button>
+            {!action && noScript && (
+              <noscript>
+                <div className="mt-4 text-base text-pretty wrap-anywhere">
+                  {noScript}
+                </div>
+              </noscript>
+            )}
           </form>
         )
       )}
     </div>
   );
+}
+
+/** The words in a name, whatever they are wrapped in. */
+function getText(node: ReactNode): string {
+  return Children.toArray(node)
+    .map((child) =>
+      isValidElement<{ children?: ReactNode }>(child)
+        ? getText(child.props.children)
+        : String(child),
+    )
+    .join("");
 }
 
 /** The only one, or the first that is left when they all cost the same. */

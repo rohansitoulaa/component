@@ -2,9 +2,12 @@
 
 import {
   useEffect,
+  useEffectEvent,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentProps,
   type FormEvent,
   type ReactNode,
@@ -55,10 +58,12 @@ export interface OrderSummaryProps extends Omit<
   onNoteChange?: (note: string) => void;
   /** The most characters the note can have. */
   maxNote?: number;
-  /** Tries a code. Return what's wrong with it, or nothing once lines and total have it. Without onCode there is no field for one. */
+  /** Tries a code. Return what's wrong with it, or nothing once lines and total have it. Without this and `action` there is no field for one. */
   onCode?: (
     code: string,
   ) => void | OrderSummaryCodeProblem | Promise<void | OrderSummaryCodeProblem>;
+  /** A URL that takes the code as a POST with `code`, so it also works before the scripts load or without them. Without `onCode` it always goes there. Without `action`, the button waits for the scripts. */
+  action?: string;
   /** The code in use, such as "SECONDS, £16.00 off". */
   code?: ReactNode;
   onCodeRemove?: () => void;
@@ -81,6 +86,8 @@ export interface OrderSummaryProps extends Omit<
   getEachText?: (price: string) => string;
 }
 
+const subscribeToNothing = () => () => {};
+
 export function OrderSummary({
   title = "What’s in the box",
   headingLevel = 2,
@@ -94,6 +101,7 @@ export function OrderSummary({
   onNoteChange,
   maxNote = 200,
   onCode,
+  action,
   code,
   onCodeRemove,
   editable = true,
@@ -120,6 +128,19 @@ export function OrderSummary({
   const present = givenPresent ?? ownPresent;
   const note = givenNote ?? ownNote;
   const money = getMoney(currency, locale);
+  const noteField = useRef<HTMLTextAreaElement>(null);
+
+  function changeNote(next: string) {
+    setOwnNote(next);
+    onNoteChange?.(next);
+  }
+
+  // A note typed before the scripts came is in the field, but not here.
+  const readNote = useEffectEvent(() => {
+    const typed = noteField.current?.value ?? note;
+    if (typed !== note) changeNote(typed);
+  });
+  useLayoutEffect(() => readNote(), []);
 
   /** Goes, but keeps its room. Nothing that's hidden can be copied or read out. */
   const price = cn(
@@ -217,12 +238,13 @@ export function OrderSummary({
           </div>
         </div>
 
-        {editable && (present || onCode) && (
+        {editable && (present || onCode || action) && (
           <div className="min-w-0 space-y-6 lg:col-span-5 lg:row-start-2 xl:col-span-4 xl:col-start-9">
-            {onCode && (
+            {(onCode || action) && (
               <Code
                 code={code}
                 onCode={onCode}
+                action={action}
                 onRemove={onCodeRemove}
                 label={codeLabel}
                 useLabel={useCodeLabel}
@@ -234,16 +256,14 @@ export function OrderSummary({
             )}
             {present && (
               <TextArea
+                ref={noteField}
                 name="note"
                 label={noteLabel}
                 value={note}
                 maxLength={maxNote}
                 showCount
                 minRows={3}
-                onChange={(event) => {
-                  setOwnNote(event.target.value);
-                  onNoteChange?.(event.target.value);
-                }}
+                onChange={(event) => changeNote(event.target.value)}
                 className="transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:opacity-0"
               />
             )}
@@ -281,6 +301,7 @@ function Note({ text }: { text: string }) {
 function Code({
   code,
   onCode,
+  action,
   onRemove,
   label,
   useLabel,
@@ -290,7 +311,8 @@ function Code({
   failedText,
 }: {
   code?: ReactNode;
-  onCode: NonNullable<OrderSummaryProps["onCode"]>;
+  onCode: OrderSummaryProps["onCode"];
+  action?: string;
   onRemove?: () => void;
   label: string;
   useLabel: string;
@@ -307,6 +329,18 @@ function Code({
   const submit = useRef<HTMLButtonElement>(null);
   const hadFocus = useRef(false);
   const isUsed = Boolean(code);
+  /** False in the server's HTML, and until the scripts have taken over. */
+  const ready = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
+
+  // A code typed before the scripts came is in the field, but not here.
+  const readField = useEffectEvent(() =>
+    setTyped(box.current?.querySelector("input")?.value ?? ""),
+  );
+  useLayoutEffect(() => readField(), []);
 
   // The field and the button take turns, and focus goes along.
   useEffect(() => {
@@ -330,7 +364,7 @@ function Code({
       setChecking(true);
       setProblem(undefined);
       try {
-        found = await onCode(trimmed);
+        found = await onCode?.(trimmed);
       } catch {
         found = { text: failedText };
       }
@@ -371,7 +405,11 @@ function Code({
       ) : (
         <form
           noValidate
+          method="post"
+          action={action}
           onSubmit={(event: FormEvent) => {
+            // Nobody here takes it, so the browser sends it to `action`.
+            if (!onCode && action && typed.trim()) return;
             event.preventDefault();
             send(typed);
           }}
@@ -400,7 +438,10 @@ function Code({
               variant="secondary"
               loading={checking}
               // Level with the field, below its label.
-              className="mt-[1.625rem] h-11 shrink-0"
+              // Without an `action` a press would only reload the page. The wait
+              // until the scripts are here is short, and it doesn't show.
+              disabled={!ready && !action}
+              className="mt-[1.625rem] h-11 shrink-0 disabled:cursor-pointer disabled:opacity-100"
             >
               {useLabel}
             </Button>

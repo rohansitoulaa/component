@@ -43,6 +43,21 @@ const groups = [
   },
 ];
 
+function Egg() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 30"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      className="-my-2 ml-1 inline-block h-7 fill-primary/20 stroke-primary align-middle"
+    >
+      <path d="M12 2C17 2 22 11 22 18a10 10 0 0 1-20 0C2 11 7 2 12 2Z" />
+      <path d="M6 18c0-4 1.5-8 4-10.5" fill="none" />
+    </svg>
+  );
+}
+
 export default function Demo({
   columns,
   showAddress,
@@ -59,7 +74,7 @@ export default function Demo({
           <div className="flex flex-col gap-3">
             <p>
               A small brown bird nobody notices, until you find its bright blue
-              eggs.
+              eggs. <Egg />
             </p>
             <p>Unit 4, Lower Kiln Lane, Hathersby</p>
             <p>

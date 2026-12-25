@@ -2,9 +2,12 @@
 
 import {
   useEffect,
+  useEffectEvent,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentProps,
   type FormEvent,
   type ReactNode,
@@ -65,6 +68,12 @@ export interface ContactSimpleProps extends Omit<
   image?: ReactNode;
   /** Sends the message. The button waits for the promise. When it fails, everything typed stays. */
   onSend: (message: ContactSimpleMessage) => void | Promise<unknown>;
+  /** A URL that takes the form as a POST with `topic` and the fields by their names, so it also works before the scripts load or without them. Without `action`, the button waits for the scripts. */
+  action?: string;
+  /** Where scripts are off and there is no `action`: how else to reach you, such as an address to write to. */
+  noScript?: ReactNode;
+  /** The button without scripts, when it is one button for every topic. */
+  plainSubmitLabel?: string;
   /** Shown in the form's place once it's sent. */
   sentTitle?: ReactNode;
   sentText?: ReactNode;
@@ -80,6 +89,8 @@ export interface ContactSimpleProps extends Omit<
   maxPhotoSize?: number;
 }
 
+const subscribeToNothing = () => () => {};
+
 export function ContactSimple({
   title,
   headingLevel = 2,
@@ -87,6 +98,9 @@ export function ContactSimple({
   defaultTopic,
   image,
   onSend,
+  action,
+  noScript,
+  plainSubmitLabel = "Send",
   sentTitle = "Got it.",
   sentText,
   failedText = "It didn’t send. Your text is still here. Try again.",
@@ -112,6 +126,32 @@ export function ContactSimple({
   const group = useRef<HTMLFieldSetElement>(null);
   const isSending = useRef(false);
   const cameBack = useRef(false);
+  /** False in the server's HTML, and until the scripts have taken over. */
+  const ready = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
+
+  // What was typed before the scripts came is in the fields, but not here.
+  const readFields = useEffectEvent(() => {
+    if (!form.current) return;
+    const early = new FormData(form.current);
+    const chosen = early.get("topic");
+    if (typeof chosen === "string" && chosen !== topic.value) setPicked(chosen);
+    const typed = topic.fields.flatMap(({ name }) => {
+      const value = early.get(name);
+      return typeof value === "string" && value ? [[name, value]] : [];
+    });
+    if (typed.length > 0) setValues(Object.fromEntries(typed));
+  });
+  useLayoutEffect(() => readFields(), []);
+  useEffect(() => {
+    const file = form.current?.querySelector<HTMLInputElement>("[type=file]");
+    if (ready && file?.files?.length) {
+      file.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }, [ready]);
 
   // The button that had focus is gone, so focus goes to what took its place.
   useEffect(() => {
@@ -203,6 +243,71 @@ export function ContactSimple({
     }
   }
 
+  function getField(field: ContactSimpleField) {
+    const { name, label, type = "text", hint, required } = field;
+    const shared = {
+      name,
+      label,
+      hint,
+      error: errors[name],
+      "aria-required": Boolean(required) || undefined,
+    };
+    if (type === "photo") {
+      return (
+        <div key={name} inert={status === "sending"}>
+          <FileUpload
+            {...shared}
+            multiple={false}
+            accept="image/*"
+            maxSize={maxPhotoSize}
+            onFilesChange={([first]) => {
+              clearError(name);
+              setFiles((before) =>
+                first
+                  ? { ...before, [name]: first.file }
+                  : without(before, name),
+              );
+            }}
+            // Like the other fields, only the border says it has focus.
+            className="[&>div]:has-[input:focus-visible]:border-solid [&>div]:has-[input:focus-visible]:border-foreground [&>div]:has-[input:focus-visible]:outline-hidden"
+          />
+        </div>
+      );
+    }
+    const text = {
+      ...shared,
+      value: values[name] ?? "",
+      autoComplete: field.autoComplete,
+      // What is typed now would not be in the message.
+      readOnly: status === "sending",
+    };
+    return type === "area" ? (
+      <TextArea
+        key={name}
+        {...text}
+        onChange={(event) => change(name, event.target.value)}
+      />
+    ) : (
+      <TextField
+        key={name}
+        {...text}
+        type={type}
+        inputMode={field.inputMode}
+        onChange={(event) => change(name, event.target.value)}
+      />
+    );
+  }
+
+  // Without scripts nothing can swap the fields, so all of them are there.
+  const others = topics
+    .flatMap(({ fields }) => fields)
+    .filter(
+      ({ name }, index, all) =>
+        all.findIndex((field) => field.name === name) === index &&
+        !topic.fields.some((field) => field.name === name),
+    );
+  const isPlain = Boolean(action) && !ready && topics.length > 1;
+
   return (
     <section
       {...props}
@@ -252,7 +357,12 @@ export function ContactSimple({
           ) : (
             <form
               ref={form}
-              noValidate
+              // The browser checks it until the scripts can.
+              noValidate={ready}
+              method="post"
+              action={action}
+              // Photos only travel this way.
+              encType="multipart/form-data"
               aria-labelledby={`${id}-title`}
               onSubmit={send}
               className="mt-6 flex flex-col gap-6 md:mt-8"
@@ -263,59 +373,20 @@ export function ContactSimple({
                 name="topic"
                 options={topics}
                 value={[topic.value]}
-                onValueChange={([value]) => pick(value)}
+                onValueChange={([value]) => {
+                  if (status !== "sending") pick(value);
+                }}
+                // Without scripts the chosen chip follows the browser.
+                className="noscript:[&_label:has(:checked)_path]:[stroke-dashoffset:0]! noscript:[&_label:has(:checked)>.choice-chips-fill]:[--choice-chips-spread:1]! noscript:[&_label:not(:has(:checked))>.choice-chips-fill]:[--choice-chips-spread:0]! noscript:[&_label:has(:checked)_span:not([aria-hidden])]:translate-x-2.5! noscript:[&_label:not(:has(:checked))_span:not([aria-hidden])]:translate-x-0!"
               />
-              {topic.fields.map((field) => {
-                const { name, label, type = "text", hint, required } = field;
-                const shared = {
-                  name,
-                  label,
-                  hint,
-                  error: errors[name],
-                  "aria-required": Boolean(required) || undefined,
-                };
-                if (type === "photo") {
-                  return (
-                    <FileUpload
-                      key={name}
-                      {...shared}
-                      multiple={false}
-                      accept="image/*"
-                      maxSize={maxPhotoSize}
-                      onFilesChange={([first]) => {
-                        clearError(name);
-                        setFiles((before) =>
-                          first
-                            ? { ...before, [name]: first.file }
-                            : without(before, name),
-                        );
-                      }}
-                      // Like the other fields, only the border says it has focus.
-                      className="[&>div]:has-[input:focus-visible]:border-solid [&>div]:has-[input:focus-visible]:border-foreground [&>div]:has-[input:focus-visible]:outline-hidden"
-                    />
-                  );
-                }
-                const text = {
-                  ...shared,
-                  value: values[name] ?? "",
-                  autoComplete: field.autoComplete,
-                };
-                return type === "area" ? (
-                  <TextArea
-                    key={name}
-                    {...text}
-                    onChange={(event) => change(name, event.target.value)}
-                  />
-                ) : (
-                  <TextField
-                    key={name}
-                    {...text}
-                    type={type}
-                    inputMode={field.inputMode}
-                    onChange={(event) => change(name, event.target.value)}
-                  />
-                );
-              })}
+              {topic.fields.map(getField)}
+              {action && others.length > 0 && (
+                <noscript>
+                  <div className="flex flex-col gap-6">
+                    {others.map(getField)}
+                  </div>
+                </noscript>
+              )}
               <div>
                 <p
                   role="alert"
@@ -328,10 +399,27 @@ export function ContactSimple({
                   size="lg"
                   loading={status === "sending"}
                   loadingLabel={sendingLabel}
-                  className="w-full px-4 md:w-auto md:px-6"
+                  // Without an `action` a press would only reload the page. The wait
+                  // until the scripts are here is short, and it doesn't show.
+                  disabled={!ready && !action}
+                  className="w-full px-4 disabled:cursor-pointer disabled:opacity-100 md:w-auto md:px-6"
                 >
-                  {topic.submitLabel}
+                  <span className={cn(isPlain && "noscript:hidden")}>
+                    {topic.submitLabel}
+                  </span>
+                  {isPlain && (
+                    <span className="hidden noscript:inline">
+                      {plainSubmitLabel}
+                    </span>
+                  )}
                 </Button>
+                {!action && noScript && (
+                  <noscript>
+                    <div className="mt-4 text-base text-pretty wrap-anywhere">
+                      {noScript}
+                    </div>
+                  </noscript>
+                )}
               </div>
             </form>
           )}

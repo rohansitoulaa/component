@@ -25,15 +25,16 @@ export default defineComponent({
     "A long application. Every topic should fit on one screen.",
   ],
   notes: [
+    "Give it an action, a URL that takes a POST, and the form also works without scripts. The fields of every topic are there then, so check on the server which ones its topic needs.",
     "onSend can return a promise. Reject it when the message wasn't accepted, and give the request a time limit so the button can't wait for ever.",
     "Topics whose fields share a name share what was typed, so an order number survives a change of mind.",
     'A field without required can stay empty. Say so in its label, as in "A photo, if you have one".',
     "Check everything again on the server, the photo's type and size too, and limit how often one person can send.",
     "The pot in the demo is by Tom Crew, on Unsplash. The business and the orders are made up.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-25",
-  updated: "2026-12-25",
+  updated: "2026-12-26",
   preview: "page",
   options: {
     topic: {

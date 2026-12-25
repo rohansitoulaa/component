@@ -1,10 +1,11 @@
 "use client";
 
 import {
-  useId,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ComponentProps,
   type ReactNode,
@@ -54,7 +55,18 @@ export interface BookingCardProps extends Omit<
   locale?: string;
   /** 12-hour or 24-hour times. Without it, the language decides. */
   hourCycle?: "h12" | "h23";
+  /** A URL that takes the form as a POST with `when`, such as 2027-01-28T09:30, so it also works before the scripts load or without them. Without `onBook` it always goes there. Without `action`, the button waits for the scripts. */
+  action?: string;
+  /** Where scripts are off and there is no `action`: how else to reach you, such as an address to write to. */
+  noScript?: ReactNode;
 }
+
+const timeClass =
+  "relative flex min-h-11 cursor-pointer touch-manipulation items-center justify-center rounded-lg border border-input px-1 text-center text-sm font-medium tabular-nums transition-[background-color,border-color] duration-(--duration) ease-(--ease) select-none not-has-checked:hover:bg-accent has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring motion-reduce:transition-none";
+const timeInput =
+  "absolute inset-0 cursor-[inherit] appearance-none outline-none";
+
+const subscribeToNothing = () => () => {};
 
 export function BookingCard({
   title,
@@ -71,11 +83,12 @@ export function BookingCard({
   timeLabel = "Time",
   locale = "en",
   hourCycle,
+  action,
+  noScript,
   className,
   ...props
 }: BookingCardProps) {
   const Heading = `h${headingLevel}` as const;
-  const id = useId();
   const [pickedDate, setPickedDate] = useState<string>();
   const [pickedTime, setPickedTime] = useState<string>();
   const [booked, setBooked] = useState<{ date: string; time: string }>();
@@ -88,6 +101,12 @@ export function BookingCard({
   const strip = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const done = useRef<HTMLDivElement>(null);
+  /** False in the server's HTML, and until the scripts have taken over. */
+  const ready = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
 
   const free = days.filter(({ times }) => times.length > 0);
   const day = free.find(({ date }) => date === pickedDate) ?? free[0];
@@ -113,6 +132,17 @@ export function BookingCard({
     });
   const showDay = (date: string) =>
     show(toDate(date), { weekday: "long", day: "numeric", month: "long" });
+
+  // What was picked before the scripts came is in the form, but not here.
+  const readForm = useEffectEvent(() => {
+    if (!form.current) return;
+    const early = new FormData(form.current);
+    const date = String(early.get("day") ?? "");
+    const [when, at] = String(early.get("when") ?? "").split("T");
+    if (date && date !== day?.date) setPickedDate(date);
+    if (at && when === date) setPickedTime(at);
+  });
+  useLayoutEffect(() => readForm(), []);
 
   async function book() {
     if (busy.current || !day || !time) return;
@@ -200,13 +230,23 @@ export function BookingCard({
           <form
             ref={form}
             inert={booked !== undefined}
+            method="post"
+            action={action}
+            // The browser asks for a time until this does.
+            noValidate={ready}
             onSubmit={(event) => {
+              // Nobody here takes it, so the browser sends it to `action`.
+              if (action && !onBook && time) return;
               event.preventDefault();
               void book();
             }}
-            className={cn(face, "flex flex-col gap-4", booked && "opacity-0")}
+            className={cn(
+              face,
+              "group/form flex flex-col gap-4",
+              booked && "opacity-0",
+            )}
           >
-            <fieldset className="min-w-0">
+            <fieldset className={cn("min-w-0", action && "noscript:hidden")}>
               <legend className="sr-only">{dayLabel}</legend>
               <div className="flex min-h-11 items-center justify-between">
                 <p aria-hidden className="text-sm font-medium">
@@ -283,7 +323,8 @@ export function BookingCard({
                       >
                         <input
                           type="radio"
-                          name={`${id}-day`}
+                          name="day"
+                          value={date}
                           checked={chosen}
                           disabled={full}
                           onChange={() => {
@@ -313,7 +354,7 @@ export function BookingCard({
             </fieldset>
 
             <fieldset
-              className="min-w-0"
+              className={cn("min-w-0", action && "noscript:hidden")}
               // Room for the fullest day, so nothing below moves.
               style={{ minHeight: `${rows * 3.25 - 0.5}rem` }}
             >
@@ -323,25 +364,53 @@ export function BookingCard({
                 className="grid grid-cols-3 gap-2 transition-opacity duration-(--duration) ease-(--ease) motion-reduce:transition-none starting:opacity-0"
               >
                 {day?.times.map((option) => (
-                  <label
-                    key={option}
-                    className="relative flex min-h-11 cursor-pointer touch-manipulation items-center justify-center rounded-lg border border-input px-1 text-center text-sm font-medium tabular-nums transition-[background-color,border-color] duration-(--duration) ease-(--ease) select-none not-has-checked:hover:bg-accent has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring motion-reduce:transition-none"
-                  >
+                  <label key={option} className={timeClass}>
                     <input
                       type="radio"
-                      name={`${id}-time`}
+                      name="when"
+                      value={`${day.date}T${option}`}
+                      required={!ready}
                       checked={option === time}
                       onChange={() => {
                         setPickedTime(option);
                         setFailed(false);
                       }}
-                      className="absolute inset-0 cursor-[inherit] appearance-none outline-none"
+                      className={timeInput}
                     />
                     {showTime(option)}
                   </label>
                 ))}
               </div>
             </fieldset>
+
+            {action && (
+              // Nothing can swap the times without scripts, so every day has its own.
+              <noscript>
+                <div className="flex flex-col gap-4">
+                  {free.map(({ date, times }) => (
+                    <fieldset key={date} className="min-w-0">
+                      <legend className="mb-2 text-sm font-medium">
+                        {showDay(date)}
+                      </legend>
+                      <div className="grid grid-cols-3 gap-2">
+                        {times.map((option) => (
+                          <label key={option} className={timeClass}>
+                            <input
+                              type="radio"
+                              name="when"
+                              value={`${date}T${option}`}
+                              required
+                              className={timeInput}
+                            />
+                            {showTime(option)}
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                  ))}
+                </div>
+              </noscript>
+            )}
 
             <div className="mt-auto flex flex-col gap-3">
               {failed && (
@@ -354,9 +423,17 @@ export function BookingCard({
               )}
               <button
                 type="submit"
+                // Without an `action` a press would only reload the page. The wait
+                // until the scripts are here is short, and it doesn't show.
+                disabled={!ready && !action}
                 aria-disabled={!time || waiting || undefined}
                 aria-busy={waiting || undefined}
-                className="relative flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-center rounded-lg bg-primary px-4 text-base font-semibold whitespace-nowrap text-primary-foreground transition-[background-color,opacity,scale] duration-(--duration) ease-(--ease) select-none not-aria-disabled:hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring not-aria-disabled:active:scale-[0.98] aria-busy:cursor-progress aria-disabled:not-aria-busy:cursor-not-allowed aria-disabled:not-aria-busy:opacity-50 motion-reduce:transition-none"
+                className={cn(
+                  "relative flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-center rounded-lg bg-primary px-4 text-base font-semibold whitespace-nowrap text-primary-foreground transition-[background-color,opacity,scale] duration-(--duration) ease-(--ease) select-none not-aria-disabled:hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring not-aria-disabled:active:scale-[0.98] aria-busy:cursor-progress aria-disabled:not-aria-busy:cursor-not-allowed aria-disabled:not-aria-busy:opacity-50 motion-reduce:transition-none",
+                  // A time picked before the scripts came counts at once.
+                  "group-has-[[name=when]:checked]/form:not-aria-busy:cursor-pointer! group-has-[[name=when]:checked]/form:opacity-100!",
+                  action && "noscript:cursor-pointer! noscript:opacity-100!",
+                )}
               >
                 <span className={cn(waiting && "opacity-0")}>{bookLabel}</span>
                 {waiting && (
@@ -375,6 +452,13 @@ export function BookingCard({
                   </svg>
                 )}
               </button>
+              {!action && noScript && (
+                <noscript>
+                  <div className="text-sm text-pretty wrap-anywhere">
+                    {noScript}
+                  </div>
+                </noscript>
+              )}
             </div>
           </form>
 

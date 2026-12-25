@@ -49,6 +49,7 @@ export function ShopHeader({ bagCount }: { bagCount: number }) {
       links={[{ label: "Journal", href: "/journal" }]}
       bagCount={bagCount}
       bagHref="/bag"
+      action="/search"
       onSearch={(query) =>
         router.push(`/search?q=${encodeURIComponent(query)}`)
       }

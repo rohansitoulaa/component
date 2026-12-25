@@ -26,6 +26,7 @@ export default defineComponent({
     "Links that have nothing to show. Turn the pictures off or use a simpler header.",
   ],
   notes: [
+    "Without scripts the menu button opens a plain list with every link. Give it an action, the page with the results, and that list has a search too.",
     "It scrolls away with the page. Add sticky top-0 with className to keep it in view.",
     "Links that don't fit in the bar move into the drawer, whatever the screen.",
     "Give pictures an empty alt. The link beside them says it.",
@@ -33,7 +34,7 @@ export default defineComponent({
     "On a touch screen the panel shows the first picture, and a tap goes straight to the pot.",
     "The pots in the demo are by Tom Crew, on Unsplash. The business and the prices are made up.",
   ],
-  version: "1.0.1",
+  version: "1.1.0",
   added: "2026-12-25",
   updated: "2026-12-26",
   preview: "page",

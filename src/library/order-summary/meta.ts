@@ -24,6 +24,7 @@ export default defineComponent({
     "Where people still change how many they want. That is a cart.",
   ],
   notes: [
+    "Give it an action, a URL that takes a POST, and the code field also works without scripts.",
     "Prices are whole numbers in the smallest unit of the currency, so 2600 is £26.",
     "You work out the total and the lines and pass them in, so they are the same as on your server.",
     "onCode returns what's wrong with a code, and the one they may have meant. When it's right, pass new lines, a new total and the code in words.",
@@ -31,7 +32,7 @@ export default defineComponent({
     "The switch hides the prices on this page. Leave them out of the printed slip as well.",
     "The business, people and prices are made up.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",

@@ -82,6 +82,7 @@ function Till({ showLabel, defaultValues, onPay }: DemoProps<typeof meta>) {
       stamp={<Bowl />}
       payment={<CardFields />}
       onPay={answer}
+      noScript="Paying needs JavaScript. Write to hello@dunnock.example and we’ll send you a bill instead."
       emptyAction={{ label: "See the bowls", href: "/shop/bowls" }}
       texts={{
         getCount: (count) => `${count} ${count === 1 ? "pot" : "pots"}`,

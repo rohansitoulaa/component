@@ -99,6 +99,7 @@ export default function Demo({
       title="Did it arrive in one piece?"
       topics={photoUpload ? topics : noPhoto}
       defaultTopic={topic}
+      noScript="This needs JavaScript. Write to hello@dunnock.example with your order number instead."
       onSend={async () => {
         await new Promise((done) => setTimeout(done, 1400));
         if (sending === "fails") throw new Error("Not sent");

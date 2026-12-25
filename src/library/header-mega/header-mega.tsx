@@ -8,6 +8,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentProps,
   type ElementType,
   type ReactNode,
@@ -59,8 +60,10 @@ export interface HeaderMegaProps extends ComponentProps<"header"> {
   bagCount?: number;
   /** Where the bag leads. Without it there is no bag. */
   bagHref?: string;
-  /** Called with the words when someone searches. Without it there is no search. */
+  /** Called with the words when someone searches. Without this and `action` there is no search. */
   onSearch?: (query: string) => void;
+  /** The page with the results. It gets `q` in its address, so searching also works without scripts. Without `onSearch` it always goes there. */
+  action?: string;
   /** Groups side by side in the panel. */
   columns?: 2 | 3;
   /** Shows the large picture in the panel. */
@@ -105,6 +108,8 @@ function isFromKeyboard(event: Event | undefined) {
   return event.type === "click" && (event as MouseEvent).detail === 0;
 }
 
+const subscribeToNothing = () => () => {};
+
 export function HeaderMega({
   logo,
   homeHref = "/",
@@ -113,6 +118,7 @@ export function HeaderMega({
   bagCount = 0,
   bagHref,
   onSearch,
+  action,
   columns = 2,
   pictures = true,
   bagLabel = "Bag",
@@ -134,6 +140,15 @@ export function HeaderMega({
   /** The links are too wide for the bar, so it keeps the menu button. */
   const [crowded, setCrowded] = useState(false);
   const [searching, setSearching] = useState(false);
+  /** The menus that have been open. Their pictures load then, not with the page. */
+  const [seen, setSeen] = useState<readonly number[]>([]);
+  /** False in the server's HTML, and until the scripts have taken over. */
+  const ready = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
+  const canSearch = Boolean(onSearch || action);
   const bar = useRef<HTMLElement>(null);
   const room = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -179,7 +194,7 @@ export function HeaderMega({
             className={cn(
               "inline-flex min-h-11 min-w-0 items-center rounded-md text-xl leading-tight font-bold tracking-[-0.02em] wrap-anywhere lg:max-w-64 lg:shrink-0",
               // On a phone the open search lies over the name.
-              onSearch && "mr-13 lg:mr-0",
+              canSearch && "mr-13 noscript:mr-0 lg:mr-0",
               searching && "max-md:invisible",
               focusRing,
             )}
@@ -190,7 +205,7 @@ export function HeaderMega({
           <div
             ref={room}
             className={cn(
-              "hidden h-full min-w-0 grow lg:block",
+              "hidden h-full min-w-0 grow noscript:hidden! lg:block",
               // Still measured, so the links can come back.
               crowded && "invisible overflow-clip",
             )}
@@ -203,6 +218,9 @@ export function HeaderMega({
               onValueChange={(next, details) => {
                 setInstant(isFromKeyboard(details.event));
                 setMenu(next);
+                if (next !== null && !seen.includes(next)) {
+                  setSeen([...seen, next]);
+                }
               }}
               className="h-full"
             >
@@ -224,11 +242,13 @@ export function HeaderMega({
                         <Chevron className="group-data-popup-open:rotate-180" />
                       </span>
                     </NavigationMenu.Trigger>
-                    <NavigationMenu.Content className="w-full">
+                    {/* In the page before it opens, so its links can be found. */}
+                    <NavigationMenu.Content keepMounted className="w-full">
                       <Panel
                         menu={entry}
                         columns={columns}
                         pictures={pictures}
+                        loadPictures={seen.includes(index)}
                         linkComponent={Link}
                       />
                     </NavigationMenu.Content>
@@ -268,14 +288,17 @@ export function HeaderMega({
             </NavigationMenu.Root>
           </div>
 
-          {onSearch && (
+          {canSearch && (
             <form
               role="search"
+              action={action}
               onSubmit={(event) => {
-                event.preventDefault();
                 const data = new FormData(event.currentTarget);
                 const query = String(data.get("q") ?? "").trim();
-                if (query) onSearch(query);
+                // Nobody here takes it, so the browser opens the page with the results.
+                if (query && action && !onSearch) return;
+                event.preventDefault();
+                if (query) onSearch?.(query);
               }}
               onFocus={(event) =>
                 setSearching(event.target instanceof HTMLInputElement)
@@ -288,7 +311,7 @@ export function HeaderMega({
               }}
               // It opens over the name on a phone and into its own room on a
               // wide screen. The room itself doesn't catch any clicks.
-              className="pointer-events-none absolute inset-y-0 right-0 flex w-full items-center md:w-80 lg:static lg:ml-auto lg:w-56 lg:shrink-0 xl:w-72 [&_button]:pointer-events-auto [&_input]:pointer-events-auto"
+              className="pointer-events-none absolute noscript:hidden! inset-y-0 right-0 flex w-full items-center md:w-80 lg:static lg:ml-auto lg:w-56 lg:shrink-0 xl:w-72 [&_button]:pointer-events-auto [&_input]:pointer-events-auto"
             >
               <SearchField
                 name="q"
@@ -298,6 +321,9 @@ export function HeaderMega({
                 enterKeyHint="search"
                 className="flex justify-end"
               />
+              {/* Enter presses it. Without an `action` that would only reload the
+                  page, so it waits for the scripts. */}
+              <button type="submit" hidden disabled={!ready && !action} />
             </form>
           )}
         </div>
@@ -338,18 +364,12 @@ export function HeaderMega({
                 ref={button}
                 label={menuLabel}
                 variant="outline"
-                className={cn("size-11", !crowded && "lg:hidden")}
+                className={cn(
+                  "size-11 noscript:hidden",
+                  !crowded && "lg:hidden",
+                )}
               >
-                <svg
-                  aria-hidden
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                >
-                  <path d="M3 7h14M3 13h14" />
-                </svg>
+                <MenuIcon />
               </IconButton>
             }
           />
@@ -439,8 +459,111 @@ export function HeaderMega({
             </Drawer.Viewport>
           </Drawer.Portal>
         </Drawer.Root>
+
+        <noscript>
+          {/* The menus open with a script. This one opens without. */}
+          <details className="group">
+            <summary
+              aria-label={menuLabel}
+              className={cn(
+                "grid size-11 cursor-pointer list-none place-items-center rounded-lg border border-border bg-card text-card-foreground hover:bg-accent hover:text-accent-foreground [&::-webkit-details-marker]:hidden",
+                focusRing,
+              )}
+            >
+              <MenuIcon className="size-5" />
+            </summary>
+            <div className="absolute inset-x-0 top-full max-h-[calc(100svh-5rem)] overflow-y-auto overscroll-contain border-b border-border bg-background px-4 pt-4 pb-10 md:px-8 xl:px-20">
+              <div className="mx-auto w-full max-w-7xl">
+                {action && (
+                  <form
+                    role="search"
+                    action={action}
+                    className="mb-6 flex gap-2"
+                  >
+                    <input
+                      type="search"
+                      name="q"
+                      required
+                      aria-label={searchLabel}
+                      placeholder={searchPlaceholder}
+                      autoComplete="off"
+                      className="h-11 w-full max-w-md min-w-0 rounded-lg border border-input bg-card px-3 text-base text-card-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-hidden"
+                    />
+                    <button
+                      type="submit"
+                      className={getButtonClass({ className: "h-11 shrink-0" })}
+                    >
+                      {searchPlaceholder}
+                    </button>
+                  </form>
+                )}
+                <nav aria-label={navLabel}>
+                  <PlainMenu menus={menus} links={links} linkComponent={Link} />
+                </nav>
+              </div>
+            </div>
+          </details>
+        </noscript>
       </div>
     </header>
+  );
+}
+
+/** Every link in a plain list, for a page without scripts. */
+function PlainMenu({
+  menus,
+  links,
+  linkComponent: Link,
+}: {
+  menus: readonly HeaderMegaMenu[];
+  links: readonly HeaderMegaLink[];
+  linkComponent: ElementType;
+}) {
+  return (
+    <>
+      {menus.map(({ label, groups, all }, index) => (
+        <div key={index} className="mb-4">
+          {menus.length > 1 && (
+            <p className="py-2 text-base text-muted-foreground">{label}</p>
+          )}
+          <ul className="grid gap-x-6 gap-y-6 md:grid-cols-2 lg:grid-cols-4 xl:gap-x-8">
+            {groups.map((group, at) => (
+              <li key={at} className="min-w-0">
+                {group.href ? (
+                  <Link
+                    href={group.href}
+                    className={cn(drawerRow, "text-lg font-semibold")}
+                  >
+                    {group.label}
+                  </Link>
+                ) : (
+                  <p className="py-2 text-lg font-semibold wrap-anywhere">
+                    {group.label}
+                  </p>
+                )}
+                <ul>
+                  {group.links.map((item, each) => (
+                    <li key={each}>
+                      <ItemLink {...item} linkComponent={Link} />
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+          {all && <DrawerLink {...all} linkComponent={Link} />}
+        </div>
+      ))}
+      {links.length > 0 && (
+        <ul>
+          {links.map((entry) => (
+            <li key={entry.href}>
+              <DrawerLink {...entry} linkComponent={Link} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -449,11 +572,13 @@ function Panel({
   menu,
   columns,
   pictures,
+  loadPictures,
   linkComponent: Link,
 }: {
   menu: HeaderMegaMenu;
   columns: 2 | 3;
   pictures: boolean;
+  loadPictures: boolean;
   linkComponent: ElementType;
 }) {
   const shots = pictures
@@ -588,7 +713,7 @@ function Panel({
                     key !== shot.key && "opacity-0",
                   )}
                 >
-                  {image}
+                  {loadPictures && image}
                 </div>
               ))}
             </div>
@@ -627,6 +752,33 @@ function DrawerLink({
   );
 }
 
+function ItemLink({
+  label,
+  href,
+  current,
+  detail,
+  linkComponent: Link,
+}: HeaderMegaItem & { linkComponent: ElementType }) {
+  return (
+    <Link
+      href={href}
+      aria-current={current ? "page" : undefined}
+      className={cn(
+        drawerRow,
+        "min-h-11 justify-between text-base",
+        current && "font-semibold",
+      )}
+    >
+      <span className="min-w-0">{label}</span>
+      {detail && (
+        <span className="shrink-0 text-muted-foreground tabular-nums">
+          {detail}
+        </span>
+      )}
+    </Link>
+  );
+}
+
 function DrawerGroup({
   group: { label, href, links },
   allLabel,
@@ -661,22 +813,7 @@ function DrawerGroup({
       >
         {links.map((item, index) => (
           <li key={index}>
-            <Link
-              href={item.href}
-              aria-current={item.current ? "page" : undefined}
-              className={cn(
-                drawerRow,
-                "min-h-11 justify-between text-base",
-                item.current && "font-semibold",
-              )}
-            >
-              <span className="min-w-0">{item.label}</span>
-              {item.detail && (
-                <span className="shrink-0 text-muted-foreground tabular-nums">
-                  {item.detail}
-                </span>
-              )}
-            </Link>
+            <ItemLink {...item} linkComponent={Link} />
           </li>
         ))}
         {href && (
@@ -697,6 +834,22 @@ function DrawerGroup({
         )}
       </ul>
     </>
+  );
+}
+
+function MenuIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      className={className}
+    >
+      <path d="M3 7h14M3 13h14" />
+    </svg>
   );
 }
 

@@ -45,6 +45,8 @@ export function BrokenPot() {
           sentText: "We’ll write back tomorrow.",
         },
       ]}
+      // Takes the same fields without scripts.
+      action="/api/help"
       onSend={async ({ topic, values, files }) => {
         const body = new FormData();
         body.set("topic", topic);
