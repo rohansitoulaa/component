@@ -7,6 +7,7 @@ const categoryOrder = [
   "Inputs",
   "Cards",
   "Sections",
+  "Fonts",
   "Icons",
   "Text",
   "Transitions",
@@ -22,6 +23,11 @@ const order = [
   "Contact",
   "Footer",
   "Ecommerce",
+  "Plain",
+  "Headlines",
+  "Serif",
+  "Handwritten",
+  "Code and numbers",
 ];
 
 /** The plain components, which come before the others in their group. */

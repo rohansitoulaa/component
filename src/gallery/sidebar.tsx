@@ -15,9 +15,14 @@ export type NavEntry = Dated & {
   title: string;
   category: string;
   subCategory?: string;
+  href: string;
 };
 
-export type NavProps = { categories: Category<NavEntry>[]; builtOn: string };
+/** One with a page of its own that the home page doesn't lead to has a link. */
+export type NavCategory = Category<NavEntry> & {
+  page?: { href: string; label: string };
+};
+export type NavProps = { categories: NavCategory[]; builtOn: string };
 
 function NavLink({
   href,
@@ -85,7 +90,7 @@ function EntryList({
     <ul className="flex flex-col gap-0.5">
       {entries.map((entry) => (
         <li key={entry.name}>
-          <NavLink href={`/components/${entry.name}`} onNavigate={onNavigate}>
+          <NavLink href={entry.href} onNavigate={onNavigate}>
             {entry.title}
             <Badge entry={entry} builtOn={builtOn} />
           </NavLink>
@@ -144,6 +149,11 @@ export function Sidebar({
             <Chevron className="group-open/category:rotate-90" />
           </summary>
           <div className="mt-1 flex flex-col gap-0.5">
+            {category.page && (
+              <NavLink href={category.page.href} onNavigate={onNavigate}>
+                {category.page.label}
+              </NavLink>
+            )}
             {category.groups.map((group) => {
               const list = (
                 <EntryList

@@ -1,16 +1,8 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque } from "next/font/google";
 import { defaultMode, restoreMode } from "@/gallery/mode";
+import { siteFont } from "@/gallery/site-font";
 import { siteName } from "@/site";
 import "./globals.css";
-
-const siteFont = Bricolage_Grotesque({
-  subsets: ["latin"],
-  axes: ["opsz"],
-  variable: "--font-site",
-  // globals.css has a closer one.
-  adjustFontFallback: false,
-});
 
 export const metadata: Metadata = {
   title: { default: siteName, template: `%s | ${siteName}` },

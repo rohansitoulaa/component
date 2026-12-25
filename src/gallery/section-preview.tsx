@@ -59,11 +59,12 @@ function useFirstSize() {
  * The size of each frame. In CSS, so it's right in the first paint, before any
  * script runs. Some sections are taller for a finger, whose targets are larger.
  */
-function getFrameCss(id: string, heights?: Heights) {
+function getFrameCss(id: string, fillsScreen: boolean, heights?: Heights) {
   const rule = (size: FrameSize, pointer: keyof Heights, when: string) => {
     const { width, screen } = frames[size];
     const height = heights?.[pointer][size] ?? screen;
-    return `[id="${id}"]${when}{--width:${width};--height:${height}}`;
+    const page = fillsScreen ? `;--screen:${screen}` : "";
+    return `[id="${id}"]${when}{--width:${width};--height:${height}${page}}`;
   };
   const rules = (pointer: keyof Heights) => [
     // Until the page knows which one it is.
@@ -93,7 +94,7 @@ export function SectionPreview({
   name: string;
   title: string;
   options: Options;
-  /** The frame is as tall as a screen, whatever the section reports. */
+  /** Its page is as tall as a screen, and what it leaves empty isn't shown. */
   fillsScreen: boolean;
   /** Unknown until its pictures are made. */
   heights?: Heights;
@@ -133,8 +134,10 @@ export function SectionPreview({
     if (event.data?.type === "magpie:ready") send();
     if (event.data?.type !== "magpie:height") return;
     // It has no size while the code is shown.
-    if (fillsScreen || !size || !frame.current.offsetWidth) return;
-    const next = event.data.height;
+    if (!size || !frame.current.offsetWidth) return;
+    const next = fillsScreen
+      ? Math.min(event.data.height, frames[size].screen)
+      : event.data.height;
     if (next <= 0) return;
     // The controls below stay where they are when the section gets shorter.
     setReported({
@@ -189,7 +192,7 @@ export function SectionPreview({
         </a>
       </div>
       <div className="@container overflow-hidden rounded-xl border border-border bg-muted">
-        <style>{getFrameCss(id, heights)}</style>
+        <style>{getFrameCss(id, fillsScreen, heights)}</style>
         {/* The outline shows beside a narrow frame. On a full one it is cut off. */}
         <div
           ref={stage}
@@ -203,7 +206,7 @@ export function SectionPreview({
             ref={frame}
             title={`${title} preview`}
             src={`/preview/${name}`}
-            className="absolute top-0 left-0 h-[calc(var(--height)*1px)] w-[calc(var(--width)*1px)] origin-top-left scale-[min(1,tan(atan2(100cqw,var(--width)*1px)))] bg-background"
+            className="absolute top-0 left-0 h-[calc(var(--screen,var(--height))*1px)] w-[calc(var(--width)*1px)] origin-top-left scale-[min(1,tan(atan2(100cqw,var(--width)*1px)))] bg-background"
           />
         </div>
       </div>

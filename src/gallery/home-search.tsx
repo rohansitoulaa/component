@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  lazy,
   Suspense,
   useCallback,
   useLayoutEffect,
@@ -11,10 +12,15 @@ import {
   type ReactNode,
 } from "react";
 import type { Entry } from "@/registry/catalog";
-import { search } from "@/registry/search";
+import { searchAll } from "@/registry/search-all";
 import { cn } from "@/lib/utils";
 import { Cards } from "./cards";
+import type { FontTile } from "./font-tiles";
 import { focusRing } from "./styles";
+
+/* Its styles name every font, so they stay off the home page until a search
+   finds one. */
+const FontTiles = lazy(() => import("./font-tiles"));
 
 function getCommonTags(entries: Entry[]) {
   const counts = new Map<string, number>();
@@ -62,10 +68,12 @@ function ReadQuery({ onRead }: { onRead: (query: string) => void }) {
 /** Everything that matches the search, or `children` when there is none. */
 export function HomeSearch({
   entries,
+  fonts,
   builtOn,
   children,
 }: {
   entries: Entry[];
+  fonts: FontTile[];
   builtOn: string;
   children: ReactNode;
 }) {
@@ -77,7 +85,8 @@ export function HomeSearch({
     (next: string) => startLoading(() => setQuery(next)),
     [],
   );
-  const matches = query ? search(entries, query) : [];
+  const matches = query ? searchAll(entries, fonts, query) : undefined;
+  const count = matches ? matches.components.length + matches.fonts.length : 0;
 
   return (
     <>
@@ -85,7 +94,7 @@ export function HomeSearch({
         <ReadQuery onRead={onRead} />
       </Suspense>
       <p role="status" className="sr-only">
-        {query && `${matches.length} found`}
+        {query && `${count} found`}
       </p>
       <div
         className={cn(
@@ -93,10 +102,20 @@ export function HomeSearch({
           isLoading && "opacity-60 delay-150",
         )}
       >
-        {!query ? (
+        {!matches ? (
           children
-        ) : matches.length > 0 ? (
-          <Cards entries={matches} builtOn={builtOn} />
+        ) : count > 0 ? (
+          <div
+            className={cn(
+              "flex gap-4",
+              matches.fontsFirst ? "flex-col-reverse" : "flex-col",
+            )}
+          >
+            {matches.components.length > 0 && (
+              <Cards entries={matches.components} builtOn={builtOn} />
+            )}
+            {matches.fonts.length > 0 && <FontTiles fonts={matches.fonts} />}
+          </div>
         ) : (
           <NoMatches query={query} entries={entries} />
         )}

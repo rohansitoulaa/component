@@ -1,7 +1,9 @@
 import type { NextRequest } from "next/server";
-import { catalog } from "@/registry/catalog";
+import { catalog, type Entry } from "@/registry/catalog";
+import { getFontSummary } from "@/registry/font-code";
+import { fonts } from "@/registry/fonts";
 import { getCategories, getItemType } from "@/registry/item";
-import { search } from "@/registry/search";
+import { searchAll } from "@/registry/search-all";
 import { registryName, siteUrl } from "@/site";
 
 function readNumber(value: string | null, fallback: number) {
@@ -10,15 +12,36 @@ function readNumber(value: string | null, fallback: number) {
   return Number.isInteger(number) && number >= 0 ? number : fallback;
 }
 
+function getSummary(entry: Entry) {
+  return {
+    name: entry.name,
+    type: getItemType(entry),
+    title: entry.title,
+    description: entry.description,
+    categories: getCategories(entry),
+    meta: {
+      version: entry.version,
+      updated: entry.updated,
+      tags: entry.tags,
+      page: `${siteUrl}/r/${entry.name}.md`,
+    },
+  };
+}
+
 export function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const limit = readNumber(params.get("limit"), 100);
   const offset = readNumber(params.get("offset"), 0);
   const types = params.get("type")?.split(",").filter(Boolean) ?? [];
 
-  const matches = search(catalog, params.get("q") ?? "").filter(
-    (entry) => types.length === 0 || types.includes(getItemType(entry)),
-  );
+  const found = searchAll(catalog, fonts, params.get("q") ?? "");
+  const components = found.components.map(getSummary);
+  const fontItems = found.fonts.map(getFontSummary);
+  const matches = (
+    found.fontsFirst
+      ? [...fontItems, ...components]
+      : [...components, ...fontItems]
+  ).filter(({ type }) => types.length === 0 || types.includes(type));
   // A limit of 0 means no limit.
   const end = limit === 0 ? matches.length : offset + limit;
 
@@ -26,19 +49,7 @@ export function GET(request: NextRequest) {
     $schema: "https://ui.shadcn.com/schema/registry.json",
     name: registryName,
     homepage: siteUrl,
-    items: matches.slice(offset, end).map((entry) => ({
-      name: entry.name,
-      type: getItemType(entry),
-      title: entry.title,
-      description: entry.description,
-      categories: getCategories(entry),
-      meta: {
-        version: entry.version,
-        updated: entry.updated,
-        tags: entry.tags,
-        page: `${siteUrl}/r/${entry.name}.md`,
-      },
-    })),
+    items: matches.slice(offset, end),
     pagination: {
       total: matches.length,
       offset,

@@ -6,7 +6,7 @@ type Searchable = Pick<
 > & { name: string };
 
 /** Words that ask for something without saying what. */
-const fillers = new Set(
+export const fillers = new Set(
   `a about after all also am an and any anything are as at be been but by can
   could d do does for from get give good has have how i if in into is it its
   kind ll looking m made make makes me my need needs nice no of off on one or

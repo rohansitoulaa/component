@@ -37,7 +37,12 @@ export default async function PreviewPage({
       <script
         dangerouslySetInnerHTML={{ __html: getFirstScript(state.mode) }}
       />
-      <PreviewFrame name={name} options={options} initial={state} />
+      <PreviewFrame
+        name={name}
+        options={options}
+        initial={state}
+        fillsScreen={entry.height === "screen"}
+      />
     </>
   );
 }

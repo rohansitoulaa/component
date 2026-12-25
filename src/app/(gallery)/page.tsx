@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { toDay } from "@/registry/badge";
 import { catalog, type Entry } from "@/registry/catalog";
 import { getLiveNames } from "@/registry/define";
+import { fonts } from "@/registry/fonts";
 import {
   getFeatured,
   groupByCategory,
@@ -51,6 +52,20 @@ function CategoryRow({
   );
 }
 
+/** What the search needs of each font. */
+const fontTiles = fonts.map(
+  ({ name, title, description, group, tags, whenToUse, headline, line }) => ({
+    name,
+    title,
+    description,
+    group,
+    tags,
+    whenToUse,
+    headline,
+    line,
+  }),
+);
+
 /** A row for each category, or everything that matches the search. */
 export default function HomePage() {
   const builtOn = toDay(new Date());
@@ -60,7 +75,7 @@ export default function HomePage() {
     <>
       <h1 className="sr-only">Components</h1>
       <LoadDemos names={getLiveNames(categories.flatMap(getFeatured))} />
-      <HomeSearch entries={catalog} builtOn={builtOn}>
+      <HomeSearch entries={catalog} fonts={fontTiles} builtOn={builtOn}>
         <div className="flex flex-col gap-16">
           {categories.map((category) => (
             <CategoryRow

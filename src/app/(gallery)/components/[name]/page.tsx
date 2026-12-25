@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
+import { CodeBlock, type CodeFile } from "@/gallery/code-block";
+import { List, Section, WithCode } from "@/gallery/section";
 import { focusRing } from "@/gallery/styles";
-import { CodeBlock, Workbench, type CodeFile } from "@/gallery/workbench";
+import { Workbench } from "@/gallery/workbench";
 import { catalog, findEntry } from "@/registry/catalog";
 import { cn } from "@/lib/utils";
 import { highlight } from "@/registry/highlight";
@@ -39,35 +41,6 @@ async function toFile(
   lang: "tsx" | "jsx" | "ts" | "js",
 ): Promise<CodeFile> {
   return { name: `${name}.${lang}`, code, html: await highlight(code, lang) };
-}
-
-function Section({
-  id,
-  title,
-  children,
-}: {
-  id: string;
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-4">
-      <h2 id={id} className="text-2xl font-semibold">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-function List({ items }: { items: readonly string[] }) {
-  return (
-    <ul className="flex list-disc flex-col gap-2 pl-5 text-pretty text-muted-foreground">
-      {items.map((item) => (
-        <li key={item}>{item}</li>
-      ))}
-    </ul>
-  );
 }
 
 export default async function ComponentPage({
@@ -187,7 +160,9 @@ export default async function ComponentPage({
                 <span className="text-muted-foreground">{prop.type}</span>
               </dt>
               <dd className="flex flex-col gap-1 text-sm">
-                {prop.description}
+                <span>
+                  <WithCode>{prop.description}</WithCode>
+                </span>
                 {(prop.required || prop.default) && (
                   <span className="text-muted-foreground">
                     {prop.required ? (

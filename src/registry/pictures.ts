@@ -8,7 +8,8 @@ type Picture = {
   light: string;
   dark: string;
   height: number;
-  /** How tall the section is in each frame, unless it fills the screen. */
+  /** How tall the section is in each frame, at most a screen for one
+      that fills it. */
   heights?: Heights;
 };
 
