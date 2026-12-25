@@ -31,7 +31,7 @@ const ids = {
   drying: "1604095616439-216735abec0c",
   collapsed: "1604926247748-b0726e502253",
   "night-counter": "1657498023828-1e0181449d9f",
-  "room-desk": "1779547011126-c646b7de93b5",
+  "room-secretary": "1587540006503-581d37ea394d",
   "room-window": "1630888728969-5e43f55a7a18",
   "customs-house": "1579297206620-c410c4af42e4",
   "fish-oven": "1717465962264-517140fe69b1",

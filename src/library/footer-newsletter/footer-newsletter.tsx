@@ -38,10 +38,15 @@ export interface FooterNewsletterProps extends Omit<
   };
   /** Who wrote it. */
   letterSign?: ReactNode;
-  /** Called with an address that looks right. Return a promise and the button waits. Return "already" for someone who is on the list. */
-  onSubscribe?: (email: string) => void | "already" | Promise<void | "already">;
+  /** Called with an address that looks right. Return a promise and the button waits. Return "already" for someone who is on the list. `trapped` is what stands in the hidden field of `trap`. Send nothing then, and let the promise fail: it can be a person whose browser filled it in. */
+  onSubscribe?: (
+    email: string,
+    trapped?: string,
+  ) => void | "already" | Promise<void | "already">;
   /** The address the form posts to. A server action can't be passed here. It gets `email`, so the form also works before the scripts load or without them. Without `onSubscribe` it always goes there. Without `action`, the button waits for the scripts. */
   action?: string;
+  /** The name of a hidden field for bots, which fill in everything, such as "subject". Pick one that no browser or password manager knows, so not "website" or "company". The `action` gets it too. */
+  trap?: string;
   /** Where scripts are off and there is no `action`: how else to get on the list, such as an address to write to. */
   noScript?: ReactNode;
   emailLabel?: string;
@@ -84,6 +89,7 @@ export function FooterNewsletter({
   letterSign,
   onSubscribe,
   action,
+  trap,
   noScript,
   emailLabel = "Your email",
   subscribeLabel = "Send me the next one",
@@ -152,9 +158,12 @@ export function FooterNewsletter({
       field.current?.focus();
       return;
     }
+    const trapped =
+      event.currentTarget.querySelector<HTMLInputElement>("[data-trap]")
+        ?.value || undefined;
     setSending(true);
     try {
-      const result = await onSubscribe?.(address);
+      const result = await onSubscribe?.(address, trapped);
       setSent(result === "already" ? alreadyText : sentText);
     } catch {
       setError(errorLabel);
@@ -256,6 +265,25 @@ export function FooterNewsletter({
                   setError(undefined);
                 }}
               />
+              {trap && (
+                // Out of sight, of the Tab key and of screen readers. Bots skip
+                // what isn't displayed at all.
+                <div aria-hidden className="sr-only">
+                  <label>
+                    Leave this empty
+                    <input
+                      data-trap
+                      name={trap}
+                      tabIndex={-1}
+                      autoComplete="off"
+                      // 1Password, LastPass and Bitwarden.
+                      data-1p-ignore
+                      data-lpignore="true"
+                      data-bwignore
+                    />
+                  </label>
+                </div>
+              )}
               <Button
                 type="submit"
                 size="lg"

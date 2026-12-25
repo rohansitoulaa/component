@@ -99,7 +99,7 @@ export function HomePage({ hotel, demo }: { hotel: Hotel; demo?: Demo }) {
   };
 
   return (
-    <SiteFrame hotel={hotel} overPhoto demo={demo}>
+    <SiteFrame hotel={hotel} overPhoto letter demo={demo}>
       <HeroPhoto
         className="pt-28 md:pt-32 xl:pt-40"
         title={copy.home.title}

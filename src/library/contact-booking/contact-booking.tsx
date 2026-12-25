@@ -28,10 +28,14 @@ export type ContactBookingRoom = {
   price: number;
   /** The price is where it starts, such as when it depends on the season. */
   from?: boolean;
+  /** The highest price, for a choice such as "Any room". It then has no total, because nobody knows it yet. */
+  upTo?: number;
   /** An `<img>`, cropped to a square. */
   image?: ReactNode;
   /** The most guests it takes. */
   sleeps?: number;
+  /** It only shows from this many guests, such as "Two rooms" from four. */
+  fewest?: number;
   /** Nights somebody else has, as YYYY-MM-DD. */
   taken?: readonly string[];
 };
@@ -45,6 +49,7 @@ export type ContactBookingRequest = ContactBookingStay & {
   guests: number;
   name: string;
   email: string;
+  /** With `upTo` it is the least it can cost. */
   total: number;
   /** What stands in the hidden field of `trap`. Send nothing then, and let the promise fail: it can be a person whose browser filled it in, and they need the number. */
   trapped?: string;
@@ -68,6 +73,8 @@ const english = {
   across: "Somebody has a night in between. Pick an earlier day to leave.",
   guests: "Guests",
   rooms: "Room",
+  /** Shows the other rooms, with `onlyDefaultRoom`. */
+  change: "Change room",
   taken: "Taken on those nights",
   sleeps: (most: number) => `Sleeps ${most}`,
   noRoom: "Nothing is free for all of those nights.",
@@ -89,6 +96,7 @@ const english = {
   needsEmail: "We need an email address to write back.",
   perNight: "a night",
   from: (price: string) => `from ${price}`,
+  range: (low: string, high: string) => `${low} to ${high}`,
   nights: (count: number) => `${count} ${count === 1 ? "night" : "nights"}`,
   included: "breakfast in",
   ask: (room?: string) => (room ? `Ask for ${room}` : "Ask for a room"),
@@ -107,6 +115,8 @@ export interface ContactBookingProps extends Omit<
   title: ReactNode;
   /** The heading's level on the page. */
   headingLevel?: 1 | 2 | 3;
+  /** A line under the heading. As a function it gets the name of the room that is picked. */
+  description?: ReactNode | ((room?: string) => ReactNode);
   /** Today where the rooms are, as YYYY-MM-DD. Days before it can't be picked. */
   today: string;
   /** The month that shows first, as YYYY-MM. */
@@ -127,6 +137,8 @@ export interface ContactBookingProps extends Omit<
   defaultStay?: ContactBookingStay;
   /** The `id` of the room that is picked at the start. */
   defaultRoom?: string;
+  /** Starts with `defaultRoom` alone and a button for the others, such as when somebody comes from its page. Without scripts all of them show. */
+  onlyDefaultRoom?: boolean;
   /** How many guests it starts with. */
   defaultGuests?: number;
   /** Asks for the room. Return "taken" when somebody was faster. If the promise fails, everything stays and the button works again. */
@@ -173,6 +185,7 @@ const daysAhead = 120;
 export function ContactBooking({
   title,
   headingLevel = 2,
+  description,
   today,
   month: firstMonth,
   unavailable = [],
@@ -184,6 +197,7 @@ export function ContactBooking({
   maxGuests = 4,
   defaultStay,
   defaultRoom,
+  onlyDefaultRoom = false,
   defaultGuests = 2,
   onRequest,
   action,
@@ -225,6 +239,7 @@ export function ContactBooking({
     Math.min(defaultGuests, maxGuests),
   );
   const [roomId, setRoomId] = useState(defaultRoom);
+  const [isAlone, setIsAlone] = useState(onlyDefaultRoom);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   /** Rooms we were told are gone, before the page heard of it. */
@@ -237,7 +252,9 @@ export function ContactBooking({
   /** Everything the confirmation shows, whatever happens to `rooms` after. */
   const [sent, setSent] = useState<
     ContactBookingRequest &
-      Pick<ContactBookingRoom, "image" | "from"> & { roomName: string }
+      Pick<ContactBookingRoom, "image" | "price" | "from" | "upTo"> & {
+        roomName: string;
+      }
   >();
 
   const show = (day: string, options: Intl.DateTimeFormatOptions) =>
@@ -255,6 +272,14 @@ export function ContactBooking({
     }).format(amount);
     return from ? words.from(price) : price;
   };
+  const showRange = (low: number, high: number) =>
+    words.range(showPrice(low), showPrice(high));
+  const showNightly = ({
+    price,
+    from,
+    upTo,
+  }: Pick<ContactBookingRoom, "price" | "from" | "upTo">) =>
+    `${upTo === undefined ? showPrice(price, from) : showRange(price, upTo)} ${words.perNight}`;
 
   const isTaken = (room: ContactBookingRoom, night: string) =>
     unavailable.includes(night) ||
@@ -265,7 +290,8 @@ export function ContactBooking({
   const isFull = (night: string) =>
     night < today || rooms.every((room) => isTaken(room, night));
   const fits = (room: ContactBookingRoom, count: number) =>
-    room.sleeps === undefined || count <= room.sleeps;
+    count >= (room.fewest ?? 1) &&
+    (room.sleeps === undefined || count <= room.sleeps);
   const isFree = (room: ContactBookingRoom, stay: ContactBookingStay) =>
     getNights(stay).every((night) => night >= today && !isTaken(room, night));
   const getLeast = (day: string) =>
@@ -282,6 +308,8 @@ export function ContactBooking({
   const picked = rooms.find((room) => room.id === roomId);
   // It may have gone since it was picked, here or in a new `rooms`.
   const room = picked && fitting.includes(picked) ? picked : undefined;
+  // Once it doesn't fit, the others have to be there.
+  const onlyRoom = isAlone && !!room && room.id === defaultRoom;
   const lost = !!picked && !!stay && !free.includes(picked);
   const total = room ? nights * room.price : 0;
 
@@ -378,7 +406,8 @@ export function ContactBooking({
     if (sent) confirmation.current?.focus({ preventScroll: true });
     if (!sent) return;
     const box = confirmation.current?.getBoundingClientRect();
-    if (box && (box.top < 0 || box.bottom > innerHeight)) {
+    // Under a header that stays in view it can't be read either.
+    if (box && (box.top < 96 || box.bottom > innerHeight)) {
       confirmation.current?.scrollIntoView({ block: "center" });
     }
   }, [sent]);
@@ -517,7 +546,9 @@ export function ContactBooking({
           ...request,
           roomName: room.name,
           image: room.image,
+          price: room.price,
           from: room.from,
+          upTo: room.upTo,
         });
       }
     } catch {
@@ -589,6 +620,19 @@ export function ContactBooking({
         >
           {title}
         </Heading>
+        {description && (
+          <p
+            className={cn(
+              "mt-3 max-w-[60ch] text-lg text-pretty wrap-anywhere md:mt-4",
+              // It keeps its place, so the answer doesn't jump.
+              sent && "invisible",
+            )}
+          >
+            {typeof description === "function"
+              ? description(room?.name)
+              : description}
+          </p>
+        )}
 
         <div className="mt-8 grid items-start gap-x-6 gap-y-10 md:mt-10 lg:grid-cols-12 xl:mt-12 xl:gap-x-8">
           {action && !ready && (
@@ -832,7 +876,11 @@ export function ContactBooking({
               <p className="mt-3 text-base text-pretty tabular-nums">
                 {words.stay(showShort(sent.arrive), showShort(sent.leave))}
                 {", "}
-                {words.nights(sent.nights)}, {showPrice(sent.total, sent.from)}
+                {words.nights(sent.nights)}
+                {", "}
+                {sent.upTo === undefined
+                  ? showPrice(sent.total, sent.from)
+                  : showNightly(sent)}
               </p>
               <Button
                 type="button"
@@ -841,6 +889,7 @@ export function ContactBooking({
                 onClick={() => {
                   setSent(undefined);
                   setRoomId(undefined);
+                  setIsAlone(false);
                   setArrive(undefined);
                   setLeave(undefined);
                   setChecked(false);
@@ -896,6 +945,7 @@ export function ContactBooking({
                   )}
                   <div className="mt-3 flex flex-col gap-2">
                     {rooms.map((entry) => {
+                      if (people < (entry.fewest ?? 1)) return null;
                       const isGone = !free.includes(entry);
                       const small = !fits(entry, people);
                       return (
@@ -906,6 +956,9 @@ export function ContactBooking({
                             isGone || small
                               ? "cursor-not-allowed text-muted-foreground"
                               : "cursor-pointer hover:bg-muted has-checked:bg-secondary",
+                            onlyRoom &&
+                              entry !== room &&
+                              "hidden noscript:grid",
                           )}
                         >
                           <span
@@ -930,7 +983,7 @@ export function ContactBooking({
                                 ? words.taken
                                 : small
                                   ? words.sleeps(entry.sleeps ?? 1)
-                                  : `${showPrice(entry.price, entry.from)} ${words.perNight}`}
+                                  : showNightly(entry)}
                             </span>
                           </span>
                           <input
@@ -951,6 +1004,23 @@ export function ContactBooking({
                       );
                     })}
                   </div>
+                  {onlyRoom && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="mt-3 noscript:hidden"
+                      onClick={(event) => {
+                        // The button leaves, so the focus goes to the choice.
+                        event.currentTarget
+                          .closest("fieldset")
+                          ?.querySelector<HTMLElement>("[data-room]:checked")
+                          ?.focus({ preventScroll: true });
+                        setIsAlone(false);
+                      }}
+                    >
+                      {words.change}
+                    </Button>
+                  )}
                 </fieldset>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <TextField
@@ -1008,23 +1078,42 @@ export function ContactBooking({
                   {status === "failed" && words.failed}
                 </p>
                 <div className="flex items-center justify-between gap-4">
-                  <p className="min-w-0 tabular-nums">
+                  <p
+                    className={cn(
+                      "min-w-0 tabular-nums",
+                      // Without scripts it can't follow what is picked.
+                      action && "noscript:hidden",
+                    )}
+                  >
                     {room && stay ? (
                       <>
-                        <span className="block text-2xl leading-tight font-semibold">
-                          {showPrice(total, room.from)}
+                        <span
+                          className={cn(
+                            "block leading-tight font-semibold",
+                            room.upTo === undefined
+                              ? "text-2xl"
+                              : "text-base md:text-xl",
+                          )}
+                        >
+                          {room.upTo === undefined
+                            ? showPrice(total, room.from)
+                            : showRange(room.price, room.upTo)}
                         </span>
                         <span className="block text-sm text-muted-foreground">
-                          {words.nights(nights)}, {words.included}
+                          {room.upTo === undefined ? (
+                            `${words.nights(nights)}, ${words.included}`
+                          ) : (
+                            <>
+                              {words.perNight}
+                              <span className="max-md:hidden">
+                                , {words.included}
+                              </span>
+                            </>
+                          )}
                         </span>
                       </>
                     ) : (
-                      <span
-                        className={cn(
-                          "block text-base text-pretty text-muted-foreground",
-                          action && "noscript:hidden",
-                        )}
-                      >
+                      <span className="block text-base text-pretty text-muted-foreground">
                         {stay
                           ? words.nights(nights)
                           : arrive
@@ -1043,9 +1132,20 @@ export function ContactBooking({
                     // it waits for the scripts. That is short, and it doesn't show.
                     disabled={!ready && !action}
                     aria-describedby={note ? `${id}-note` : undefined}
-                    className="shrink-0 px-4 disabled:cursor-pointer disabled:opacity-100 md:px-6"
+                    className="ml-auto shrink-0 px-4 disabled:cursor-pointer disabled:opacity-100 md:px-6"
                   >
-                    {words.ask(room?.name)}
+                    {ready || !action ? (
+                      words.ask(room?.name)
+                    ) : (
+                      <>
+                        <span className="noscript:hidden">
+                          {words.ask(room?.name)}
+                        </span>
+                        <span className="hidden noscript:inline">
+                          {words.ask()}
+                        </span>
+                      </>
+                    )}
                   </Button>
                 </div>
                 {note && (

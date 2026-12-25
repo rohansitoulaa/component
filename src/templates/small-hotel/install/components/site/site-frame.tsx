@@ -1,17 +1,18 @@
 import type { ReactNode } from "react";
 import { FooterNewsletter } from "@/library/footer-newsletter/footer-newsletter";
 import { FooterSimple } from "@/library/footer-simple/footer-simple";
-import { HeaderFullscreen } from "@/library/header-fullscreen/header-fullscreen";
 import { SiteLink } from "@/templates/shared/components/site/site-link";
 import { SitePhoto } from "@/templates/shared/components/site/site-photo";
 import { SkipLink } from "@/templates/shared/components/site/skip-link";
 import { ThumbBar } from "@/templates/shared/components/site/thumb-bar";
 import { getClock, to } from "@/templates/shared/lib/site";
 import type { Review } from "@/templates/shared/lib/site-type";
+import { trapField } from "@/templates/shared/lib/trap";
 import { getBookHref } from "../../lib/booking";
 import type { Hotel, Tides } from "../../lib/hotel-type";
 import { getKitchenWords } from "../../lib/pages";
 import { getLowWaters, getNearTides, getTides } from "../../lib/tides";
+import { SiteHeader } from "./site-header";
 import { WaterLine } from "./water";
 
 /** Only for Magpie's preview, which is a production build too. */
@@ -44,6 +45,7 @@ export function SiteFrame({
   hotel,
   current,
   overPhoto = false,
+  letter = false,
   demo,
   children,
 }: {
@@ -52,6 +54,8 @@ export function SiteFrame({
   current?: Page;
   /** The page starts with a dark photo, and the header lies on it. */
   overPhoto?: boolean;
+  /** The letter ends the page, where there is one. */
+  letter?: boolean;
   demo?: Demo;
   children: ReactNode;
 }) {
@@ -68,6 +72,8 @@ export function SiteFrame({
       sizes="(min-width: 1024px) 50vw, 1px"
     />
   );
+  const ring = { label: copy.ring, href: phone.href };
+  const pickNights = { label: copy.pickNights, href: getBookHref(hotel) };
   const footer = {
     links: links.map(({ label, href }) => ({ label, href })),
     linkComponent: SiteLink,
@@ -76,7 +82,7 @@ export function SiteFrame({
   return (
     <>
       <SkipLink />
-      <HeaderFullscreen
+      <SiteHeader
         logo={name}
         homeHref={to(hotel, "/")}
         links={links.map((link) => ({ ...link, image: menuPhoto }))}
@@ -90,19 +96,19 @@ export function SiteFrame({
           />
         }
         tone={look.menuTone}
-        barTone={overPhoto ? "dark" : "light"}
-        // Without a photo it stands on the page, in the mode of the page.
-        className={
-          overPhoto
-            ? undefined
-            : "relative bg-background [color-scheme:inherit]"
-        }
+        overPhoto={overPhoto}
         linkComponent={SiteLink}
       />
-      <main id="content" tabIndex={-1} className="outline-none">
+      <main
+        id="content"
+        tabIndex={-1}
+        // What gets the focus isn't under the header.
+        className="outline-none lg:[&_:is(a,button,input)]:scroll-mt-28"
+      >
         {children}
       </main>
-      {copy.letter &&
+      {letter &&
+      copy.letter &&
       (demo?.onSubscribe ||
         (look.footer === "letter" && process.env.NEWSLETTER_URL)) ? (
         <FooterNewsletter
@@ -118,6 +124,7 @@ export function SiteFrame({
           sentText={copy.letter.sent}
           onSubscribe={demo?.onSubscribe}
           action={demo ? undefined : "/letter/send"}
+          trap={trapField}
           address={
             <>
               {address.place}, {address.town}
@@ -139,8 +146,10 @@ export function SiteFrame({
       )}
       {current !== "book" && (
         <ThumbBar
-          call={{ label: copy.ring, href: phone.href }}
-          action={{ label: copy.pickNights, href: getBookHref(hotel) }}
+          // The first is the filled one. On the way here people ring.
+          {...(current === "gettingHere"
+            ? { call: ring, action: pickNights }
+            : { call: pickNights, action: ring })}
           others={others}
         />
       )}

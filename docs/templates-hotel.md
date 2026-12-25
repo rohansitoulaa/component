@@ -74,14 +74,14 @@ So this template says the price on the first screen, gives every room one true s
 
 The site has two ways to book. The hotel file says which, and everything else follows from that.
 
-|                        | `request`: a person answers                 | `engine`: a booking system                                      |
-| ---------------------- | ------------------------------------------- | --------------------------------------------------------------- |
-| For                    | A small house with a book or a spreadsheet  | A hotel that already pays for one                               |
-| First screen           | One button, "Pick your nights"              | `HeroBookingBar` with dates and guests, button "See free rooms" |
-| `/book`                | A page with `contact-booking`               | Leads on to the system, with the nights if there are any        |
-| Who knows what is free | Maud                                        | The system                                                      |
-| The site says          | "Nothing is booked until Maud writes back." | Nothing about it at all                                         |
-| Needs                  | `REQUEST_URL`                               | The address of the system                                       |
+|                        | `request`: a person answers                | `engine`: a booking system                                      |
+| ---------------------- | ------------------------------------------ | --------------------------------------------------------------- |
+| For                    | A small house with a book or a spreadsheet | A hotel that already pays for one                               |
+| First screen           | One button, "Pick your nights"             | `HeroBookingBar` with dates and guests, button "See free rooms" |
+| `/book`                | A page with `contact-booking`              | Leads on to the system, with the nights if there are any        |
+| Who knows what is free | Maud                                       | The system                                                      |
+| The site says          | "Nothing is booked yet."                   | Nothing about it at all                                         |
+| Needs                  | `REQUEST_URL`                              | The address of the system                                       |
 
 Every "Book" on the site leads to `/book`, whichever way it is. `/book` takes `arrive`, `leave`, `guests` and `room` in its address. Those are the names `HeroBookingBar` already sends, so it works without scripts. Dates that can't be right are dropped: not a day, in the past, leaving before arriving, more than 28 nights.
 
@@ -109,17 +109,17 @@ booking: {
 
 `/book` shows `contact-booking` with the nights, room and guests already filled in. It passes no `taken`, because nobody told the site. The section's own words assume that somebody did, so the template replaces every one that claims to know:
 
-| Word              | In the section                                        | In the hotel                                                                                                       |
-| ----------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `sent`            | "Room 5 is yours from Friday if we don't ring by six" | "Maud has your question about Room 5 from Fri 11 Jun. She writes back before 21:00. Nothing is booked until then." |
-| `ask`             | "Ask for Room 5"                                      | "Ask Maud for Room 5"                                                                                              |
-| `note`, new       |                                                       | By the button: "This is a question, not a booking. You pay nothing now."                                           |
-| `full`            | "full"                                                | "closed", for nights in `closed`                                                                                   |
-| `leaveOnly`       | "full, you can leave on this day"                     | "closed, you can leave on this day"                                                                                |
-| `across`          | "Somebody has a night in between."                    | "We're closed for a night in between. Pick an earlier day to leave."                                               |
-| `noRoom`          | "Nothing is free for all of those nights."            | "We're closed for some of those nights."                                                                           |
-| `noRoomForGuests` | "No free room is big enough."                         | "That's too many for one room. Take two, or ring us."                                                              |
-| `failed`          | "That didn't reach us."                               | "That didn't send. Everything is still here, or ring 01632 960117."                                                |
+| Word              | In the section                                        | In the hotel                                                                                                |
+| ----------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `sent`            | "Room 5 is yours from Friday if we don't ring by six" | "Maud has your question about Room 5 from Fri 11 Jun. Nothing is booked yet. She writes back before 21:00." |
+| `ask`             | "Ask for Room 5"                                      | "Ask Maud for Room 5"                                                                                       |
+| `note`, new       |                                                       | By the button: "This is a question, not a booking."                                                         |
+| `full`            | "full"                                                | "closed", for nights in `closed`                                                                            |
+| `leaveOnly`       | "full, you can leave on this day"                     | "closed, you can leave on this day"                                                                         |
+| `across`          | "Somebody has a night in between."                    | "We're closed for a night in between. Pick an earlier day to leave."                                        |
+| `noRoom`          | "Nothing is free for all of those nights."            | "We're closed for some of those nights."                                                                    |
+| `noRoomForGuests` | "No free room is big enough."                         | "That's too many for two rooms. Ring 01632 960117."                                                         |
+| `failed`          | "That didn't reach us."                               | "That didn't send. Everything is still here, or ring 01632 960117."                                         |
 
 - `closed` is the one thing the house knows for sure, such as the weeks in January when it is shut.
 - `/book` is the only page made on request. That gives it the right "today" in the hotel's time zone, and the nights from the address in the first HTML.
@@ -231,9 +231,9 @@ The desk is there from 08:00 to 21:00 every day. Rooms from 15:00, out by 12:00,
 
 ## 6. The six pages
 
-Header on every page: `header-fullscreen`, with "Book" always in the bar. Links: Rooms, Kitchen, Getting here, Book. Over a photo the bar is light, on other pages it is dark on the ground of the page. On a phone, `call-bar` comes in when the header is gone: "Ring the desk" and "Pick your nights". It isn't on `/book`.
+Header on every page: `header-fullscreen`, with "Book" always in the bar. Links: Rooms, Kitchen, Getting here, Book. Over a photo the bar is light, on other pages it is dark on the ground of the page. From 1024 up the header stays in view, and gets the ground of the page once it moves off its place. On a phone, `call-bar` comes in when the header is gone: "Pick your nights", filled, and "Ring the desk". On Getting here it is the other way round. It isn't on `/book`.
 
-Footer: `footer-newsletter` where somebody writes a letter and `NEWSLETTER_URL` is set, otherwise `footer-simple`. An installed site starts with the simple one, because a form that leads nowhere is worse than none. Tidewaiter shows the letter in Magpie, with one change: "The boat goes early on Friday. Tom has too many courgettes. The green boat needs paint again."
+Footer: `footer-newsletter` on the home page and the kitchen's, where somebody writes a letter and `NEWSLETTER_URL` is set. Everywhere else `footer-simple`. An installed site starts with the simple one, because a form that leads nowhere is worse than none. Tidewaiter shows the letter in Magpie, with one change: "The boat goes early on Friday. Tom has too many courgettes. The green boat needs paint again."
 
 No "About", no gallery, no journal, no offers. The house is in the pictures of every page, and a page nobody keeps up shows its age.
 
@@ -262,7 +262,7 @@ Title: "Tidewaiter | A small hotel at Saltreath". Description: "Nine rooms over 
 | `price-list` | "All nine, by the number on the door." Name, line, price, "sleeps 2". Rooms with a page are links. The others too, to `/book?room=4`                                                                                                                                         |
 | `questions`  | "Before you pick one." "Which one has no stairs?" "Room 1. The dining room is on the same floor." "Can a child sleep in ours?" "In Room 7, in the third bed. Or take 8 and 9 and open the door." "Can the dog come?" "To Room 1. Two dogs at most, and one of them is ours." |
 
-Six rooms without a photo is honest and it looks better than six borrowed photos. The line does the work.
+The list has no photos, so the line does the work. A room without one is better than a borrowed photo.
 
 ### One room, `/rooms/5`
 
@@ -273,20 +273,20 @@ Six rooms without a photo is honest and it looks better than six borrowed photos
 | `room-detail`, new | See below                                           |
 | `room-list`        | "Or one of these." The other two with photos, small |
 
-- **Room 5:** "Room 5 looks into the garden." "Tom is down there at quarter past seven, cutting herbs. Leave the window open and you'll know which ones." Facts: Bed, 140 wide. Water, a bath with a shower over it. Window, east, onto the garden. Stairs, 14, with a rail.
-- **Room 2:** "Room 2 has the desk." "People book it to finish something. The lamp reaches all of the desk and none of the bed, so the other one can sleep." Facts: Bed, 150 wide. Water, a shower. Window, onto the lane. Stairs, 14, with a rail.
-- **Room 7:** "Room 7 is under the eaves." "There are 31 stairs and then a beam you'll meet once. After that you know where it is." Facts: Bed, 160 wide, and a single under the slope. Water, a bath. Window, over the roofs to the water. Stairs, 31, the last ten steep.
+- **Room 5:** "Room 5 looks into the garden." "Tom is down there at quarter past seven, cutting herbs. Leave the window open and you'll know which ones." Facts: Bed, 140 cm wide. Water, a bath with a shower over it. Window, east, onto the garden. Stairs, 14, with a rail.
+- **Room 2:** "Room 2 has the desk." "People book it to finish something. The lamp reaches all of the desk and none of the bed, so the other one can sleep." Facts: Bed, 150 cm wide. Water, a shower. Window, onto the lane. Stairs, 14, with a rail.
+- **Room 7:** "Room 7 is under the eaves." "There are 31 stairs and then a beam you'll meet once. After that you know where it is." Facts: Bed, 160 cm wide, and a single under the slope. Water, a bath. Window, over the roofs to the water. Stairs, 31, the last ten steep.
 
 ### Kitchen, `/kitchen`
 
 **A phone shows first:** two fish coming out of the oven, and when dinner is.
 
-| Section        | Copy and content                                                                                                                                                                                                                                                                                                                                                            |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `story`        | `h1`: "Dinner is what Wyn brought in." `fish-oven`. "The boat is back at half past one, and by two Ines knows what we're having. There's one dinner, at 19:30, for everybody." "Tell us by noon if you don't eat fish. The same oven does a whole cauliflower." List "Friday 11 June": First, crab on toast. Then, bream, new potatoes, Tom's chard. After, gooseberry fool |
-| `price-list`   | "What it costs." Dinner: three courses £38, two £31, under twelve £16. Breakfast: "In the price of the room", and £14 if you aren't staying                                                                                                                                                                                                                                 |
-| `story`        | "Breakfast is until eleven." `breakfast-window`, photo at the start side. "Nobody has ever been turned away at five past. The bread is from six, the eggs are from up the lane, and the newspaper is yesterday's until the van comes."                                                                                                                                      |
-| `answer-strip` | As on the home page. A table is booked by ringing                                                                                                                                                                                                                                                                                                                           |
+| Section        | Copy and content                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `story`        | `h1`: "Dinner is what Wyn brought in." `fish-oven`. "The boat is back at half past one, and by two Ines knows what we're having. There's one dinner, at 19:30, for everybody." "Tell us by noon if you don't eat fish. The same oven does a whole cauliflower." List "Thursday 10 June", because at 15:20 on Friday tonight's hasn't happened: First, crab on toast. Then, bream, new potatoes, Tom's chard. After, gooseberry fool |
+| `price-list`   | "What it costs." Dinner: three courses £38, two £31, under twelve £16. Breakfast: "In the price of the room", and £14 if you aren't staying                                                                                                                                                                                                                                                                                         |
+| `story`        | "Breakfast is until eleven." `bread-copper`, wide and low, at the start side. "Nobody has ever been turned away at five past. The bread is from six, the eggs are from up the lane, and the newspaper is yesterday's until the van comes."                                                                                                                                                                                          |
+| `answer-strip` | As on the home page. A table is booked by ringing                                                                                                                                                                                                                                                                                                                                                                                   |
 
 The menu carries its day. It says what one evening was like, so it stays true when nobody changes it for a month.
 
@@ -439,6 +439,9 @@ Batches 2 and 3, and the handing over from batch 4, are in `src/templates/small-
 - Pages with tides are built again once a day. The table is cut to the days around today before it goes to the browser.
 - The letter goes to `/letter/send`, and from there to `NEWSLETTER_URL`. Without that setting the footer is the simple one.
 - A question for a closed night or too many guests is still sent when it comes from outside the calendar. The person at the desk answers it.
+- `/book` has "Any room" as its first choice, picked from the start, with the lowest and the highest price and no total. It doesn't say "Any room that's free", because no page may use that word about a room. From four guests "Two rooms" comes up. Both reach the desk under those names.
+- Coming from the page of a room, only that room shows, with "Change room" for the others. Without scripts all of them show.
+- Six rooms had a number instead of a photo. Now only Room 3 has. In a real hotel every room gets its own.
 
 ## 12. Build order
 

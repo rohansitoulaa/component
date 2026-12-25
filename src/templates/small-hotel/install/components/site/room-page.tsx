@@ -25,8 +25,9 @@ export function RoomPage({
       <RoomDetail
         // Another room starts at its first photo.
         key={room.slug}
-        // Square on a phone, so the price is on the first screen.
-        className="max-sm:[&_ul>li]:aspect-square"
+        // Square on a phone, so the price is on the first screen. On a wide
+        // one the words stay under the header.
+        className="max-sm:[&_ul>li]:aspect-square lg:[&_[class*=sticky]]:top-28"
         title={page.title}
         price={price.amount}
         from={price.from}

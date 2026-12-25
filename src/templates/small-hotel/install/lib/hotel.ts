@@ -59,6 +59,13 @@ export const hotel: Hotel = {
       line: "No step from the lane to the shower. Dogs sleep here.",
       price: { amount: 155 },
       sleeps: 2,
+      photos: [
+        {
+          src: "https://images.unsplash.com/photo-1747227798754-c7bd3ad01319?w=2000&q=75&auto=format&fit=crop",
+          alt: "A low bed between two old windows, a green hedge right outside",
+          focus: "60% 55%",
+        },
+      ],
     },
     {
       slug: "2",
@@ -69,10 +76,9 @@ export const hotel: Hotel = {
       sleeps: 2,
       photos: [
         {
-          // Close to the desk, because there is snow outside this window.
-          src: "https://images.unsplash.com/photo-1779547011126-c646b7de93b5?w=2000&h=2400&q=75&auto=format&fit=crop&crop=focalpoint&fp-x=0.75&fp-y=0.7&fp-z=1.6",
-          alt: "A lamp on a writing desk at a window with green curtains",
-          focus: "80% 70%",
+          src: "https://images.unsplash.com/photo-1587540006503-581d37ea394d?w=2000&q=75&auto=format&fit=crop",
+          alt: "A lamp on an old roll-top desk beside a window with a dark red curtain",
+          focus: "60% 42%",
         },
         {
           src: "https://images.unsplash.com/photo-1619470107732-778affad97c8?w=2000&q=75&auto=format&fit=crop",
@@ -82,13 +88,13 @@ export const hotel: Hotel = {
       ],
       page: {
         description:
-          "A writing desk at the window, a lamp that reaches all of it, a bed 150 wide and a shower. Fourteen stairs, with a rail. £165 a night with breakfast.",
+          "A writing desk at the window, a lamp that reaches all of it, a bed 150 cm wide and a shower. Fourteen stairs, with a rail. £165 a night with breakfast.",
         title: "Room 2 has the desk.",
         paragraphs: [
           "People book it to finish something. The lamp reaches all of the desk and none of the bed, so the other one can sleep.",
         ],
         facts: [
-          { name: "Bed", text: "150 wide" },
+          { name: "Bed", text: "150 cm wide" },
           { name: "Water", text: "A shower" },
           { name: "Window", text: "Onto the lane" },
           { name: "Stairs", text: "14, with a rail" },
@@ -110,6 +116,13 @@ export const hotel: Hotel = {
       line: "Two single beds, one bath, no argument.",
       price: { amount: 165 },
       sleeps: 2,
+      photos: [
+        {
+          src: "https://images.unsplash.com/photo-1603152481281-9fc1b9810e10?w=2000&q=75&auto=format&fit=crop",
+          alt: "Two beds, two chairs and a full bookcase with a model ship on it",
+          focus: "50% 70%",
+        },
+      ],
     },
     {
       slug: "5",
@@ -132,13 +145,13 @@ export const hotel: Hotel = {
       ],
       page: {
         description:
-          "East over the garden, a bed 140 wide and a bath with a shower over it. Fourteen stairs, with a rail. £145 a night, and breakfast is in it.",
+          "East over the garden, a bed 140 cm wide and a bath with a shower over it. Fourteen stairs, with a rail. £145 a night, and breakfast is in it.",
         title: "Room 5 looks into the garden.",
         paragraphs: [
           "Tom is down there at quarter past seven, cutting herbs. Leave the window open and you’ll know which ones.",
         ],
         facts: [
-          { name: "Bed", text: "140 wide" },
+          { name: "Bed", text: "140 cm wide" },
           { name: "Water", text: "A bath with a shower over it" },
           { name: "Window", text: "East, onto the garden" },
           { name: "Stairs", text: "14, with a rail" },
@@ -152,6 +165,13 @@ export const hotel: Hotel = {
       line: "It stands at the window. At low water you can count the boats from it.",
       price: { amount: 195 },
       sleeps: 2,
+      photos: [
+        {
+          src: "https://images.unsplash.com/photo-1745766406675-0033133c5db8?w=2000&q=75&auto=format&fit=crop",
+          alt: "A white bath on iron feet beside a tall window with a tied curtain",
+          focus: "50% 60%",
+        },
+      ],
     },
     {
       slug: "7",
@@ -174,13 +194,13 @@ export const hotel: Hotel = {
       ],
       page: {
         description:
-          "Up 31 stairs, the last ten steep. A bed 160 wide, a single under the slope, a bath, and the water over the roofs. £210 a night with breakfast.",
+          "Up 31 stairs, the last ten steep. A bed 160 cm wide, a single under the slope, a bath, and the water over the roofs. £210 a night with breakfast.",
         title: "Room 7 is under the eaves.",
         paragraphs: [
           "There are 31 stairs and then a beam you’ll meet once. After that you know where it is.",
         ],
         facts: [
-          { name: "Bed", text: "160 wide, and a single under the slope" },
+          { name: "Bed", text: "160 cm wide, and a single under the slope" },
           { name: "Water", text: "A bath" },
           { name: "Window", text: "Over the roofs to the water" },
           { name: "Stairs", text: "31, the last ten steep" },
@@ -194,6 +214,13 @@ export const hotel: Hotel = {
       line: "There’s a door between them, for the ones with children.",
       price: { amount: 170 },
       sleeps: 2,
+      photos: [
+        {
+          src: "https://images.unsplash.com/photo-1652190455129-6d97f8d7a75b?w=2000&q=75&auto=format&fit=crop",
+          alt: "A white room with a dark chest of drawers, straw hats on its mirror",
+          focus: "50% 60%",
+        },
+      ],
     },
     {
       slug: "9",
@@ -202,6 +229,13 @@ export const hotel: Hotel = {
       line: "You’ll smell the bread before you hear anyone.",
       price: { amount: 150 },
       sleeps: 2,
+      photos: [
+        {
+          src: "https://images.unsplash.com/photo-1775744244614-beb197cfac53?w=2000&q=75&auto=format&fit=crop",
+          alt: "A brass bed with a patchwork quilt under a sloping ceiling",
+          focus: "60% 60%",
+        },
+      ],
     },
   ],
   homeRooms: ["7", "2", "5"],
@@ -281,7 +315,7 @@ export const hotel: Hotel = {
       focus: "50% 45%",
     },
     example: {
-      day: "Friday 11 June",
+      day: "Thursday 10 June",
       courses: [
         { name: "First", text: "Crab on toast" },
         { name: "Then", text: "Bream, new potatoes, Tom’s chard" },
@@ -300,9 +334,9 @@ export const hotel: Hotel = {
       "Nobody has ever been turned away at five past. The bread is from six, the eggs are from up the lane, and the newspaper is yesterday’s until the van comes.",
     ],
     photo: {
-      src: "https://images.unsplash.com/photo-1676250748539-f49fbd3f8407?w=2000&q=75&auto=format&fit=crop",
-      alt: "Tea, blue and white plates and a newspaper on a wooden table by a window",
-      focus: "50% 75%",
+      src: "https://images.unsplash.com/photo-1557298935-e8f14e8e3a1f?w=2000&q=75&auto=format&fit=crop",
+      alt: "A loaf on a board under a row of copper pans, scales beside the window",
+      focus: "35% 70%",
     },
     prices: [
       { name: "If you slept here" },
@@ -409,6 +443,7 @@ export const hotel: Hotel = {
         note: "Ready from 15:00. Out by noon.",
       },
       sleeps: "sleeps {count}",
+      askForIt: "Ask for it",
       questionsTitle: "Before you pick one.",
       questions: [
         {
@@ -491,12 +526,26 @@ export const hotel: Hotel = {
       metaDescription:
         "Pick your nights and a room, and Maud looks in the book and writes back. It’s a question, not a booking, and you pay nothing now.",
       title: "Which nights?",
-      note: "This is a question, not a booking. You pay nothing now.",
+      intro: "Pick them and Maud looks in the book. You pay nothing now.",
+      introRoom:
+        "Pick them and Maud looks in the book for {room}. You pay nothing now.",
+      any: {
+        name: "Any room",
+        inSentence: "any room",
+        detail: "Whichever Maud finds in the book",
+      },
+      two: {
+        name: "Two rooms",
+        inSentence: "two rooms",
+        detail: "Side by side, if she can",
+      },
+      change: "Change room",
+      note: "This is a question, not a booking.",
       privacy: "Maud uses your address to answer you, and for nothing else.",
-      sent: "Maud has your question about {room} from {day}. She writes back {when}. Nothing is booked until then.",
+      sent: "Maud has your question about {room} from {day}. Nothing is booked yet. She writes back {when}.",
       failed: "That didn’t send. Everything is still here, or ring {phone}.",
       sentPage:
-        "Maud has your question. Nothing is booked until she writes back.",
+        "Maud has your question. Nothing is booked yet. Her answer comes by email.",
       notSentPage:
         "That didn’t send. Go back and look at the nights again, or ring this number.",
       ask: "Ask Maud for {room}",
@@ -507,7 +556,7 @@ export const hotel: Hotel = {
         "We’re closed for a night in between. Pick an earlier day to leave.",
       otherNights: "Ask about {from} to {to}",
       closed: "We’re closed for some of those nights.",
-      tooMany: "That’s too many for one room. Take two, or ring us.",
+      tooMany: "That’s too many for two rooms. Ring {phone}.",
       questionsTitle: "Then what happens?",
       questions: [
         {

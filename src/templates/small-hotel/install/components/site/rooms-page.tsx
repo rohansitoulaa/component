@@ -33,7 +33,16 @@ export function RoomsPage({ hotel, demo }: { hotel: Hotel; demo?: Demo }) {
               text: room.line,
               price: room.price.amount,
               from: room.price.from,
-              detail: words.sleeps.replace("{count}", `${room.sleeps}`),
+              detail: (
+                <>
+                  {words.sleeps.replace("{count}", `${room.sleeps}`)}
+                  {!hasPage(room) && (
+                    <span className="block text-foreground">
+                      {words.askForIt}
+                    </span>
+                  )}
+                </>
+              ),
               href: getRoomHref(hotel, room),
             })),
           },

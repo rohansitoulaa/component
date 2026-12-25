@@ -1,24 +1,24 @@
 {
   "local-business": {
-    "state": "a7ebfd602407",
+    "state": "657cb17c800c",
     "light": "local-business-light-7d8c7844b023.webp",
     "height": 750,
     "dark": "local-business-dark-ce5563352378.webp"
   },
   "local-business-wrenlow": {
-    "state": "c6412d8cd038",
-    "light": "local-business-wrenlow-light-0e4771d26565.webp",
+    "state": "45b4f771228c",
+    "light": "local-business-wrenlow-light-a8ec89920e5b.webp",
     "height": 750,
-    "dark": "local-business-wrenlow-dark-88a7eed4c01c.webp"
+    "dark": "local-business-wrenlow-dark-3e71766a9fc9.webp"
   },
   "small-hotel": {
-    "state": "36783aaf770f",
-    "light": "small-hotel-light-5d8b4c64de41.webp",
+    "state": "2bb83af28b5f",
+    "light": "small-hotel-light-30d122ca43e5.webp",
     "height": 750,
-    "dark": "small-hotel-dark-9101f9a07ad7.webp"
+    "dark": "small-hotel-dark-00e10628dd1d.webp"
   },
   "app-header": {
-    "state": "89edce68d852",
+    "state": "906de6c20bf3",
     "light": "app-header-light-f422b570f5ce.webp",
     "height": 750,
     "dark": "app-header-dark-b6ab1b8465b9.webp",
@@ -88,10 +88,10 @@
     }
   },
   "contact-booking": {
-    "state": "a5fddbceeac8",
-    "light": "contact-booking-light-14a3ed8bb9a4.webp",
+    "state": "a3a91d47fcf6",
+    "light": "contact-booking-light-206b11dffb0c.webp",
     "height": 750,
-    "dark": "contact-booking-dark-d2bfcf47abc0.webp",
+    "dark": "contact-booking-dark-8c88ec391b08.webp",
     "heights": {
       "fine": { "phone": 1595, "tablet": 1548, "desktop": 936 },
       "coarse": { "phone": 1595, "tablet": 1548, "desktop": 936 }
@@ -148,7 +148,7 @@
     }
   },
   "footer-newsletter": {
-    "state": "142fc5e92b64",
+    "state": "ae4a5290a398",
     "light": "footer-newsletter-light-508f616e50ce.webp",
     "height": 449,
     "dark": "footer-newsletter-dark-508f616e50ce.webp",
@@ -318,10 +318,10 @@
     }
   },
   "profile-listing": {
-    "state": "e5bfd4ee866c",
-    "light": "profile-listing-light-037bf4338b82.webp",
+    "state": "1ef2a8139461",
+    "light": "profile-listing-light-93253510bee1.webp",
     "height": 750,
-    "dark": "profile-listing-dark-98e25ffa3019.webp",
+    "dark": "profile-listing-dark-2bca4087d1fa.webp",
     "heights": {
       "fine": { "phone": 2061, "tablet": 1704, "desktop": 1425 },
       "coarse": { "phone": 2061, "tablet": 1704, "desktop": 1425 }
@@ -368,10 +368,10 @@
     }
   },
   "room-list": {
-    "state": "121c206e57f4",
-    "light": "room-list-light-1968e4778e71.webp",
+    "state": "cbfd1e8f47cf",
+    "light": "room-list-light-5c9939ca70ab.webp",
     "height": 750,
-    "dark": "room-list-dark-fc51fa2ba57b.webp",
+    "dark": "room-list-dark-20eb7b0d8713.webp",
     "heights": {
       "fine": { "phone": 1965, "tablet": 1363, "desktop": 1028 },
       "coarse": { "phone": 1965, "tablet": 1363, "desktop": 1028 }
@@ -398,7 +398,7 @@
     }
   },
   "stats-row": {
-    "state": "dc3293133f38",
+    "state": "15f6ddbf418e",
     "light": "stats-row-light-6ae3744a1061.webp",
     "height": 248,
     "dark": "stats-row-dark-fc07980d338b.webp",
@@ -445,6 +445,36 @@
     "heights": {
       "fine": { "phone": 1548, "tablet": 1092, "desktop": 928 },
       "coarse": { "phone": 1548, "tablet": 1092, "desktop": 928 }
+    }
+  },
+  "filter-bar": {
+    "state": "82b6260c8af2",
+    "light": "filter-bar-light-1309126850eb.webp",
+    "height": 320,
+    "dark": "filter-bar-dark-e23a9c6f2c16.webp",
+    "heights": {
+      "fine": { "phone": 384, "tablet": 384, "desktop": 384 },
+      "coarse": { "phone": 384, "tablet": 384, "desktop": 384 }
+    }
+  },
+  "history": {
+    "state": "4f6a533d6c46",
+    "light": "history-light-bb73b5e74d81.webp",
+    "height": 443,
+    "dark": "history-dark-b6e32538b110.webp",
+    "heights": {
+      "fine": { "phone": 580, "tablet": 532, "desktop": 532 },
+      "coarse": { "phone": 584, "tablet": 536, "desktop": 536 }
+    }
+  },
+  "inbox-list": {
+    "state": "eefd0ad3ef9f",
+    "light": "inbox-list-light-37b40050b9fe.webp",
+    "height": 562,
+    "dark": "inbox-list-dark-40c3724af488.webp",
+    "heights": {
+      "fine": { "phone": 988, "tablet": 674, "desktop": 674 },
+      "coarse": { "phone": 1020, "tablet": 682, "desktop": 682 }
     }
   }
 }

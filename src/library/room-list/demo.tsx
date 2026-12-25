@@ -29,9 +29,9 @@ const rooms: {
     detail: "With the desk",
     line: "The lamp reaches all of it, and the curtains are thick enough for noon.",
     price: 165,
-    photo: "room-desk",
-    alt: "A lamp on a writing desk at a window with green curtains",
-    focus: "object-[60%_62%]",
+    photo: "room-secretary",
+    alt: "A lamp on an old roll-top desk beside a window with a dark red curtain",
+    focus: "object-[60%_42%]",
   },
   {
     number: 5,

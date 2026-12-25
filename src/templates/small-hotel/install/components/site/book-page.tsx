@@ -4,6 +4,7 @@ import type { RequestAnswer } from "@/templates/shared/lib/post-form";
 import { getClock } from "@/templates/shared/lib/site";
 import { getClosedNights } from "../../lib/dates";
 import type { Hotel } from "../../lib/hotel-type";
+import { getOtherChoices } from "../../lib/rooms";
 import type { Stay } from "../../lib/stay";
 import { getLowWaters, getTides } from "../../lib/tides";
 import { BookForm } from "./book-form";
@@ -28,7 +29,10 @@ export function BookPage({
   action?: string;
   demo?: Demo;
 }) {
-  const { rooms, phone, copy } = hotel;
+  const { rooms, phone, photos, copy } = hotel;
+  const { any, two } = getOtherChoices(hotel);
+  const others = [any, two && { ...two, fewest: any.sleeps + 1 }];
+  const isMany = two && stay.guests && stay.guests > any.sleeps;
   const tides = demo?.tides ?? getTides(hotel);
 
   return (
@@ -42,30 +46,50 @@ export function BookPage({
         currency={hotel.currency}
         today={today}
         stay={stay}
+        firstRoom={isMany ? two.id : any?.id}
         closed={getClosedNights(hotel)}
         lowWaters={tides && getLowWaters(tides)}
         tideWords={copy.tides}
         minNights={hotel.minNights}
         maxGuests={hotel.maxGuests}
-        rooms={rooms.map(({ slug, name, detail, price, sleeps, photos }) => ({
-          id: slug,
-          name,
-          detail,
-          price: price.amount,
-          from: price.from,
-          sleeps,
-          image: photos?.[0] ? (
-            // Small in the list, and larger once it is asked for.
-            <SitePhoto photo={{ ...photos[0], alt: "" }} sizes="25rem" />
-          ) : (
-            <span
-              aria-hidden
-              className="absolute inset-0 grid place-items-center text-4xl font-semibold text-muted-foreground tabular-nums"
-            >
-              {slug}
-            </span>
+        rooms={[
+          ...others.flatMap((choice) =>
+            choice
+              ? {
+                  ...choice,
+                  price: choice.price.amount,
+                  from: choice.price.from,
+                  upTo: choice.price.upTo,
+                  // The house, because no room is picked yet.
+                  image: (
+                    <SitePhoto
+                      photo={{ ...photos.menu, alt: "" }}
+                      sizes="25rem"
+                    />
+                  ),
+                }
+              : [],
           ),
-        }))}
+          ...rooms.map(({ slug, name, detail, price, sleeps, photos }) => ({
+            id: slug,
+            name,
+            detail,
+            price: price.amount,
+            from: price.from,
+            sleeps,
+            image: photos?.[0] ? (
+              // Small in the list, and larger once it is asked for.
+              <SitePhoto photo={{ ...photos[0], alt: "" }} sizes="25rem" />
+            ) : (
+              <span
+                aria-hidden
+                className="absolute inset-0 grid place-items-center text-4xl font-semibold text-muted-foreground tabular-nums"
+              >
+                {slug}
+              </span>
+            ),
+          })),
+        ]}
         privacyHref={hotel.privacyHref}
         onSend={onSend}
         action={action}

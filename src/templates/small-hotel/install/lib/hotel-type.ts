@@ -6,7 +6,7 @@ import type {
 } from "@/templates/shared/lib/site-type";
 
 export type Room = {
-  /** The end of its address: /rooms/5. */
+  /** The end of its address: /rooms/5. Not "any" or "two", which the form uses. */
   slug: string;
   /** What it is called in a sentence: "Room 5". */
   name: string;
@@ -117,7 +117,7 @@ export type Hotel = Site & {
     title: string;
     paragraphs: string[];
     photo: Photo;
-    /** What one evening was like. With its day, it stays true. */
+    /** What one evening that is over was like. With its day, it stays true. */
     example: { day: string; courses: { name: string; text: string }[] };
     prices: MealPrice[];
   };
@@ -184,6 +184,8 @@ export type Copy = {
     pricesFor: { title: string; note: string };
     /** {count} is the number of guests. */
     sleeps: string;
+    /** In the row of a room without a page, which leads to `/book`. */
+    askForIt: string;
     questionsTitle: string;
     questions: Question[];
   };
@@ -209,6 +211,21 @@ export type Copy = {
   /** Only for a person who answers. No word here may say that a room is free. */
   book: Meta & {
     title: string;
+    /** Under the heading. */
+    intro: string;
+    /** The same once a room is picked. {room} is its name. */
+    introRoom: string;
+    /** The first choice, for somebody who has no room in mind. */
+    any: {
+      name: string;
+      /** In a sentence and on the button: "Ask Maud for any room". */
+      inSentence: string;
+      detail: string;
+    };
+    /** For more guests than the largest room takes. */
+    two: { name: string; inSentence: string; detail: string };
+    /** Shows the other rooms, for somebody who came from the page of one. */
+    change: string;
     /** By the button. */
     note: string;
     /** Under the form: what their address is used for. */
@@ -231,6 +248,7 @@ export type Copy = {
     closed: string;
     /** On a button to other nights. {from} and {to} are days. */
     otherNights: string;
+    /** For more guests than two rooms take. {phone} is the number. */
     tooMany: string;
     questionsTitle: string;
     questions: Question[];
@@ -273,7 +291,7 @@ export type Look = {
   menuTone: "dark" | "light";
   /** The space between the photos around the house, in pixels. */
   bentoGap: 16 | 24 | 32;
-  /** The letter needs `NEWSLETTER_URL`. Without it, the footer is simple. */
+  /** The letter needs `NEWSLETTER_URL`, and is on the home page and the kitchen's. Everywhere else the footer is simple. */
   footer: "letter" | "simple";
   mode: "system" | "light" | "dark";
   /** For the picture shown when the link is shared, as hex. */

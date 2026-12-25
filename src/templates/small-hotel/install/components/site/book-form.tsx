@@ -5,6 +5,7 @@ import {
   ContactBooking,
   type ContactBookingRoom,
 } from "@/library/contact-booking/contact-booking";
+import { cn } from "@/lib/utils";
 import type { RequestAnswer } from "@/templates/shared/lib/post-form";
 import { trapField } from "@/templates/shared/lib/trap";
 import { getRingBack, type Clock } from "@/templates/shared/lib/site";
@@ -22,6 +23,7 @@ export function BookForm({
   currency,
   today,
   stay,
+  firstRoom,
   closed,
   lowWaters,
   tideWords,
@@ -38,6 +40,8 @@ export function BookForm({
   currency: string;
   today: string;
   stay: Stay;
+  /** What is picked when the address names no room. */
+  firstRoom?: string;
   /** Nights when the house is shut, as YYYY-MM-DD. */
   closed: string[];
   /** The time by the day, only where the tides are known. */
@@ -45,7 +49,7 @@ export function BookForm({
   tideWords: Copy["tides"];
   minNights?: number;
   maxGuests: number;
-  rooms: ContactBookingRoom[];
+  rooms: (ContactBookingRoom & { inSentence?: string })[];
   privacyHref?: string;
   onSend: (form: FormData) => Promise<RequestAnswer>;
   action?: string;
@@ -53,14 +57,47 @@ export function BookForm({
   /** From the moment it was sent, because the hour goes on. */
   const [answer, setAnswer] = useState({ day: "", when: "" });
   const { arrive, leave, guests, room } = stay;
+  /** "Any room" in the list is "any room" in a sentence. */
+  const say = (text: string, name: string) =>
+    text.replace(
+      "{room}",
+      rooms.find((one) => one.name === name)?.inSentence ?? name,
+    );
+
+  const privacy = (
+    <>
+      {words.privacy}
+      {privacyHref && (
+        <>
+          {" "}
+          <a
+            href={privacyHref}
+            className="rounded-sm text-foreground underline decoration-1 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Privacy
+          </a>
+        </>
+      )}
+    </>
+  );
 
   return (
     <>
       <ContactBooking
         headingLevel={1}
-        // The rooms are a long list, so the nights stay beside it.
-        className="lg:[@media(min-height:50rem)]:[&_form>div>div:has(table)]:sticky lg:[@media(min-height:50rem)]:[&_form>div>div:has(table)]:top-8"
+        className={cn(
+          "peer",
+          // The rooms are a long list, so the nights stay beside it, under the header.
+          "lg:[@media(min-height:50rem)]:[&_form>div>div:has(table)]:sticky lg:[@media(min-height:50rem)]:[&_form>div>div:has(table)]:top-24",
+          // No room for a sixth week on a phone, where the guests come next.
+          "max-md:[&_div:has(>table)]:min-h-0",
+        )}
         title={words.title}
+        description={(name) =>
+          rooms.some((one) => one.name === name && !one.inSentence)
+            ? say(words.introRoom, name ?? "")
+            : words.intro
+        }
         today={today}
         unavailable={closed}
         rooms={rooms}
@@ -81,10 +118,16 @@ export function BookForm({
         maxGuests={maxGuests}
         defaultStay={arrive && leave ? { arrive, leave } : undefined}
         defaultGuests={guests}
-        defaultRoom={room}
+        defaultRoom={room ?? firstRoom}
+        onlyDefaultRoom={room !== undefined}
         locale={clock.locale}
         currency={currency}
-        note={words.note}
+        note={
+          <>
+            {words.note}
+            <span className="hidden lg:block">{privacy}</span>
+          </>
+        }
         action={action}
         trap={trapField}
         onRequest={async (request) => {
@@ -124,36 +167,23 @@ export function BookForm({
           taken: words.closed,
           noRoom: words.closed,
           justTaken: () => words.closed,
-          noRoomForGuests: words.tooMany,
+          noRoomForGuests: words.tooMany.replace("{phone}", phone.label),
+          change: words.change,
           otherNights: (from, to) =>
             words.otherNights.replace("{from}", from).replace("{to}", to),
-          ask: (room) =>
-            room ? words.ask.replace("{room}", room) : words.askNoRoom,
+          ask: (room) => (room ? say(words.ask, room) : words.askNoRoom),
           sent: (room) =>
-            words.sent
-              .replace("{room}", room)
+            say(words.sent, room)
               .replace("{day}", answer.day)
               .replace("{when}", answer.when),
           failed: words.failed.replace("{phone}", phone.label),
         }}
       />
-      <div className="bg-background px-4 pt-4 pb-12 text-sm text-pretty text-muted-foreground md:px-8 md:pt-0 md:pb-16 xl:px-20">
-        {/* Under the form, which has the end of the page to itself. */}
-        <p className="mx-auto w-full max-w-7xl lg:pl-[calc((100%+2rem)*7/12)]">
-          {words.privacy}
-          {privacyHref && (
-            <>
-              {" "}
-              <a
-                href={privacyHref}
-                className="rounded-sm text-foreground underline decoration-1 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                Privacy
-              </a>
-            </>
-          )}
-        </p>
-      </div>
+      {/* Under the form on a phone, where the button stays in view with its
+          own line. Once it is sent, the form is gone and this with it. */}
+      <p className="bg-background px-4 pt-4 pb-12 text-sm text-pretty text-muted-foreground md:px-8 md:pt-0 md:pb-16 lg:hidden [.peer:not(:has([type=email]))~&]:hidden">
+        {privacy}
+      </p>
     </>
   );
 }

@@ -4,10 +4,22 @@ import { postForm, type RequestAnswer } from "@/templates/shared/lib/post-form";
 import { isTrapped } from "@/templates/shared/lib/trap";
 import { countNights, getToday } from "./dates";
 import { hotel } from "./hotel";
+import { getOtherChoices } from "./rooms";
 import { isStay, readGuests } from "./stay";
 
 /** The most nights the calendar lets somebody pick. */
 const mostNights = 366;
+
+/** What the desk reads: a room by its name, any of them, or two. */
+function readRoom(id: string, guests: number) {
+  const { any, two } = getOtherChoices(hotel);
+  if (id === "any" && any) {
+    // Without scripts the choice for two rooms can't come up by itself.
+    return two && guests > any.sleeps ? two : any;
+  }
+  if (id === "two") return two;
+  return hotel.rooms.find(({ slug }) => slug === id);
+}
 
 /** What was sent, or undefined when something in it can't be right. */
 function readRequest(form: FormData) {
@@ -18,8 +30,8 @@ function readRequest(form: FormData) {
   const [arrive, leave, name, email] = ["arrive", "leave", "name", "email"].map(
     get,
   );
-  const room = hotel.rooms.find(({ slug }) => slug === get("room"));
   const guests = readGuests(get("guests"), hotel);
+  const room = guests && readRoom(get("room"), guests);
 
   if (!room || !guests) return;
   if (!isStay(arrive, leave, getToday(hotel), mostNights)) return;

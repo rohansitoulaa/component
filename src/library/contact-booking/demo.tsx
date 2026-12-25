@@ -27,7 +27,7 @@ const rooms = [
     detail: "With the desk",
     price: 165,
     sleeps: 2,
-    image: getImage("room-desk", "60% 62%"),
+    image: getImage("room-secretary", "60% 42%"),
     taken: ["2027-06-18", "2027-06-19", "2027-07-02"],
   },
   {

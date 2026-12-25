@@ -9,6 +9,7 @@ const folder = "../templates/small-hotel";
 const install = `${folder}/install`;
 const { hotel } = await import(`${install}/lib/hotel.ts`);
 const { getTides } = await import(`${install}/lib/tides.ts`);
+const { trapField } = await import("../templates/shared/lib/trap.ts");
 
 const { NODE_ENV } = process.env;
 afterEach(() => {
@@ -123,6 +124,15 @@ test("no page says or implies that a room is free or taken", () => {
   }
 });
 
+test("the answer says first that nothing is booked, and then when Maud writes", () => {
+  const { sent, sentPage } = hotel.copy.book;
+  assert.match(sent, /\. Nothing is booked yet\. She writes back \{when\}\.$/);
+  assert.match(sentPage, /Nothing is booked yet\./);
+  for (const [path, html] of Object.entries(renderAll({ ...hotel, now }))) {
+    assert.doesNotMatch(toText(html), /booked until/, path);
+  }
+});
+
 test("made-up tide times aren't in a production build, and nothing turns them on", () => {
   const times = hotel.tides.times.map(({ time }) => time.slice(11));
   assert.equal(hotel.tides.source, "made-up");
@@ -154,11 +164,19 @@ test("made-up tide times aren't in a production build, and nothing turns them on
   }
 });
 
-test("the letter comes only with somewhere to send an address", () => {
+test("the letter is on the home page and the kitchen's, with somewhere to send it", () => {
   process.env.NODE_ENV = "production";
   assert.doesNotMatch(renderAll(hotel)["/kitchen"], /type="email"/);
   process.env.NEWSLETTER_URL = "https://forms.example/letter";
-  assert.match(renderAll(hotel)["/kitchen"], /action="\/letter\/send"/);
+  for (const [path, html] of Object.entries(renderAll(hotel))) {
+    const hasLetter = path === "/" || path === "/kitchen";
+    assert.equal(html.includes('action="/letter/send"'), hasLetter, path);
+    if (!hasLetter) continue;
+    assert.match(
+      html,
+      new RegExp(`<input[^>]*data-trap[^>]*name="${trapField}"`),
+    );
+  }
 });
 
 test("no file for the browser reads the whole hotel or its tides", () => {
@@ -277,6 +295,10 @@ test("without nights it opens the start, and a room its own page", () => {
   const { withNights, ...plain } = engine;
   assert.ok(withNights);
   assert.equal(getBookingAddress(plain, stay), engine.address);
+  // "Any room" is no room of its own.
+  const any = readStay({ room: "any" }, hotel, today);
+  assert.equal(any.room, undefined);
+  assert.equal(getBookingAddress(engine, any), engine.address);
   const room = { bookingAddress: { address: "https://rooms.example/r/5" } };
   assert.equal(
     getBookingAddress(engine, stay, room),
@@ -307,7 +329,6 @@ test("no address of /book leads anywhere but to the booking system", () => {
 /* The question. */
 
 const { sendRequest } = await import(`${install}/lib/send-request.ts`);
-const { trapField } = await import("../templates/shared/lib/trap.ts");
 const { getRingBack, isOpen } = await import("../templates/shared/lib/site.ts");
 const later = (days) =>
   new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
@@ -377,6 +398,7 @@ test("what can't be right isn't sent", async () => {
     { arrive: "" },
     { guests: "9" },
     { room: "12" },
+    { room: "anything" },
     { name: " " },
     { name: "x".repeat(201) },
     { email: "ada@penrose" },
@@ -385,6 +407,62 @@ test("what can't be right isn't sent", async () => {
     assert.deepEqual(await sendRequest(fill(wrong)), { sent: false });
   }
   assert.equal(fetched.mock.callCount(), 0);
+});
+
+test("somebody can ask without picking a room, and it is sent as that", async () => {
+  process.env.REQUEST_URL = "https://forms.example/hotel";
+  const fetched = mock.method(globalThis, "fetch", async () => ({ ok: true }));
+  const ask = async (changes) => {
+    const answer = await sendRequest(fill(changes));
+    const body = fetched.mock.calls.at(-1)?.arguments[1].body;
+    return answer.sent ? body.get("room") : undefined;
+  };
+  assert.equal(await ask({ room: "any" }), "Any room");
+  assert.equal(await ask({ room: "two", guests: "4" }), "Two rooms");
+  // Without scripts the choice for two rooms can't come up by itself.
+  assert.equal(await ask({ room: "any", guests: "4" }), "Two rooms");
+});
+
+test("any room comes first, with the lowest and the highest price", () => {
+  const show = (stay) =>
+    strip(pages.BookPage({ hotel, today, stay, onSend, action: "/send" }));
+  const html = show({});
+  const inputs = html.match(/<input[^>]*name="room"[^>]*>/g);
+  assert.equal(inputs.length, hotel.rooms.length + 1);
+  assert.match(inputs[0], /value="any"/);
+  assert.match(inputs[0], /checked/);
+  assert.match(html, /Any room<[^£]*£145 to £210 a night/);
+  assert.match(html, /Ask Maud for any room</);
+
+  // Without scripts the button and the price can't follow another choice.
+  assert.match(html, /hidden noscript:inline">Ask Maud</);
+  assert.match(
+    html,
+    /<p class="[^"]*noscript:hidden[^"]*"><span[^>]*>(£|Pick)/,
+  );
+
+  // A total would be a guess.
+  const stay = { arrive: today, leave: "2027-06-13" };
+  assert.doesNotMatch(show(stay), /£(290|420)\b/);
+
+  // Too many for one room can ask for two.
+  const four = show({ ...stay, guests: 4 });
+  assert.match(four, /Two rooms<[^£]*£290 to £405 a night/);
+  assert.match(four, /Ask Maud for two rooms</);
+});
+
+test("from a room's page only that room is there, and the others without scripts", () => {
+  const stay = { room: "5" };
+  const html = strip(pages.BookPage({ hotel, today, stay, onSend }));
+  assert.match(html, /Maud looks in the book for Room 5\./);
+  assert.match(html, /<button[^>]*>(?:<[^>]*>)*Change room</);
+  const rows = html.match(
+    /<label class="[^"]*"[^>]*>(?=<span class="[^"]*aspect-square)/g,
+  );
+  assert.equal(rows.length, hotel.rooms.length + 1);
+  const hidden = rows.filter((row) => /[ "]hidden[ "]/.test(row));
+  assert.equal(hidden.length, hotel.rooms.length);
+  for (const row of hidden) assert.match(row, /noscript:grid/);
 });
 
 test("the form posts, so no name or address gets into a link", () => {
