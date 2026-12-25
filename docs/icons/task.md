@@ -3,14 +3,14 @@ type: task
 id: T-006
 title: Icon collection
 project: Component Library
-status: doing
+status: review
 size: large
 owner: lead
 corrections: 0
 re_asks: 0
-findings: 20
+findings: 29
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 due:
 ---
 ## Ask
@@ -70,12 +70,27 @@ Said on 2026-12-25 with four counts pasted above it: Lucide Animated 469, Animat
 - 2026-12-26 · lead: after the checks, merge master into this branch (it has moved to 904b399 or later; `component-grid.tsx` is now `cards.tsx` and `home-search.tsx`, and server code must not glob `src/library/*/*`), then tests and a production build. Never the other way round.
 - 2026-12-26 · checks on bcd3114: react-reviewer blocked it (a pass can hang when a movement is replaced, so the icon never plays again), design-critic said not ready (search misses everyday words, unclear counts), e2e-tester found the open tray covering the picked icon on short screens and long names cut to the same text. Copying, keyboard, history, motion and the agent addresses passed. Fix round 1 is running.
 - 2026-12-26 · lead: the critic's sentence explaining hover and click was not taken, because Project.md rules out helper sentences.
+- 2026-12-26 · fix round 1: stuck icons, search words, counts, tray on short screens and names fixed (3dcb021, f9e5b7a, 07dddda, 5652dfb). All 4,242 allowed icons that look right went live in 10cf732.
+- 2026-12-26 · lead: master merged in four times, last at ace0a0d (4d8bb4e). In `groups.test.mjs` a folder now takes an address only when it has a page or route of its own, because `/icons/collection` sits below the Icons category. The sidebar row uses master's `page` of a category.
+- 2026-12-26 · fix round 2, on the real data: line icons lead on the wall, two-tone only where there is no line version (68 of 1,905 tiles); the tray shows every version; code opens on screen on a phone; Hugeicons' `behance-0-2` reads `behance-2`.
+- 2026-12-26 · e2e-tester passed the merged build from before fix round 2's tray, code and name changes. Those were checked by frontend-dev, and by lead on the final build.
+- 2026-12-26 · design-critic: READY on the final build. Two small things left: the tray is 24px taller for icons with versions, and at 1024 the ten versions of `music` show no hint that two more follow.
 
 ## Trail
 
-- [ ] Downloaded icon sources in the session scratchpad
-- [ ] Dev server started for this task (not port 3100)
-- [ ] `node_modules` in the worktree
+- [x] Dev and production servers on ports 3108 and 3109 stopped
+- [ ] Downloaded icon sources and test scripts in the session scratchpad, nothing of them in the repo
+- [ ] `node_modules` and `.next` in the worktree
+- [ ] The first version of this note in the vault, `Projects/Component Library/Tasks/T-006 Icon collection.md`, written before the rule to stay in the repo
 
 ## Report
 
+Branch `claude/admiring-agnesi-7a0933`, with master at ace0a0d merged in. 444 tests, lint, typecheck and the production build pass on it.
+
+- 7,483 icons sorted into 29 categories, 4,242 in the collection: Lucide Animated 463, AnimateIcons 1,494, Kubai 2,285. The same icon from several libraries shares a tile, so the page shows 1,905.
+- Left out: Titanic (61, no licence file), 6 Lucide Animated icons of unknown origin, one uncredited logo, 5 AnimateIcons that look or move wrong, and Kubai's layered style (3,168, allowed, but it loses its inner lines on dark). `excluded.json` has the reasons.
+- All 8,484 generated files typecheck, the 4,242 component names are unique, and `shadcn add` installed a Kubai and a Hugeicons icon.
+
+Not checked: a real phone or touch, Safari, Firefox, a screen reader, the system's own reduced-motion setting, the real clipboard on the final build, Postman, and the motion of every icon by eye.
+
+Known and left: a whole sentence such as "something that rings when a message arrives" ranks bells low; `apple` and `watch` each name two tiles in different categories; on very low screens the open code covers the picked tile; a harmless ResizeObserver notice at 844x390; links in the tray are small touch targets.
