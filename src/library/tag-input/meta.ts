@@ -22,7 +22,7 @@ export default defineComponent({
     "Lists people make up themselves, such as keywords, skills or email addresses.",
   ],
   whenNotToUse: [
-    "Picking from a known list. Use Checkbox for each choice.",
+    "Picking from a known list. Use Choice Chips for short answers, or Checkbox for each choice.",
     "One value. Use Text Field.",
   ],
   notes: [

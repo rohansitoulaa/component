@@ -114,7 +114,10 @@ export function StatusSwitch({
         role="switch"
         aria-checked={on}
         aria-labelledby={`${id}-label`}
-        aria-describedby={cn(describedBy, `${id}-detail`)}
+        // Plain, because cn drops an id that looks like a class it knows.
+        aria-describedby={[describedBy, `${id}-detail`]
+          .filter(Boolean)
+          .join(" ")}
         aria-busy={saving || undefined}
         disabled={disabled}
         onClick={() => {

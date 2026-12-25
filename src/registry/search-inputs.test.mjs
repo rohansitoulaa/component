@@ -28,7 +28,7 @@ const first = {
   "plus and minus": "number-stepper",
   "price range": "slider",
   "volume slider": "slider",
-  chips: "tag-input",
+  chips: "choice-chips",
   "tag input": "tag-input",
   "drag and drop files": "file-upload",
   "attach a photo": "file-upload",
@@ -39,6 +39,10 @@ for (const [query, name] of Object.entries(first)) {
     assert.equal(find(query)[0], name, find(query).slice(0, 5).join(", "));
   });
 }
+
+test("chips still finds Tag Input near the top", () => {
+  assert.ok(find("chips").slice(1, 3).includes("tag-input"));
+});
 
 test("Inputs has the twelve", () => {
   assert.deepEqual(namesIn("Inputs").toSorted(), [

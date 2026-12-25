@@ -35,6 +35,9 @@ const first = {
   "record a voice message": "send-button",
   "mute the sound": "volume-button",
   "a pill with a sliding marker": "segmented-control",
+  "pick several answers in a quote form": "choice-chips",
+  "multi select": "choice-chips",
+  "survey answers as pills": "choice-chips",
   "show if the shop is online or offline": "status-switch",
   "unread count": "bell-toggle",
 };
@@ -75,6 +78,12 @@ test("glow, liquid and water find every button of that kind", () => {
     for (const name of names) {
       assert.ok(found.includes(name), `${query} misses ${name}`);
     }
+  }
+});
+
+test("chips and filter find Choice Chips", () => {
+  for (const query of ["chips", "filter"]) {
+    assert.ok(find(query).includes("choice-chips"), query);
   }
 });
 
