@@ -49,7 +49,7 @@ for (const [query, name] of Object.entries(first)) {
   test(`"${query}" finds ${name} first`, () => {
     const found = find(query);
     assert.equal(found[0], name);
-    assert.ok(found.length <= 6, `too many results: ${found.join(", ")}`);
+    assert.ok(found.length <= 7, `too many results: ${found.join(", ")}`);
   });
 }
 

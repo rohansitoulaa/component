@@ -482,5 +482,65 @@
     "light": "dashboard-light-a64983fdf6eb.webp",
     "height": 750,
     "dark": "dashboard-dark-e376bf63c99a.webp"
+  },
+  "call-to-action": {
+    "state": "97f9746e3cbc",
+    "light": "call-to-action-light-2cd0fadb2c88.webp",
+    "height": 380,
+    "dark": "call-to-action-dark-3ad62ce310b7.webp",
+    "heights": {
+      "fine": { "phone": 460, "tablet": 528, "desktop": 456 },
+      "coarse": { "phone": 460, "tablet": 528, "desktop": 456 }
+    }
+  },
+  "logo-row": {
+    "state": "6e3dde3fa122",
+    "light": "logo-row-light-bb9243434519.webp",
+    "height": 390,
+    "dark": "logo-row-dark-aa6018a7c94b.webp",
+    "heights": {
+      "fine": { "phone": 544, "tablet": 484, "desktop": 468 },
+      "coarse": { "phone": 544, "tablet": 484, "desktop": 468 }
+    }
+  },
+  "not-found": {
+    "state": "6d530b0552ba",
+    "light": "not-found-light-d8b94c4e33bf.webp",
+    "height": 525,
+    "dark": "not-found-dark-1bfa1fa0d233.webp",
+    "heights": {
+      "fine": { "phone": 730, "tablet": 717, "desktop": 630 },
+      "coarse": { "phone": 730, "tablet": 717, "desktop": 630 }
+    }
+  },
+  "notice-bar": {
+    "state": "d5e2ba7e6451",
+    "light": "notice-bar-light-7c619d4313de.webp",
+    "height": 250,
+    "dark": "notice-bar-dark-0593e636229e.webp",
+    "heights": {
+      "fine": { "phone": 300, "tablet": 300, "desktop": 300 },
+      "coarse": { "phone": 300, "tablet": 300, "desktop": 300 }
+    }
+  },
+  "photo-carousel": {
+    "state": "eb29243dacdd",
+    "light": "photo-carousel-light-29c69ca49c6f.webp",
+    "height": 750,
+    "dark": "photo-carousel-dark-d2c1108ea43a.webp",
+    "heights": {
+      "fine": { "phone": 585, "tablet": 715, "desktop": 929 },
+      "coarse": { "phone": 585, "tablet": 715, "desktop": 929 }
+    }
+  },
+  "photo-gallery": {
+    "state": "bee3ab7f1a11",
+    "light": "photo-gallery-light-42d1f8ab2610.webp",
+    "height": 750,
+    "dark": "photo-gallery-dark-e7270e476f37.webp",
+    "heights": {
+      "fine": { "phone": 746, "tablet": 1226, "desktop": 1280 },
+      "coarse": { "phone": 746, "tablet": 1226, "desktop": 1280 }
+    }
   }
 }

@@ -12,7 +12,6 @@ export default defineComponent({
     "pop up",
     "popup when clicked",
     "overlay",
-    "lightbox",
     "window",
     "modal form",
     "opens on click",

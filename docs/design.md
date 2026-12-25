@@ -620,6 +620,19 @@ The parcel from checkout, now tied with string. Then what happens next, in sente
 - **Options:** `status` select, `drawString` switch, `showParcel` switch.
 - **Props:** `title`, `text`, `orderNumber`, `status`, `steps [{ day, text, done }]`, `address`, `postage`, `stamp`, `showParcel`, `drawString`, `actions [{ label, href, hint }]`, `printLabel`, `children`.
 
+### Six that nearly every site needs
+
+Added after the first 29, on 2026-12-26. No new photos.
+
+| Section          | Business        | What it is                                                                                                                                                                                                                |
+| ---------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `photo-carousel` | Tidewaiter      | A walk before breakfast. The browser's own scrolling and snapping, 4:3 or 4:5, the next photo looks in from the screen's edge. Two buttons from 768. Never moves by itself                                                |
+| `photo-gallery`  | Dunnock         | One kiln, opened on Thursday. Rows of one height, always full, laid out from the photos' sizes. The large photo grows from its place in 300 ms and goes back in 220, both at once for a key. Back closes it               |
+| `logo-row`       | Dunnock         | The kitchens that eat off the bowls. The one reason that lifts it off the worn out list: the heading says what the names have to do with the business. Still by default; moving, it stops for a mouse, a key and a button |
+| `call-to-action` | Leftnote        | It's 23:40. Three layouts: a line as large as the page, a photo to the screen's edge, a dark panel. One button and one underlined link                                                                                    |
+| `notice-bar`     | Dunnock         | One line above the header. Closed, it is hidden before the first paint until its words change                                                                                                                             |
+| `not-found`      | Thackle Roofing | A wrong address. Three likely places, a search or both, and Josie's number. It goes between the site's own header and footer                                                                                              |
+
 ## 4. What the gallery needs
 
 Build this before the first section. Read the current code first, because the file names below are from 2026-12-25.

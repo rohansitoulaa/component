@@ -25,6 +25,7 @@ const order = [
   "Header",
   "Hero",
   "Cards",
+  "Photos",
   "Contact",
   "Footer",
   "Ecommerce",

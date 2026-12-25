@@ -62,7 +62,7 @@ const pageWords = [
 
 /** These kinds of section are everyday words too. A "user profile" can be a
     card, so they don't ask for a section by themselves. */
-const everydayKinds = ["App", "Profile"];
+const everydayKinds = ["App", "Profile", "Photos"];
 
 /** Cuts a word down to what its forms share: sliding, slides and slide. */
 function toStem(word: string) {
