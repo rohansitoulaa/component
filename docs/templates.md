@@ -43,7 +43,7 @@ src/templates/local-business/
     next.config.ts
 src/templates/shared/     the same two folders, for every template
   components/site/        site-link, site-photo, use-now, hours-line, answer-strip, thumb-bar, phone-text, skip-link, request-answer
-  lib/                    site-type, site, launch, post-form, share-font, mode-script
+  lib/                    site-type, site, launch, find-in-files, post-form, read-form, trap, share-picture, share-font, mode-script
 ```
 
 - **Shared files** are imported as `@/templates/shared/lib/site` and installed as `@/lib/site`. Only those that something imports go along. A shared file imports other shared files by a relative path, and never a file of a template.
@@ -550,14 +550,20 @@ A service page adds a `Service` with its name, summary, the towns and the `@id` 
    - a phone number with 555-01 or a British one for films (01632 960, 07700 900, 020 7946 0, 0808 157 0), an address that ends in `.example`, the postal code `00000`
    - a photo from `images.unsplash.com`
    - a review with `"made-up"`
-   - "Thackle", "Josie" or "Marrow Creek" anywhere in the file
+   - a full name or address of an example, such as "Josie Thackle" or "14 Mill Road". Single names, towns and streets are only listed, because a client can really be called Nora
    - a position, road or footer line that is drawn for an example
    - the hour the form promises, until `ringBack` is set
    - a word of the example's trade, and an example's name in the site's other files
    - no `license` (`false` when none is needed), no `privacyHref`, no `REQUEST_URL`
 4. **With leftovers, the site is `noindex`** on every page. It still builds, so the client can look at it. Not `robots.txt`: a page that can't be read can't say `noindex` either. The missing license, privacy page and `REQUEST_URL` are printed but don't cause it, because not every trade needs the first, and the form already fails safely.
 
-**Built like this:** `lib/launch.ts` has the shared functions. They take the `Site` part of a business, so the hotel can use them. `lib/leftovers.ts` has the names of both examples and what only this trade needs, `lib/pages.ts` the pages. `app/robots.ts` prints the list, because a build makes that file once and the layout many times. The test for leftover words skips nothing: a client who really is called Josie takes the word out of `leftovers.ts`.
+**The form**
+
+- Only 200 to 299 and 303 count as sent. Any other redirect loses the form or takes it to another host, so it isn't followed. The log says where it pointed, without the visitor's data.
+- `read-form.ts` stops at 26 MB, before reading when the size is known.
+- `trap.ts` names a hidden field for bots. When it is filled, nothing is sent and the answer is "That didn't send", because a password manager can fill it in for a real customer. There is no rate limit: the service behind `REQUEST_URL` has to have one.
+
+**Built like this:** `lib/launch.ts` has the shared functions. They take the `Site` part of a business, so the hotel can use them. `lib/leftovers.ts` has the names of both examples and what only this trade needs, `lib/pages.ts` the pages. `app/robots.ts` prints the list, because a build makes that file once and the layout many times.
 
 ### Phones and speed
 

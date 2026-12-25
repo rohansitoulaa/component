@@ -16,7 +16,8 @@ registerHooks({
       const importAttributes = { type: "json" };
       return { ...next(specifier, context), importAttributes };
     }
-    if (/^\.\/[\w-]+$/.test(specifier)) return next(`${specifier}.ts`, context);
+    if (/^\.[\w./-]*\/[\w-]+$/.test(specifier))
+      return next(`${specifier}.ts`, context);
     return next(specifier, context);
   },
 });

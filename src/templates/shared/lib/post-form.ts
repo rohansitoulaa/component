@@ -2,6 +2,22 @@
 export type RequestAnswer = { sent: boolean };
 
 /**
+ * Where a redirect leads, for the log. Without what stands after the "?",
+ * because a service can put the form's fields there.
+ */
+function getTarget(response: Response, url: string) {
+  try {
+    const { origin, pathname } = new URL(
+      response.headers.get("location") ?? "",
+      url,
+    );
+    return origin + pathname;
+  } catch {
+    return "an address that can't be read";
+  }
+}
+
+/**
  * Posts a form to REQUEST_URL, the address of any service that turns a form
  * into an email, or to the address in another setting. Without one it fails in
  * production, so the visitor sees the number to ring. Thanking them and losing
@@ -37,10 +53,19 @@ export async function postForm(
       method: "POST",
       body,
       headers: { Accept: "application/json" },
+      // Following a 301 or 302 drops the form, and a 307 or 308 would take it to
+      // a host that nobody chose.
+      redirect: "manual",
       signal: AbortSignal.timeout(10_000),
     });
-    if (response.ok) return { sent: true };
-    console.error(`A request wasn't sent: ${setting} says ${response.status}`);
+    // "I have it, now look at this page", as many form services answer.
+    if (response.ok || response.status === 303) return { sent: true };
+    const isRedirect = response.status >= 300 && response.status < 400;
+    console.error(
+      isRedirect
+        ? `A request wasn't sent: ${setting} says ${response.status} and points to ${getTarget(response, url)} . Put the form's final address in ${setting}`
+        : `A request wasn't sent: ${setting} says ${response.status}`,
+    );
   } catch {
     console.error(`A request wasn't sent: ${setting} doesn't answer`);
   }

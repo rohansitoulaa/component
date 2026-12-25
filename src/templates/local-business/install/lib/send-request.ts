@@ -3,6 +3,7 @@
 import { getAbout } from "./request-href";
 import { business } from "./business";
 import { postForm, type RequestAnswer } from "@/templates/shared/lib/post-form";
+import { isTrapped } from "@/templates/shared/lib/trap";
 
 const maxPhotoSize = 25_000_000;
 
@@ -40,6 +41,12 @@ function readRequest(form: FormData) {
 
 /** Checks the form again, because anybody can send one, and posts it. */
 export async function sendRequest(form: FormData): Promise<RequestAnswer> {
+  if (isTrapped(form)) {
+    console.info(
+      "A request wasn't sent. The hidden field was filled in, probably by a bot.",
+    );
+    return { sent: false };
+  }
   const request = readRequest(form);
   return request ? postForm(request) : { sent: false };
 }

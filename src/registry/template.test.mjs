@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import test, { afterEach, mock } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -18,6 +19,7 @@ const { sendRequest } = await import(`${install}/lib/send-request.ts`);
 const { NODE_ENV } = process.env;
 afterEach(() => {
   mock.restoreAll();
+  mock.timers.reset();
   delete process.env.REQUEST_URL;
   if (NODE_ENV === undefined) delete process.env.NODE_ENV;
   else process.env.NODE_ENV = NODE_ENV;
@@ -146,6 +148,147 @@ test("it posts to the address, and says so when that fails", async () => {
     throw new Error("No answer");
   });
   assert.deepEqual(await sendRequest(makeForm()), { sent: false });
+});
+
+/** What a form service on this computer got, when it answers with `status`. */
+async function postTo(status, location, send) {
+  const got = [];
+  const server = createServer((request, response) => {
+    const parts = [];
+    request.on("data", (part) => parts.push(part));
+    request.on("end", () => {
+      const body = Buffer.concat(parts).toString();
+      got.push({ method: request.method, path: request.url, body });
+      const isFirst = request.url === "/form";
+      response.writeHead(isFirst ? status : 200, isFirst ? { location } : {});
+      response.end();
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  process.env.REQUEST_URL = `http://127.0.0.1:${server.address().port}/form`;
+  const answer = await send();
+  server.closeAllConnections();
+  server.close();
+  return { got, answer };
+}
+
+test("a redirect that loses the form isn't a form that was sent", async () => {
+  process.env.NODE_ENV = "production";
+  const error = mock.method(console, "error", () => {});
+  for (const status of [301, 302, 307, 308]) {
+    error.mock.resetCalls();
+    const { got, answer } = await postTo(
+      status,
+      "/form/?name=Dana%20Whitlow&phone=5415550177",
+      () => sendRequest(makeForm()),
+    );
+    assert.deepEqual(answer, { sent: false }, `${status}`);
+    // Nothing goes on to where it points, which can be another host.
+    assert.deepEqual(
+      got.map(({ method, path }) => `${method} ${path}`),
+      ["POST /form"],
+      `${status}`,
+    );
+    const said = error.mock.calls.flatMap(({ arguments: all }) => all).join();
+    assert.match(said, /REQUEST_URL.*http:\/\/127\.0\.0\.1:\d+\/form\/( |$)/);
+    assert.doesNotMatch(said, /Dana|0177/);
+  }
+  const lost = await postTo(302, "http://[", () => sendRequest(makeForm()));
+  assert.deepEqual(lost.answer, { sent: false });
+});
+
+test("303 is how a form service says it has it", async () => {
+  process.env.NODE_ENV = "production";
+  for (const status of [200, 201, 204, 303]) {
+    const { got, answer } = await postTo(status, "/thanks", () =>
+      sendRequest(makeForm()),
+    );
+    assert.deepEqual(answer, { sent: true }, `${status}`);
+    assert.equal(got.length, 1);
+    assert.ok(got[0].body.includes("Dana Whitlow"));
+  }
+});
+
+const { trapField } = await import(`${shared}/lib/trap.ts`);
+const { POST } = await import(`${install}/app/contact/send/route.ts`);
+
+/** A form as a browser sends it. */
+async function toRequest(form, headers = {}) {
+  const encoded = new Response(form);
+  const body = Buffer.from(await encoded.arrayBuffer());
+  return new Request("https://roof.example/contact/send", {
+    method: "POST",
+    body,
+    headers: {
+      "Content-Type": encoded.headers.get("content-type"),
+      ...headers,
+    },
+  });
+}
+
+test("a form that is too large is refused before it is read", async () => {
+  process.env.NODE_ENV = "production";
+  process.env.REQUEST_URL = "https://forms.example/roof";
+  const fetch = mock.method(globalThis, "fetch", async () => new Response());
+  const post = async (request) => (await POST(request)).headers.get("location");
+  const normal = await toRequest(makeForm(), { "Content-Length": "500" });
+  assert.equal(await post(normal), "/contact/sent");
+  // Without the header, as in a request that comes in pieces.
+  assert.equal(await post(await toRequest(makeForm())), "/contact/sent");
+  assert.equal(fetch.mock.callCount(), 2);
+
+  const large = await toRequest(makeForm(), { "Content-Length": "27000000" });
+  assert.equal(await post(large), "/contact/not-sent");
+  assert.equal(large.bodyUsed, false);
+
+  let read = 0;
+  const endless = new Request("https://roof.example/contact/send", {
+    method: "POST",
+    duplex: "half",
+    headers: { "Content-Type": "multipart/form-data; boundary=x" },
+    body: new ReadableStream({
+      pull(controller) {
+        read += 1_000_000;
+        if (read > 60_000_000) controller.close();
+        else controller.enqueue(new Uint8Array(1_000_000));
+      },
+    }),
+  });
+  assert.equal(await post(endless), "/contact/not-sent");
+  assert.ok(read < 30_000_000, `${read}`);
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
+test("a filled hidden field sends nothing, and never says that it did", async () => {
+  process.env.NODE_ENV = "production";
+  process.env.REQUEST_URL = "https://forms.example/roof";
+  const info = mock.method(console, "info", () => {});
+  const fetch = mock.method(globalThis, "fetch", async () => new Response());
+  const form = () => makeForm({ [trapField]: "https://pills.example" });
+  // It can be a person whose browser filled it in. They get the number to ring.
+  assert.deepEqual(await sendRequest(form()), { sent: false });
+  assert.match(info.mock.calls[0].arguments[0], /probably by a bot/);
+  const { headers } = await POST(await toRequest(form()));
+  assert.equal(headers.get("location"), "/contact/not-sent");
+  assert.equal(fetch.mock.callCount(), 0);
+  // An empty one is a person, and the field itself isn't sent along.
+  await sendRequest(makeForm({ [trapField]: "" }));
+  assert.equal(fetch.mock.calls[0].arguments[1].body.has(trapField), false);
+
+  const html = pages.contact({ business, onSend: async () => ({}) });
+  const [box] = html.match(/<div aria-hidden="true"[^>]*><label[^]*?<\/div>/);
+  assert.ok(box.includes(`name="${trapField}"`));
+  // Nothing that a browser or a password manager would look for.
+  assert.doesNotMatch(
+    `${trapField} ${box.replaceAll(/<[^>]*>/g, "")}`,
+    /web|site|url|name|mail|company|organi|phone|tel|address|title|user|pass/i,
+  );
+  for (const mark of ["1p-ignore", 'lpignore="true"', "bwignore"]) {
+    assert.ok(box.includes(`data-${mark}`), mark);
+  }
+  assert.match(box, /tabindex="-1"/i);
+  assert.match(box, /autocomplete="off"/i);
+  assert.doesNotMatch(box, /display:none|type="hidden"|required/);
 });
 
 test("it checks the town, the name, the number and the photo again", async () => {
@@ -285,6 +428,56 @@ test("it is shut on the days in closedOn, and rings back after them", () => {
   assert.equal(getRingBack(never, at("21T10:00")), "soon");
 });
 
+/** Until midnight, past it on Friday and Saturday, and all day on Sunday. */
+const late = {
+  ...business,
+  closedOn: [],
+  hours: [
+    { days: ["Monday", "Tuesday"], opens: "16:00", closes: "00:00" },
+    { days: ["Friday", "Saturday"], opens: "17:00", closes: "02:00" },
+    { days: ["Sunday"], opens: "00:00", closes: "00:00" },
+  ],
+};
+
+test("hours can end at midnight or after it", () => {
+  const open = (time, site = late) => isOpen(site, at(time));
+  const until = (time) => fillTime("{time}", late, at(time));
+  assert.equal(open("21T15:59"), false);
+  assert.equal(open("21T23:59"), true);
+  assert.equal(until("21T23:59"), "midnight");
+  assert.equal(open("23T00:00"), false);
+  // Friday night goes on until two on Saturday.
+  assert.equal(open("18T23:00"), true);
+  assert.equal(until("18T23:00"), "2");
+  assert.equal(open("19T01:59"), true);
+  assert.equal(until("19T01:59"), "2");
+  assert.equal(open("19T02:00"), false);
+  // Sunday has the whole day, and Monday starts at four.
+  assert.equal(open("20T03:00"), true);
+  assert.equal(open("20T23:59"), true);
+  assert.equal(open("21T00:00"), false);
+  // Shut on the day it would start, so also in the night after it.
+  const away = { ...late, closedOn: ["2026-12-18"] };
+  assert.equal(open("19T01:00", away), false);
+  // Shut from Saturday on: Friday's night still ends at two.
+  const from = { ...late, closedOn: ["2026-12-19"] };
+  assert.equal(open("19T01:00", from), true);
+  assert.equal(
+    fillTime("{time}", { ...late, locale: "en-GB" }, at("21T20:00")),
+    "00:00",
+  );
+});
+
+test("a late business rings back before midnight, or before it closes", () => {
+  const ring = (time) => getRingBack(late, at(time));
+  assert.equal(ring("21T17:00"), "before midnight");
+  assert.equal(ring("21T23:30"), "tomorrow before 6");
+  assert.equal(ring("18T18:00"), "before midnight");
+  assert.equal(ring("18T23:30"), "before 2");
+  assert.equal(ring("19T00:30"), "before 2");
+  assert.equal(ring("19T01:30"), "before midnight");
+});
+
 test("the three lines about who picks up are about as long", () => {
   for (const { answers } of [business, wrenlow]) {
     const { always, open, closed } = answers;
@@ -383,6 +576,7 @@ const ready = {
       .replaceAll("josie@", "ada@")
       .replaceAll("Josie", "Ada")
       .replaceAll("Marrow Creek", "Bend")
+      .replaceAll("14 Mill Road", "3 Elm Road")
       .replaceAll(/\(541\) 555-01(\d\d)/g, "(541) 382-01$1")
       .replaceAll(/541555(01\d\d)/g, "541382$1")
       .replaceAll(/https:\/\/images\.unsplash\.com[^"]*/g, "/photos/roof.jpg"),
@@ -396,9 +590,12 @@ ready.address.postalCode = "97701";
 for (const { page } of ready.services) {
   for (const question of page?.questions ?? []) delete question.promise;
 }
-const words = ["Thackle", "Josie", "Marrow Creek"];
+const words = ["Thackle Roofing", "Josie Thackle", "14 Mill Road"];
+const names = ["Thackle", "Josie", "Marrow Creek"];
 
-const { getChecks } = await import(`${install}/lib/leftovers.ts`);
+const { exampleNames, exampleWords, getChecks } = await import(
+  `${install}/lib/leftovers.ts`
+);
 
 /** Nothing to look at on a map, and nothing of the example. */
 const mapless = {
@@ -577,7 +774,7 @@ test("the build lists what is still from the example, with its place", () => {
   assert.deepEqual(getLeftovers(ready, { words }), []);
   assert.match(getReport([]), /Nothing made up/);
 
-  const found = getLeftovers(business, { words });
+  const found = getLeftovers(business, { words, names });
   const report = getReport(found);
   for (const text of [
     "phone number: phone.label",
@@ -599,6 +796,39 @@ test("the build lists what is still from the example, with its place", () => {
   const missing = getLeftovers({ ...ready, privacyHref: undefined }, { words });
   assert.equal(missing.length, 2);
   assert.ok(missing.every(({ hides }) => !hides));
+});
+
+test("a client may have a name or a street of the example", () => {
+  process.env.REQUEST_URL = "https://forms.test/abc";
+  const list = (site) =>
+    getLeftovers(
+      { ...mapless, ...site },
+      { words: exampleWords, names: exampleNames },
+    );
+  const client = list({
+    owner: "Nora",
+    people: [{ name: "Nora Quill", role: "Calls" }],
+    address: { ...ready.address, street: "3 Mill Road" },
+  });
+  assert.ok(client.every(({ hides }) => !hides));
+  assert.match(getReport(client), /"Nora"[^]*"Mill Road"/);
+  assert.doesNotMatch(getReport(client), /stay away/);
+  for (const site of [
+    { address: { ...ready.address, street: "14 Mill Road" } },
+    { people: [{ name: "Nora Wrenlow", role: "Calls" }] },
+  ]) {
+    assert.ok(list(site).some(({ hides }) => hides));
+  }
+  // Every full name of both examples is one of them.
+  for (const { people, reviews, address, name } of [business, wrenlow]) {
+    for (const full of [
+      name,
+      address.street,
+      ...[...people, ...reviews].map((one) => one.name),
+    ]) {
+      if (full.includes(" ")) assert.ok(exampleWords.includes(full), full);
+    }
+  }
 });
 
 test("made-up numbers are found however they are written", () => {
@@ -639,6 +869,35 @@ test("search data has the facts and no review, and can't end its script", () => 
   assert.equal(service.provider["@id"], data["@id"]);
   const all = toJsonLd([data, service]);
   assert.doesNotMatch(all, /<|review|rating|FAQPage|offer|price"/i);
+});
+
+test("search data has the days off, and hours past midnight", () => {
+  mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-26T12:00Z") });
+  const get = (site) =>
+    getBusinessData({ ...business, ...site }, { image: "/a.jpg" });
+  const off = get({ closedOn: ["12-25", "2026-12-24", "02-29"] });
+  assert.deepEqual(
+    off.specialOpeningHoursSpecification.map(({ validFrom, opens, closes }) =>
+      [validFrom, opens, closes].join(" "),
+    ),
+    [
+      "2026-12-25 00:00 00:00",
+      "2027-12-25 00:00 00:00",
+      "2026-12-24 00:00 00:00",
+    ],
+  );
+  // The same twice means shut, so a whole day ends a minute early.
+  assert.deepEqual(
+    get(late).openingHoursSpecification.map(({ opens, closes }) => [
+      opens,
+      closes,
+    ]),
+    [
+      ["16:00", "00:00"],
+      ["17:00", "02:00"],
+      ["00:00", "23:59"],
+    ],
+  );
 });
 
 test("the sitemap and llms.txt have every page", () => {

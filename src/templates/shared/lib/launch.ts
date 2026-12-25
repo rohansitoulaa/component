@@ -59,6 +59,17 @@ ${[
 `;
 }
 
+/** Search data has no "every year", so "12-25" is this year's and the next. */
+function getDates(date: string) {
+  if (date.length === 10) return [date];
+  const year = new Date().getUTCFullYear();
+  return [`${year}-${date}`, `${year + 1}-${date}`].filter((full) => {
+    // The 29th of February isn't in every year.
+    const day = new Date(`${full}T00:00Z`);
+    return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(full);
+  });
+}
+
 const toId = (site: Pick<Site, "url">) => `${site.url}/#business`;
 const toCity = (name: string) => ({ "@type": "City", name });
 
@@ -105,7 +116,7 @@ export function getBusinessData(
       addressCountry: country,
     },
     specialOpeningHoursSpecification: site.closedOn
-      ?.filter((date) => date.length === 10)
+      ?.flatMap(getDates)
       .map((date) => ({
         "@type": "OpeningHoursSpecification",
         validFrom: date,
@@ -116,8 +127,10 @@ export function getBusinessData(
     openingHoursSpecification: site.hours.map(({ days, opens, closes }) => ({
       "@type": "OpeningHoursSpecification",
       dayOfWeek: days,
-      opens,
-      closes,
+      // The same time twice would say that it is shut.
+      ...(opens === closes
+        ? { opens: "00:00", closes: "23:59" }
+        : { opens, closes }),
     })),
     areaServed: towns?.map(toCity),
     geo: site.geo && {
@@ -213,18 +226,27 @@ function getPromises(value: unknown): string[] {
 
 /**
  * What is still made up or missing, for the one who builds the site. `words`
- * are the names from the example, and `checks` what only this trade needs. A
- * site that takes bookings somewhere else has no form.
+ * are from the example and keep the site hidden. `names` are too, but a client
+ * can have the same one, so they are only listed. `checks` is what only this
+ * trade needs. A site that takes bookings somewhere else has no form.
  */
 export function getLeftovers(
   site: Site,
   {
     words,
+    names = [],
     checks = [],
     hasForm = true,
-  }: { words: string[]; checks?: Leftover[]; hasForm?: boolean },
+  }: {
+    words: string[];
+    names?: string[];
+    checks?: Leftover[];
+    hasForm?: boolean;
+  },
 ): Leftover[] {
   const where = (test: (text: string) => boolean) => findPlaces(site, test);
+  const whereWord = (word: string) =>
+    where((text) => new RegExp(`\\b${word}\\b`, "i").test(text));
   const isAddress = (text: string) => /^(https?:|tel:|\/)/.test(text);
   const add = (places: string | undefined, text: string): Leftover[] =>
     places ? [{ text: `${text}: ${places}`, hides: true }] : [];
@@ -266,11 +288,13 @@ export function getLeftovers(
       hides: true,
     })),
     ...words.flatMap((word) =>
-      add(
-        where((text) => new RegExp(`\\b${word}\\b`, "i").test(text)),
-        `"${word}" from the example`,
-      ),
+      add(whereWord(word), `"${word}" from the example`),
     ),
+    ...names.flatMap((name) => {
+      const places = whereWord(name);
+      const text = `"${name}" is a name in the example, fine if it is the client's: ${places}`;
+      return places ? [{ text, hides: false }] : [];
+    }),
     ...checks,
     ...(site.privacyHref
       ? []

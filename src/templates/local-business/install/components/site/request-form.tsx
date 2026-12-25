@@ -9,6 +9,7 @@ import {
   getRingBack,
   type Clock,
 } from "@/templates/shared/lib/site";
+import { trapField } from "@/templates/shared/lib/trap";
 
 /** Wide enough to see a stain, and small enough to send. */
 const photoWidth = 1600;
@@ -116,6 +117,7 @@ export function RequestForm({
           hours: hoursLabel,
         }}
         maxPhotoSize={25_000_000}
+        trap={trapField}
         action={action}
         note={
           <>
@@ -133,12 +135,13 @@ export function RequestForm({
             )}
           </>
         }
-        onSend={async ({ town, name, phone, photo }) => {
+        onSend={async ({ town, name, phone, photo, trapped }) => {
           const form = new FormData();
           form.set("town", town ?? "elsewhere");
           form.set("name", name);
           form.set("phone", phone);
           if (about && asked.about) form.set("about", asked.about);
+          if (trapped) form.set(trapField, trapped);
           const small = photo && (await shrink(photo).catch(() => undefined));
           if (small) form.set("photo", small, "photo.jpg");
           const { sent } = await onSend(form);

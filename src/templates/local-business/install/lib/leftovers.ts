@@ -8,15 +8,22 @@ import {
 import { getRingBack } from "@/templates/shared/lib/site";
 import type { Business } from "./business-type";
 
-/** The names in both examples. Take one out if it is really the client's. */
-const names = [
-  ...["Thackle", "Josie", "Wes Amaro", "Dean Pruitt", "Biscuit"],
-  ...["Marrow Creek", "Tilden", "Upper Sawyer", "Pine Fork", "Mill Road"],
+/** What only the examples are called, so the site waits until it is gone. */
+export const exampleWords = [
+  ...["Thackle Roofing", "14 Mill Road", "Josie Thackle"],
+  ...["Wes Amaro", "Dean Pruitt"],
   ...["Dana Whitlow", "Marcus Bell", "Priya Raman"],
-  ...["Wrenlow", "Nora", "Sam Okafor", "Ruth Lindqvist"],
+  ...["Wrenlow Plumbing", "9 Depot Street", "Nora Wrenlow"],
+  ...["Sam Okafor", "Ruth Lindqvist"],
+  ...["Tom Abelard", "Ines Calloway", "Leo Marchetti"],
+];
+
+/** Names that a client, a town or a street can have too. They are only listed. */
+export const exampleNames = [
+  ...["Thackle", "Josie", "Biscuit", "Wrenlow", "Nora"],
+  ...["Marrow Creek", "Tilden", "Upper Sawyer", "Pine Fork", "Mill Road"],
   ...["Coldwater Flat", "Teller Gap", "Nettle Lake", "Old Ferry"],
   ...["Lower Birch", "Depot Street"],
-  ...["Tom Abelard", "Ines Calloway", "Leo Marchetti"],
 ];
 
 /** What only the trade of an example says, by its `schemaType`. */
@@ -104,7 +111,8 @@ export function getChecks({
 
 /** What has to go or is missing before this site can go live. */
 export const leftovers = getLeftovers(business, {
-  words: names,
+  words: exampleWords,
+  names: exampleNames,
   checks: getChecks(business),
 });
 
@@ -113,7 +121,10 @@ export const isReady = !leftovers.some(({ hides }) => hides);
 
 /** With the other files too, which only a build has to read. */
 export function getAllLeftovers(): Leftover[] {
-  const files = findInFiles(names, ["lib/business.ts", "lib/leftovers.ts"]);
+  const files = findInFiles(
+    [...exampleWords, ...exampleNames],
+    ["lib/business.ts", "lib/leftovers.ts"],
+  );
   return [
     ...leftovers,
     ...files.map((file) => ({

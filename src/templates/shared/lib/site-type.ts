@@ -74,6 +74,7 @@ export type Site = {
   locale: string;
   currency: string;
   /** As 24-hour HH:MM. Days that aren't in it are closed. */
+  /** "17:00" to "02:00" ends in the night after, and "00:00" to "00:00" is all day. */
   hours: { days: Day[]; opens: string; closes: string }[];
   /** Days it is shut all the same: "12-25" every year, "2026-12-24" once. */
   closedOn?: string[];

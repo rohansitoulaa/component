@@ -37,6 +37,8 @@ export type ContactMapMessage = {
   photo?: File;
   /** What `about` said. */
   about?: string;
+  /** What stands in the hidden field of `trap`. Send nothing then, and let the promise fail: it can be a person whose browser filled it in, and they need the number. */
+  trapped?: string;
 };
 
 const english = {
@@ -93,6 +95,8 @@ export interface ContactMapProps extends Omit<
   about?: string;
   /** Asks for the photo first, for people who came to send one. */
   photoFirst?: boolean;
+  /** The name of a hidden field for bots, which fill in everything, such as "subject". Pick one that no browser or password manager knows, so not "website" or "company". The `action` gets it too. */
+  trap?: string;
   /** Which side the map is on, on wide screens. */
   mapSide?: "end" | "start";
   /** Draws the road when a town is picked. Otherwise it is just there. */
@@ -121,6 +125,7 @@ export function ContactMap({
   action,
   about,
   photoFirst = false,
+  trap,
   mapSide = "end",
   drawRoad = true,
   maxPhotoSize = 10_000_000,
@@ -222,6 +227,11 @@ export function ContactMap({
         phone: phone.trim(),
         photo,
         about,
+        trapped:
+          (trap &&
+            form.current?.querySelector<HTMLInputElement>("[data-trap]")
+              ?.value) ||
+          undefined,
       });
       setSent({
         phone: phone.trim(),
@@ -536,6 +546,25 @@ export function ContactMap({
                 error={checked && !hasPhone ? words.needsPhone : undefined}
               />
               {!photoFirst && photoField}
+              {trap && (
+                // Out of sight, of the Tab key and of screen readers. Bots skip
+                // what isn't displayed at all.
+                <div aria-hidden className="sr-only">
+                  <label>
+                    Leave this empty
+                    <input
+                      data-trap
+                      name={trap}
+                      tabIndex={-1}
+                      autoComplete="off"
+                      // 1Password, LastPass and Bitwarden.
+                      data-1p-ignore
+                      data-lpignore="true"
+                      data-bwignore
+                    />
+                  </label>
+                </div>
+              )}
               <div>
                 <p
                   role="alert"
