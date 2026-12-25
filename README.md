@@ -21,18 +21,24 @@ npm run build
 
 Make a folder in `src/library/`. Its name is the component's name everywhere: the page address, the install address and the file people get.
 
-| File         | What it holds                                                                          |
-| ------------ | -------------------------------------------------------------------------------------- |
-| `<name>.tsx` | The component, in one file. This is what gets copied and installed                     |
-| `meta.ts`    | Title, description, category, tags, when to use it, version, dates and options         |
-| `demo.tsx`   | The live preview. Its default export receives the option values as props               |
-| `usage.tsx`  | A short, real example. It imports from `./<name>` and is shown with the installed path |
+| File         | What it holds                                                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------------- |
+| `<name>.tsx` | The component, in one file. This is what gets copied and installed                                   |
+| `meta.ts`    | Title, description, category, tags, when to use it, version, dates and options                       |
+| `demo.tsx`   | The live preview. Its default export receives the option values as props |
+| `usage.tsx`  | A short, real example. It imports from `./<name>` and is shown with the installed path               |
 
-The sidebar, home grid, search, component page and installer all read these folders, so there is no list to update. The categories are Buttons, Inputs, Cards, Icons, Text, Transitions and Effects. Effects wrap anything: a button, a card, a picture or a page section. Only Buttons has sub-categories: Animated, Toggle and Switch. Everything that isn't a toggle or a switch goes in Animated, and tags such as glow or liquid make it findable. `src/registry/groups.ts` holds the order: Button and Icon Button first, the rest by title.
+The sidebar, home grid, search, component page and installer all read these folders, so there is no list to update. The categories are Buttons, Inputs, Cards, Sections, Icons, Text, Transitions and Effects. Effects wrap anything: a button, a card, a picture or a page section. Buttons has the sub-categories Animated, Toggle and Switch, and Sections has Header, Hero, Cards, Contact, Footer and Ecommerce. A button that isn't a toggle or a switch goes in Animated, and tags such as glow or liquid make it findable. `src/registry/groups.ts` holds the order: Button and Icon Button first, the rest by title.
 
 The home page shows one row of each category. `featured` in `groups.ts` picks what is in it, and a category without picks shows its first four. The rest is on the category's own page, such as `/buttons`. A new category gets both by itself.
 
 Search tests go in `src/registry/`, one file per category, named `*.test.mjs`. `library.mjs` there gives them the entries and a `find` function.
+
+A section is a whole part of a page, such as a header or a footer. What is different about it:
+
+- `preview: "page"` in `meta.ts` shows it on a page of its own, `/preview/<name>`, where its breakpoints follow the window. Add `height: "screen"` when it needs a real window height, as sticky headers and heroes do.
+- It can import other components, as `@/library/<name>/<name>`. They are installed with it, and it goes to `components/sections/`.
+- Photos come from `src/lib/photos.ts` and are credited in `docs/photos.md`. They stay in the demo and are never installed.
 
 While `npm run dev` is running, the first request for a new component's `/r/` address can answer 404. The next one works.
 
@@ -40,7 +46,7 @@ Rules the pages rely on:
 
 - Export a function named after the folder (`hold-button` is `HoldButton`) and an interface named `HoldButtonProps`. The props table comes from that interface, its comments and the defaults in the function.
 - Keep all four files. The build stops when one is missing.
-- Import only `react`, npm packages listed in `package.json`, and `@/lib/utils`.
+- Import only `react`, npm packages listed in `package.json`, and `@/lib/utils`. Only a section can import other components.
 - Put keyframes in a `<style href="<name>" precedence="component">` inside the component, so they travel with it.
 - Write `duration-(--duration) ease-(--ease)` on transitions, because other projects don't have this site's defaults.
 - Give every component `options`, two to five that change how it looks or moves. Each key is a prop name, and the defaults give the component's normal look. Colour and corner radius are added by themselves when the component uses them.

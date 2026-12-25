@@ -138,7 +138,7 @@ All invented, towns included. A web search on 2026-12-25 found no roofer called 
 
 - **Sells:** roof repairs and new roofs in asphalt, cedar and metal, from a yard in Marrow Creek. Josie Thackle runs it.
 - **Voice:** someone at the bottom of your ladder. Short, dry, says what's wrong and what it costs.
-- **Facts:** (541) 555-0142, josie@thackle.example, Monday to Friday 7 to 5. Towns: Marrow Creek, Tilden, Upper Sawyer, Halfway, Pine Fork. US dollars.
+- **Facts:** (541) 555-0142, josie@thackle.example, Monday to Friday 7 to 5. The yard is at 14 Mill Road, Marrow Creek. Towns: Marrow Creek, Tilden, Upper Sawyer, Halfway, Pine Fork. US dollars.
 - **Photos:** daylight, blue sky, people small against the roof.
 - **Sounds like:** "The rain found a way in. We'll find it." "Painting over it won't help. We've all tried."
 
@@ -189,7 +189,9 @@ Every demo cart holds 4 breakfast bowls (£104) and 2 mugs (£56). Total £160, 
 
 - Folder and function names as given: `hero-split` exports `HeroSplit` and `HeroSplitProps`.
 - Content comes in through props. Text props are `ReactNode`, pictures are a `ReactNode` such as `<img>` that the section crops, links are `{ label, href }`, and `linkComponent` takes Next's `Link`. Every visible word has a prop with an English default.
-- `headingLevel`, `className` and the root element's own attributes work everywhere and aren't repeated below.
+- `headingLevel` (not on headers and footers, which have no heading), `className` and the root element's own attributes work everywhere and aren't repeated below.
+- `Button` only renders a `<button>`. Anything that goes somewhere, phone numbers included, is a link with the button's classes written in the section.
+- A part that is always dark needs the class `dark` and `[color-scheme:dark]`: shadcn projects switch their colours by the class, this site by `color-scheme`.
 - "Today" and "now" are always props, so the server and the browser agree.
 - Anything sent can return a promise: the button waits, the choices stay if it fails, and one line says what to do.
 - Colour and corner controls come on their own. The options below are the extra ones.
@@ -204,9 +206,10 @@ Four different jobs: one phone call, a large catalogue, a long page, a mood.
 A bar for a trade where people want to ring. The phone number is the button, and the hours say in words whether anyone will answer.
 
 - **375:** 64 high. Wordmark left, "Call" button and menu button right. The menu opens under the bar as a full-width list, 48 a row, with the hours at the end.
-- **1440:** 80 high. Wordmark on column 1, links from column 5, then "Open until 5" and the number at the right edge.
-- **Uses:** `button`, `icon-button`, `copy-button`.
-- **Remember it by:** on a computer, where a tap can't call, the number has a copy button that turns into a tick.
+- **768:** the number replaces "Call" and the hours move out of the menu.
+- **1440:** 80 high. Wordmark on column 1, links from column 5, then "Open until 5" and the number at the right edge. Links that don't fit go into the menu at any width, all of them together.
+- **Uses:** `icon-button`, `copy-button`.
+- **Remember it by:** from 1024 with a mouse, where a tap can't call, the number has a copy button that turns into a tick.
 - **States:** closed ("Back at 7 tomorrow"), current page (weight and `aria-current`), menu open, stuck to the top with a border.
 - **Options:** `sticky` switch, `linksAlign` start/end, `showHours` switch.
 - **Props:** `logo`, `links`, `phone { label, href }`, `hoursLabel`, `sticky`, `linksAlign`, `menuLabel`.
@@ -258,9 +261,10 @@ One is type, one is an object, one is a place, one is a tool, one is a moment.
 The largest type in the library says the visitor's problem. The phone number comes straight after. The photo is a wide strip of roof that the fold cuts, so you scroll.
 
 - **Copy:** "The rain found a way in. We'll find it." "Josie Thackle and her crew fix and replace roofs around Marrow Creek. Send a photo of the ceiling and she'll call you back the same day." Buttons "Call (541) 555-0142", "Send a photo".
-- **375:** headline 48, text, two buttons side by side, photo 4:3 at `40% 60%`.
-- **1440:** headline 96 on columns 1 to 9. Under it the text on 1 to 5 and the buttons from column 8, on one bottom line. Photo 21:9 over all 12.
-- **Uses:** `button`.
+- **375:** headline 48 on three lines, text, two buttons side by side (one under the other when they don't fit), photo 4:3 at `40% 60%`.
+- **1440:** headline 96 over all 12 columns, so it breaks between its two sentences. Under it the text on 1 to 6 and the buttons at the right edge, on one bottom line. Photo 21:9 over all 12.
+- **Line breaks:** no-break spaces in the title keep "a way in." and "We'll find it." whole at every width.
+- **Uses:** nothing.
 - **Remember it by:** the headline is about the leak, not the company.
 - **States:** no photo (the ground becomes `muted` and the headline stays), long headline (drops one size over 45 characters).
 - **Options:** `size` large/larger, `photoShape` 21:9/16:9, `photo` switch.
@@ -335,7 +339,8 @@ Not what the roofer offers, but what you've seen at home and what it usually tur
   - "Shingles on the lawn": "Photograph the lawn and the roof. Most wind damage is patched the same week." From $450.
   - "Daylight through the attic boards": "Put a bucket under it and call. There are tarps on the truck." Same day.
 - **375:** heading, photo 4:3, then four items in one column with lines between them.
-- **1440:** photo 4:5 on columns 1 to 4. Heading and a two by two grid of items on 5 to 12. No boxes, no icons.
+- **768:** photo on the left, the items in one column beside it.
+- **1440:** on `muted`. Photo on columns 1 to 4, at least 4:5 and as tall as the items when they need more. Heading and a two by two grid of items on 5 to 12. No boxes, no icons.
 - **Uses:** nothing. Text and one picture.
 - **Remember it by:** you find your own ceiling in the list.
 - **States:** three to six items, no photo (grid over 12 columns, three across), items as links (the title is the link, the whole item is the target).
@@ -515,11 +520,11 @@ The footer shows last Sunday's letter, so you know what you'd be getting. The fi
 
 The name as wide as the page with a roof over it. The ridge line draws once when you reach the bottom.
 
-- **Copy:** "Thackle" at full width. Above it, one row: phone, email, yard address, links. Below: "Roofs around Marrow Creek. Tarps on the truck, day or night."
+- **Copy:** "Thackle" at full width. Above it, the full name with "Roofs around Marrow Creek. Tarps on the truck, day or night.", then phone, email, yard address and links. The name comes last, so the page ends on it.
 - **375:** facts stacked, then the name at full 343.
-- **1440:** facts in one row on 12 columns, then the name at 1280 wide, about 350 tall, its lower edge cut by the page end by at most 8%.
+- **1440:** full name and line on columns 1 to 4, facts and links on 5 to 12, then the name at 1280 wide, its lower edge cut by the page end by at most 8%.
 - **Uses:** `line-draw`.
-- **How it fits:** measure the word once and on resize, set the size as a CSS variable. Start from a `cqi` estimate so nothing jumps. The big name is `aria-hidden`; the real one is text in the row above.
+- **How it fits:** measure the word once and on resize, set the size as a CSS variable. Start from a `cqi` estimate so nothing jumps. The letters stop growing at 28rem, so a name of three letters doesn't fill a wide page. The demo's roof has its valley over the low letters "ac"; another name needs its own path. The big name is `aria-hidden`; the real one is text in the row above.
 - **Remember it by:** the roofline: a ridge, a valley and a chimney over the letters.
 - **States:** short and long names (3 to 16 letters), no line, reduced motion (line already there).
 - **Options:** `line` roof/none, `crop` slider 0 to 20, `tone` dark/plain.
@@ -619,14 +624,14 @@ Build this before the first section. Read the current code first, because the fi
 2. Section pages show it in an `<iframe>`. Tailwind's breakpoints follow the frame's width, so phone, tablet and desktop are real. A narrow `div` would keep the desktop layout.
 3. Width control above the frame: `segmented-control` with "Phone" 375, "Tablet" 768, "Desktop" 1440. If the space is smaller, the frame keeps its width and is scaled down with `transform: scale()`; the outer box takes the scaled height. Default is Desktop on wide screens and Phone below 640.
 4. Height: the frame reports its content height through a `ResizeObserver`. Heroes, headers and `cart-drawer` get a fixed height (812, 1024, 900), because `svh` and sticky need a real window. Otherwise a `svh` section and the reported height keep pushing each other up.
-5. "Full screen" opens `/preview/<name>` in a new tab with the current options in the address. The gallery needs no overlay of its own.
-6. Options, colour, corners and light or dark go in with `postMessage`, and the page checks `event.origin`. The frame says when it's ready first. Changes must not reload it.
+5. "Full screen" opens `/preview/<name>` in a new tab with the current options in the address, from `getPreviewHref` in `src/registry/preview.ts`. The gallery needs no overlay of its own.
+6. Options, colour, corners and light or dark go in with `postMessage`, and the page checks `event.origin`. The frame says when it's ready first. Changes must not reload it. The messages are typed in `src/registry/preview.ts`: `magpie:set` goes in, `magpie:ready` and `magpie:height` come out.
 7. Headers get filler to scroll past: the demo adds three plain blocks with matching `id`s below it. Not part of the installed code.
 8. Set `sizes` as for a real page, and turn off links in the preview (`preventDefault` on `a[href]`), so a click doesn't leave the frame.
 
 **New field in `meta.ts`:** `preview: "page"` with an optional `height: "content" | "screen"`. Without it a component keeps today's preview.
 
-**Category:** `Sections`, after Cards in `categoryOrder` (the order in Rohan's approved plan), with `subCategory` Header, Hero, Cards, Contact, Footer, Ecommerce, added to `order` in that sequence. Featured: `hero-photo`, `shop-grid`, `hero-motion`, `contact-map`.
+**Category:** `Sections`, after Cards in `categoryOrder` (the order in Rohan's approved plan), with `subCategory` Header, Hero, Cards, Contact, Footer, Ecommerce, added to `order` in that sequence. Featured, once they exist: `hero-photo`, `shop-grid`, `hero-motion`, `contact-map`. Until then the category shows its first four.
 
 **Tiles**
 

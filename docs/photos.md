@@ -33,7 +33,7 @@ With `next/image`, as the card demos do it, ask once for the largest width neede
 - Set the shape with `aspect-ratio` on the box, so nothing jumps while a photo loads.
 - **Focus** below is ready to use as `object-position`: across, then down.
 
-Keep the ids in one file, `src/gallery/photos.ts`, keyed by the short names below. A demo then writes `photo("mug", 900)`.
+Keep the ids in one file, `src/lib/photos.ts`, keyed by the short names below. A demo then writes `photo("mug", 900)`.
 
 ## Rules
 

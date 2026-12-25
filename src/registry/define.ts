@@ -43,7 +43,20 @@ export type Meta<O extends Options = Options> = {
   /** Fills the Customize panel, which every component has. Colour and corner
       radius come by themselves, so list what else changes its look or motion. */
   options?: O;
+  /** For a page section: it is shown alone on a page, in a frame as wide as a
+      phone, a tablet or a computer. */
+  preview?: "page";
+  /** Only with `preview`. The frame is as tall as the section, or as a screen
+      for one that sticks, scrolls or fills the screen itself. */
+  height?: "content" | "screen";
 };
+
+/** What a component shows before anything is changed. */
+export function getDefaults(options: Options = {}) {
+  return Object.fromEntries(
+    Object.entries(options).map(([key, option]) => [key, option.default]),
+  );
+}
 
 export function defineComponent<const O extends Options>(meta: Meta<O>) {
   return meta;

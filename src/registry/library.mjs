@@ -1,13 +1,22 @@
 import { readdirSync } from "node:fs";
 import { registerHooks } from "node:module";
 
-// The site's own imports: "@/" and no file extension.
+// The site's own imports: "@/", no file extension, JSON, and the mark of a
+// file that only runs on the server.
 registerHooks({
   resolve(specifier, context, next) {
+    if (specifier === "server-only") {
+      return { url: "data:text/javascript,", shortCircuit: true };
+    }
     if (specifier.startsWith("@/")) {
       const file = new URL(`../${specifier.slice(2)}.ts`, import.meta.url);
       return next(file.href, context);
     }
+    if (specifier.endsWith(".json")) {
+      const importAttributes = { type: "json" };
+      return { ...next(specifier, context), importAttributes };
+    }
+    if (/^\.\/[\w-]+$/.test(specifier)) return next(`${specifier}.ts`, context);
     return next(specifier, context);
   },
 });

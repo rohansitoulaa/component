@@ -1,10 +1,8 @@
 import type { NextRequest } from "next/server";
 import { catalog } from "@/registry/catalog";
-import { getCategories } from "@/registry/item";
+import { getCategories, getItemType } from "@/registry/item";
 import { search } from "@/registry/search";
 import { registryName, siteUrl } from "@/site";
-
-const itemType = "registry:ui";
 
 function readNumber(value: string | null, fallback: number) {
   if (!value) return fallback;
@@ -18,10 +16,9 @@ export function GET(request: NextRequest) {
   const offset = readNumber(params.get("offset"), 0);
   const types = params.get("type")?.split(",").filter(Boolean) ?? [];
 
-  const matches =
-    types.length === 0 || types.includes(itemType)
-      ? search(catalog, params.get("q") ?? "")
-      : [];
+  const matches = search(catalog, params.get("q") ?? "").filter(
+    (entry) => types.length === 0 || types.includes(getItemType(entry)),
+  );
   // A limit of 0 means no limit.
   const end = limit === 0 ? matches.length : offset + limit;
 
@@ -31,7 +28,7 @@ export function GET(request: NextRequest) {
     homepage: siteUrl,
     items: matches.slice(offset, end).map((entry) => ({
       name: entry.name,
-      type: itemType,
+      type: getItemType(entry),
       title: entry.title,
       description: entry.description,
       categories: getCategories(entry),

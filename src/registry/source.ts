@@ -13,17 +13,25 @@ async function read(file: string) {
   return text.replaceAll("\r\n", "\n");
 }
 
+/** Where a component is installed, inside `components/`. */
+export type Folder = "ui" | "sections";
+
+/** Points imports of other components at where those are installed. */
+function toInstalled(code: string) {
+  return code.replaceAll(/"@\/library\/([\w-]+)\/\1"/g, '"@/components/ui/$1"');
+}
+
 /** The component as it is installed. */
-export function readSource(name: string) {
-  return read(`${name}/${name}.tsx`);
+export async function readSource(name: string) {
+  return toInstalled(await read(`${name}/${name}.tsx`));
 }
 
 /** The usage example, importing from where the components are installed. */
-export async function readUsage(name: string) {
+export async function readUsage(name: string, folder: Folder = "ui") {
   const usage = await read(`${name}/usage.tsx`);
-  return usage
-    .replaceAll(`"./${name}"`, `"@/components/ui/${name}"`)
-    .replaceAll(/"@\/library\/([\w-]+)\/\1"/g, '"@/components/ui/$1"');
+  return toInstalled(
+    usage.replaceAll(`"./${name}"`, `"@/components/${folder}/${name}"`),
+  );
 }
 
 export function readDemo(name: string) {
@@ -37,7 +45,10 @@ export type ThemeUse = {
   radius: boolean;
 };
 
-/** Which shared controls have something to change, read from the classes. */
+/**
+ * Which shared controls have something to change, read from the classes. For a
+ * section, `source` is its own followed by those of the components in it.
+ */
 export function getThemeUse(source: string, demo: string): ThemeUse {
   const [own, shown] = [source, demo].map((code) =>
     code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, ""),
@@ -102,12 +113,24 @@ function getImports(source: string) {
   return imports;
 }
 
-/** The npm packages the source imports, at the versions tested here. */
+/** The library components an installed source imports, by name. */
+export function getComponents(source: string) {
+  const names = getImports(source).flatMap(
+    (specifier) => /^@\/components\/ui\/([\w-]+)$/.exec(specifier)?.[1] ?? [],
+  );
+  return [...new Set(names)];
+}
+
+/**
+ * The npm packages the source imports, at the versions tested here. Those of
+ * the components it uses come with those components.
+ */
 export function getPackages(source: string) {
   const versions: Record<string, string> = packageJson.dependencies;
   const packages = getImports(source)
     .filter((specifier) => {
       if (specifier === "@/lib/utils") return false;
+      if (/^@\/components\/ui\/[\w-]+$/.test(specifier)) return false;
       if (/^(\.|@\/)/.test(specifier)) {
         throw new Error(`${specifier} is not installed with the component`);
       }

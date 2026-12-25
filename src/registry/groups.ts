@@ -6,12 +6,23 @@ const categoryOrder = [
   "Buttons",
   "Inputs",
   "Cards",
+  "Sections",
   "Icons",
   "Text",
   "Transitions",
   "Effects",
 ];
-const order = ["Animated", "Toggle", "Switch"];
+const order = [
+  "Animated",
+  "Toggle",
+  "Switch",
+  "Header",
+  "Hero",
+  "Cards",
+  "Contact",
+  "Footer",
+  "Ecommerce",
+];
 
 /** The plain components, which come before the others in their group. */
 const plain = ["button", "icon-button", "card"];

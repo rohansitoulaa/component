@@ -122,6 +122,7 @@ test("categories keep their order and hold everything", () => {
     "Buttons",
     "Inputs",
     "Cards",
+    "Sections",
     "Icons",
     "Text",
     "Transitions",
@@ -136,7 +137,8 @@ test("categories keep their order and hold everything", () => {
     groups.flatMap(({ items }) => items),
   );
   assert.equal(listed.length, entries.length);
-  for (const { name, groups } of categories.slice(1)) {
+  for (const { name, groups } of categories) {
+    if (name === "Buttons" || name === "Sections") continue;
     assert.deepEqual(
       groups.map((group) => group.name),
       [undefined],
