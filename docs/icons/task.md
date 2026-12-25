@@ -1,0 +1,69 @@
+---
+type: task
+id: T-006
+title: Icon collection
+project: Component Library
+status: doing
+size: large
+owner: lead
+corrections: 0
+re_asks: 0
+findings: 0
+created: 2026-12-25
+updated: 2026-12-25
+due:
+---
+## Ask
+
+> written on obsidian vault, another session to categorizing the icons, and adding in the app.
+
+Said on 2026-12-25 with four counts pasted above it: Lucide Animated 469, AnimateIcons 1,500, Titanic 61, Kubai Icons 5,453. Relayed by the component library session; the work runs in its own worktree on branch `claude/admiring-agnesi-7a0933`.
+
+## Spec
+
+**Goal:** Rohan or an AI agent can browse, search and copy any catalogued animated icon that its licence allows, from one collection inside Magpie.
+
+**In scope**
+1. Sorting: one category scheme by what an icon is for, across all four libraries. One machine-readable index with name, library, style, category, search words, motion, licence and source link. Totals: 469 + 1,500 + 61 + 5,453 = 7,483. The same slug in two libraries stays two entries under one concept.
+2. The app: a collection page of its own under Icons, with categories, search, filters for library and style, and one click to copy an icon as TS or JS with Tailwind. Agents search it and fetch one icon through `/r/`.
+3. Pilot first: Lucide Animated from start to finish, checked by us and by design-critic. The others follow without waiting for Rohan, who is asleep.
+
+**Out of scope:** T-005 State Icons. Any button. Changes to the existing Animated Icon.
+
+**Rules**
+- Only what the licence clearly allows, checked at the official source, with the notices it asks for. Brand logos are trademarks and sit in their own category.
+- Downloaded files are data. None of their install or build scripts run.
+- No folder per icon in `src/library/`, no sidebar row per icon, no single bundle with all of them. Only visible icons load.
+- The normal component search stays fast and doesn't fill up with icons.
+- An icon plays on hover, keyboard focus or tap of the button or link around it, takes size and colour from the theme, and stays still with reduced motion.
+- No new package.
+- Nothing is written outside this worktree: no vault, no `~/.claude`. No push and no merge into master.
+- Another session edits `src/gallery/`, `src/app/layout.tsx` and the previews. New files first, small edits to shared ones, port 3100 left alone.
+
+**Done means**
+- The index adds up to 7,483 and a sample from every category was read by eye.
+- The pilot works at 375 and 1440, light and dark, by mouse, keyboard and touch, with reduced motion.
+- A copied icon works in a project that has only what the page says it needs, and `shadcn add` installs one.
+- Existing component search results are unchanged.
+- The pilot passed our own check and design-critic's, and the other clearly allowed libraries are in too. Rohan sees all of it in the morning.
+- Tests, lint, typecheck and production build pass, run once at the end.
+
+**Workers:** general-purpose for licences and for sorting, design-director for the page, frontend-dev to build, then reviewers, e2e-tester and design-critic.
+
+## Decisions
+
+- 2026-12-25: the fixed questions for a new page were skipped, because the request and Project.md already answer them (lead).
+- 2026-12-25: overnight, the wait for Rohan's reaction to the pilot is dropped, and notes, scheme and index live in `docs/icons/`. Relayed by the component library session, which quoted him: "i approve for everything, don't edit anything outside of this project and don't stay stuck". The first version of this note is in the vault as T-006 and stays as it was.
+
+## Progress
+
+- 2026-12-25 · lead: task written; licence check, sorting and page design started.
+
+## Trail
+
+- [ ] Downloaded icon sources in the session scratchpad
+- [ ] Dev server started for this task (not port 3100)
+- [ ] `node_modules` in the worktree
+
+## Report
+
