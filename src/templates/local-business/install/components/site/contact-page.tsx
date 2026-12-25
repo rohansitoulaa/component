@@ -39,11 +39,12 @@ export function ContactPage({
         }))}
         owner={business.owner}
         clock={clock}
+        saysWhen={business.ringBack !== "none"}
         area={{ yard: area.yard, places: area.places }}
         map={
           area.map === "drawing" ? (
             <TownMap town={address.town} places={area.places} />
-          ) : (
+          ) : area.map === undefined ? undefined : (
             <SitePhoto
               photo={area.map}
               sizes="(min-width: 1024px) 58vw, 100vw"

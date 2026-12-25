@@ -7,7 +7,7 @@ import type { Business, Service } from "../../lib/business-type";
 import { formatPrice, getReviews, to } from "@/templates/shared/lib/site";
 import type { Review } from "@/templates/shared/lib/site-type";
 import { HeroText } from "./hero-text";
-import { getRequestHref } from "../../lib/request-href";
+import { getSecond } from "../../lib/request-href";
 import { SiteFrame } from "./site-frame";
 import { SiteLink } from "@/templates/shared/components/site/site-link";
 import { SitePhoto } from "@/templates/shared/components/site/site-photo";
@@ -37,9 +37,11 @@ export function ServicePage({
   const review = (demoReviews ?? getReviews(business)).find(
     (review) => review.service === slug,
   );
-  const others = services.filter(
-    (other) => other.onHome && other.slug !== slug,
-  );
+  // The next three, which fill a row. After the last comes the first.
+  const onHome = services.filter((other) => other.onHome || other === service);
+  const place = onHome.indexOf(service);
+  const next = [...onHome.slice(place + 1), ...onHome.slice(0, place)];
+  const others = onHome.filter((other) => next.slice(0, 3).includes(other));
 
   return (
     <SiteFrame business={business} service={service}>
@@ -51,7 +53,7 @@ export function ServicePage({
             label: copy.call.replace("{phone}", phone.label),
             href: phone.href,
           },
-          { label: copy.sendPhoto, href: getRequestHref(business, service) },
+          getSecond(business, service),
         ]}
         image={
           <SitePhoto

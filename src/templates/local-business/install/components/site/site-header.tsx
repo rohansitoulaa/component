@@ -28,6 +28,7 @@ export function SiteHeader({
           clock={getClock(business)}
           hoursLabel={hoursLabel}
           answers={answers}
+          isTight
           className="lg:justify-items-end"
         />
       }

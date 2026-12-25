@@ -56,11 +56,20 @@ export function getMetadata(
 }
 
 /** What the clock of a site needs. */
-export type Clock = Pick<Site, "hours" | "timeZone" | "locale" | "now">;
+export type Clock = Pick<
+  Site,
+  "hours" | "closedOn" | "timeZone" | "locale" | "now"
+>;
 
 /** What the client files get, so they don't get the whole business. */
-export function getClock({ hours, timeZone, locale, now }: Clock): Clock {
-  return { hours, timeZone, locale, now };
+export function getClock({
+  hours,
+  closedOn,
+  timeZone,
+  locale,
+  now,
+}: Clock): Clock {
+  return { hours, closedOn, timeZone, locale, now };
 }
 
 const days: Day[] = [
@@ -78,26 +87,32 @@ function toMinutes(time: string) {
   return hours * 60 + minutes;
 }
 
-/** The day, and the minutes since midnight, where the business is. */
+/** Its date there, as midnight UTC, and the minutes since midnight. */
 function readClock(timeZone: string, date: Date) {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
-    weekday: "long",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
   }).formatToParts(date);
   const get = (type: string) =>
-    parts.find((part) => part.type === type)?.value ?? "";
+    Number(parts.find((part) => part.type === type)?.value);
   return {
-    day: days.indexOf(get("weekday") as Day),
-    minutes: Number(get("hour")) * 60 + Number(get("minute")),
+    today: new Date(Date.UTC(get("year"), get("month") - 1, get("day"))),
+    minutes: get("hour") * 60 + get("minute"),
   };
 }
 
+const getName = (day: Date) => days[(day.getUTCDay() + 6) % 7];
+
 /** When it opens and closes on a day, in minutes, or undefined when it doesn't. */
-function getDay({ hours }: Clock, day: number) {
-  const found = hours.find((entry) => entry.days.includes(days[day]));
+function getDay({ hours, closedOn = [] }: Clock, day: Date) {
+  const date = day.toISOString().slice(0, 10);
+  if (closedOn.includes(date) || closedOn.includes(date.slice(5))) return;
+  const found = hours.find((entry) => entry.days.includes(getName(day)));
   return (
     found && { opens: toMinutes(found.opens), closes: toMinutes(found.closes) }
   );
@@ -119,15 +134,20 @@ function formatTime(minutes: number, locale: string) {
 }
 
 export function isOpen(site: Clock, date: Date) {
-  const { day, minutes } = readClock(site.timeZone, date);
-  const today = getDay(site, day);
-  return !!today && minutes >= today.opens && minutes < today.closes;
+  const { today, minutes } = readClock(site.timeZone, date);
+  const open = getDay(site, today);
+  return !!open && minutes >= open.opens && minutes < open.closes;
 }
 
 export function getClosingTime(site: Clock, date: Date) {
-  const { day } = readClock(site.timeZone, date);
-  const today = getDay(site, day);
-  return today ? formatTime(today.closes, site.locale) : "";
+  const { today } = readClock(site.timeZone, date);
+  const open = getDay(site, today);
+  return open ? formatTime(open.closes, site.locale) : "";
+}
+
+/** Puts the closing time of that day where a sentence says {time}. */
+export function fillTime(text: string, site: Clock, date: Date) {
+  return text.replaceAll("{time}", getClosingTime(site, date));
 }
 
 /**
@@ -136,16 +156,26 @@ export function getClosingTime(site: Clock, date: Date) {
  */
 export function getRingBack(site: Clock, date: Date) {
   const { locale, timeZone } = site;
-  const { day, minutes } = readClock(timeZone, date);
-  const today = getDay(site, day);
-  if (today && minutes < today.closes - 60) {
-    return `before ${formatTime(today.closes, locale)}`;
+  const { today, minutes } = readClock(timeZone, date);
+  const open = getDay(site, today);
+  if (open && minutes < open.closes - 60) {
+    return `before ${formatTime(open.closes, locale)}`;
   }
-  for (let ahead = 1; ahead <= 7; ahead++) {
-    const next = (day + ahead) % 7;
+  for (let ahead = 1; ahead <= 21; ahead++) {
+    const next = new Date(today);
+    next.setUTCDate(today.getUTCDate() + ahead);
     const opening = getDay(site, next);
     if (!opening) continue;
-    const when = ahead === 1 ? "tomorrow" : `on ${days[next]}`;
+    const date = new Intl.DateTimeFormat(locale, {
+      timeZone: "UTC",
+      month: "long",
+      day: "numeric",
+    }).format(next);
+    // "On Monday" is the next one, so a later one has its date.
+    const when =
+      ahead === 1
+        ? "tomorrow"
+        : `on ${ahead < 7 ? getName(next) : `${getName(next)}, ${date},`}`;
     return `${when} before ${formatTime(opening.opens + 120, locale)}`;
   }
   return "soon";

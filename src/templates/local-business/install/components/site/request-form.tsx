@@ -40,6 +40,7 @@ export function RequestForm({
   subjects,
   owner,
   clock,
+  saysWhen,
   area,
   map,
   phone,
@@ -55,6 +56,8 @@ export function RequestForm({
   subjects: { slug: string; about: string }[];
   owner: string;
   clock: Clock;
+  /** Whether the answer says when somebody rings back. */
+  saysWhen: boolean;
   area: Pick<Business["area"], "yard" | "places">;
   map: ReactNode;
   phone: Business["phone"];
@@ -141,10 +144,9 @@ export function RequestForm({
           const { sent } = await onSend(form);
           if (!sent) throw new Error("Not sent");
           setAnswer({
-            ringBack: getRingBack(
-              clock,
-              clock.now ? new Date(clock.now) : new Date(),
-            ),
+            ringBack: saysWhen
+              ? ` ${getRingBack(clock, clock.now ? new Date(clock.now) : new Date())}`
+              : "",
             lostPhoto: !!photo && !small,
           });
         }}
@@ -155,7 +157,7 @@ export function RequestForm({
           photo: words.photoLabel,
           send: words.send,
           sent: (number) =>
-            `${owner} will ring ${formatPhone(phone, number)} ${answer.ringBack}.${
+            `${owner} will ring ${formatPhone(phone, number)}${answer.ringBack}.${
               answer.lostPhoto
                 ? " The photo didn’t make it, but your number did."
                 : ""

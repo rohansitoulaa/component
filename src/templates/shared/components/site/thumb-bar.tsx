@@ -8,9 +8,13 @@ import { SiteLink } from "./site-link";
 const barHeight = 64;
 
 /** The number at the thumb, whenever no other one to press is on the screen. */
-export function ThumbBar(
-  props: Pick<ComponentProps<typeof CallBar>, "call" | "action">,
-) {
+export function ThumbBar({
+  others = "header a[href^='tel:'], main a[href^='tel:']",
+  ...props
+}: Pick<ComponentProps<typeof CallBar>, "call" | "action"> & {
+  /** What does the same in the page, as a selector. */
+  others?: string;
+}) {
   const [isAlone, setIsAlone] = useState(false);
 
   // After every render, because a link can bring other buttons.
@@ -26,10 +30,9 @@ export function ThumbBar(
       },
       { rootMargin: `0px 0px -${barHeight}px 0px`, threshold: 0.9 },
     );
-    const others = document.querySelectorAll(
-      "header a[href^='tel:'], main a[href^='tel:']",
-    );
-    for (const other of others) observer.observe(other);
+    for (const other of document.querySelectorAll(others)) {
+      observer.observe(other);
+    }
     return () => observer.disconnect();
   });
 

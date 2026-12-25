@@ -21,12 +21,12 @@ import { TextField } from "@/library/text-field/text-field";
 export type ContactMapPlace = {
   name: string;
   /** Where it is on the map, across and down, in percent. */
-  x: number;
-  y: number;
+  x?: number;
+  y?: number;
   /** The way there from the yard, as an SVG path on a map of 400 by 300. */
   road?: string;
   /** What to know about going there. */
-  line: ReactNode;
+  line?: ReactNode;
 };
 
 export type ContactMapMessage = {
@@ -71,12 +71,12 @@ export interface ContactMapProps extends Omit<
   title: ReactNode;
   /** The heading's level on the page. */
   headingLevel?: 1 | 2 | 3;
-  /** The towns you go to. They are on the list and on the map. */
+  /** The towns you go to. They are on the list, and on the map when each has a position. */
   places: readonly ContactMapPlace[];
   /** Where you set out from, in percent across and down. */
-  yard: { label: string; x: number; y: number };
-  /** The map itself, 4 wide and 3 high: a drawing, a picture or a live map. */
-  map: ReactNode;
+  yard?: { label: string; x: number; y: number };
+  /** The map itself, 4 wide and 3 high: a drawing, a picture or a live map. Without it, or without every position, the names of the towns take its place. */
+  map?: ReactNode;
   /** A town that is picked at the start. */
   defaultTown?: string;
   details: {
@@ -152,11 +152,18 @@ export function ContactMap({
   const [sent, setSent] = useState<{ phone: string; height: number }>();
 
   const place = places.find(({ name }) => name === town);
+  /** Only a town with a place on it can be on the map. */
+  const spots = places.flatMap(({ x, y, ...rest }) =>
+    x === undefined || y === undefined ? [] : [{ ...rest, x, y }],
+  );
+  const hasMap = !!map && !!yard && spots.length === places.length;
   const line = place
     ? place.line
     : town === elsewhere
       ? words.elsewhereLine
-      : words.noTown;
+      : hasMap
+        ? words.noTown
+        : text?.noTown;
   // Seven digits, however they are written.
   const hasPhone = phone.replace(/\D/g, "").length >= 7;
 
@@ -340,11 +347,12 @@ export function ContactMap({
               </span>
             </label>
           )}
-          {/* Room for two lines, so the map stays where it is. */}
+          {/* Room for two lines, so what follows stays where it is. */}
           <p
             role="status"
             className={cn(
-              "mt-3 min-h-14 text-pretty",
+              "text-pretty not-empty:mt-3",
+              (hasMap || places.some((one) => one.line)) && "min-h-14",
               town
                 ? "text-lg"
                 : "text-sm text-muted-foreground noscript:invisible",
@@ -356,89 +364,116 @@ export function ContactMap({
 
         <div
           className={cn(
-            "min-w-0 lg:col-span-7 lg:row-span-2 lg:row-start-1",
+            "min-w-0 lg:col-span-7 lg:row-start-1",
+            hasMap && "lg:row-span-2",
             left ? "lg:col-start-1" : "lg:col-start-6",
           )}
         >
-          <div className="relative isolate aspect-4/3 overflow-hidden rounded-xl border border-border bg-card [&_img]:size-full [&_img]:object-cover">
-            <div className="absolute inset-0">{map}</div>
-            <svg
-              aria-hidden
-              viewBox="0 0 400 300"
-              fill="none"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="pointer-events-none absolute inset-0 size-full"
-            >
-              {places.map(({ name, road }) => {
+          {hasMap ? (
+            <div className="relative isolate aspect-4/3 overflow-hidden rounded-xl border border-border bg-card [&_img]:size-full [&_img]:object-cover">
+              <div className="absolute inset-0">{map}</div>
+              <svg
+                aria-hidden
+                viewBox="0 0 400 300"
+                fill="none"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="pointer-events-none absolute inset-0 size-full"
+              >
+                {spots.map(({ name, road }) => {
+                  const on = name === town;
+                  return (
+                    road && (
+                      <path
+                        key={name}
+                        d={road}
+                        pathLength={1}
+                        strokeDasharray="1 2"
+                        strokeWidth="5"
+                        className={cn(
+                          "stroke-primary",
+                          drawRoad &&
+                            "transition-[stroke-dashoffset,opacity] motion-reduce:transition-opacity motion-reduce:duration-150",
+                          // The town that was picked before goes back faster.
+                          on
+                            ? "opacity-100 duration-[900ms,0ms] ease-[cubic-bezier(0.45,0,0.25,1)] [stroke-dashoffset:0]"
+                            : "opacity-0 delay-[0ms,200ms] duration-[250ms,0ms] [stroke-dashoffset:1]",
+                        )}
+                      />
+                    )
+                  );
+                })}
+              </svg>
+              <p
+                // It hangs under the point, so a town can stand there too.
+                style={{ left: `${yard.x}%`, top: `${yard.y}%` }}
+                className="pointer-events-none absolute flex -translate-x-1/2 flex-col items-center text-sm font-semibold whitespace-nowrap md:text-base"
+              >
+                <span aria-hidden className="h-3 w-0.5 bg-foreground" />
+                <span className="rounded-md bg-foreground px-1.5 text-background">
+                  {yard.label}
+                </span>
+              </p>
+              {spots.map(({ name, x, y }) => {
                 const on = name === town;
                 return (
-                  road && (
-                    <path
-                      key={name}
-                      d={road}
-                      pathLength={1}
-                      strokeDasharray="1 2"
-                      strokeWidth="5"
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => pick(name)}
+                    style={{ left: `${x}%`, top: `${y}%` }}
+                    // The dot is the place, and the name stands over it.
+                    className="group absolute flex min-h-11 min-w-11 cursor-pointer touch-manipulation flex-col-reverse items-center rounded-lg px-1 [translate:-50%_calc(-100%+0.5rem)] text-sm font-medium whitespace-nowrap outline-none md:text-base"
+                  >
+                    <span
+                      aria-hidden
                       className={cn(
-                        "stroke-primary",
-                        drawRoad &&
-                          "transition-[stroke-dashoffset,opacity] motion-reduce:transition-opacity motion-reduce:duration-150",
-                        // The town that was picked before goes back faster.
+                        "size-4 rounded-full border-3 transition-colors duration-(--duration) ease-(--ease) group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring motion-reduce:duration-150",
                         on
-                          ? "opacity-100 duration-[900ms,0ms] ease-[cubic-bezier(0.45,0,0.25,1)] [stroke-dashoffset:0]"
-                          : "opacity-0 delay-[0ms,200ms] duration-[250ms,0ms] [stroke-dashoffset:1]",
+                          ? "border-primary bg-primary"
+                          : "border-foreground bg-card group-hover:border-primary",
                       )}
                     />
-                  )
+                    <span
+                      className={cn(
+                        "mb-0.5 rounded-md px-1.5 transition-colors duration-(--duration) ease-(--ease) motion-reduce:duration-150",
+                        on
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-card text-card-foreground group-hover:text-primary",
+                      )}
+                    >
+                      {name}
+                    </span>
+                  </button>
                 );
               })}
-            </svg>
-            <p
-              // It hangs under the point, so a town can stand there too.
-              style={{ left: `${yard.x}%`, top: `${yard.y}%` }}
-              className="pointer-events-none absolute flex -translate-x-1/2 flex-col items-center text-sm font-semibold whitespace-nowrap md:text-base"
+            </div>
+          ) : (
+            // A phone has the list in the field, a few lines above.
+            <ul
+              aria-label={words.town}
+              className="-mx-3 -mt-1 hidden grid-cols-2 gap-x-6 gap-y-1 lg:grid"
             >
-              <span aria-hidden className="h-3 w-0.5 bg-foreground" />
-              <span className="rounded-md bg-foreground px-1.5 text-background">
-                {yard.label}
-              </span>
-            </p>
-            {places.map(({ name, x, y }) => {
-              const on = name === town;
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => pick(name)}
-                  style={{ left: `${x}%`, top: `${y}%` }}
-                  // The dot is the place, and the name stands over it.
-                  className="group absolute flex min-h-11 min-w-11 cursor-pointer touch-manipulation flex-col-reverse items-center rounded-lg px-1 [translate:-50%_calc(-100%+0.5rem)] text-sm font-medium whitespace-nowrap outline-none md:text-base"
-                >
-                  <span
-                    aria-hidden
+              {places.map(({ name }) => (
+                <li key={name} className="min-w-0">
+                  <button
+                    type="button"
+                    aria-pressed={name === town}
+                    onClick={() => pick(name)}
                     className={cn(
-                      "size-4 rounded-full border-3 transition-colors duration-(--duration) ease-(--ease) group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring motion-reduce:duration-150",
-                      on
-                        ? "border-primary bg-primary"
-                        : "border-foreground bg-card group-hover:border-primary",
-                    )}
-                  />
-                  <span
-                    className={cn(
-                      "mb-0.5 rounded-md px-1.5 transition-colors duration-(--duration) ease-(--ease) motion-reduce:duration-150",
-                      on
+                      "cursor-pointer rounded-lg px-3 py-1 text-left text-3xl leading-tight font-semibold tracking-[-0.02em] wrap-anywhere transition-colors duration-(--duration) ease-(--ease) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:duration-150 xl:text-4xl",
+                      name === town
                         ? "bg-primary text-primary-foreground"
-                        : "bg-card text-card-foreground group-hover:text-primary",
+                        : "text-foreground hover:bg-accent hover:text-accent-foreground",
                     )}
                   >
                     {name}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         <div className={cn(fields, "lg:row-span-2 lg:row-start-2")}>
@@ -543,7 +578,8 @@ export function ContactMap({
 
         <address
           className={cn(
-            "grid gap-6 pt-2 text-base not-italic sm:grid-cols-3 lg:col-span-7 lg:row-start-3",
+            "grid gap-6 pt-2 text-base not-italic sm:grid-cols-3 lg:col-span-7",
+            hasMap ? "lg:row-start-3" : "lg:row-start-2",
             left ? "lg:col-start-1" : "lg:col-start-6",
           )}
         >

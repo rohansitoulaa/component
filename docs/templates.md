@@ -102,6 +102,8 @@ export type Photo = {
   src: string;
   /** What is in the picture. */
   alt: string;
+  /** Picked for this client on purpose, so the build stops listing it. */
+  chosen?: true;
   /** The part to keep, as object-position: "50% 42%". */
   focus?: string;
   /** The same on a phone, when it differs. */
@@ -189,6 +191,8 @@ export type Business = {
   locale: string;
   currency: string;
   hours: { days: Day[]; opens: string; closes: string }[];
+  /** Days it is shut all the same: "12-25" every year, "2026-12-24" once. */
+  closedOn?: string[];
   hoursLabel: string;
   /** What to say about who picks up. */
   answers: {
@@ -201,16 +205,16 @@ export type Business = {
     closedShort: string;
   };
   area: {
-    yard: { label: string; x: number; y: number };
+    yard?: { label: string; x: number; y: number };
     places: {
       name: string;
-      x: number;
-      y: number;
+      x?: number;
+      y?: number;
       road?: string;
-      line: string;
+      line?: string;
     }[];
     /** The drawn country with the roads above, or a picture of a real map, 4 by 3. */
-    map: "drawing" | Photo;
+    map?: "drawing" | Photo;
   };
   /** The person who rings back, and the others. */
   owner: string;
@@ -218,7 +222,10 @@ export type Business = {
   services: Service[];
   reviews: Review[];
   photos: { hero: Photo; spotted: Photo; process: Photo; about: Photo };
-  license?: string;
+  /** `false` when the trade needs none here. */
+  license?: string | false;
+  /** The hour the form names. "agreed" once the owner said yes, "none" to leave it out. */
+  ringBack?: "agreed" | "none";
   /** Pages elsewhere that belong to the business. */
   profiles?: string[];
   privacyHref?: string;
@@ -258,7 +265,8 @@ export type Copy = {
     send: string;
   };
   notFound: { title: string; text: string };
-  sendPhoto: string;
+  /** The button beside the number. */
+  second: { label: string; to: "photo" | "form" | `/${string}` };
   callShort: string;
   footerLine: string;
 };
@@ -278,7 +286,7 @@ export type Look = {
 };
 ```
 
-The object is `export const business: Business = { ... }` and is only read on the server, or passed on as plain data. It has no functions in it: `answers.openShort` is a text with `{time}` where the closing hour goes, because a function can't be passed to a client file.
+The object is `export const business: Business = { ... }` and is only read on the server, or passed on as plain data. It has no functions in it: `answers.open` and `answers.openShort` are texts with `{time}` where the closing hour of that day goes, because a function can't be passed to a client file.
 
 **Changing it changes everything** because these are worked out from it: header, footer, call bar, price list, service pages and their addresses, the choices on the map, titles, search data, `sitemap.xml`, `llms.txt`, the share picture and the icon. Two rules keep it that way: no text from section 3 in a page file, and a test that builds the pages with Wrenlow and finds none of "Thackle", "Josie", "Marrow Creek" or "0142" in the HTML.
 
@@ -296,10 +304,10 @@ Shared by all five, in `site-frame.tsx`:
 
 - A link to skip to the content, `header-simple`, the page in `<main>`, `footer-wordmark`, `call-bar`.
 - **Links:** "Repairs and prices" to `/services`, "About", "Contact". The name leads home. The current page is marked.
-- **Header label** by the hour: "Open until 5" or "After hours, Josie answers". The first HTML has "Monday to Friday, 7 to 5", in a box wide enough for all three.
+- **Header label** by the hour: "Open until 5" or "After hours, Josie answers". The first HTML has "Monday to Friday, 7 to 5", in a box wide enough for the other two. The hours only take room where scripts are off, because long ones pushed the links into the menu.
 - **On phones** the header scrolls away (`className="max-lg:relative"`, because the open menu is placed against it) and `call-bar` takes over. From 1024 the header stays. `thumb-bar.tsx` shows the bar whenever no other call button is on the screen, by watching them, so there is always one in reach and never two.
 - **By the hero buttons on phones** stands the same line about the hour as in the header, because the header has no room for it there.
-- **"Send a photo"** leads to `/contact#photo`: the form, with the photo asked first. Without scripts it is a jump to the form. From a service page, or a row of the price list without a page (`/contact?about=metal#request`), the form says "About: Metal roof" and sends that along.
+- **The second button** is `copy.second`: the photo, the form or a page. **"Send a photo"** leads to `/contact#photo`: the form, with the photo asked first. Without scripts it is a jump to the form. From a service page, or a row of the price list without a page (`/contact?about=metal#request`), the form says "About: Metal roof" and sends that along.
 - **Footer:** Thackle's demo from the library, with these links and the license number when there is one.
 
 | Page        | Opens with                  | Sections in order                                                                               | Job at 21:00                     |
@@ -320,10 +328,10 @@ Shared by all five, in `site-frame.tsx`:
    - "Kill the lights in that room." "At the breaker, if water is near a fixture. If the ceiling sags, shut the door and stay out."
    - "Stay off the roof." "It's wet, it's dark, and it'll still be there in the morning."
    - "Take one photo of the ceiling." "The whole stain, with the flash on. Josie can tell a lot from the shape."
-3. **`feature-grid`** "What have you spotted?" with the four `onHome` services, each leading to its page. Photo `roof-rain`.
+3. **`feature-grid`** "What have you spotted?" with the four `onHome` services, each leading to its page. Of an odd number the first has a row to itself. Photo `roof-rain`.
 4. **`testimonials`** "Ask next door" with the three from design.md. Left out when there are no reviews to show.
 5. **`contact-strip`**, tone `muted` so it doesn't run into the dark footer. By the hour:
-   - Open: "Josie's in the yard until five. Ring her."
+   - Open: "Josie's in the yard until 5. Ring her." The hour is worked out
    - Closed: "The yard's shut. This rings in Josie's kitchen."
    - First HTML: "Somebody picks up. After five it's Josie, in her kitchen."
 
@@ -377,7 +385,7 @@ Shared by all five, in `site-frame.tsx`:
    - "Can I just paint over it?" "Painting over it won't help. We've all tried. Fix the leak, let it dry for two weeks, then use a primer that blocks stains."
    - "What if it turns out to be more?" "We stop, show you a photo and give you a new number. Nothing goes on without your yes."
    - "Will the insurance pay?" "Sometimes for a storm, hardly ever for age. You get photos and a page about what we found, and they decide."
-5. **`feature-grid`** without a photo, three across: "Or was it something else?" with the other three `onHome` services.
+5. **`feature-grid`** without a photo, three across: "Or was it something else?" with the next three `onHome` services.
 
 The other three pages have the same shape with less on them:
 
@@ -417,7 +425,7 @@ No row of portraits: there are no honest photos of these people, and a stranger'
 **Title** "Ring Josie or send a photo | Thackle Roofing". **Description** "(541) 555-0142, Monday to Friday 7 to 5, and Josie's kitchen after that. Marrow Creek, Tilden, Upper Sawyer, Halfway and Pine Fork."
 
 1. **`contact-strip`**, tone `dark`, h2: the line of the hour, the number, the email. First, because ringing is faster than a form.
-2. **`contact-map`**, the h1. "Where's the roof?" The five towns, the map and the details from its demo. The drawing from that demo becomes `components/site/town-map.tsx`, which takes `places` and draws their roads. Hills and creek are the same for every business.
+2. **`contact-map`**, the h1. "Where's the roof?" The five towns, the map and the details from its demo. The drawing from that demo becomes `components/site/town-map.tsx`, which takes `places` and draws their roads. Hills and creek are the same for every business. Without a map or a position for every town, the names of the towns stand in its place, because a guessed position is a made-up fact.
 
 `request-form.tsx` passes every word with a name in it, so none of the section's defaults show. After sending, by the hour:
 
@@ -543,10 +551,13 @@ A service page adds a `Service` with its name, summary, the towns and the `@id` 
    - a photo from `images.unsplash.com`
    - a review with `"made-up"`
    - "Thackle", "Josie" or "Marrow Creek" anywhere in the file
-   - no `license`, no `privacyHref`, no `REQUEST_URL`
+   - a position, road or footer line that is drawn for an example
+   - the hour the form promises, until `ringBack` is set
+   - a word of the example's trade, and an example's name in the site's other files
+   - no `license` (`false` when none is needed), no `privacyHref`, no `REQUEST_URL`
 4. **With leftovers, the site is `noindex`** on every page. It still builds, so the client can look at it. Not `robots.txt`: a page that can't be read can't say `noindex` either. The missing license, privacy page and `REQUEST_URL` are printed but don't cause it, because not every trade needs the first, and the form already fails safely.
 
-**Built like this:** `lib/launch.ts` has the shared functions. They take the `Site` part of a business, so the hotel can use them. `lib/leftovers.ts` has the three words and what only this trade needs, `lib/pages.ts` the pages. `app/robots.ts` prints the list, because a build makes that file once and the layout many times. The test for leftover words skips nothing: a client who really is called Josie takes the word out of `leftovers.ts`.
+**Built like this:** `lib/launch.ts` has the shared functions. They take the `Site` part of a business, so the hotel can use them. `lib/leftovers.ts` has the names of both examples and what only this trade needs, `lib/pages.ts` the pages. `app/robots.ts` prints the list, because a build makes that file once and the layout many times. The test for leftover words skips nothing: a client who really is called Josie takes the word out of `leftovers.ts`.
 
 ### Phones and speed
 

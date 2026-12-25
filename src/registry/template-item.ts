@@ -97,7 +97,7 @@ function getUsed(files: TemplateFile[]) {
     getImports(code).flatMap((specifier) => {
       const [, name] = /^@\/library\/([\w-]+)\/\1$/.exec(specifier) ?? [];
       if (name) return name;
-      if (/^(\.|(next|react)(\/|$))/.test(specifier)) return [];
+      if (/^(\.|node:|(next|react)(\/|$))/.test(specifier)) return [];
       if (shared.test(specifier) || specifier === "@/lib/utils") return [];
       throw new Error(`${source}: ${specifier} is not installed with it`);
     }),
@@ -218,8 +218,15 @@ export async function getTemplateMarkdown(template: TemplateEntry) {
     `\`\`\`bash\n${getInitCommand(name)}\n\`\`\``,
     `In a project that already exists, \`npx shadcn@latest add ${siteUrl}/r/${name}.json\` asks before it replaces each file. Say no to anything the client has changed. With the \`@${registryName}\` registry in \`components.json\` (see ${siteUrl}/llms.txt), \`@${registryName}/${name}\` is the same.`,
     "## Order of work",
-    `1. \`${mainFile}\`: ${work.facts}\n2. Photos: put the client's own in \`public/photos\` and use their paths.\n3. Look: \`look\` in \`${mainFile}\`, the font in \`lib/fonts.ts\`, the colours in \`app/globals.css\`. For other colours and corners: \`npx shadcn@latest add ${siteUrl}/r/theme-<name>.json\` with ${themes.join(", ")}.\n4. The form: ${work.form}\n5. \`npm run build\`. It lists what is still from the example. Go on until the list is empty.`,
+    `1. \`${mainFile}\`: ${work.facts}\n2. Photos: put the client's own in \`public/photos\` and use their paths.\n3. Look: \`look\` in \`${mainFile}\`, the fonts in \`lib/fonts.ts\` and not with a font item, the colours in \`app/globals.css\`. For other colours and corners: \`npx shadcn@latest add ${siteUrl}/r/theme-<name>.json\` with ${themes.join(", ")}.\n4. The form: ${work.form}\n5. \`npm run build\`. It lists what is still from the example. Go on until only what the client has to decide is left.\n6. If the install left \`app/favicon.ico\`, delete it. The site draws its own icon.`,
     list(template.notes),
+    "## Examples",
+    list(
+      template.demos.map(
+        (demo, index) =>
+          `${demo.title}, theme \`${demo.theme}\`: ${siteUrl}/site/${name}${index === 0 ? "" : `?demo=${demo.name}`}`,
+      ),
+    ),
     "## Pages",
     list(
       template.demos[0].pages.map(({ path, title }) => `\`${path}\` ${title}`),

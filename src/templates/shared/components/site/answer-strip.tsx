@@ -2,7 +2,7 @@
 
 import { ContactStrip } from "@/library/contact-strip/contact-strip";
 import type { Site } from "../../lib/site-type";
-import { isOpen, type Clock } from "../../lib/site";
+import { fillTime, isOpen, type Clock } from "../../lib/site";
 import { useNow } from "./use-now";
 
 /** Who picks up right now. */
@@ -23,7 +23,7 @@ export function AnswerStrip({
   const line = !now
     ? answers.always
     : isOpen(clock, now)
-      ? answers.open
+      ? fillTime(answers.open, clock, now)
       : answers.closed;
 
   return (

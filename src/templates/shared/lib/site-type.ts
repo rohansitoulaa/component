@@ -3,6 +3,8 @@ export type Photo = {
   src: string;
   /** What is in the picture. */
   alt: string;
+  /** Picked for this client on purpose, so the build stops listing it. Unsplash allows its photos on a live site. */
+  chosen?: true;
   /** The part to keep, as object-position: "50% 42%". */
   focus?: string;
   /** The same on a phone, when it differs. */
@@ -53,7 +55,7 @@ export type Site = {
   what: string;
   /** Its own address, https://... without a slash at the end. */
   url: string;
-  /** The closest type at schema.org: RoofingContractor, Plumber, Electrician. */
+  /** The closest type at schema.org: RoofingContractor, Plumber, Electrician. A trade without its own, such as a cleaner, takes HomeAndConstructionBusiness. */
   schemaType: string;
   phone: { label: string; href: `tel:+${string}` };
   email: string;
@@ -73,14 +75,17 @@ export type Site = {
   currency: string;
   /** As 24-hour HH:MM. Days that aren't in it are closed. */
   hours: { days: Day[]; opens: string; closes: string }[];
+  /** Days it is shut all the same: "12-25" every year, "2026-12-24" once. */
+  closedOn?: string[];
   hoursLabel: string;
   /** What to say about who picks up. */
   answers: {
     /** In the first HTML, true at any hour. */
     always: string;
+    /** {time} is when it closes that day, here and in `openShort`. */
     open: string;
     closed: string;
-    /** In the header, next to the number. {time} is when it closes. */
+    /** In the header, next to the number. Both under 28 letters, or the links move into the menu. */
     openShort: string;
     closedShort: string;
   };

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test, { afterEach, mock } from "node:test";
+import { fileURLToPath } from "node:url";
 import { bundle } from "./bundle.mjs";
 import "./library.mjs";
 
@@ -10,7 +11,7 @@ const { business } = await import(`${install}/lib/business.ts`);
 const { wrenlow } =
   await import("../templates/local-business/demos/wrenlow.ts");
 const shared = "../templates/shared";
-const { formatPhone, formatPrice, getReviews, getRingBack, isOpen } =
+const { fillTime, formatPhone, formatPrice, getReviews, getRingBack, isOpen } =
   await import(`${shared}/lib/site.ts`);
 const { sendRequest } = await import(`${install}/lib/send-request.ts`);
 
@@ -67,7 +68,8 @@ const code = bundle(
 );
 new Function("require", code)(createRequire(import.meta.url));
 const { pages } = globalThis;
-const strip = (html) => html.replace(/<!-- -->/g, "");
+const strip = (html) =>
+  html.replaceAll("<!-- -->", "").replaceAll("\u00a0", " ");
 
 test("no made-up review is in the HTML of a production build", () => {
   assert.ok(business.reviews.length > 0);
@@ -236,6 +238,53 @@ test("it is open from seven to five on workdays", () => {
   assert.equal(open("26T10:00"), false);
 });
 
+/** Shut earlier on Saturday, and on two days that it would be open. */
+const short = {
+  ...business,
+  hours: [
+    {
+      days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+      opens: "08:00",
+      closes: "16:00",
+    },
+    { days: ["Saturday"], opens: "09:00", closes: "13:00" },
+  ],
+  closedOn: ["12-25", "2026-12-26"],
+};
+
+test("the answers have the closing time of that day", () => {
+  const say = (time) => fillTime("Until {time}.", short, at(time));
+  assert.equal(say("18T09:00"), "Until 4.");
+  assert.equal(say("19T09:00"), "Until 1.");
+  const { answers } = business;
+  for (const text of [answers.open, wrenlow.answers.open, answers.openShort]) {
+    assert.ok(text.includes("{time}"), text);
+  }
+  const html = (time) =>
+    strip(
+      pages.contact({
+        business: { ...short, now: `2026-12-${time}:00-08:00` },
+        onSend: async () => ({}),
+      }),
+    );
+  assert.ok(html("19T09:30").includes("in the yard until 1. Ring her."));
+  assert.ok(html("25T09:30").includes(answers.closed));
+});
+
+test("it is shut on the days in closedOn, and rings back after them", () => {
+  assert.equal(isOpen(short, at("24T10:00")), true);
+  assert.equal(isOpen(short, at("25T10:00")), false);
+  assert.equal(isOpen(short, at("26T10:00")), false);
+  // Thursday evening. Friday and Saturday are off, and so is every Sunday.
+  assert.equal(getRingBack(short, at("24T15:30")), "on Monday before 10");
+  // The day of the business counts, not that of the server.
+  assert.equal(isOpen(short, new Date("2026-12-26T00:30Z")), false);
+  const away = { ...short, closedOn: ["12-21", "12-22", "12-23", "12-24"] };
+  assert.equal(getRingBack(away, at("20T10:00")), "on Friday before 10");
+  const never = { ...short, hours: [] };
+  assert.equal(getRingBack(never, at("21T10:00")), "soon");
+});
+
 test("the three lines about who picks up are about as long", () => {
   for (const { answers } of [business, wrenlow]) {
     const { always, open, closed } = answers;
@@ -349,6 +398,111 @@ for (const { page } of ready.services) {
 }
 const words = ["Thackle", "Josie", "Marrow Creek"];
 
+const { getChecks } = await import(`${install}/lib/leftovers.ts`);
+
+/** Nothing to look at on a map, and nothing of the example. */
+const mapless = {
+  ...ready,
+  license: false,
+  ringBack: "agreed",
+  area: { places: [{ name: "Bend" }, { name: "Sisters" }] },
+  look: { ...ready.look, footerLine: null },
+};
+
+test("without positions the towns are a list, and nothing is guessed", () => {
+  const html = strip(
+    pages.contact({ business: mapless, onSend: async () => ({}) }),
+  );
+  assert.doesNotMatch(html, /A map of|on the map/);
+  assert.match(html, /<button[^>]*aria-pressed="false"[^>]*>Sisters</);
+  const [half] = business.area.places;
+  const mixed = { ...business.area, places: [half, { name: "Tilden" }] };
+  assert.doesNotMatch(
+    strip(
+      pages.contact({
+        business: { ...business, area: mixed },
+        onSend: async () => ({}),
+      }),
+    ),
+    />The yard</,
+  );
+});
+
+test("the second button leads where the trade needs it", () => {
+  const link = (to) => {
+    const copy = { ...business.copy, second: { label: "Ask", to } };
+    const [, href] = pages
+      .home({ business: { ...business, copy } })
+      .match(/href="([^"]*)"[^>]*>(?:<[^>]*>)*Ask</);
+    return href;
+  };
+  assert.equal(link("photo"), "/contact#photo");
+  assert.equal(link("form"), "/contact#request");
+  assert.equal(link("/services"), "/services");
+});
+
+test("a service page shows three others at most", () => {
+  const many = Array.from({ length: 7 }, (_, index) => ({
+    ...business.services[0],
+    slug: `job-${index}`,
+    name: `Job ${index}`,
+    seen: `Job ${index}`,
+  }));
+  const html = strip(
+    pages.service({
+      business: { ...business, services: many },
+      service: many[5],
+    }),
+  );
+  const shown = [...html.matchAll(/href="\/services\/(job-\d)"/g)];
+  assert.deepEqual(
+    shown.map(([, slug]) => slug),
+    ["job-0", "job-1", "job-6"],
+  );
+});
+
+test("the checks find the example's map, line, trade and promise", () => {
+  assert.deepEqual(getChecks(mapless), []);
+  const text = getChecks({ ...business, schemaType: "Locksmith" })
+    .map(({ text }) => text)
+    .join("\n");
+  for (const part of [
+    "Tilden",
+    "look.footerLine",
+    'rings "before 5" that day',
+    "RoofingContractor",
+    "No license number",
+  ]) {
+    assert.ok(text.includes(part), `${part} in\n${text}`);
+  }
+  assert.ok(!getChecks(business).some(({ text }) => /RoofingC/.test(text)));
+});
+
+const { findInFiles } = await import(`${shared}/lib/find-in-files.ts`);
+
+test("a name of the example is found in the site's other files", () => {
+  mock.method(process, "cwd", () =>
+    fileURLToPath(new URL(install, import.meta.url)),
+  );
+  const own = ["lib/business.ts", "lib/leftovers.ts"];
+  assert.deepEqual(findInFiles(["Thackle", "Josie"], own), []);
+  assert.deepEqual(findInFiles(["Thackle"], own.slice(1)), [
+    "lib/business.ts (Thackle)",
+  ]);
+});
+
+test("a photo that was picked on purpose isn't a leftover", () => {
+  process.env.REQUEST_URL = "https://forms.test/abc";
+  const src = "https://images.unsplash.com/photo-1";
+  const find = (hero) =>
+    getLeftovers(
+      { ...ready, photos: { ...ready.photos, hero } },
+      { words },
+    ).map(({ text }) => text);
+  assert.match(find({ src, alt: "" }).join(), /photos\.hero\.src/);
+  assert.deepEqual(find({ src, alt: "", chosen: true }), []);
+});
+
 const demos = [
   [business, meta.demos[0]],
   [wrenlow, meta.demos[1]],
@@ -429,7 +583,7 @@ test("the build lists what is still from the example, with its place", () => {
     "phone number: phone.label",
     ".example: url",
     "address.postalCode",
-    "from Unsplash: services.0.page.photo.src",
+    "chosen: true`: services.0.page.photo.src",
     business.reviews[0].name,
     '"Thackle"',
     '"Josie"',

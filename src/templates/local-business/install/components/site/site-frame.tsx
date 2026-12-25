@@ -4,7 +4,7 @@ import { FooterWordmark } from "@/library/footer-wordmark/footer-wordmark";
 import type { Business, Service } from "../../lib/business-type";
 import { ThumbBar } from "@/templates/shared/components/site/thumb-bar";
 import { to } from "@/templates/shared/lib/site";
-import { getRequestHref } from "../../lib/request-href";
+import { getSecond } from "../../lib/request-href";
 import { SiteHeader } from "./site-header";
 import { SkipLink } from "@/templates/shared/components/site/skip-link";
 import { SiteLink } from "@/templates/shared/components/site/site-link";
@@ -26,6 +26,7 @@ export function SiteFrame({
   children: ReactNode;
 }) {
   const { name, phone, email, address, license, copy, look } = business;
+  const second = getSecond(business, service);
   const pages: Page[] = ["services", "about", "contact"];
   const links = pages.map((page) => ({
     label: copy.nav[page],
@@ -62,9 +63,9 @@ export function SiteFrame({
       <ThumbBar
         call={{ label: copy.callShort, href: phone.href }}
         action={
-          current === "contact"
+          current && second.href.startsWith(to(business, `/${current}`))
             ? undefined
-            : { label: copy.sendPhoto, href: getRequestHref(business, service) }
+            : second
         }
       />
     </>

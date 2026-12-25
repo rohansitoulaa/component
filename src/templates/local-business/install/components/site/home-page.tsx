@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { FeatureGrid } from "@/library/feature-grid/feature-grid";
 import { HeroHeadline } from "@/library/hero-headline/hero-headline";
 import { HeroSplit } from "@/library/hero-split/hero-split";
@@ -9,7 +10,7 @@ import type { Review } from "@/templates/shared/lib/site-type";
 import { getClock, getReviews } from "@/templates/shared/lib/site";
 import { AnswerStrip } from "@/templates/shared/components/site/answer-strip";
 import { HeroText } from "./hero-text";
-import { getRequestHref } from "../../lib/request-href";
+import { getSecond } from "../../lib/request-href";
 import { SiteFrame } from "./site-frame";
 import { SiteLink } from "@/templates/shared/components/site/site-link";
 import { SitePhoto } from "@/templates/shared/components/site/site-photo";
@@ -24,6 +25,7 @@ export function HomePage({
   demoReviews?: Review[];
 }) {
   const { answers, phone, email, photos, look, copy } = business;
+  const spotted = business.services.filter(({ onHome }) => onHome);
   const reviews = demoReviews ?? getReviews(business);
 
   const hero = {
@@ -31,7 +33,7 @@ export function HomePage({
     description: <HeroText business={business} text={copy.home.description} />,
     actions: [
       { label: copy.call.replace("{phone}", phone.label), href: phone.href },
-      { label: copy.sendPhoto, href: getRequestHref(business) },
+      getSecond(business),
     ],
     linkComponent: SiteLink,
   };
@@ -48,11 +50,13 @@ export function HomePage({
     ),
     spotted: (
       <FeatureGrid
-        className="bg-background"
+        className={cn(
+          "bg-background",
+          // Of an odd number the first gets a row, so the last isn't alone.
+          spotted.length % 2 === 1 && "lg:[&_ul>li:first-child]:col-span-2",
+        )}
         title={copy.home.spottedTitle}
-        items={business.services
-          .filter(({ onHome }) => onHome)
-          .map((service) => toSpotted(business, service))}
+        items={spotted.map((service) => toSpotted(business, service))}
         image={
           <SitePhoto
             photo={photos.spotted}

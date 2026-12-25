@@ -3,6 +3,8 @@ import type { Business } from "./business-type";
 /**
  * Everything this site says. Thackle Roofing, its people, prices and reviews
  * are made up: replace all of them. The photos are samples from Unsplash.
+ * What each field does and where it shows is in business-type.ts and
+ * site-type.ts, and an editor shows it when you point at the field.
  */
 export const business: Business = {
   name: "Thackle Roofing",
@@ -33,11 +35,12 @@ export const business: Business = {
   hoursLabel: "Monday to Friday, 7 to 5",
   answers: {
     always: "Somebody picks up. After five it’s Josie, in her kitchen.",
-    open: "Josie’s in the yard until five. Ring her.",
+    open: "Josie’s in the yard until\u00a0{time}. Ring her.",
     closed: "The yard’s shut. This rings in Josie’s kitchen.",
     openShort: "Open until {time}",
     closedShort: "After hours, Josie answers",
   },
+  // Without positions for the yard and every town, the towns are a list.
   area: {
     yard: { label: "The yard", x: 37.5, y: 63.3 },
     map: "drawing",
@@ -457,6 +460,7 @@ export const business: Business = {
         "Josie Thackle and her crew fix and replace roofs around Marrow Creek. Send a photo of the ceiling and she’ll call you back.",
       metaDescription:
         "Water coming through the ceiling? Ring Josie at (541) 555-0142. Roof repairs and new roofs around Marrow Creek, with the price before the ladder goes up.",
+      // Without emergencies this is "Before we come", or not in `homeOrder`.
       firstAid: {
         title: "Before we get there",
         steps: [
@@ -557,7 +561,7 @@ export const business: Business = {
     },
     call: "Call {phone}",
     callShort: "Call Josie",
-    sendPhoto: "Send a photo",
+    second: { label: "Send a photo", to: "photo" },
     footerLine: "Roofs around Marrow Creek. Tarps on the truck, day or night.",
   },
 
@@ -567,6 +571,7 @@ export const business: Business = {
     homeOrder: ["firstAid", "spotted", "reviews", "answer"],
     linksAlign: "start",
     reviewSide: "end",
+    // Only fits "Thackle": use null for another name, or draw your own.
     // Ridges over the tall letters, the valley between them on "ac".
     footerLine: "M8 152 212 34 591 204 956 18 1066 63V6h72v86l134 54",
     footerTone: "dark",

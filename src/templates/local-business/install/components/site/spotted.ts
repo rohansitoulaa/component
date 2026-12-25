@@ -11,7 +11,7 @@ export function getServiceHref(
   const { slug, page } = service;
   return page
     ? to(business, `/services/${slug}`)
-    : getRequestHref(business, service, "request");
+    : getRequestHref(business, service);
 }
 
 /** A service as what the customer sees at home, with its price. */

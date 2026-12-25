@@ -69,7 +69,7 @@ export const wrenlow: Business = {
   hoursLabel: "Monday to Saturday, 8 to 6",
   answers: {
     always: "Nora picks up. Tell her where the water is.",
-    open: "Nora’s by the phone until six. Take your time.",
+    open: "Nora’s by the phone until\u00a0{time}. Take your time.",
     closed: "The shop’s shut. Nora has the phone with her.",
     openShort: "Open until {time}",
     closedShort: "Shut, but Nora answers",
@@ -559,7 +559,7 @@ export const wrenlow: Business = {
     },
     call: "Call {phone}",
     callShort: "Call Nora",
-    sendPhoto: "Send a photo",
+    second: { label: "Send a photo", to: "photo" },
     footerLine: "Pipes, taps and drains around Coldwater Flat.",
   },
 

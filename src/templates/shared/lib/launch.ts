@@ -50,7 +50,7 @@ ${pages.map((page) => `- [${page.title}](${toAddress(site, page.path)}): ${page.
 ${[
   `Phone: ${site.phone.label}`,
   `Email: ${site.email}`,
-  `Address: ${street}, ${town}, ${region} ${postalCode}`,
+  `Address: ${[street, town, `${region} ${postalCode}`.trim()].filter(Boolean).join(", ")}`,
   `Hours: ${site.hoursLabel}`,
   ...facts,
 ]
@@ -76,6 +76,7 @@ export function getBusinessData(
     | "phone"
     | "address"
     | "hours"
+    | "closedOn"
     | "geo"
     | "profiles"
   >,
@@ -99,10 +100,19 @@ export function getBusinessData(
       "@type": "PostalAddress",
       streetAddress: street,
       addressLocality: town,
-      addressRegion: region,
-      postalCode,
+      addressRegion: region || undefined,
+      postalCode: postalCode || undefined,
       addressCountry: country,
     },
+    specialOpeningHoursSpecification: site.closedOn
+      ?.filter((date) => date.length === 10)
+      .map((date) => ({
+        "@type": "OpeningHoursSpecification",
+        validFrom: date,
+        validThrough: date,
+        opens: "00:00",
+        closes: "00:00",
+      })),
     openingHoursSpecification: site.hours.map(({ days, opens, closes }) => ({
       "@type": "OpeningHoursSpecification",
       dayOfWeek: days,
@@ -172,6 +182,28 @@ function getTexts(value: unknown, place = ""): [place: string, text: string][] {
   );
 }
 
+/**
+ * Where a text fits, as "copy.home.title". The first three places, because the
+ * others follow from the same edit.
+ */
+export function findPlaces(value: unknown, test: (text: string) => boolean) {
+  const places = getTexts(value).flatMap(([place, text]) =>
+    test(text) ? place : [],
+  );
+  if (places.length === 0) return undefined;
+  const more = places.length - 3;
+  return places.slice(0, 3).join(", ") + (more > 0 ? ` and ${more} more` : "");
+}
+
+/** The file without the addresses of photos that somebody picked. */
+function leaveOutChosen(value: unknown): unknown {
+  if (typeof value !== "object" || value === null) return value;
+  if ("chosen" in value && value.chosen) return undefined;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, one]) => [key, leaveOutChosen(one)]),
+  );
+}
+
 /** The questions somebody marked as a promise. */
 function getPromises(value: unknown): string[] {
   if (typeof value !== "object" || value === null) return [];
@@ -181,22 +213,18 @@ function getPromises(value: unknown): string[] {
 
 /**
  * What is still made up or missing, for the one who builds the site. `words`
- * are the names from the example, and `checks` what only this trade needs.
+ * are the names from the example, and `checks` what only this trade needs. A
+ * site that takes bookings somewhere else has no form.
  */
 export function getLeftovers(
   site: Site,
-  { words, checks = [] }: { words: string[]; checks?: Leftover[] },
+  {
+    words,
+    checks = [],
+    hasForm = true,
+  }: { words: string[]; checks?: Leftover[]; hasForm?: boolean },
 ): Leftover[] {
-  const texts = getTexts(site);
-  /** The first three places. The others follow from the same edit. */
-  const where = (test: (text: string) => boolean) => {
-    const places = texts.flatMap(([place, text]) => (test(text) ? place : []));
-    if (places.length === 0) return undefined;
-    const more = places.length - 3;
-    return (
-      places.slice(0, 3).join(", ") + (more > 0 ? ` and ${more} more` : "")
-    );
-  };
+  const where = (test: (text: string) => boolean) => findPlaces(site, test);
   const isAddress = (text: string) => /^(https?:|tel:|\/)/.test(text);
   const add = (places: string | undefined, text: string): Leftover[] =>
     places ? [{ text: `${text}: ${places}`, hides: true }] : [];
@@ -218,8 +246,14 @@ export function getLeftovers(
       "A made-up postal code",
     ),
     ...add(
-      where((text) => text.includes("images.unsplash.com")),
-      "A sample photo from Unsplash",
+      site.address.postalCode === "" ? "address.postalCode" : undefined,
+      "No postal code",
+    ),
+    ...add(
+      findPlaces(leaveOutChosen(site), (text) =>
+        text.includes("images.unsplash.com"),
+      ),
+      "A sample photo from Unsplash. Use the client's own, or pick one and mark it `chosen: true`",
     ),
     ...add(
       site.reviews
@@ -241,7 +275,7 @@ export function getLeftovers(
     ...(site.privacyHref
       ? []
       : [{ text: "No privacy page: privacyHref", hides: false }]),
-    ...(process.env.REQUEST_URL
+    ...(!hasForm || process.env.REQUEST_URL
       ? []
       : [
           {
@@ -267,6 +301,6 @@ export function getReport(leftovers: Leftover[]) {
           ...made,
         ]
       : []),
-    ...(missing.length > 0 ? ["Also missing:", ...missing] : []),
+    ...(missing.length > 0 ? ["Also look at:", ...missing] : []),
   ].join("\n");
 }
