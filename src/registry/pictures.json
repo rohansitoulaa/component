@@ -119,6 +119,16 @@
     "height": 750,
     "dark": "hero-headline-dark-abf8bb622113.webp"
   },
+  "hero-motion": {
+    "state": "6c6df6ff6ccd",
+    "light": "hero-motion-light-f3ad4af47524.webp",
+    "height": 750,
+    "dark": "hero-motion-dark-99b0c93d0437.webp",
+    "heights": {
+      "fine": { "phone": 820, "tablet": 900, "desktop": 800 },
+      "coarse": { "phone": 820, "tablet": 900, "desktop": 800 }
+    }
+  },
   "hero-photo": {
     "state": "653a93c54e8a",
     "light": "hero-photo-light-05f4b00bdb89.webp",
@@ -177,14 +187,54 @@
       "coarse": { "phone": 684, "tablet": 618, "desktop": 858 }
     }
   },
-  "hero-motion": {
-    "state": "6c6df6ff6ccd",
-    "light": "hero-motion-light-f3ad4af47524.webp",
+  "call-bar": {
+    "state": "a5ed077511af",
+    "light": "call-bar-light-8f1a9fdc01bb.webp",
     "height": 750,
-    "dark": "hero-motion-dark-99b0c93d0437.webp",
+    "dark": "call-bar-dark-3f988d31d3d8.webp",
     "heights": {
-      "fine": { "phone": 820, "tablet": 900, "desktop": 800 },
-      "coarse": { "phone": 820, "tablet": 900, "desktop": 800 }
+      "fine": { "phone": 812, "tablet": 1024, "desktop": 900 },
+      "coarse": { "phone": 812, "tablet": 1024, "desktop": 900 }
+    }
+  },
+  "price-list": {
+    "state": "1563abfab9cc",
+    "light": "price-list-light-f46269d0ccf4.webp",
+    "height": 750,
+    "dark": "price-list-dark-8f56aecd8f56.webp",
+    "heights": {
+      "fine": { "phone": 1920, "tablet": 1436, "desktop": 1314 },
+      "coarse": { "phone": 1920, "tablet": 1436, "desktop": 1314 }
+    }
+  },
+  "questions": {
+    "state": "b07401d6ae4a",
+    "light": "questions-light-f30be7726dfe.webp",
+    "height": 383,
+    "dark": "questions-dark-83933465e44e.webp",
+    "heights": {
+      "fine": { "phone": 479, "tablet": 499, "desktop": 459 },
+      "coarse": { "phone": 479, "tablet": 499, "desktop": 459 }
+    }
+  },
+  "steps": {
+    "state": "628b11dfa561",
+    "light": "steps-light-09c6ad9e2db8.webp",
+    "height": 608,
+    "dark": "steps-dark-044cbd0721e7.webp",
+    "heights": {
+      "fine": { "phone": 1083, "tablet": 904, "desktop": 730 },
+      "coarse": { "phone": 1083, "tablet": 904, "desktop": 730 }
+    }
+  },
+  "story": {
+    "state": "844144d71984",
+    "light": "story-light-311b7b4dbeb0.webp",
+    "height": 750,
+    "dark": "story-dark-fceff731484e.webp",
+    "heights": {
+      "fine": { "phone": 1075, "tablet": 649, "desktop": 804 },
+      "coarse": { "phone": 1075, "tablet": 649, "desktop": 804 }
     }
   }
 }

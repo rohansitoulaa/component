@@ -49,6 +49,9 @@ export type Meta<O extends Options = Options> = {
   /** Only with `preview`. The frame is as tall as the section, or as a screen
       for one that sticks, scrolls or fills the screen itself. */
   height?: "content" | "screen";
+  /** Only with `preview`, for one that isn't there on a computer: it opens in
+      the phone's frame, and its picture is as wide as a small tablet. */
+  frame?: "phone";
 };
 
 /** The names of those whose tile is their live demo. A section has a picture. */

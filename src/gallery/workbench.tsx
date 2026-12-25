@@ -10,7 +10,7 @@ import {
 import { cn } from "@/lib/utils";
 import { SegmentedControl } from "@/library/segmented-control/segmented-control";
 import type { Options } from "@/registry/define";
-import type { Heights } from "@/registry/pictures";
+import type { FrameSize, Heights } from "@/registry/pictures";
 import type { ThemeUse } from "@/registry/source";
 import {
   CodeBlock,
@@ -93,7 +93,12 @@ export function Workbench({
 }: {
   name: string;
   /** For a page section, which is shown in a frame. */
-  section?: { title: string; fillsScreen: boolean; heights?: Heights };
+  section?: {
+    title: string;
+    fillsScreen: boolean;
+    opensIn?: FrameSize;
+    heights?: Heights;
+  };
   options?: Options;
   theme: ThemeUse;
   code: Record<Language, CodeFile[]>;

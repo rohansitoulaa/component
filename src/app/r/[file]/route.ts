@@ -2,6 +2,8 @@ import { catalog, findEntry } from "@/registry/catalog";
 import { getFontItem, getFontMarkdown } from "@/registry/font-code";
 import { findFont, fonts } from "@/registry/fonts";
 import { getMarkdown, getRegistryItem } from "@/registry/item";
+import { getTemplateItem, getTemplateMarkdown } from "@/registry/template-item";
+import { findTemplate, templates } from "@/registry/templates";
 
 export const dynamic = "force-static";
 export const dynamicParams = false;
@@ -12,6 +14,7 @@ const headers = { "Content-Type": "text/markdown; charset=utf-8" };
 export function generateStaticParams() {
   const names = [
     ...catalog.map(({ name }) => name),
+    ...templates.map(({ name }) => name),
     ...fonts.map(({ name }) => `font-${name}`),
   ];
   return names.flatMap((name) => [
@@ -24,6 +27,7 @@ export async function GET(_: Request, { params }: RouteContext<"/r/[file]">) {
   const { file } = await params;
   const [name, extension] = file.split(".");
   const entry = findEntry(name);
+  const template = findTemplate(name);
   const font = name.startsWith("font-")
     ? findFont(name.slice("font-".length))
     : undefined;
@@ -33,6 +37,12 @@ export async function GET(_: Request, { params }: RouteContext<"/r/[file]">) {
   }
   if (entry && extension === "md") {
     return new Response(await getMarkdown(entry), { headers });
+  }
+  if (template && extension === "json") {
+    return Response.json(await getTemplateItem(template));
+  }
+  if (template && extension === "md") {
+    return new Response(await getTemplateMarkdown(template), { headers });
   }
   if (font && extension === "json") return Response.json(getFontItem(font));
   if (font && extension === "md") {

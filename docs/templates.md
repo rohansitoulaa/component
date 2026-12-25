@@ -278,6 +278,8 @@ The object is `export const business: Business = { ... }` and is only read on th
 
 **Thackle's facts** are in design.md. New: `America/Los_Angeles`, `en-US`, USD, region `OR`, postal code `00000`, url `https://thackle.example`, `RoofingContractor`, owner "Josie", no license number. People: Josie Thackle, calls and chimneys. Wes Amaro, shingles. Dean Pruitt, metal. Biscuit, guards the yard, badly.
 
+**Added while building:** `copy.nav`, `copy.call`, `contact.privacy` and `metaTitle` per page, because those words also belong to the business, and `listText` on a service whose line in the price list differs from its summary. `getPhoto` became the component `site-photo.tsx`, because a phone's focus needs a class.
+
 ## 3. The five pages
 
 **Nine in the evening.** Somebody is standing in a bedroom with a phone in one hand and a towel in the other. The home page has to give three things without a scroll or a search: what we do about it, a number, and a sign that it will be answered. Everything else on the site is for the next morning.
@@ -287,7 +289,7 @@ Shared by all five, in `site-frame.tsx`:
 - A link to skip to the content, `header-simple`, the page in `<main>`, `footer-wordmark`, `call-bar`.
 - **Links:** "Repairs and prices" to `/services`, "About", "Contact". The name leads home. The current page is marked.
 - **Header label** by the hour: "Open until 5" or "After hours, Josie answers". The first HTML has "Monday to Friday, 7 to 5", in a box wide enough for all three.
-- **On phones** the header scrolls away (`className="max-lg:static"`) and `call-bar` takes over. From 1024 the header stays. So there is one call button in reach, never two.
+- **On phones** the header scrolls away (`className="max-lg:relative"`, because the open menu is placed against it) and `call-bar` takes over. From 1024 the header stays. So there is one call button in reach, never two.
 - **Footer:** Thackle's demo from the library, with these links and the license number when there is one.
 
 | Page        | Opens with                  | Sections in order                                                                               | Job at 21:00                     |
@@ -412,6 +414,8 @@ No row of portraits: there are no honest photos of these people, and a stranger'
 Under the form: "We use your number to ring you about the roof. That's all." with the privacy link when there is one.
 
 **Where it goes.** `send-request.ts` is a server action. It checks the number and the town again, then posts the form to `REQUEST_URL`, an address that any email or form service can give. Without it, development prints the request and says it was sent. **In production it fails**, and the visitor sees the number to ring. A form that thanks people and loses their message is worse than none.
+
+**Without scripts** the form posts to `app/contact/send/route.ts`, which calls the same `sendRequest` and leads to `/contact/sent` or `/contact/not-sent`. A server action can't do that, because `contact-map` takes an address.
 
 **The photo.** A phone takes pictures of 3 to 12 MB, and a server action takes 1 MB. `request-form.tsx` redraws the photo at 1600 wide as JPEG before sending. When the browser can't open the file, the request goes without it and the answer says so: "The photo didn't make it, but your number did."
 
@@ -565,19 +569,19 @@ Made up, in Coldwater Flat. A web search on 2026-12-26 found no plumber called t
 - **Spotted:** "The toilet runs at night", "The pressure drops when somebody showers", "The water heater knocks", "A wet patch that never dries".
 - **Things we don't do:** "Charge for the drive.", "Say 'while we're here'.", "Leave the water off overnight."
 
-|                            | Thackle                            | Wrenlow                                    |
-| -------------------------- | ---------------------------------- | ------------------------------------------ |
-| `look.hero`                | `headline`, photo as a wide strip  | `split`, photo off the right edge          |
-| `look.homeOrder`           | firstAid, spotted, reviews, answer | spotted, answer, firstAid, reviews         |
-| `linksAlign`, `reviewSide` | start, end                         | end, start                                 |
-| `footerLine`               | A roof                             | A pipe: `M0 40H420V110H610V40H980V96H1280` |
-| `footerTone`               | dark                               | plain                                      |
-| Ground, button             | Cream, teal                        | Pale grey-green, brick                     |
-| Corners                    | 6                                  | 12                                         |
-| Font                       | Bricolage Grotesque                | Figtree for text, Archivo for headings     |
-| Photos                     | Sky and daylight, wide             | Indoors, close, copper and hands           |
+|                            | Thackle                            | Wrenlow                                |
+| -------------------------- | ---------------------------------- | -------------------------------------- |
+| `look.hero`                | `headline`, photo as a wide strip  | `split`, photo off the right edge      |
+| `look.homeOrder`           | firstAid, spotted, reviews, answer | spotted, answer, firstAid, reviews     |
+| `linksAlign`, `reviewSide` | start, end                         | end, start                             |
+| `footerLine`               | A roof                             | A pipe with a tap, see below           |
+| `footerTone`               | dark                               | plain                                  |
+| Ground, button             | Cream, teal                        | Pale grey-green, brick                 |
+| Corners                    | 6                                  | 12                                     |
+| Font                       | Bricolage Grotesque                | Figtree for text, Archivo for headings |
+| Photos                     | Sky and daylight, wide             | Indoors, close, copper and brass       |
 
-**Theme `brick`** as `light-dark()` pairs. Every text pair measures 5.7:1 or more, and the field border at least 3.6:1 on a card:
+**Theme `brick`** as `light-dark()` pairs. Measured on background, card, muted and secondary in both modes: text 4.9:1 or more, field border 3.1:1, focus ring 4.7:1. `input` was #7d8a82 and #6f8277, which missed 3:1 on `secondary`:
 
 | Token                                             | Light   | Dark    |     | Token                  | Light   | Dark    |
 | ------------------------------------------------- | ------- | ------- | --- | ---------------------- | ------- | ------- |
@@ -587,12 +591,14 @@ Made up, in Coldwater Flat. A web search on 2026-12-26 found no plumber called t
 | popover                                           | #ffffff | #24322b |     | destructive            | #a5231c | #ff9086 |
 | primary                                           | #9c3417 | #f0916d |     | destructive-foreground | #fffafa | #2e0b08 |
 | primary-foreground                                | #fffaf7 | #26100a |     | border                 | #cdd6ce | #34453c |
-| secondary                                         | #dfe6df | #2c3c34 |     | input                  | #7d8a82 | #6f8277 |
+| secondary                                         | #dfe6df | #2c3c34 |     | input                  | #758279 | #768a7e |
 | radius                                            | 0.75rem |         |     | ring                   | #185ec8 | #7ab8ff |
 
 Primary and destructive are both reds here. That is allowed because errors are always said in words.
 
-**Photos for Wrenlow aren't chosen yet.** Eight are needed, free Unsplash License, added to photos.md and checked as described there: hands on a copper pipe (4:5, hero), a dripping tap at night (4:5), tools in a bag (4:3), a boiler room (4:3), a clean kitchen tap, a bathroom with daylight, a cellar with pipes, a van without a name (4:3 each). No faces.
+**Photos for Wrenlow**, all in [photos.md](photos.md): `copper-wall` (4:5, hero), `tap-drip` (4:5), `thread-cutters`, `copper-heater`, `kitchen-tap`, `bathroom-brass`, `cellar-pipes` and `van-brick` (4:3 each). No faces. On a phone the hero takes `phoneShape="4:3"`, or the Call button is below the first screen of a small one.
+
+**The pipe** rests on the letters, steps over the "l" and has a tap on it: `M6 126H296a26 26 0 0 1 26 26 26 26 0 0 0 26 26H704a26 26 0 0 0 26-26V146a26 26 0 0 1 26-26H842a26 26 0 0 1 26 26v6a26 26 0 0 0 26 26H1274M526 178V128M484 128H568`. It only fits "Wrenlow" in Archivo 800, so another name needs its own drawing or none.
 
 A cleaner works the same way with `HomeAndConstructionBusiness`. There `firstAid` becomes "Before we come" and the map stays.
 

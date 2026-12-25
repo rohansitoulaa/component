@@ -130,6 +130,7 @@ export default async function ComponentPage({
           entry.preview && {
             title: entry.title,
             fillsScreen: entry.height === "screen",
+            opensIn: entry.frame,
             heights: pictures[name]?.heights,
           }
         }

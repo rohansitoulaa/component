@@ -8,12 +8,20 @@ const src = fileURLToPath(new URL("..", import.meta.url));
 const endings = ["", ".tsx", ".ts", ".js", ".cjs", ".json", "/index.js"];
 
 /** One script from a piece of TSX and everything it imports, for tests that
-    render a component for real. What Node has itself stays a `require`. */
-export function bundle(code) {
+    render a component for real. What Node has itself stays a `require`. A stand-in
+    is the code to use instead of a package that needs more than Node. */
+export function bundle(code, standIns = {}) {
   const files = [path.join(src, "registry", "entry.tsx")];
   const parts = [];
 
+  const written = new Map([[files[0], code]]);
+
   const find = (specifier, from) => {
+    if (Object.hasOwn(standIns, specifier)) {
+      const file = path.join(src, "stand-in", `${specifier}.tsx`);
+      written.set(file, standIns[specifier]);
+      return file;
+    }
     const base = specifier.startsWith("@/")
       ? path.join(src, specifier.slice(2))
       : specifier.startsWith(".")
@@ -29,7 +37,7 @@ export function bundle(code) {
 
   for (let index = 0; index < files.length; index++) {
     const file = files[index];
-    let text = index ? readFileSync(file, "utf8") : code;
+    let text = written.get(file) ?? readFileSync(file, "utf8");
     if (file.endsWith(".json")) text = `module.exports = ${text}`;
     else if (
       /\.tsx?$|\.mjs$/.test(file) ||

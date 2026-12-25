@@ -93,7 +93,7 @@ export function toJavaScript(source: string) {
 }
 
 /** Everything the source imports, re-exports or loads with import(). */
-function getImports(source: string) {
+export function getImports(source: string) {
   const imports: string[] = [];
 
   function visit(node: ts.Node) {

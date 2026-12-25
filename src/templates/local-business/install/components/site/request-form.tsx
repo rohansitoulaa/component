@@ -1,0 +1,135 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { ContactMap } from "@/library/contact-map/contact-map";
+import type { Business, Copy } from "../../lib/business-type";
+import type { RequestAnswer } from "../../lib/send-request";
+import { getRingBack, type OpeningHours } from "../../lib/site";
+
+/** Wide enough to see a stain, and small enough to send. */
+const photoWidth = 1600;
+/** A form for the server may be 1 MB in all. */
+const maxPhotoSize = 900_000;
+
+/** A phone's photo has up to 12 MB, so it is drawn again, smaller. */
+async function shrink(file: File) {
+  const picture = await createImageBitmap(file);
+  const scale = Math.min(1, photoWidth / picture.width);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(picture.width * scale);
+  canvas.height = Math.round(picture.height * scale);
+  canvas
+    .getContext("2d")
+    ?.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  picture.close();
+  for (const quality of [0.8, 0.6, 0.4]) {
+    const small = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", quality),
+    );
+    if (small && small.size <= maxPhotoSize) return small;
+  }
+  throw new Error("The photo is still too large");
+}
+
+export function RequestForm({
+  words,
+  owner,
+  opening,
+  area,
+  map,
+  phone,
+  email,
+  address,
+  hoursLabel,
+  privacyHref,
+  onSend,
+  action,
+}: {
+  words: Copy["contact"];
+  owner: string;
+  opening: OpeningHours;
+  area: Pick<Business["area"], "yard" | "places">;
+  map: ReactNode;
+  phone: Business["phone"];
+  email: string;
+  address: Business["address"];
+  hoursLabel: string;
+  privacyHref?: string;
+  onSend: (form: FormData) => Promise<RequestAnswer>;
+  /** Takes the form where scripts are off, or not there yet. */
+  action?: string;
+}) {
+  /** From the moment it was sent, because the hour goes on. */
+  const [answer, setAnswer] = useState({ ringBack: "", lostPhoto: false });
+
+  return (
+    <>
+      <ContactMap
+        headingLevel={1}
+        className="pb-6 md:pb-6 xl:pb-6"
+        title={words.title}
+        yard={area.yard}
+        places={area.places}
+        map={map}
+        details={{
+          address: (
+            <>
+              {address.street}
+              <br />
+              {address.town}
+            </>
+          ),
+          phone,
+          email,
+          hours: hoursLabel,
+        }}
+        maxPhotoSize={25_000_000}
+        action={action}
+        onSend={async ({ town, name, phone, photo }) => {
+          const form = new FormData();
+          form.set("town", town ?? "elsewhere");
+          form.set("name", name);
+          form.set("phone", phone);
+          const small = photo && (await shrink(photo).catch(() => undefined));
+          if (small) form.set("photo", small, "photo.jpg");
+          const { sent } = await onSend(form);
+          if (!sent) throw new Error("Not sent");
+          setAnswer({
+            ringBack: getRingBack(opening, new Date()),
+            lostPhoto: !!photo && !small,
+          });
+        }}
+        text={{
+          elsewhereLine: words.elsewhere,
+          needsName: `Who should ${owner} ask for?`,
+          needsPhone: `${owner} needs a number to ring.`,
+          photo: words.photoLabel,
+          send: words.send,
+          sent: (number) =>
+            `${owner} will ring ${number} ${answer.ringBack}.${
+              answer.lostPhoto
+                ? " The photo didn’t make it, but your number did."
+                : ""
+            }`,
+          failed: `That didn’t send. Ring ${phone.label} instead, your number is still here.`,
+        }}
+      />
+      <div className="bg-background px-4 pb-12 text-foreground md:px-8 md:pb-16 xl:px-20 xl:pb-20">
+        <p className="mx-auto w-full max-w-7xl text-base text-pretty text-muted-foreground">
+          {words.privacy}
+          {privacyHref && (
+            <>
+              {" "}
+              <a
+                href={privacyHref}
+                className="rounded-sm text-foreground underline decoration-1 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                Privacy
+              </a>
+            </>
+          )}
+        </p>
+      </div>
+    </>
+  );
+}

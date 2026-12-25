@@ -53,10 +53,13 @@ function uses(source: string, token: string) {
 
 /**
  * The theme tokens a component reads, in the shape shadcn writes into a
- * project: values for :root and .dark, and the Tailwind names for them.
+ * project: values for :root and .dark, and the Tailwind names for them. Without
+ * a source it is all of them, for a whole site.
  */
-export async function getCssVars(source: string) {
-  const used = (await readTheme()).filter(({ name }) => uses(source, name));
+export async function getCssVars(source?: string) {
+  const used = (await readTheme()).filter(
+    ({ name }) => source === undefined || uses(source, name),
+  );
   const light: Record<string, string> = {};
   const dark: Record<string, string> = {};
   const theme: Record<string, string> = {};

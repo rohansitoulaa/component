@@ -67,8 +67,8 @@ export function SearchField({
         id="search"
         type="search"
         name="q"
-        aria-label="Search components"
-        placeholder="Search components"
+        aria-label="Search"
+        placeholder="Search"
         autoComplete="off"
         defaultValue={query}
         onFocus={() => preloadDemos(demos)}

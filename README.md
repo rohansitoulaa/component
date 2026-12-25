@@ -42,7 +42,7 @@ Search tests go in `src/registry/`, one file per category, named `*.test.mjs`. `
 
 A section is a whole part of a page, such as a header or a footer. What is different about it:
 
-- `preview: "page"` in `meta.ts` shows it on a page of its own, `/preview/<name>`, where its breakpoints follow the window. Add `height: "screen"` when it needs a real window height, as sticky headers and heroes do.
+- `preview: "page"` in `meta.ts` shows it on a page of its own, `/preview/<name>`, where its breakpoints follow the window. Add `height: "screen"` when it needs a real window height, as sticky headers and heroes do, and `frame: "phone"` when it only shows on a phone.
 - It can import other components, as `@/library/<name>/<name>`. They are installed with it, and it goes to `components/sections/`.
 - Its tile shows a still picture. Run `npm run previews` after adding or changing a section, and commit what it writes: the pictures in `public/previews/` and `src/registry/pictures.json`, which also holds how tall each section is, so its page doesn't move while the preview loads. It makes only what is missing or changed. When a section is best shown opened, or halfway through its movement, say so in `scrolls`, `clicks` or `moments` in `scripts/previews.mjs`. Until then the tile shows the title.
 - Photos come from `src/lib/photos.ts` and are credited in `docs/photos.md`. They stay in the demo and are never installed.
@@ -72,6 +72,14 @@ Add one file to `src/fonts/`, such as `lora.ts`, with the type in `src/registry/
 - `src/registry/font-sizes.json` holds the size of each file.
 
 The sidebar, `/fonts`, the font's page, search, `llms.txt` and the installer read the folder. Fonts are Google Fonts, upright only. In the registry their names start with `font-`: `/r/font-lora.json` and `/r/font-lora.md`. A search shows fonts when it asks for one, such as "handwritten font" or "serif", and leaves the order of the components as it is.
+
+## Add a template
+
+A template is a whole website. The plan is in [docs/templates.md](docs/templates.md).
+
+- `src/templates/<name>/install/` has the files as they are installed. The path is the target. Import sections from `@/library/...`, and other template files by a relative path.
+- `meta.ts` uses `defineTemplate`. `pages` are the paths that `preview.tsx` can show, at `/site/<name>`.
+- `/r/<name>.json` and `/r/<name>.md` follow from the folder.
 
 ## Install from another project
 

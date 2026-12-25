@@ -28,6 +28,8 @@ const version = 2;
  */
 const picture = { width: 1440, height: 900, scale: 1200 / 1440, quality: 82 };
 const nearlyFull = 750;
+/** For a section that isn't there on a computer, at the end of its page. */
+const small = { ...picture, width: 640, height: 400, scale: 1200 / 640 };
 const modes = ["light", "dark"];
 /** The frames of the gallery. The same sizes are in section-preview.tsx. */
 const frames = {
@@ -71,7 +73,13 @@ async function getSections() {
       }
       const meta = await read(path.join(library, name, "meta.ts"));
       if (!/^\s*preview: "page"/m.test(meta)) return [];
-      return [{ name, fillsScreen: /^\s*height: "screen"/m.test(meta) }];
+      return [
+        {
+          name,
+          fillsScreen: /^\s*height: "screen"/m.test(meta),
+          isSmall: /^\s*frame: "phone"/m.test(meta),
+        },
+      ];
     }),
   );
   return found.flat();
@@ -230,18 +238,21 @@ async function make(page, section) {
   const moment = moments[name];
   await page.allowMotion(Boolean(moment));
 
-  const { width, height, scale, quality } = picture;
+  const { width, height, scale, quality } = section.isSmall ? small : picture;
   await page.show([width, height], false);
   const files = {};
   for (const mode of modes) {
     await page.open(`${site}/preview/${name}?mode=${mode}`);
     if (moment) await page.run(hold, moment);
     const tall = await page.run(settle);
-    const shown = tall < nearlyFull ? tall : height;
-    const top = await page.run((to) => {
-      scrollTo(0, to);
-      return scrollY;
-    }, scrolls[name] ?? 0);
+    const shown = !section.isSmall && tall < nearlyFull ? tall : height;
+    const top = await page.run(
+      (to) => {
+        scrollTo(0, to);
+        return scrollY;
+      },
+      scrolls[name] ?? (section.isSmall ? tall : 0),
+    );
     if (top > 0) await page.run(settle);
     if (clicks[name]) {
       await page.run(

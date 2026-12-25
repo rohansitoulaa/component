@@ -59,7 +59,12 @@ function useFirstSize() {
  * The size of each frame. In CSS, so it's right in the first paint, before any
  * script runs. Some sections are taller for a finger, whose targets are larger.
  */
-function getFrameCss(id: string, fillsScreen: boolean, heights?: Heights) {
+function getFrameCss(
+  id: string,
+  fillsScreen: boolean,
+  opensIn: FrameSize,
+  heights?: Heights,
+) {
   const rule = (size: FrameSize, pointer: keyof Heights, when: string) => {
     const { width, screen } = frames[size];
     const height = heights?.[pointer][size] ?? screen;
@@ -68,7 +73,7 @@ function getFrameCss(id: string, fillsScreen: boolean, heights?: Heights) {
   };
   const rules = (pointer: keyof Heights) => [
     // Until the page knows which one it is.
-    rule("desktop", pointer, ""),
+    rule(opensIn, pointer, ""),
     `@media ${small}{${rule("phone", pointer, "")}}`,
     ...sizes.map(({ value }) => rule(value, pointer, `[data-size=${value}]`)),
   ];
@@ -87,6 +92,7 @@ export function SectionPreview({
   title,
   options,
   fillsScreen,
+  opensIn = "desktop",
   heights,
   state,
   changedAt,
@@ -96,6 +102,8 @@ export function SectionPreview({
   options: Options;
   /** Its page is as tall as a screen, and what it leaves empty isn't shown. */
   fillsScreen: boolean;
+  /** The first frame on a wide screen. */
+  opensIn?: FrameSize;
   /** Unknown until its pictures are made. */
   heights?: Heights;
   state: PreviewState;
@@ -108,7 +116,7 @@ export function SectionPreview({
   const mode = useMode();
   const firstSize = useFirstSize();
   const [picked, setPicked] = useState<FrameSize>();
-  const size = picked ?? firstSize;
+  const size = picked ?? (firstSize === "desktop" ? opensIn : firstSize);
   /** What the frame reported, and at which size. */
   const [reported, setReported] = useState<{
     size: FrameSize;
@@ -192,7 +200,7 @@ export function SectionPreview({
         </a>
       </div>
       <div className="@container overflow-hidden rounded-xl border border-border bg-muted">
-        <style>{getFrameCss(id, fillsScreen, heights)}</style>
+        <style>{getFrameCss(id, fillsScreen, opensIn, heights)}</style>
         {/* The outline shows beside a narrow frame. On a full one it is cut off. */}
         <div
           ref={stage}
