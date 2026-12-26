@@ -5,6 +5,7 @@ import {
   useEffectEvent,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -109,6 +110,13 @@ export function Rating({
       input.checked = Number(input.value) === chosen;
     }
   });
+  // A star that was picked before the scripts came is marked, but not here.
+  const adopt = useEffectEvent(() => {
+    const early = group.current?.querySelector<HTMLInputElement>(":checked");
+    if (early) change(Number(early.value));
+  });
+  useLayoutEffect(() => adopt(), []);
+
   const reset = useEffectEvent(() => change(initial));
   const leaveOut = useEffectEvent((data: FormData) => {
     if (!name) data.delete(id);

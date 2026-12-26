@@ -51,6 +51,31 @@ const code = bundle(`
         value={day} onValueChange={setDay} />;
     },
     early: () => <DatePicker label="Day" name="day" today="2027-06-08" />,
+    "early rating": () => <Rating label="Stay" name="stars" onValueChange={tell} />,
+    "kept range": () => {
+      const [days, setDays] = useState(["2027-06-18", "2027-06-22"]);
+      window.set = setDays;
+      return <DatePicker range label="Stay" name="from" endName="until" locale="en-GB"
+        today="2027-06-08" value={days[0]} endValue={days[1]}
+        onValueChange={(...next) => setDays(next)} />;
+    },
+    "kept time": () => {
+      const [time, setTime] = useState("");
+      window.set = setTime;
+      return <TimePicker label="Time" name="time" locale="en-GB" value={time}
+        onValueChange={setTime} />;
+    },
+    old: () => <DatePicker label="Born" name="day" locale="en-GB" today="2027-06-08"
+      defaultValue="1920-04-03" />,
+    "new one": () => <Combobox allowNew label="Fruit" name="town" options={towns} />,
+    "new from server": () => <Combobox multiple allowNew label="Fruit" name="town"
+      loadOptions={ask} />,
+    cities: () => {
+      const [country, setCountry] = useState("fr");
+      window.set = setCountry;
+      return <Combobox label="City" name="town"
+        loadOptions={(query) => ask(country + ":" + query)} />;
+    },
     towns: () => <Combobox label="Town" name="town" options={towns} onValueChange={tell} />,
     several: () => <Combobox multiple allowNew label="Towns" name="town" options={towns}
       defaultValue={["aber", "bree"]} />,
@@ -79,10 +104,10 @@ const code = bundle(`
     root = createRoot(makeRoom());
     root.render(<Page name={name} />);
   };
-  window.showEarly = () => {
-    makeRoom().innerHTML = renderToString(<Page name="early" />);
+  window.showEarly = (name = "early") => {
+    makeRoom().innerHTML = renderToString(<Page name={name} />);
+    window.hydrate = () => hydrateRoot(document.getElementById("root"), <Page name={name} />);
   };
-  window.hydrate = () => hydrateRoot(document.getElementById("root"), <Page name="early" />);
   window.data = () => JSON.stringify([...new FormData(document.getElementById("form"))]);
 `);
 
@@ -328,8 +353,7 @@ test("combobox: several, with a new one, and the focus stays inside", async () =
   await show("several");
   await run(`${field}.focus()`);
   await type("Porthkerry");
-  await expect(active, "", "adding is not chosen by itself");
-  await press("ArrowDown", "Enter");
+  await press("Enter");
   await expect(
     "data()",
     `[["town","aber"],["town","bree"],["town","Porthkerry"]]`,
@@ -471,4 +495,112 @@ test("rating: arrow keys, clearing and reset", async () => {
   await expect("data()", `[["stars","4"]]`, "pressed");
   await click("document.getElementById('reset')");
   await expect("data()", "[]", "reset");
+});
+
+test("combobox: Enter adds what isn't in the list", async () => {
+  await show("new one");
+  await run(`${field}.focus()`);
+  await type("Pear");
+  await expect(active, "Add “Pear”", "the new one is ready");
+  await press("Enter");
+  await expect("data()", `[["town","Pear"]]`, "added");
+  await run(`${field}.select()`);
+  await type("Sal");
+  await expect(active, "Saltreath", "one from the list comes first");
+});
+
+test("combobox: Enter adds once the server knows nothing like it", async () => {
+  await show("new from server");
+  await run(`${field}.focus()`);
+  await type("Pear");
+  await expect(`"Pear" in asked`, true, "asks");
+  assert.equal(await run(active), "", "not before the answer");
+  await run("asked.Pear.resolve()");
+  await expect(active, "Add “Pear”", "ready");
+  await press("Enter");
+  await expect("data()", `[["town","Pear"]]`, "added");
+});
+
+test("combobox: the same new one can't be added or taken away again", async () => {
+  await show("several");
+  const chosen = `[["town","aber"],["town","bree"],["town","Pear"]]`;
+  await run(`${field}.focus()`);
+  await type("Pear");
+  await press("ArrowDown", "Enter");
+  await expect("data()", chosen, "added");
+  for (const again of ["Pear", "pear"]) {
+    await type(again);
+    await wait(100);
+    assert.doesNotMatch(await run(rows), /Add/, again);
+    await press("Enter");
+    await wait(100);
+    assert.equal(await run("data()"), chosen, again);
+    assert.equal(await run(`${field}.value`), "", "the field is free again");
+    assert.equal(await run("window.sent"), undefined, "and nothing is sent");
+  }
+});
+
+test("combobox: another source starts with a list of its own", async () => {
+  await show("cities");
+  await click(field);
+  await expect(`"fr:" in asked`, true, "asks");
+  await run(`asked["fr:"].resolve("Paris", "Lyon")`);
+  await expect(rows, "Paris,Lyon", "the first country");
+  await press("Escape");
+  await run(`set("it")`);
+  await press("ArrowDown");
+  await expect(isOpen, true, "open again");
+  assert.doesNotMatch(await run(rows), /Paris/, "nothing from before");
+  await expect(`"it:" in asked`, true, "asks again");
+  await run(`asked["it:"].resolve("Rome")`);
+  await expect(rows, "Rome", "the second country");
+});
+
+test("range: what is seen and what is sent are the same when the parent clears both", async () => {
+  await show("kept range");
+  const seen = `[...document.querySelectorAll("[role=combobox]")].map((each) => each.value).join()`;
+  await run(`${field}.focus(); ${field}.select()`);
+  await type("17/6/2027");
+  await expect(
+    `data()`,
+    `[["from","2027-06-17"],["until","2027-06-22"]]`,
+    "typed",
+  );
+  // Before and after the field is left.
+  await run(`set(["", ""])`);
+  await expect(seen, ",", "cleared while typing");
+  await run(`set(["2027-06-18", "2027-06-22"])`);
+  await run(`${field}.select()`);
+  await type("17/6/2027");
+  await press("Tab");
+  await run(`set(["", ""])`);
+  await expect("data()", `[["from",""],["until",""]]`, "nothing is sent");
+  await expect(seen, ",", "nothing is seen");
+});
+
+test("time: what is seen and what is sent are the same when the parent clears it", async () => {
+  await show("kept time");
+  await run(`${field}.focus()`);
+  await type("930");
+  await expect("data()", `[["time","09:30"]]`, "typed");
+  await run(`set("")`);
+  await expect("data()", `[["time",""]]`, "nothing is sent");
+  await expect(`${field}.value`, "", "nothing is seen");
+});
+
+test("date: the year of an old day is among the years", async () => {
+  await show("old");
+  await click(button("Open the calendar"));
+  const year = `document.querySelector("select[aria-label=Year]").value`;
+  await expect(year, "1920", "its own year");
+});
+
+test("rating: a star that was picked before the scripts came is shown", async () => {
+  await run(`told.length = 0; showEarly("early rating")`);
+  await run(`document.querySelectorAll("[type=radio]")[3].click()`);
+  await run("hydrate(); 0");
+  await expect(told, "[[4]]", "the parent knows");
+  await expect("data()", `[["stars","4"]]`, "in the form");
+  const full = `[...document.querySelectorAll("label svg path:last-child")].filter((star) => !star.classList.contains("opacity-0")).length`;
+  await expect(full, 4, "four stars are full");
 });

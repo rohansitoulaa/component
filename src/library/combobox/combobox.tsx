@@ -34,7 +34,10 @@ const words = {
   remove: (label: string) => `Remove ${label}`,
   added: (label: string) => `${label} added`,
   removed: (label: string) => `${label} removed`,
+  /** For a new one that was chosen before. */
+  already: "Already chosen",
   notInList: "Choose one from the list.",
+  orAdd: "Choose one from the list, or add it.",
 };
 
 export type ComboboxTexts = typeof words;
@@ -53,7 +56,7 @@ export interface ComboboxProps extends Omit<
 > {
   /** What to choose from, in order. With `loadOptions`, only the ones that are chosen from the start. */
   options?: readonly ComboboxOption[];
-  /** Asks a server for the options that fit what was typed. The signal says when the answer is no longer needed. */
+  /** Asks a server for the options that fit what was typed. The signal says when the answer is no longer needed. Opening the list asks again. */
   loadOptions?: (
     query: string,
     signal: AbortSignal,
@@ -177,7 +180,13 @@ export function Combobox({
       (found) => {
         setAnswer({ key, options: found });
         setLimit(pageLength);
-        setActive(query ? found.findIndex((each) => !each.disabled) : -1);
+        setActive(
+          query
+            ? getFirst(found, query)
+            : multiple
+              ? -1
+              : found.findIndex((each) => each.value === chosen[0]),
+        );
         list.current?.scrollTo(0, 0);
       },
       () => setAnswer({ key, options: nothing, failed: true }),
@@ -216,17 +225,37 @@ export function Combobox({
   const twin = matches.find(
     (each) => simplify(each.label) === simplify(query) && !each.disabled,
   );
-  const items: readonly Item[] = useMemo(() => {
-    if (hasFailed) return [{ value: "", label: "", action: "retry" }];
-    if (!allowNew || !query || twin || isLoading) return matches;
-    return [...matches, { value: query, label: query, action: "add" }];
-  }, [hasFailed, allowNew, query, twin, isLoading, matches]);
-  const shownItems = items.slice(0, Math.max(limit, active + 20));
-
   const labelOf = (each: string) =>
     [picked, options, matches]
       .flatMap((some) => some.find((option) => option.value === each) ?? [])
       .at(0)?.label ?? each;
+  /** Whether one with this name is chosen already. */
+  function isChosen(typed: string) {
+    return chosen.some((each) => simplify(labelOf(each)) === simplify(typed));
+  }
+
+  /** Whether the list ends with a row that adds these words. */
+  function canAdd(found: readonly ComboboxOption[], typed: string) {
+    const isThere = found.some(
+      (each) => simplify(each.label) === simplify(typed),
+    );
+    return allowNew && typed !== "" && !isThere && !isChosen(typed);
+  }
+
+  /** The row that Enter takes: the first match, or adding when there is none. */
+  function getFirst(found: readonly ComboboxOption[], typed: string) {
+    const first = found.findIndex((each) => !each.disabled);
+    return first === -1 && canAdd(found, typed) ? found.length : first;
+  }
+
+  const hasAdd = !isLoading && canAdd(matches, query);
+  const items: readonly Item[] = useMemo(() => {
+    if (hasFailed) return [{ value: "", label: "", action: "retry" }];
+    if (!hasAdd) return matches;
+    return [...matches, { value: query, label: query, action: "add" }];
+  }, [hasFailed, hasAdd, query, matches]);
+  const shownItems = items.slice(0, Math.max(limit, active + 20));
+
   const written = isTyping
     ? draft
     : multiple || chosen.length === 0
@@ -234,8 +263,8 @@ export function Combobox({
       : labelOf(chosen[0]);
 
   const isLeftOver = query !== "";
-  const message =
-    error || (checked && isLeftOver && !open ? text.notInList : "");
+  const leftOverText = allowNew ? text.orAdd : text.notInList;
+  const message = error || (checked && isLeftOver && !open ? leftOverText : "");
 
   function change(next: readonly string[]) {
     if (next.join("\n") === chosen.join("\n")) return;
@@ -247,7 +276,12 @@ export function Combobox({
     if (open || disabled) return;
     const first = chosen.length > 0 && !isTyping ? chosen[0] : undefined;
     const start =
-      at ?? (multiple ? -1 : items.findIndex((each) => each.value === first));
+      at ??
+      (multiple || loadOptions
+        ? -1
+        : items.findIndex((each) => each.value === first));
+    // The source may be another one by now, such as the towns of a new country.
+    setAnswer(undefined);
     setActive(start);
     setLimit(pageLength);
     setChecked(false);
@@ -266,7 +300,7 @@ export function Combobox({
       setActive(-1);
       return;
     }
-    const has = chosen.includes(item.value);
+    const has = !item.action && chosen.includes(item.value);
     setPicked([
       ...picked.filter((each) => chosen.includes(each.value)),
       { value: item.value, label: item.label },
@@ -283,7 +317,7 @@ export function Combobox({
     change(
       has
         ? chosen.filter((each) => each !== item.value)
-        : [...chosen, item.value],
+        : [...new Set([...chosen, item.value])],
     );
   }
 
@@ -304,12 +338,11 @@ export function Combobox({
     if (!multiple) change([]);
     setChecked(false);
     setLimit(pageLength);
+    if (!open) setAnswer(undefined);
     setOpen(true);
     const next = typed.trim();
     setActive(
-      next && !loadOptions
-        ? find(searchable, next).findIndex((each) => !each.disabled)
-        : -1,
+      next && !loadOptions ? getFirst(find(searchable, next), next) : -1,
     );
     list.current?.scrollTo(0, 0);
   }
@@ -319,7 +352,7 @@ export function Combobox({
     if (query && twin && !isLoading) {
       if (!chosen.includes(twin.value)) return choose(twin);
       setDraft(undefined);
-    }
+    } else if (query && isChosen(query)) setDraft(undefined);
     setChecked(true);
   }
 
@@ -336,7 +369,7 @@ export function Combobox({
   }
 
   // The browser holds the form back, and says why.
-  const problem = isLeftOver ? text.notInList : "";
+  const problem = isLeftOver ? leftOverText : "";
   useEffect(() => {
     input.current?.setCustomValidity(problem);
   }, [problem]);
@@ -440,6 +473,7 @@ export function Combobox({
     byMouse.current = false;
   }, [active, open, items, limit]);
 
+  const emptyText = query && isChosen(query) ? text.already : text.none;
   const status = !open
     ? ""
     : isLoading
@@ -447,7 +481,7 @@ export function Combobox({
       : hasFailed
         ? text.failed
         : matches.length === 0
-          ? text.none
+          ? emptyText
           : text.found(matches.length);
 
   const nativeProps = {
@@ -611,7 +645,11 @@ export function Combobox({
                 );
               } else if (event.key === "Enter") {
                 const item = open ? items[active] : undefined;
-                if (!item) return settle();
+                if (!item) {
+                  // It only clears the field, and doesn't send the form.
+                  if (query && isChosen(query)) event.preventDefault();
+                  return settle();
+                }
                 event.preventDefault();
                 choose(item);
               } else if (event.key === "Escape" && open) {
@@ -753,7 +791,7 @@ export function Combobox({
               role="presentation"
               className="px-2 py-1.5 text-muted-foreground"
             >
-              {isLoading ? text.searching : hasFailed ? text.failed : text.none}
+              {isLoading ? text.searching : hasFailed ? text.failed : emptyText}
             </p>
           )}
           {/* Only while it is open, so a page with many of them stays light. */}

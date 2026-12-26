@@ -323,3 +323,87 @@ test("a late answer never takes the place of a newer one", async () => {
   await new Promise(setImmediate);
   assert.equal(got.at(-1), "threw");
 });
+
+/** Every language and country that Intl has data of its own for. */
+function getLocales() {
+  const letters = [..."abcdefghijklmnopqrstuvwxyz"];
+  const pairs = letters.flatMap((a) => letters.map((b) => a + b));
+  const codes = [
+    ...pairs,
+    ...pairs.flatMap((pair) => letters.map((c) => pair + c)),
+  ];
+  const languages = codes.filter((code) => {
+    try {
+      return Intl.DateTimeFormat.supportedLocalesOf(code)[0] === code;
+    } catch {
+      return false;
+    }
+  });
+  const names = new Intl.DisplayNames("en", {
+    type: "region",
+    fallback: "none",
+  });
+  const regions = pairs
+    .map((pair) => pair.toUpperCase())
+    .filter((pair) => names.of(pair));
+  const scripts =
+    "Latn Cyrl Arab Deva Beng Guru Hans Hant Tfng Vaii Adlm".split(" ");
+  const resolve = (locale) =>
+    new Intl.NumberFormat(locale).resolvedOptions().locale;
+  return languages.flatMap((language) => [
+    language,
+    ...[...regions, ...scripts]
+      .map((region) => `${language}-${region}`)
+      .filter((locale) => resolve(locale) === locale),
+  ]);
+}
+const locales = getLocales();
+
+test("a day and a time can be typed back in every language there is", () => {
+  assert.ok(locales.length > 300, String(locales.length));
+  const wrong = [];
+  for (const locale of locales) {
+    for (const day of ["2027-06-05", "2027-11-12", "2028-02-29"]) {
+      for (const style of ["short", "medium", "long"]) {
+        const text = inputs.formatDay(day, locale, style);
+        const found = read(text, locale);
+        if (found !== day) wrong.push(`${locale} ${text}: ${found}`);
+      }
+    }
+    for (const time of ["00:30", "09:05", "12:00", "21:30"]) {
+      for (const hour12 of [true, false]) {
+        const text = inputs.formatTime(time, locale, hour12);
+        const found = parseTime(text, { hour12, locale });
+        if (found !== time) wrong.push(`${locale} ${text}: ${found}`);
+      }
+    }
+  }
+  assert.equal(wrong.length, 0, `${wrong.length} wrong\n${wrong.join("\n")}`);
+});
+
+test("a date in the order of the standard is read in Kyrgyz too", () => {
+  assert.equal(read("2027-18-06", "ky"), "2027-06-18");
+  assert.equal(read("2027-06-18", "ky"), "2027-06-18");
+});
+
+test("the digits of other scripts are digits", () => {
+  for (const text of [
+    "١٨/٦/٢٠٢٧",
+    "۱۸/۶/۲۰۲۷",
+    "१८/६/२०२७",
+    "১৮/৬/২০২৭",
+    "１８/６/２０２７",
+  ]) {
+    assert.equal(read(text), "2027-06-18", text);
+  }
+  for (const text of ["٩:٣٠", "۹:۳۰", "९:३०", "৯:৩০", "９：３０", "٠٩٣٠"]) {
+    assert.equal(parseTime(text, { hour12: false }), "09:30", text);
+  }
+});
+
+test("a name of a day that is a month too is read as what is missing", () => {
+  assert.equal(read("2 mar 2027", "es-ES"), "2027-03-02");
+  assert.equal(read("mar 2 mar 2027", "es-ES"), "2027-03-02");
+  assert.equal(read("mar 2/3/2027", "es-ES"), "2027-03-02");
+  assert.equal(read("5 juny 2027", "ca"), "2027-06-05");
+});

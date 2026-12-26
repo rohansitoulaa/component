@@ -206,14 +206,17 @@ export function DatePicker({
     return { found, problems };
   }
 
-  const understood = read([drafts[0] ?? "", drafts[1] ?? ""]);
-  const shown = days.map((day, at) => {
+  const shown: [string, string] = [write(days[0]), write(days[1])];
+  // The last day comes second, because it depends on what the first one shows.
+  for (const at of [0, 1]) {
     const draft = drafts[at];
-    // When the parent has another day by now, that one counts.
-    const isMine =
-      draft !== undefined && (understood.found[at] === day || day === "");
-    return isMine ? draft : write(day);
-  }) as [string, string];
+    if (draft === undefined) continue;
+    const next: [string, string] = [...shown];
+    next[at] = draft;
+    // What is seen is always what is sent. When the parent has another day by
+    // now, or none, that counts.
+    if (read(next).found[at] === days[at]) shown[at] = draft;
+  }
   const { problems } = read(shown);
 
   function change(next: Pair) {
@@ -235,9 +238,9 @@ export function DatePicker({
   function leaveField(at: number) {
     setChecked(checked.map((was, each) => each === at || was));
     // Written properly, now that nobody is typing.
-    if (days[at] && !problems[at]) {
-      setDrafts([0, 1].map((each) => (each === at ? undefined : drafts[each])));
-    }
+    setDrafts(
+      drafts.map((draft, each) => (problems[each] ? draft : undefined)),
+    );
   }
 
   function pick(next: Pair) {
@@ -626,7 +629,12 @@ function Calendar({
     (!!min && day < min) || (!!max && day > max) || !!isClosed?.(day);
 
   const [year, monthNumber] = month.split("-").map(Number);
-  const firstYear = Number((min ?? addMonths(today, -1200)).slice(0, 4));
+  // The year that is shown is always there, also outside the usual ones.
+  const firstYear = Math.min(
+    Number((min ?? addMonths(today, -1200)).slice(0, 4)),
+    Number((from || today).slice(0, 4)),
+    year,
+  );
   const lastYear = Math.max(
     Number((max ?? addMonths(today, 240)).slice(0, 4)),
     year,
@@ -996,6 +1004,15 @@ export function formatDay(
   );
 }
 
+/** Digits of any script, such as ١٨ or १८, as 18. They stand in order of value. */
+const toLatinDigits = (text: string) =>
+  text.replace(/\p{Nd}/gu, (digit) => {
+    const code = digit.codePointAt(0) ?? 0;
+    let value = 0;
+    while (/\p{Nd}/u.test(String.fromCodePoint(code - value - 1))) value++;
+    return String(value);
+  });
+
 type Part = "day" | "month" | "year";
 
 /** In which order the language puts them. */
@@ -1023,57 +1040,151 @@ const simplify = (text: string) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f’']/g, "");
 
-/** The names of the months, and the words a date may have besides. */
-function getNames(locale: string) {
-  const months = Array.from({ length: 12 }, () => new Set<string>());
-  const others = new Set(["st", "nd", "rd", "th", "of", "the"]);
-  for (let index = 0; index < 12; index++) {
-    const day = toDate(`2027-${pad(index + 1)}-15`);
-    for (const month of ["long", "short"] as const) {
-      for (const options of [
-        { month },
-        { month, day: "numeric", year: "numeric", weekday: month },
-      ] as const) {
-        const parts = getFormat(locale, options).formatToParts(day);
-        parts.forEach(({ type, value }, at) => {
-          const names: string[] =
-            simplify(value).match(/[\p{L}\p{M}]+/gu) ?? [];
-          const isName = type === "month" && !/\d/.test(value);
-          for (const each of names) {
-            if (isName) months[index].add(each);
-            else others.add(each);
-          }
-          // Hebrew writes "in June" as one word.
-          const before = isName && /\p{L}+$/u.exec(parts[at - 1]?.value ?? "");
-          if (before) months[index].add(before[0] + names[0]);
-        });
-      }
-    }
-  }
-  for (let index = 0; index < 7; index++) {
-    for (const weekday of ["long", "short"] as const) {
-      const name = getFormat(locale, { weekday }).format(
-        toDate(`2027-01-0${index + 1}`),
-      );
-      simplify(name)
-        .match(/[\p{L}\p{M}]+/gu)
-        ?.forEach((each) => others.add(each));
-    }
-  }
-  // Some languages write them without a space between, such as 日金曜日.
-  const longFirst = [...others].sort((a, b) => b.length - a.length);
-  return { months, others: new RegExp(`^(?:${longFirst.join("|")})+$`, "u") };
+interface Names {
+  /** Months and days of the week, the longest first. A month has its number. */
+  names: { name: string; month?: number; isOther: boolean }[];
+  /** The words that belong to one month only. */
+  months: Map<string, number>;
+  /** The other words that a date may have. */
+  others: RegExp;
 }
 
-/** The number of the month, when the word can only be one. */
-function findMonth(word: string, months: Set<string>[]) {
-  const exact = months.findIndex((names) => names.has(word));
-  if (exact !== -1) return exact + 1;
-  if (word.length < 3) return;
-  const found = months.flatMap((names, index) =>
-    [...names].some((name) => name.startsWith(word)) ? [index + 1] : [],
+const toWords = (text: string) => text.match(/[\p{L}\p{M}]+/gu) ?? [];
+
+const allNames = new Map<string, Names>();
+/** What the language calls things in a date, taken from dates it has written. */
+function getNames(locale: string) {
+  const known = allNames.get(locale);
+  if (known) return known;
+
+  const months = new Map<string, Set<number>>();
+  const days = new Set<string>();
+  const others = new Set(["st", "nd", "rd", "th", "of", "the"]);
+  const add = (name: string, month: number) =>
+    months.set(name, (months.get(name) ?? new Set()).add(month));
+
+  const kinds = ["long", "short"] as const;
+  const written: Intl.DateTimeFormatOptions[] = kinds.flatMap((month) => [
+    { month },
+    { month, day: "numeric" },
+    ...kinds.map((weekday) => ({
+      month,
+      weekday,
+      day: "numeric" as const,
+      year: "numeric" as const,
+    })),
+  ]);
+  // Every day of January, for endings such as 1st, and a week of each month.
+  const samples = Array.from({ length: 31 + 11 * 7 }, (_, index) =>
+    index < 31
+      ? addDays("2027-01-01", index)
+      : `2027-${pad(Math.floor((index - 31) / 7) + 2)}-${pad(((index - 31) % 7) + 9)}`,
   );
-  return found.length === 1 ? found[0] : undefined;
+  for (const options of written) {
+    for (const day of samples) {
+      const parts = getFormat(locale, options).formatToParts(toDate(day));
+      parts.forEach(({ type, value }, at) => {
+        const name = simplify(value).trim();
+        if (!/\p{L}/u.test(name)) return;
+        if (type === "weekday") days.add(name);
+        else if (type === "month") {
+          const month = Number(day.slice(5, 7));
+          add(name, month);
+          // Hebrew writes "in June" as one word, and Basque "of June".
+          const before = simplify(parts[at - 1]?.value ?? "");
+          const after = simplify(parts[at + 1]?.value ?? "");
+          const start = /[\p{L}\p{M}]+$/u.exec(before)?.[0] ?? "";
+          const end = /^[\p{L}\p{M}]+/u.exec(after)?.[0] ?? "";
+          if (start || end) add(start + name + end, month);
+        } else for (const word of toWords(name)) others.add(word);
+      });
+    }
+  }
+
+  const words = new Map<string, Set<number>>();
+  for (const [name, numbers] of months) {
+    for (const word of toWords(name)) {
+      const all = words.get(word) ?? new Set();
+      numbers.forEach((number) => all.add(number));
+      words.set(word, all);
+    }
+  }
+  for (const day of days) toWords(day).forEach((word) => others.add(word));
+  const only = new Map<string, number>();
+  for (const [word, [first, second]] of words) {
+    if (second) others.add(word);
+    else only.set(word, first);
+  }
+  const names = [...new Set([...months.keys(), ...days])]
+    .map((name) => {
+      const [first, second] = months.get(name) ?? [];
+      return {
+        name,
+        month: second ? undefined : first,
+        isOther: days.has(name),
+      };
+    })
+    .sort((a, b) => b.name.length - a.name.length);
+  // Some languages write them without a space between, such as 日金曜日.
+  const longFirst = [...others].sort((a, b) => b.length - a.length);
+  const found = {
+    names,
+    months: only,
+    others: new RegExp(`^(?:${longFirst.join("|")})+$`, "u"),
+  };
+  allNames.set(locale, found);
+  return found;
+}
+
+/** Scripts that have no space between the words. */
+const isDense = (letter: string) =>
+  /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u.test(
+    letter,
+  );
+
+/** Whether a word or a number runs on from one letter to the next. */
+function runsOn(one = "", other = "") {
+  if (/\d/.test(one) && /\d/.test(other)) return true;
+  const isLetter = (each: string) => /[\p{L}\p{M}]/u.test(each);
+  if (!isLetter(one) || !isLetter(other)) return false;
+  return !isDense(one) && !isDense(other);
+}
+
+/** Takes the names out of a date, and says which month they mean. Undefined
+    when there is a word that doesn't belong in a date. */
+function readNames(text: string, locale: string) {
+  if (toWords(text).length === 0) return { rest: text, months: [], maybe: [] };
+  const { names, months, others } = getNames(locale);
+  const found: number[] = [];
+  /** Names of a day and of a month at once: "mar" in Spanish. */
+  const maybe: number[] = [];
+  let rest = text;
+  for (const { name, month, isOther } of names) {
+    let at = rest.indexOf(name);
+    while (at !== -1) {
+      const end = at + name.length;
+      if (runsOn(rest[at - 1], name[0]) || runsOn(name.at(-1), rest[end])) {
+        at = rest.indexOf(name, at + 1);
+        continue;
+      }
+      if (month) (isOther ? maybe : found).push(month);
+      rest = `${rest.slice(0, at)} ; ${rest.slice(end)}`;
+      at = rest.indexOf(name);
+    }
+  }
+  for (const word of toWords(rest)) {
+    if (others.test(word)) continue;
+    // The start is enough when it can only be one: "janu".
+    const all = [...months].filter(([name]) => name.startsWith(word));
+    const month =
+      months.get(word) ??
+      (word.length > 2 && new Set(all.map(([, number]) => number)).size === 1
+        ? all[0][1]
+        : undefined);
+    if (!month) return;
+    found.push(month);
+  }
+  return { rest, months: found, maybe };
 }
 
 /** The day, if there is one with these numbers. */
@@ -1090,21 +1201,16 @@ export function parseDay(
   locale: string,
   { today, min, max }: { today: string; min?: string; max?: string },
 ): string | undefined {
-  const text = simplify(typed.normalize("NFKC"));
+  const named = readNames(
+    simplify(toLatinDigits(typed.normalize("NFKC"))),
+    locale,
+  );
+  if (!named || named.months.length > 1) return;
   let order = getOrder(locale);
-  let numbers: string[] = text.match(/\d+/g) ?? [];
-  const found = text.match(/[\p{L}\p{M}]+/gu) ?? [];
-
-  let month: number | undefined;
-  if (found.length > 0) {
-    const { months, others } = getNames(locale);
-    for (const word of found) {
-      const named = findMonth(word, months);
-      if (others.test(word)) continue;
-      if (!named || month) return;
-      month = named;
-    }
-  }
+  let numbers: string[] = named.rest.match(/\d+/g) ?? [];
+  // With two numbers "2 mar 2027" can only be the month.
+  const month =
+    named.months[0] ?? (numbers.length < 3 ? named.maybe.at(-1) : undefined);
 
   if (!month && numbers.length === 1) {
     // All in one, as a phone's number keys give it.
@@ -1127,7 +1233,9 @@ export function parseDay(
   const hasYear = numbers.length === wanted;
   if (!hasYear) order = order.filter((part) => part !== "year");
   else if (numbers[0].length === 4) {
-    order = month ? ["year", "day"] : ["year", "month", "day"];
+    // Kyrgyz writes the day before the month, also after the year.
+    if (month) order = ["year", "day"];
+    else if (order[0] !== "year") order = ["year", "month", "day"];
   } else if (order[0] === "year") {
     // Only a year of four figures shows that it comes first.
     if (numbers.at(-1)?.length === 4) {
@@ -1153,11 +1261,11 @@ export function parseDay(
       .find((each) => each && each <= (max ?? today));
     return past && (!min || past >= min) ? past : coming;
   };
-  const isYearFirst = hasYear && order[0] === "year";
+  const isStandard = order.join() === "year,month,day";
   return (
     make(day, monthNumber) ??
     // 18 can't be a month, so it was the other way round.
-    (month || isYearFirst ? undefined : make(monthNumber, day))
+    (month || isStandard ? undefined : make(monthNumber, day))
   );
 }
 

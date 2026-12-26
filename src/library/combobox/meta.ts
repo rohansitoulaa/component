@@ -33,7 +33,7 @@ export default defineComponent({
     "With a name set it works in a form, required and reset included. Several choices are sent under the same name.",
     "Without scripts it is a plain select, or a text field when the options come from a server or can be added.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

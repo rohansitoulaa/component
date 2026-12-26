@@ -29,7 +29,7 @@ export default defineComponent({
     "`meanings` puts a word to each star.",
     "When it isn't required, people can clear it again.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

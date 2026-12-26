@@ -29,7 +29,7 @@ export default defineComponent({
     "A last time before the first one is after midnight, so 18:00 to 02:00 works.",
     "Without scripts it is the browser's own time field. That one can't refuse taken times, so check them on the server too.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

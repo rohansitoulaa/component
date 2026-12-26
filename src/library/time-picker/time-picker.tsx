@@ -181,9 +181,9 @@ export function TimePicker({
   }
 
   const understood = draft === undefined ? undefined : read(draft);
-  // When the parent has another time by now, that one counts.
-  const isMine =
-    understood !== undefined && (understood.found === time || time === "");
+  // What is seen is always what is sent. When the parent has another time by
+  // now, or none, that counts.
+  const isMine = understood?.found === time;
   const written = isMine ? (draft ?? "") : time && write(time);
   const problem = read(written).problem;
   const message = error || (checked && !open ? problem : "");
@@ -656,20 +656,64 @@ function getFormat(locale: string, hour12: boolean) {
 
 const toDate = (time: string) => new Date(`2027-01-01T${time}Z`);
 
-function formatTime(time: string, locale: string, hour12: boolean) {
-  return getFormat(locale, hour12).format(toDate(time));
+export function formatTime(time: string, locale: string, hour12: boolean) {
+  // A few languages have no word for it, and 9:30 could be either.
+  const canSay = !hour12 || getWords(locale).halves.length > 0;
+  return getFormat(locale, hour12 && canSay).format(toDate(time));
 }
 
-/** What the language calls the halves of the day. */
-function getHalves(locale: string) {
-  return ["09:00", "21:00"].map((time) => {
-    const parts = getFormat(locale, true).formatToParts(toDate(time));
-    const name = parts.find(({ type }) => type === "dayPeriod")?.value ?? "";
-    return simplify(name);
-  });
+const allWords = new Map<
+  string,
+  { halves: [name: string, half: string][]; others: string[] }
+>();
+/** What the language calls the halves of the day, and what else it writes
+    beside a time. Some have another name for every few hours. */
+function getWords(locale: string) {
+  const known = allWords.get(locale);
+  if (known) return known;
+  const halves = new Map<string, Set<string>>();
+  const others = new Set<string>();
+  for (let hour = 0; hour < 24; hour++) {
+    for (const hour12 of [true, false]) {
+      const parts = getFormat(locale, hour12).formatToParts(
+        toDate(`${pad(hour)}:00`),
+      );
+      for (const { type, value } of parts) {
+        const name = simplify(value).trim();
+        if (type === "dayPeriod" && name) {
+          const half = hour < 12 ? "am" : "pm";
+          halves.set(name, (halves.get(name) ?? new Set()).add(half));
+        } else if (type === "literal" && /[^:.,]/.test(name)) others.add(name);
+      }
+    }
+  }
+  const longFirst = (a: string, b: string) => b.length - a.length;
+  const clear = [...halves].every(([, all]) => all.size === 1);
+  const words = {
+    halves: clear
+      ? [...halves.keys()]
+          .sort(longFirst)
+          .map((name): [string, string] => [name, [...halves.get(name)!][0]])
+      : [],
+    others: [...others].sort(longFirst),
+  };
+  allWords.set(locale, words);
+  return words;
 }
 
-const simplify = (text: string) => text.normalize("NFKC").toLowerCase();
+/** Without capitals and marks for the direction. Digits of any script, such as
+    ٩ or ९, become 9: they stand in order of value. */
+const simplify = (text: string) =>
+  text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\u200e\u200f]/g, "")
+    .replace(/\p{Nd}/gu, (digit) => {
+      const code = digit.codePointAt(0) ?? 0;
+      let value = 0;
+      while (/\p{Nd}/u.test(String.fromCodePoint(code - value - 1))) value++;
+      return String(value);
+    });
 
 /** What somebody typed as "09:30", or undefined when it isn't a time. */
 export function parseTime(
@@ -682,23 +726,21 @@ export function parseTime(
   }: { hour12: boolean; min?: string; max?: string; locale?: string },
 ): string | undefined {
   let text = simplify(typed).trim();
-  let half: "am" | "pm" | undefined;
-  const [am, pm] = getHalves(locale);
-  for (const [name, is] of [
-    [am, "am"],
-    [pm, "pm"],
-  ] as const) {
-    if (name && text.includes(name)) {
+  let half: string | undefined;
+  const { halves, others } = getWords(locale);
+  for (const [name, is] of halves) {
+    if (text.includes(name)) {
       half = is;
-      text = text.replace(name, "").trim();
+      text = text.replace(name, " ").trim();
       break;
     }
   }
   const short = half ? null : /^(.*?\d)\s*([ap])\.?\s?(?:m\.?)?$/.exec(text);
   if (short) {
-    text = short[1];
+    text = short[1].trim();
     half = short[2] === "a" ? "am" : "pm";
   }
+  for (const other of others) text = text.replace(other, " ").trim();
 
   const parts =
     /^(\d{1,2})(?:\s*[:.h\s]\s*(\d{2}))?\s*(?:h|uhr)?$/.exec(text) ??
