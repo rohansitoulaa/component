@@ -40,6 +40,8 @@ const words = {
   pickEnd: (start: string) => `${start}. Now the last day.`,
   closed: "closed",
   unclear: (example: string) => `That isn’t a day. Try ${example}.`,
+  twoDays: (example: string) =>
+    `That could mean more than one day. Try ${example}.`,
   tooEarly: (min: string) => `The first day you can pick is ${min}.`,
   tooLate: (max: string) => `The last day you can pick is ${max}.`,
   isClosed: (day: string) => `${day} is closed.`,
@@ -196,7 +198,8 @@ export function DatePicker({
     const found = typed.map((each, at) => {
       if (!each.trim() || (at === 1 && !range)) return "";
       const day = parseDay(each, locale, { today, min, max });
-      problems[at] = day ? getProblem(day) : text.unclear(write(today));
+      const say = day === "" ? text.twoDays : text.unclear;
+      problems[at] = day ? getProblem(day) : say(write(today));
       return day && !problems[at] ? day : "";
     });
     if (found[0] && found[1] && found[1] < found[0]) {
@@ -994,6 +997,7 @@ export function formatDay(
   locale: string,
   style: keyof typeof styles = "medium",
 ) {
+  if (style === "short" && looksStandard(locale)) return day;
   return (
     getFormat(locale, styles[style])
       .format(toDate(day))
@@ -1016,15 +1020,24 @@ const toLatinDigits = (text: string) =>
 type Part = "day" | "month" | "year";
 
 /** In which order the language puts them. */
-function getOrder(locale: string) {
-  return getFormat(locale, styles.short)
+function getOrder(
+  locale: string,
+  options: Intl.DateTimeFormatOptions = styles.short,
+) {
+  return getFormat(locale, options)
     .formatToParts(toDate("2027-06-18"))
     .map(({ type }) => type)
     .filter((type): type is Part => /^(day|month|year)$/.test(type));
 }
 
+/** Kyrgyz writes 5 June as 2027-05-06, which is 6 May everywhere else. It gets
+    the standard's order instead. */
+const looksStandard = (locale: string) =>
+  getOrder(locale).join() === "year,day,month";
+
 /** The order and the marks, such as "DD/MM/YYYY". */
 function getPattern(locale: string) {
+  if (looksStandard(locale)) return "YYYY-MM-DD";
   const letters = { day: "DD", month: "MM", year: "YYYY" };
   return getFormat(locale, styles.short)
     .formatToParts(toDate("2027-06-18"))
@@ -1150,6 +1163,10 @@ function runsOn(one = "", other = "") {
   return !isDense(one) && !isDense(other);
 }
 
+/** Stand where a month was, and where a name was that may be one. */
+const monthMark = "\ue000";
+const maybeMark = "\ue001";
+
 /** Takes the names out of a date, and says which month they mean. Undefined
     when there is a word that doesn't belong in a date. */
 function readNames(text: string, locale: string) {
@@ -1168,12 +1185,14 @@ function readNames(text: string, locale: string) {
         continue;
       }
       if (month) (isOther ? maybe : found).push(month);
-      rest = `${rest.slice(0, at)} ; ${rest.slice(end)}`;
+      const mark = !month ? ";" : isOther ? maybeMark : monthMark;
+      rest = `${rest.slice(0, at)} ${mark} ${rest.slice(end)}`;
       at = rest.indexOf(name);
     }
   }
-  for (const word of toWords(rest)) {
-    if (others.test(word)) continue;
+  let isDate = true;
+  rest = rest.replace(/[\p{L}\p{M}]+/gu, (word) => {
+    if (others.test(word)) return ";";
     // The start is enough when it can only be one: "janu".
     const all = [...months].filter(([name]) => name.startsWith(word));
     const month =
@@ -1181,9 +1200,11 @@ function readNames(text: string, locale: string) {
       (word.length > 2 && new Set(all.map(([, number]) => number)).size === 1
         ? all[0][1]
         : undefined);
-    if (!month) return;
-    found.push(month);
-  }
+    if (month) found.push(month);
+    else isDate = false;
+    return monthMark;
+  });
+  if (!isDate) return;
   return { rest, months: found, maybe };
 }
 
@@ -1195,7 +1216,32 @@ function makeDay(year: number, month: number, day: number) {
   return date.toISOString().slice(0, 10) === text ? text : undefined;
 }
 
-/** What somebody typed as "2027-06-18", or undefined when it isn't a day. */
+/** In which orders numbers alone can be meant. One, unless the language's own
+    habits differ, as in Canada. */
+function getOrders(locale: string, numbers: string[]): Part[][] {
+  const own = getOrder(locale);
+  const hasYear = numbers.length !== 2;
+  if (hasYear && numbers[0].length === 4) {
+    return [["year", "month", "day"]];
+  }
+  if (own[0] !== "year") {
+    return [hasYear ? own : own.filter((part) => part !== "year")];
+  }
+  const isYearFirst = getOrder(locale, styles.long).join() === "year,month,day";
+  const dayFirst: Part[] = ["day", "month"];
+  const monthFirst: Part[] = ["month", "day"];
+  const isDayFirst =
+    getOrder(locale, { day: "numeric", month: "numeric" })[0] === "day";
+  const both = isDayFirst ? [dayFirst] : [dayFirst, monthFirst];
+  if (!hasYear) return isYearFirst && !isDayFirst ? [monthFirst] : both;
+  const yearLast = both.map((order): Part[] => [...order, "year"]);
+  if (numbers[2].length === 4) return yearLast;
+  const yearFirst: Part[] = ["year", "month", "day"];
+  return isYearFirst ? [yearFirst] : [yearFirst, ...yearLast];
+}
+
+/** What somebody typed as "2027-06-18". Undefined when it isn't a day, and ""
+    when it could be more than one. */
 export function parseDay(
   typed: string,
   locale: string,
@@ -1206,68 +1252,129 @@ export function parseDay(
     locale,
   );
   if (!named || named.months.length > 1) return;
-  let order = getOrder(locale);
-  let numbers: string[] = named.rest.match(/\d+/g) ?? [];
-  // With two numbers "2 mar 2027" can only be the month.
-  const month =
-    named.months[0] ?? (numbers.length < 3 ? named.maybe.at(-1) : undefined);
+  const numbers: string[] = named.rest.match(/\d+/g) ?? [];
+  if (numbers.some((each) => each.length === 3 && numbers.length > 1)) return;
+  /** What stands between the numbers. */
+  const gaps = named.rest.split(/\d+/).slice(1, -1);
+  const isShort = numbers.every((each) => each.length < 3);
 
-  if (!month && numbers.length === 1) {
-    // All in one, as a phone's number keys give it.
-    const [all] = numbers;
-    const hasYear = all.length === 8 || all.length === 6;
-    if (!hasYear && all.length !== 4) return;
-    const parts = hasYear ? order : order.filter((part) => part !== "year");
-    let at = 0;
-    numbers = parts.map((part) => {
-      const length = part === "year" ? all.length - 4 : 2;
-      at += length;
-      return all.slice(at - length, at);
-    });
-  }
-  if (numbers.some((each) => each.length === 3 || each.length > 4)) return;
-
-  if (month) order = order.filter((part) => part !== "month");
-  const wanted = month ? 2 : 3;
-  if (numbers.length < wanted - 1 || numbers.length > wanted) return;
-  const hasYear = numbers.length === wanted;
-  if (!hasYear) order = order.filter((part) => part !== "year");
-  else if (numbers[0].length === 4) {
-    // Kyrgyz writes the day before the month, also after the year.
-    if (month) order = ["year", "day"];
-    else if (order[0] !== "year") order = ["year", "month", "day"];
-  } else if (order[0] === "year") {
-    // Only a year of four figures shows that it comes first.
-    if (numbers.at(-1)?.length === 4) {
-      order = month ? ["day", "year"] : ["day", "month", "year"];
-    }
-  }
-  const get = (part: Part) => numbers[order.indexOf(part)];
-  const day = Number(get("day"));
-  const monthNumber = month ?? Number(get("month"));
-
-  const make = (dayNumber: number, inMonth: number) => {
-    if (hasYear) {
-      return makeDay(getYear(get("year"), today), inMonth, dayNumber);
-    }
+  const make = (year: string | undefined, month: number, day: number) => {
+    if (year) return makeDay(getYear(year, today), month, day);
     // The next one there is. Where only past days are allowed, the last one.
     const thisYear = Number(today.slice(0, 4));
     const years = Array.from({ length: 9 }, (_, index) => thisYear + index);
-    const inYear = (year: number) => makeDay(year, inMonth, dayNumber);
+    const inYear = (each: number) => makeDay(each, month, day);
     const coming = years.map(inYear).find((each) => each && each >= today);
     if (coming && (!max || coming <= max)) return coming;
     const past = years
-      .map((year) => inYear(2 * thisYear - year))
+      .map((each) => inYear(2 * thisYear - each))
       .find((each) => each && each <= (max ?? today));
     return past && (!min || past >= min) ? past : coming;
   };
-  const isStandard = order.join() === "year,month,day";
+  /** The one day among these, or "" when there are more. */
+  const getOnly = (days: (string | undefined)[]) => {
+    const found = new Set(days.filter((day) => day !== undefined));
+    return found.size > 1 ? "" : [...found].at(0);
+  };
+
+  // "mar" is Tuesday in "mar 06/07", and March in "mar 6" and "6 mar 2027".
+  const isWeekday =
+    numbers.length === 2 && isShort && /^\s*[/.]\s*$/.test(gaps[0]);
+  const month =
+    named.months[0] ??
+    (numbers.length < 3 && !isWeekday ? named.maybe.at(-1) : undefined);
+
+  if (month) {
+    if (numbers.length === 1) {
+      return numbers[0].length < 3
+        ? make(undefined, month, Number(numbers[0]))
+        : undefined;
+    }
+    if (numbers.length !== 2) return;
+    const [one, two] = numbers;
+    if (one.length === 4) return make(one, month, Number(two));
+    if (two.length === 4) return make(two, month, Number(one));
+    if (!isShort) return;
+    const mark = named.months[0] ? monthMark : maybeMark;
+    const [before, after] = gaps[0].split(mark);
+    // "18-20 June" are two days, and so may "18 June - 20" be.
+    const isSpan =
+      after === undefined
+        ? joins.test(before) || (Number(one) <= 31 && Number(two) <= 31)
+        : joins.test(after) && !joins.test(before);
+    if (isSpan) return "";
+    const isYearFirst =
+      getOrder(locale, styles.long).join() === "year,month,day";
+    const dayFirst = make(two, month, Number(one));
+    if (!isYearFirst) return dayFirst;
+    const yearFirst = make(one, month, Number(two));
+    return getOrder(locale)[0] === "year"
+      ? yearFirst
+      : getOnly([dayFirst, yearFirst]);
+  }
+
+  const readAs = (order: Part[], parts: string[]) => {
+    const get = (part: Part) => parts[order.indexOf(part)];
+    return make(get("year"), Number(get("month")), Number(get("day")));
+  };
+  /** 18 can't be a month, so it was the other way round. */
+  const turn = (order: Part[]) =>
+    order.map((part) =>
+      part === "day" ? "month" : part === "month" ? "day" : part,
+    );
+
+  if (numbers.length === 1) {
+    // All in one, as a phone's number keys give it.
+    const [all] = numbers;
+    if (![4, 6, 8].includes(all.length)) return;
+    const cut = (order: Part[]) => {
+      let at = 0;
+      return order.map((part) => {
+        const length = part === "year" ? all.length - 4 : 2;
+        at += length;
+        return all.slice(at - length, at);
+      });
+    };
+    const sample = all.length === 4 ? ["1", "1"] : ["1", "1", "1"];
+    const orders = getOrders(locale, sample);
+    if (all.length === 8) {
+      orders.push(["year", "month", "day"]);
+      if (getOrder(locale)[0] === "year") {
+        orders.push(...getOrders(locale, ["1", "1", "2027"]));
+      }
+    }
+    const read = (order: Part[]) => {
+      const day = readAs(order, cut(order));
+      // 20101105 is a day in 2010, not in 1105.
+      return day && day >= "1800" ? day : undefined;
+    };
+    return (
+      getOnly(orders.map(read)) ??
+      getOnly(orders.filter(isTurnable).map((order) => read(turn(order))))
+    );
+  }
+
+  if (numbers.length < 2 || numbers.length > 3) return;
+  if (numbers.some((each) => each.length > 4)) return;
+  // "5-10/06" are the days from the 5th to the 10th.
+  if (isShort && new Set(gaps.map((gap) => dash.test(gap))).size > 1) return "";
+  const orders = getOrders(locale, numbers);
   return (
-    make(day, monthNumber) ??
-    // 18 can't be a month, so it was the other way round.
-    (month || isStandard ? undefined : make(monthNumber, day))
+    getOnly(orders.map((order) => readAs(order, numbers))) ??
+    getOnly(
+      orders
+        .filter((order) => isTurnable(order) || looksStandard(locale))
+        .map((order) => readAs(turn(order), numbers)),
+    )
   );
 }
+
+/** Marks that can stand for "to" or "and". */
+const dash = /[\p{Pd}\u2212~&+]/u;
+const joins = /[\p{Pd}\u2212~&+/]/u;
+
+/** After the year the month always comes first. */
+const isTurnable = (order: Part[]) => order[0] !== "year";
 
 /** Two figures are a year near today: up to twenty years ahead, or before. */
 function getYear(typed: string, today: string) {

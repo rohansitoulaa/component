@@ -381,9 +381,69 @@ test("a day and a time can be typed back in every language there is", () => {
   assert.equal(wrong.length, 0, `${wrong.length} wrong\n${wrong.join("\n")}`);
 });
 
-test("a date in the order of the standard is read in Kyrgyz too", () => {
+test("the order of the standard means the same in every language", () => {
+  for (const locale of locales) {
+    assert.equal(read("2027-06-05", locale), "2027-06-05", locale);
+    // What looks like the standard is the standard.
+    const shown = inputs.formatDay("2027-06-05", locale, "short");
+    if (/^\d{4}-\d\d-\d\d$/.test(shown)) assert.equal(shown, "2027-06-05");
+  }
+  assert.equal(inputs.formatDay("2027-06-05", "ky", "short"), "2027-06-05");
   assert.equal(read("2027-18-06", "ky"), "2027-06-18");
-  assert.equal(read("2027-06-18", "ky"), "2027-06-18");
+  assert.equal(read("20270605"), "2027-06-05");
+  assert.equal(read("20101105"), "2010-11-05");
+});
+
+test("what could mean two days is not chosen", () => {
+  for (const [text, locale] of [
+    ["18-20 June"],
+    ["18 – 20 June"],
+    ["June 18-20"],
+    ["20-25 Dec"],
+    ["18/20 June"],
+    ["18 20 June"],
+    ["June 18, 20"],
+    ["18 June - 20"],
+    ["5-10/06"],
+    ["5/6-10"],
+    ["mar 06-07", "es"],
+    ["27-06-05", "ky"],
+    ["05/06/27", "en-CA"],
+    ["05/06/2027", "en-CA"],
+    ["5/6", "en-CA"],
+    ["05/06/2027", "ja"],
+  ]) {
+    assert.equal(read(text, locale), "", `${locale} ${text}`);
+  }
+  for (const text of ["18 to 20 June", "18 June - 20 June", "18-20 June 2027"])
+    assert.ok(!read(text), text);
+});
+
+test("what can only mean one day is still read", () => {
+  for (const [text, locale] of [
+    ["18-Jun-27"],
+    ["18 June 27"],
+    ["June 18, 2027"],
+    ["18 juni 27", "sv"],
+    ["18 June 27", "en-CA"],
+    ["18/6", "en-CA"],
+    ["18/06/2027", "en-CA"],
+    ["18/6", "sv"],
+    ["6/18", "ja"],
+    ["27/06/18", "ja"],
+    ["27年6月18日", "ja"],
+  ]) {
+    assert.equal(read(text, locale), "2027-06-18", `${locale} ${text}`);
+  }
+  assert.equal(read("5/6", "sv"), "2027-06-05");
+  assert.equal(read("June 18, 85"), "1985-06-18");
+});
+
+test("a short name is the day of the week when the month is a number", () => {
+  assert.equal(read("mar 06/07", "es"), "2027-07-06");
+  assert.equal(read("mar 06.07", "it"), "2027-07-06");
+  assert.equal(read("mar 6/7", "es"), "2027-07-06");
+  assert.equal(read("6 mar 27", "es"), "2027-03-06");
 });
 
 test("the digits of other scripts are digits", () => {

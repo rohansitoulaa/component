@@ -604,3 +604,16 @@ test("rating: a star that was picked before the scripts came is shown", async ()
   const full = `[...document.querySelectorAll("label svg path:last-child")].filter((star) => !star.classList.contains("opacity-0")).length`;
   await expect(full, 4, "four stars are full");
 });
+
+test("date: two days in one field hold the form back", async () => {
+  await show("date");
+  await run(`${field}.focus(); ${field}.select()`);
+  await type("18-20 June");
+  await press("Tab");
+  await expect("data()", `[["day",""]]`, "neither is sent");
+  await expect(
+    `/more than one day/.test(${field}.validationMessage)`,
+    true,
+    "and it says why",
+  );
+});
