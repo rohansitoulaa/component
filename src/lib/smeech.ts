@@ -149,7 +149,7 @@ export const call = {
   speakers: [
     { id: "assistant", name: "Assistant", kind: "assistant" },
     { id: "imogen", name: "Imogen", kind: "person" },
-  ],
+  ] as { id: string; name: string; kind: "person" | "assistant" }[],
   lines: [
     {
       start: 0,

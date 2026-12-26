@@ -13,7 +13,11 @@ new Function(
     import { renderToString } from "react-dom/server";
     import { conversation, call, bookings, jobs, callsAWeek } from "@/lib/smeech";
     import { MessageThread } from "@/library/message-thread/message-thread";
-    const all = { MessageThread };
+    import { MessageBox } from "@/library/message-box/message-box";
+    import { CallPlayer } from "@/library/call-player/call-player";
+    import { StepForm } from "@/library/step-form/step-form";
+    const all = { MessageThread, MessageBox, CallPlayer, StepForm };
+    page.field = (name) => createElement("input", { name });
     page.render = (name, props) => renderToString(createElement(all[name], props));
     Object.assign(page, { conversation, call, bookings, jobs, callsAWeek });
   `),
@@ -187,6 +191,13 @@ test("a file that is gone, nobody yet, loading and failed say so", () => {
 });
 
 const first = {
+  "reply box": "message-box",
+  "ai draft": "message-box",
+  "call recording": "call-player",
+  transcript: "call-player",
+  voicemail: "call-player",
+  wizard: "step-form",
+  "multi step form": "step-form",
   "message thread": "message-thread",
   "chat bubbles": "message-thread",
   "sms conversation": "message-thread",
@@ -198,3 +209,166 @@ for (const [query, name] of Object.entries(first)) {
     assert.equal(find(query)[0], name, find(query).slice(0, 4).join(", "));
   });
 }
+
+const box = (props) =>
+  page.render("MessageBox", {
+    recipientName: "Imogen",
+    onSend() {},
+    onNote() {},
+    ...props,
+  });
+
+test("the box says who reads it, and what the assistant wrote", () => {
+  const text = read(box({ draft: { id: "d", text: "Thursday it is." } }));
+  assert.match(text, /\|Text to Imogen\|Note for the team\|/);
+  assert.match(
+    text,
+    /The assistant wrote this\. Read it before it goes\.\|Clear\|/,
+  );
+  assert.match(text, />?\|Thursday it is\.\|/);
+  assert.doesNotMatch(read(box()), /assistant/);
+});
+
+test("a suggestion doesn't take the place of what was typed before", () => {
+  const html = box({
+    draft: { id: "d", text: "Thursday it is." },
+    defaultText: { customer: "Hello" },
+  });
+  assert.match(html, /<textarea[^>]*>Hello</);
+  assert.match(read(html), /The assistant has a suggestion\.\|Put it in\|/);
+});
+
+test("without scripts, text and note are posted to their own addresses", () => {
+  const forms = box({ action: "/texts", noteAction: "/notes" }).split("<form");
+  assert.equal(forms.length, 3);
+  assert.match(forms[1], /action="\/texts"[^]*name="text"/);
+  assert.match(forms[2], /action="\/notes"[^]*name="note"/);
+  // With nowhere to go, the button is off until the scripts are there.
+  assert.match(box().split("<form")[1], /type="submit" disabled=""/);
+});
+
+test("who may not write to the customer can still write a note", () => {
+  const html = box({
+    closedText: "Only Hattie can text customers.",
+    action: "/texts",
+    noteAction: "/notes",
+    defaultReader: "team",
+  });
+  assert.match(read(html), /Only Hattie can text customers\./);
+  assert.doesNotMatch(html, /action="\/texts"/);
+  assert.match(html, /action="\/notes"/);
+});
+
+const player = (props) => {
+  const { title, speakers, lines, duration } = page.call;
+  return page.render("CallPlayer", {
+    title,
+    speakers,
+    duration,
+    lines: lines.map((line, at) => ({ ...line, id: `l${at}` })),
+    src: "/call.mp3",
+    ...props,
+  });
+};
+
+test("every line has its time, its speaker and its words", () => {
+  const html = player();
+  const text = read(html);
+  assert.match(text, /\|0:00\|Assistant\|, \|Smeech, chimney sweeps/);
+  assert.match(text, /\|0:09\|Imogen\|, \|Oh\. Hello/);
+  assert.match(text, /0:00 of 2:46/);
+  assert.match(html, /aria-label="Play from 0:31"/);
+  assert.match(html, /preload="none"/);
+  assert.match(text, /Does he mind \|dogs\|\(unclear\)\|\?/);
+});
+
+test("in a call, too, a machine never passes for a person", () => {
+  const get = (speaker) =>
+    read(player({ speakers: [{ id: "assistant", ...speaker }] }));
+  assert.match(get({ kind: "assistant", name: "Ruby" }), /\|Assistant Ruby\|/);
+  assert.match(get({ name: "Hattie" }), /\|0:00\|Speaker not known\|/);
+  // Imogen isn't in the list now.
+  assert.match(
+    get({ kind: "assistant", name: "" }),
+    /\|0:09\|Speaker not known\|/,
+  );
+});
+
+test("a call without sound, without words or with some of them", () => {
+  const mute = player({ src: undefined });
+  assert.match(read(mute), /There’s no recording of this call\./);
+  assert.match(read(mute), /Something is scratching/);
+  assert.doesNotMatch(mute, /<audio|<button|role="slider"/);
+  const wordless = read(player({ lines: [] }));
+  assert.match(wordless, /There’s no transcript of this call\./);
+  assert.match(wordless, /0:00 of 2:46/);
+  assert.doesNotMatch(wordless, /A machine wrote this down/);
+  assert.match(
+    read(player({ loading: true })),
+    /The rest is still being written down\./,
+  );
+  assert.match(
+    read(player({ loading: true, lines: [] })),
+    /The words are still being written down\./,
+  );
+});
+
+test("long calls have hours, and short ones no search", () => {
+  const line = { id: "a", start: 3675, speaker: "imogen", text: "Bye" };
+  assert.match(read(player({ lines: [line], duration: 10800 })), /1:01:15/);
+  assert.doesNotMatch(player(), /type="search"/);
+});
+
+const stepForm = (props) =>
+  page.render("StepForm", {
+    title: "A new booking",
+    steps: ["who", "where", "when"].map((id) => ({
+      id,
+      name: `Name ${id}`,
+      heading: `Which ${id}?`,
+      content: () => page.field(id),
+      summary: (answers) => [{ label: id, value: answers.get(id) }],
+    })),
+    submitLabel: "Book it",
+    done: "Booked",
+    onSend() {},
+    ...props,
+  });
+
+test("all steps are in the page, and without scripts all are in sight", () => {
+  const html = stepForm({ action: "/bookings" });
+  const steps = [...html.matchAll(/data-step="(\w+)" class="([^"]*)"/g)];
+  assert.deepEqual(
+    steps.map(([, id]) => id),
+    ["who", "where", "when", "review"],
+  );
+  for (const [, id, names] of steps.slice(1, 3)) {
+    assert.match(names, /(^| )hidden( |$)/, id);
+    assert.match(names, /noscript:block/, id);
+  }
+  assert.match(html, /<form[^>]*action="\/bookings"[^>]*method="post"/);
+  // The browser's own checks still count then.
+  assert.doesNotMatch(html, /novalidate/i);
+  assert.match(html, /noscript:inline-flex[^>]*><span[^>]*>Book it</);
+  assert.match(read(html), /Step 1 of 4, \|Which who\?/);
+});
+
+test("it starts where somebody left off", () => {
+  const html = stepForm({ defaultStep: "when" });
+  assert.match(read(html), /Step 3 of 4/);
+  assert.match(html, /<button[^>]*>Name who</);
+  assert.match(html, /aria-current="step"[^>]*>Name when</);
+  assert.match(html, /<span[^>]*>Read it back</);
+});
+
+test("nobody counts steps that may still fall away", () => {
+  const steps = [{ id: "a" }, { id: "b", skip: () => false }].map((step) => ({
+    name: step.id,
+    heading: step.id,
+    content: () => page.field(step.id),
+    summary: () => [],
+    ...step,
+  }));
+  assert.match(read(stepForm({ steps })), /\|Step 1\|/);
+  assert.match(read(stepForm({ steps, defaultStep: "b" })), /\|Step 2 of 3\|/);
+});
