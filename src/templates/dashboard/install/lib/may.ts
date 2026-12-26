@@ -17,7 +17,7 @@ type Somebody = Pick<Me, "id" | "role">;
  * for everybody.
  */
 export function may(me: Somebody, what: PlaceRight): boolean;
-export function may(me: Somebody, what: NoteRight, writer: PersonId): boolean;
+export function may(me: Somebody, what: NoteRight, writer?: PersonId): boolean;
 export function may(
   me: Somebody,
   what: NoteRight | PlaceRight,

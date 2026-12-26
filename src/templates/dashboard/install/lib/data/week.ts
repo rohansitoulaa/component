@@ -1,5 +1,9 @@
 import { addDays, getLocalTime, getNight } from "../dates";
+import { isFinished } from "../statuses";
 import type { Note, Week } from "./types";
+
+/** The kind whose return is worth a line. Without kinds, all of them. */
+const comesBack = "broken";
 
 type Counted = Pick<
   Note,
@@ -30,7 +34,7 @@ export function countWeek(
     now: string;
     timeZone: string;
     dayStartsAt: string;
-    nightEndsAt: string;
+    nightEndsAt?: string;
   },
 ): Week {
   const local = (moment: string) => getLocalTime(timeZone, moment);
@@ -61,7 +65,8 @@ export function countWeek(
 
   const things = new Map<string, Counted[]>();
   for (const { note, night } of there) {
-    if (!note.thing || note.kind !== "broken" || night > until) continue;
+    if (!note.thing || (note.kind ?? comesBack) !== comesBack || night > until)
+      continue;
     things.set(note.thing, [...(things.get(note.thing) ?? []), note]);
   }
 
@@ -78,14 +83,16 @@ export function countWeek(
         note.readBy.some(
           ({ person, at }) =>
             person !== note.by &&
-            local(at) < `${addDays(night, 1)}T${nightEndsAt}`,
+            local(at) < `${addDays(night, 1)}T${nightEndsAt ?? "24:00"}`,
         ),
       ).length,
-    stillBroken:
+    still:
       week &&
       there.filter(
         ({ note, night }) =>
-          night <= until && note.kind === "broken" && note.status === "open",
+          night <= until &&
+          (note.kind ?? comesBack) === comesBack &&
+          !isFinished(note),
       ).length,
     nights:
       there.length === 0

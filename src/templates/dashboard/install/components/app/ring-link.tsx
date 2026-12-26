@@ -1,7 +1,7 @@
 import { getButtonClass } from "@/library/button/button";
 import type { PersonRef } from "../../lib/data/types";
-import { getFirstName } from "../../lib/words";
-import { getPhoneHref } from "./note-words";
+import { texts } from "../../lib/texts";
+import { getFirstName, getPhoneHref } from "../../lib/words";
 
 /** Rings whoever a note is for. Nothing without a number, or for yourself. */
 export function RingLink({
@@ -21,7 +21,7 @@ export function RingLink({
       href={getPhoneHref(person.phone)}
       className={getButtonClass({ variant: "outline", size, className })}
     >
-      Ring {getFirstName(person.name)}
+      {texts.frame.getRing(getFirstName(person.name))}
     </a>
   );
 }

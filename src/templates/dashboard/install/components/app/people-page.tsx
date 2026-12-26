@@ -17,18 +17,19 @@ import { app } from "../../lib/app";
 import type { Person, Result } from "../../lib/data/types";
 import { may } from "../../lib/may";
 import { setup } from "../../lib/setup";
-import { capitalize, countWords, inWords } from "../../lib/words";
+import { texts } from "../../lib/texts";
+import { getPhoneHref } from "../../lib/words";
 import { useApp } from "./app-context";
 import { PageHeader } from "./app-frame";
-import { getPhoneHref } from "./note-words";
 import { PageProblem } from "./page-problem";
 import { PhoneList } from "./phone-list";
 import { linkClass } from "./styles";
 
-const title = "Who’s on";
+const words = texts.people;
+const title = texts.pages.people;
 
 export function PeoplePage({ result }: { result?: Result<Person[]> }) {
-  const { me } = useApp();
+  const { me, has } = useApp();
   if (result && !result.ok)
     return <PageProblem title={title} problem={result.problem} what="people" />;
   return (
@@ -39,10 +40,10 @@ export function PeoplePage({ result }: { result?: Result<Person[]> }) {
           result ? (
             sayWho(result.data)
           ) : (
-            <Skeleton label="Loading">Five people. One is on now.</Skeleton>
+            <Skeleton label={texts.loading}>{words.waitingDetail}</Skeleton>
           )
         }
-        actions={may(me, "invite") && <Invite />}
+        actions={may(me, "invite") && has.invite && <Invite />}
       />
       <People people={result?.data} />
     </>
@@ -50,10 +51,10 @@ export function PeoplePage({ result }: { result?: Result<Person[]> }) {
 }
 
 function sayWho(people: Person[]) {
+  // Where nobody has any hours, nobody keeps them.
+  const hasHours = people.some(({ today }) => today);
   const now = people.filter(({ today }) => today?.isOn).length;
-  const all = capitalize(countWords(people.length, "person", "people"));
-  if (now === 0) return `${all}. Nobody is on now.`;
-  return `${all}. ${capitalize(inWords(now))} ${now === 1 ? "is" : "are"} on now.`;
+  return words.getDetail(people.length, hasHours ? now : undefined);
 }
 
 /** Who is there comes first, then who comes today, then the others by name. */
@@ -68,41 +69,49 @@ function getInOrder(people: Person[]) {
 }
 
 function People({ people }: { people?: Person[] }) {
-  const { me, to } = useApp();
+  const { me, to, has } = useApp();
   // It stays in the page. In the address it would be a name.
   const [q, setQ] = useState("");
-  const words = q.trim().toLowerCase().split(/\s+/);
+  const typed = q.trim().toLowerCase().split(/\s+/);
   const rows = getInOrder(people ?? []).filter(({ name, does }) =>
-    words.every((word) => `${name} ${does}`.toLowerCase().includes(word)),
+    typed.every((word) => `${name} ${does}`.toLowerCase().includes(word)),
   );
   const columns: TableColumn<Person>[] = [
     {
       key: "name",
-      header: "Name",
+      header: words.name,
       cell: ({ id, name }) => (
         <span className="flex max-w-80 items-center gap-3 whitespace-normal">
           <Avatar aria-hidden size="sm" name={name} />
-          <SiteLink href={to(`/people/${id}`)} className={linkClass}>
-            {name}
-          </SiteLink>
+          {has.getPerson ? (
+            <SiteLink href={to(`/people/${id}`)} className={linkClass}>
+              {name}
+            </SiteLink>
+          ) : (
+            name
+          )}
         </span>
       ),
     },
-    {
-      key: "today",
-      header: "Today",
-      width: "9rem",
-      cell: ({ today }) =>
-        today?.isOn ? (
-          <Badge tone="success">On now</Badge>
-        ) : (
-          today && `${today.from} to ${today.until}`
-        ),
-    },
-    { key: "does", header: "Does", width: "9rem" },
+    ...(!people || people.some(({ today }) => today)
+      ? [
+          {
+            key: "today",
+            header: words.today,
+            width: "9rem",
+            cell: ({ today }: Person) =>
+              today?.isOn ? (
+                <Badge tone="success">{words.onNow}</Badge>
+              ) : (
+                today && texts.today.getHours(today.from, today.until)
+              ),
+          },
+        ]
+      : []),
+    { key: "does", header: words.does, width: "9rem" },
     {
       key: "phone",
-      header: "Phone",
+      header: words.phone,
       width: "11rem",
       cell: ({ phone }) =>
         phone && (
@@ -116,14 +125,14 @@ function People({ people }: { people?: Person[] }) {
     <EmptyState
       headingLevel={2}
       size="sm"
-      title={`Nobody called “${q.trim()}”.`}
+      title={words.getNobody(q.trim())}
       action={
         <Button
           variant="outline"
           className="max-md:h-11"
           onClick={() => setQ("")}
         >
-          Show all {people?.length.toLocaleString("en")}
+          {words.getAll(people?.length ?? 0)}
         </Button>
       }
     />
@@ -132,15 +141,16 @@ function People({ people }: { people?: Person[] }) {
     <div className="max-w-[62rem] px-4 pb-10 md:px-8 md:pb-16">
       <SearchField
         collapsible={false}
-        label="Search people"
-        placeholder="Name or what they do"
+        name="people"
+        label={words.search}
+        placeholder={words.searchHint}
         value={q}
         inert={!people}
         onChange={(event) => setQ(event.target.value)}
         className="mb-4 w-full md:max-w-72"
       />
       <p role="status" className="sr-only">
-        {q.trim() && countWords(rows.length, "person", "people")}
+        {q.trim() && words.getCount(rows.length)}
       </p>
       <PhoneList
         label={title}
@@ -148,10 +158,10 @@ function People({ people }: { people?: Person[] }) {
         items={rows.map(({ id, name, does, phone, today }) => ({
           id,
           title: name,
-          href: to(`/people/${id}`),
-          badge: today?.isOn && <Badge tone="success">On now</Badge>,
+          href: has.getPerson ? to(`/people/${id}`) : undefined,
+          badge: today?.isOn && <Badge tone="success">{words.onNow}</Badge>,
           detail: today
-            ? `${does}, ${today.isOn ? "until" : `${today.from} to`} ${today.until}`
+            ? words.getHours(does, today.from, today.until, today.isOn)
             : does,
           // Nobody rings themselves.
           end: phone && id !== me.id && (
@@ -162,7 +172,7 @@ function People({ people }: { people?: Person[] }) {
                 className: "h-11 tabular-nums",
               })}
             >
-              <span className="sr-only">Ring {name}, </span>
+              <span className="sr-only">{words.getRing(name)}</span>
               {phone}
             </a>
           ),
@@ -205,19 +215,17 @@ function Invite() {
       setError(
         result.fields?.email ??
           (result.problem === "read-only"
-            ? "This is example data, so nobody was let in."
-            : "That didn’t get through. Nobody was let in."),
+            ? words.exampleFailed
+            : result.problem === "unsure"
+              ? words.unsure
+              : words.failed),
       );
       return;
     }
     setIsOpen(false);
     setEmail("");
     setError(undefined);
-    toast(
-      setup.data === "example"
-        ? "Nobody was written to. This is the example."
-        : "The invitation is on its way.",
-    );
+    toast(setup.data === "example" ? words.exampleInvited : words.invited);
   }
 
   return (
@@ -226,15 +234,15 @@ function Invite() {
       onOpenChange={setIsOpen}
       dismissible={!isSending}
       size="sm"
-      title="Let somebody in"
-      trigger={<Button className="max-md:h-11">Let somebody in</Button>}
+      title={words.invite}
+      trigger={<Button className="max-md:h-11">{words.invite}</Button>}
       actions={
         <>
           <Button variant="outline" data-close disabled={isSending}>
-            Cancel
+            {words.cancel}
           </Button>
           <Button type="submit" form="invite" loading={isSending}>
-            Let them in
+            {words.send}
           </Button>
         </>
       }
@@ -251,7 +259,7 @@ function Invite() {
         className="grid gap-5"
       >
         <TextField
-          label="Email"
+          label={words.email}
           name="email"
           type="email"
           autoCapitalize="none"
@@ -264,7 +272,7 @@ function Invite() {
           }}
         />
         <Select
-          label="What they may do"
+          label={words.role}
           name="role"
           value={role}
           onValueChange={(value) => setRole(value ?? "member")}

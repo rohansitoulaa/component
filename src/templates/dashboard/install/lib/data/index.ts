@@ -6,7 +6,8 @@ import { setup } from "../setup";
 import type { Api } from "./api";
 import { chooseData, createDoor } from "./door";
 import { createExample, toApi, toData } from "./example";
-import { notBuilt, own } from "./own";
+import { getHas, type Has } from "./has";
+import { own } from "./own";
 
 /* The only door to the data. Pages and actions never know what is behind it. */
 
@@ -24,25 +25,24 @@ if (setup.data === "own" && setup.signIn === "none") {
 /** Kept while the files change under it, so a note doesn't vanish on saving. */
 const kept = globalThis as { exampleNotes?: Api };
 
-const door = createDoor(
-  chooseData(setup, isLive, {
-    madeUp: () =>
-      toData(
-        (kept.exampleNotes ??= toApi(createExample({ isReadOnly: isLive }))),
-      ),
-    own,
-  }),
-  {
-    // Every page and the frame ask for this, and one answer does for all of them.
-    remember: (ask) =>
-      cache(async () => {
-        // What belongs to a person is asked for each visit, never by the build.
-        await connection();
-        return ask();
-      }),
-    rethrow: unstable_rethrow,
-  },
-);
+const data = chooseData(setup, isLive, {
+  madeUp: () =>
+    toData(
+      (kept.exampleNotes ??= toApi(createExample({ isReadOnly: isLive }))),
+    ),
+  own,
+});
+
+const door = createDoor(data, {
+  // Every page and the frame ask for this, and one answer does for all of them.
+  remember: (ask) =>
+    cache(async () => {
+      // What belongs to a person is asked for each visit, never by the build.
+      await connection();
+      return ask();
+    }),
+  rethrow: unstable_rethrow,
+});
 
 export const api: Api = {
   ...door.api,
@@ -54,6 +54,5 @@ export const api: Api = {
 /** The same for somebody whom `api.getMe` has just named. */
 export const { as } = door;
 
-/** Without a way back, nothing may be thrown away. */
-export const canThrowAway =
-  setup.data === "example" || own.bringBack !== notBuilt;
+/** What isn't left out in lib/data/own.ts. */
+export const has: Has = getHas(data);

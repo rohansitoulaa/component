@@ -191,6 +191,7 @@ const bodies = [
   [["n318"]],
   ["n318", "Seen it."],
   ["n318", { words: "Taken over." }],
+  ["n318", { status: "done", from: "open" }],
   [{ sort: "-written", page: 1 }],
   [1],
   ["place", { name: "Taken over", nightEndsAt: "05:00" }],
@@ -232,11 +233,9 @@ const hash = "notforthebrowser";
     has all its columns. `WHO` is what the login service would say. */
 const forgetful = `import type { Data } from "./api";
 import { createExample, toApi, toData } from "./example";
+import { notBuilt } from "./refuse";
 import type { Result } from "./types";
 
-export async function notBuilt() {
-  return { ok: false, problem: "failed" } as const;
-}
 const data = toData(toApi(createExample({ meId: "p1" })));
 function spoil(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(spoil);

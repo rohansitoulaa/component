@@ -6,7 +6,7 @@ import { linkClass } from "./styles";
 export type PhoneListItem = {
   id: string;
   title: string;
-  href: string;
+  href?: string;
   /** Beside the title. */
   badge?: ReactNode;
   detail?: ReactNode;
@@ -39,7 +39,7 @@ export function PhoneList({
     >
       {Array.from({ length: loadingRows }, (_, index) => (
         <li key={index} className="py-3">
-          <Skeleton>Somebody or something</Skeleton>
+          <Skeleton lines={1} className="w-44" />
           <div className="text-sm">
             <Skeleton lines={loadingLines} className="max-w-40" />
           </div>
@@ -49,9 +49,13 @@ export function PhoneList({
         <li key={id} className="flex items-center gap-4 py-3">
           <div className="min-w-0 grow">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <SiteLink href={href} className={linkClass}>
-                {title}
-              </SiteLink>
+              {href ? (
+                <SiteLink href={href} className={linkClass}>
+                  {title}
+                </SiteLink>
+              ) : (
+                <span className="font-medium wrap-anywhere">{title}</span>
+              )}
               {badge}
             </div>
             {detail && (

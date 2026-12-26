@@ -5,6 +5,7 @@ import {
   use,
   useDeferredValue,
   useMemo,
+  useSyncExternalStore,
   type ComponentProps,
   type ReactNode,
 } from "react";
@@ -19,8 +20,10 @@ import { SkipLink } from "@/templates/shared/components/site/skip-link";
 import { app } from "../../lib/app";
 import type { MenuItem } from "../../lib/app-type";
 import type { Counts, Me, Result } from "../../lib/data/types";
+import { hasPage, type Has } from "../../lib/data/has";
 import { may } from "../../lib/may";
 import { getNotesPath, readAddress } from "../../lib/query";
+import { texts } from "../../lib/texts";
 import {
   AppProvider,
   sayProblem,
@@ -37,7 +40,7 @@ export function AppFrame({
   me,
   counts,
   actions,
-  canThrowAway,
+  has,
   base = "",
   go,
   refresh,
@@ -49,7 +52,8 @@ export function AppFrame({
   /** The page doesn't wait for them. */
   counts?: Result<Counts> | Promise<Result<Counts>>;
   actions?: Actions;
-  canThrowAway?: boolean;
+  /** What isn't left out in lib/data/own.ts. */
+  has?: Has;
   base?: string;
   /** The router does it, unless something else has to. */
   go?: Go;
@@ -68,20 +72,24 @@ export function AppFrame({
 
   // Which view of the list is open, without the page and the order.
   const open =
-    path === `${base}/notes`
+    path === `${base}${app.listPath}`
       ? getNotesPath({
           ...readAddress(Object.fromEntries(search)),
-          sort: "-written",
+          sort: undefined,
           page: 1,
         })
       : path.slice(base.length);
-  const isInMenu = app.menu.items.some(({ href }) => href === open);
+  const items = getItems(app.menu.items, me, has);
+  const isInMenu = items.some(({ href }) => href === open);
 
   const toItem = ({ label, href, icon, count }: MenuItem) => ({
     label,
     href: href.startsWith("/") ? base + href : href,
     icon: <Icon name={icon} />,
-    count: count && numbers?.ok ? numbers.data[count.of] : undefined,
+    count:
+      count && numbers?.ok && has?.getCounts !== false
+        ? numbers.data[count.of]
+        : undefined,
     countLabel: count?.label,
     // A filter that has no line of its own still belongs to its page.
     current:
@@ -91,10 +99,11 @@ export function AppFrame({
   const value = useMemo(
     () =>
       me &&
-      actions && {
+      actions &&
+      has && {
         me,
         actions,
-        canThrowAway: canThrowAway ?? false,
+        has,
         base,
         go:
           go ??
@@ -104,8 +113,10 @@ export function AppFrame({
               : router.push(href, { scroll })),
         refresh: refresh ?? (() => router.refresh()),
       },
-    [me, actions, canThrowAway, base, go, refresh, router],
+    [me, actions, has, base, go, refresh, router],
   );
+
+  const isPhone = usePhone();
 
   return (
     <>
@@ -113,10 +124,10 @@ export function AppFrame({
       <AppSidebar
         brand={{
           name: me?.place.name ?? app.place,
-          href: `${base}${app.menu.items[0].href}`,
+          href: `${base}${items[0]?.href ?? app.listPath}`,
         }}
-        groups={[{ items: getItems(app.menu.items, me).map(toItem) }]}
-        endItems={getItems(app.menu.endItems, me).map(toItem)}
+        groups={[{ items: items.map(toItem) }]}
+        endItems={getItems(app.menu.endItems, me, has).map(toItem)}
         phoneBar={false}
         rememberAs="app-menu"
         linkComponent={SiteLink}
@@ -133,14 +144,33 @@ export function AppFrame({
           )}
         </main>
       </AppSidebar>
-      <Toast />
+      {/* On a phone the buttons are at the bottom, and a message would take a
+          tap that was meant for one of them. */}
+      <Toast position={isPhone ? "top-center" : "bottom-right"} />
     </>
   );
 }
 
-/** What this person may open. Before anybody is known, only what is for all. */
-const getItems = (items: MenuItem[], me?: Me) =>
-  items.filter(({ right }) => !right || (me && may(me, right)));
+/** What there is and this person may open. Before anybody is known, only what
+    is for all. */
+const getItems = (items: MenuItem[], me?: Me, has?: Has) =>
+  items.filter(
+    ({ href, right }) =>
+      (!has || hasPage(has, href)) && (!right || (me && may(me, right))),
+  );
+
+const phone = "(width < 48rem)";
+function subscribeToWidth(onChange: () => void) {
+  const query = matchMedia(phone);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+const usePhone = () =>
+  useSyncExternalStore(
+    subscribeToWidth,
+    () => matchMedia(phone).matches,
+    () => false,
+  );
 
 /** The bar and the title of a page. The menu, the search and the person are the same on each. */
 export function PageHeader(
@@ -149,12 +179,12 @@ export function PageHeader(
     "title" | "detail" | "actions" | "breadcrumbs"
   >,
 ) {
-  const { me, to, go, actions } = useApp();
+  const { me, to, go, actions, has, onSearched } = useApp();
   const isOnline = useIsOnline();
   const { signOut } = actions;
   const pages = [
-    ...getItems(app.menu.items, me),
-    ...getItems(app.menu.endItems, me).filter(({ href }) =>
+    ...getItems(app.menu.items, me, has),
+    ...getItems(app.menu.endItems, me, has).filter(({ href }) =>
       href.startsWith("/"),
     ),
   ];
@@ -162,40 +192,42 @@ export function PageHeader(
     <AppHeader
       {...props}
       start={<AppSidebarButton />}
-      searchLabel={app.searchInAddress ? "Search notes" : "Go to"}
-      status={
-        isOnline
-          ? undefined
-          : "No connection. You can read what’s here. What you write waits until it’s back."
-      }
+      searchLabel={texts.frame.search}
+      status={isOnline ? undefined : texts.frame.offline}
       searchItems={pages.map(({ label, href }) => ({
         id: href,
-        group: "Go to",
+        group: texts.frame.goTo,
         label,
         href: to(href),
       }))}
       getSearchHref={
-        app.searchInAddress
-          ? (q) => to(getNotesPath({ q, sort: "-written", page: 1 }))
-          : undefined
+        app.searchInAddress ? (q) => to(getNotesPath({ q })) : undefined
       }
-      getSearchLabel={(q) => `Search all notes for “${q}”`}
+      onSearch={(q) => {
+        onSearched(q);
+        go(to(getNotesPath()));
+      }}
+      getSearchLabel={texts.frame.getSearch}
       account={{
         name: me.name,
-        detail: `${me.does} at ${me.place.name}`,
+        detail: texts.frame.getAccount(me.does, me.place.name),
         items: [
-          {
-            label: "Notes you left",
-            href: to(getNotesPath({ by: me.id, sort: "-written", page: 1 })),
-          },
+          ...(app.who.by
+            ? [
+                {
+                  label: texts.frame.yours,
+                  href: to(getNotesPath({ by: me.id })),
+                },
+              ]
+            : []),
           ...(signOut
             ? [
                 {
-                  label: "Sign out",
+                  label: texts.frame.signOut,
                   onSelect: async () => {
                     const result = await signOut();
                     if (result.ok) go(to("/sign-in"));
-                    else sayProblem(result, "You’re still signed in.");
+                    else sayProblem(result, texts.frame.stillIn);
                   },
                 },
               ]

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useId,
   useEffect,
   useImperativeHandle,
   useRef,
@@ -545,6 +546,7 @@ function Check({
   disabled?: boolean;
   onChange: (on: boolean, run: boolean) => void;
 }) {
+  const id = useId();
   const input = useRef<HTMLInputElement>(null);
   // The browser clears the mixed state on every click.
   useEffect(() => {
@@ -556,6 +558,7 @@ function Check({
       <span className="relative grid size-5 place-items-center">
         <input
           ref={input}
+          id={id}
           type="checkbox"
           aria-label={label}
           checked={checked}

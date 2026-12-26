@@ -11,7 +11,10 @@ import type {
 } from "./data/types";
 import { logFailure } from "./log";
 import { may, type NoteRight } from "./may";
+import { app } from "./app";
 import { isId, readKind, readRole, readSent } from "./query";
+import { findStatus } from "./statuses";
+import { texts } from "./texts";
 import { isEmail, maxWords } from "./words";
 
 /* Everything that can be done, checked in the same order each time: who is it,
@@ -29,7 +32,7 @@ const no = (problem: Problem, fields?: Record<string, string>) =>
 function readWords(words: unknown, empty: string) {
   if (typeof words !== "string" || words.trim() === "") return { error: empty };
   if (words.length > maxWords)
-    return { error: `That’s too long. ${maxWords} characters fit.` };
+    return { error: texts.checks.getTooLong(maxWords) };
   return { words: words.trim() };
 }
 
@@ -52,12 +55,12 @@ function readYou(
   const phone = readLine(sent.phone, 40);
   const email = readLine(sent.email, 254);
   const fields = {
-    ...(!name && { name: "They need something to call you." }),
+    ...(!name && { name: texts.checks.yourName }),
     ...((phone === undefined || !/^[\d\s()+./-]*$/.test(phone)) && {
-      phone: "That doesn’t look like a phone number.",
+      phone: texts.checks.phone,
     }),
     ...((!email || !isEmail(email)) && {
-      email: "That email isn’t finished. It needs an @ and an ending.",
+      email: texts.checks.email,
     }),
   };
   if (!name || phone === undefined || !email || Object.keys(fields).length > 0)
@@ -70,9 +73,10 @@ function readPlace(
 ): Read<NonNullable<SettingsChange["place"]>> {
   const name = readLine(sent.name, 60);
   const { nightEndsAt } = sent;
-  if (!name) return { fields: { name: "It needs a name." } };
-  if (!isTime(nightEndsAt)) return {};
-  return { value: { name, nightEndsAt } };
+  if (!name) return { fields: { name: texts.checks.placeName } };
+  // Not every place has a night.
+  if (nightEndsAt === undefined) return { value: { name } };
+  return isTime(nightEndsAt) ? { value: { name, nightEndsAt } } : {};
 }
 
 function readNight({
@@ -88,14 +92,20 @@ function readNight({
 
 type Questions = Omit<Api, "getMe">;
 
-/**
- * `as` is the door for somebody who is known, so that nobody is asked for twice.
- * `rethrow` throws on what Next.js throws itself, such as a redirect.
- */
 export function createChanges(
   door: Api,
-  as: (me: Me) => Questions = () => door,
-  rethrow: (error: unknown) => void = () => {},
+  {
+    as = () => door,
+    rethrow = () => {},
+    knowsWriters = true,
+  }: {
+    /** The door for somebody who is known, so that nobody is asked for twice. */
+    as?: (me: Me) => Questions;
+    /** Throws on what Next.js throws itself, such as a redirect. */
+    rethrow?: (error: unknown) => void;
+    /** Whether `getWriters` can say anything. */
+    knowsWriters?: boolean;
+  } = {},
 ) {
   async function run<T>(
     name: string,
@@ -119,6 +129,8 @@ export function createChanges(
     what: NoteRight,
     ids: string[],
   ) {
+    // Then it could be anybody's, and only those may who may change them all.
+    if (!knowsWriters) return may(me, what) ? undefined : no("not-allowed");
     const writers = await api.getWriters(ids);
     if (!writers.ok) return writers;
     // One without a writer could be anybody's.
@@ -146,17 +158,15 @@ export function createChanges(
 
     addNote: (sent: Unknown<NewNote & { key: string }>) =>
       run<{ id: string }>("addNote", async (api) => {
-        const { words, error } = readWords(
-          sent?.words,
-          "Write what happened first.",
-        );
+        const { words, error } = readWords(sent?.words, texts.checks.noWords);
         const kind = readKind(sent?.kind);
         const forWhom = sent?.for;
+        const needsKind = app.kinds.length > 0;
         const fields = {
           ...(error && { words: error }),
-          ...(!kind && { kind: "Say what kind of note it is." }),
+          ...(needsKind && !kind && { kind: texts.checks.noKind }),
         };
-        if (!words || !kind) return no("invalid", fields);
+        if (!words || (needsKind && !kind)) return no("invalid", fields);
         if (forWhom !== undefined && !isId(forWhom)) return no("invalid");
         const urgent = sent.urgent === true;
         return api.addNote(
@@ -167,7 +177,7 @@ export function createChanges(
 
     addAnswer: (id: unknown, text: unknown, key?: unknown) =>
       run<HistoryItem>("addAnswer", async (api) => {
-        const { words, error } = readWords(text, "Write something first.");
+        const { words, error } = readWords(text, texts.checks.noAnswer);
         if (!isId(id) || !words)
           return no("invalid", error ? { text: error } : undefined);
         return api.addAnswer(id, words, readKey(key));
@@ -181,7 +191,7 @@ export function createChanges(
         if (sent.words !== undefined) {
           const { words, error } = readWords(
             sent.words,
-            "Something has to be left.",
+            texts.checks.nothingLeft,
           );
           if (!words)
             return no("invalid", error ? { words: error } : undefined);
@@ -196,13 +206,19 @@ export function createChanges(
           change.for = sent.for;
         }
         if (sent.status !== undefined) {
-          if (sent.status !== "open" && sent.status !== "done")
-            return no("invalid");
-          change.status = sent.status;
+          const [status, from] = [
+            findStatus(sent.status),
+            findStatus(sent.from),
+          ];
+          if (!status || !from) return no("invalid");
+          Object.assign(change, { status: status.id, from: from.id });
         }
-        const { status, ...others } = change;
-        // Marking as done is for everybody. The rest isn't.
-        if (Object.keys(others).length > 0) {
+        const { status } = change;
+        // Bringing it on to another status is for everybody. The rest isn't.
+        const isOnlyStatus = Object.keys(change).every((name) =>
+          ["status", "from"].includes(name),
+        );
+        if (!isOnlyStatus) {
           const obstacle = await findObstacle(api, me, "change", [id]);
           if (obstacle) return obstacle;
         } else if (status === undefined) return no("invalid");
@@ -263,7 +279,7 @@ export function createChanges(
         const as = readRole(role);
         if (!address || !isEmail(address))
           return no("invalid", {
-            email: "That email isn’t finished. It needs an @ and an ending.",
+            email: texts.checks.email,
           });
         if (!as) return no("invalid");
         return may(me, "invite") ? api.invite(address, as) : no("not-allowed");

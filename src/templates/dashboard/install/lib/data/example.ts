@@ -1,12 +1,21 @@
 import { app } from "../app";
 import { addDays, getLocalTime, getMonday, getNight } from "../dates";
 import { may } from "../may";
+import {
+  findKind,
+  getBefore,
+  getFirst,
+  getStatus,
+  getStatusIn,
+  hasStatus,
+  isFinished,
+  thrownAway,
+} from "../statuses";
 import { getFirstName, splitWords } from "../words";
 import type { Api, Data } from "./api";
 import type {
   Me,
   Note,
-  NoteKind,
   NoteQuery,
   NoteRow,
   Person,
@@ -79,85 +88,118 @@ type Entry = {
   /** They marked it as done with it. */
   isClosing?: boolean;
 };
-type Kept = Note & { entries: Entry[] };
+type Kept = Note & {
+  by: PersonId;
+  readBy: NonNullable<Note["readBy"]>;
+  entries: Entry[];
+};
+
+/** How it was before anybody changed the lists in lib/app.ts. */
+type Kind = "broken" | "to-do" | "to-know";
+
+/** What it is here, in the lists that the app has now. */
+const place = (kind: Kind, isOpen: boolean) => {
+  const known = findKind(kind)?.id ?? app.kinds[0]?.id;
+  return {
+    kind: known,
+    status:
+      isOpen && hasStatus({ kind: known })
+        ? app.statuses[0].id
+        : getLastStatus(),
+  };
+};
+const getLastStatus = () =>
+  app.statuses.find((status) => status.isFinished)?.id ?? app.statuses[0].id;
+
+/** What the history says after a name. */
+const said = {
+  broken: "marked it as fixed.",
+  "to-do": "marked it as done.",
+  "to-know": "",
+};
+const getSaid = (note: Pick<Note, "kind" | "status">, isBack: boolean) => {
+  if (app.statuses.length > 2)
+    return `put it under “${getStatus(note).label}”.`;
+  if (isBack) return "opened it again.";
+  return note.kind === "broken" ? said.broken : said["to-do"];
+};
 
 /** For the thirteen nights before the last one, over and over. */
-const sentences: [NoteKind, title: string, text: string, forWhom?: PersonId][] =
+const sentences: [Kind, title: string, text: string, forWhom?: PersonId][] = [
   [
-    [
-      "broken",
-      "The mixer hums on two.",
-      "It stops if you go to three. I used three for the rest.",
-      "p3",
-    ],
-    [
-      "to-know",
-      "The flour came early.",
-      "Twenty bags, by the stairs. One is torn, it’s on top.",
-    ],
-    [
-      "to-do",
-      "The drain in the back is slow.",
-      "Hot water got it through for now. It wants the long brush.",
-      "p4",
-    ],
-    [
-      "broken",
-      "Oven one runs hot on the left.",
-      "Turn the trays after ten minutes or that side goes dark.",
-      "p3",
-    ],
-    [
-      "to-know",
-      "Starter was fed at ten.",
-      "It had doubled by one, so it’s happy.",
-    ],
-    ["to-do", "We’re low on sesame.", "Enough for two mornings.", "p2"],
-    [
-      "to-know",
-      "The back door sticks when it rains.",
-      "Lift it a little and it shuts.",
-    ],
-    [
-      "to-know",
-      "The café wants their order at six.",
-      "They open early all week.",
-      "p2",
-    ],
-    ["to-do", "Wash the grey cloths.", "They’re in the bag under the sink."],
-    [
-      "to-know",
-      "I left the radio on.",
-      "It keeps the street out. Turn it off when you come.",
-    ],
-    [
-      "to-know",
-      "Two bags on the shelf are paid for.",
-      "Blue string. She comes at eight.",
-    ],
-    ["to-do", "Count the butter before you order.", "", "p2"],
-    [
-      "to-know",
-      "It was a warm night.",
-      "72°F in here at midnight. The dough was ready an hour early.",
-    ],
-    ["to-know", "The new salt is coarser.", "Weigh it, don’t scoop it."],
-    [
-      "to-do",
-      "The light over the sink is going.",
-      "It flickers. The spare one is on the top shelf.",
-    ],
-    ["to-know", "Somebody left a scarf.", "Green, on the hook by the door."],
-    ["to-know", "The bins went out.", "All four."],
-    [
-      "to-do",
-      "Ring about the eggs.",
-      "They sent medium again. The bill says large.",
-      "p2",
-    ],
-    ["to-know", "No cinnamon buns left over.", "That’s four nights in a row."],
-    ["to-know", "The timer is five minutes fast.", "The one with tape on it."],
-  ];
+    "broken",
+    "The mixer hums on two.",
+    "It stops if you go to three. I used three for the rest.",
+    "p3",
+  ],
+  [
+    "to-know",
+    "The flour came early.",
+    "Twenty bags, by the stairs. One is torn, it’s on top.",
+  ],
+  [
+    "to-do",
+    "The drain in the back is slow.",
+    "Hot water got it through for now. It wants the long brush.",
+    "p4",
+  ],
+  [
+    "broken",
+    "Oven one runs hot on the left.",
+    "Turn the trays after ten minutes or that side goes dark.",
+    "p3",
+  ],
+  [
+    "to-know",
+    "Starter was fed at ten.",
+    "It had doubled by one, so it’s happy.",
+  ],
+  ["to-do", "We’re low on sesame.", "Enough for two mornings.", "p2"],
+  [
+    "to-know",
+    "The back door sticks when it rains.",
+    "Lift it a little and it shuts.",
+  ],
+  [
+    "to-know",
+    "The café wants their order at six.",
+    "They open early all week.",
+    "p2",
+  ],
+  ["to-do", "Wash the grey cloths.", "They’re in the bag under the sink."],
+  [
+    "to-know",
+    "I left the radio on.",
+    "It keeps the street out. Turn it off when you come.",
+  ],
+  [
+    "to-know",
+    "Two bags on the shelf are paid for.",
+    "Blue string. She comes at eight.",
+  ],
+  ["to-do", "Count the butter before you order.", "", "p2"],
+  [
+    "to-know",
+    "It was a warm night.",
+    "72°F in here at midnight. The dough was ready an hour early.",
+  ],
+  ["to-know", "The new salt is coarser.", "Weigh it, don’t scoop it."],
+  [
+    "to-do",
+    "The light over the sink is going.",
+    "It flickers. The spare one is on the top shelf.",
+  ],
+  ["to-know", "Somebody left a scarf.", "Green, on the hook by the door."],
+  ["to-know", "The bins went out.", "All four."],
+  [
+    "to-do",
+    "Ring about the eggs.",
+    "They sent medium again. The bill says large.",
+    "p2",
+  ],
+  ["to-know", "No cinnamon buns left over.", "That’s four nights in a row."],
+  ["to-know", "The timer is five minutes fast.", "The one with tape on it."],
+];
 
 /** How many there were a night, from Monday 31 May on. */
 const nights = [5, 4, 4, 3, 5, 6, 5, 4, 6, 5, 3, 7, 8];
@@ -210,8 +252,7 @@ function makeOldNotes(): Kept[] {
         id,
         title,
         text,
-        kind,
-        status: isOpen ? "open" : "done",
+        ...place(kind, isOpen),
         urgent: false,
         thing,
         next: isOpen && thing ? "Reyes looks at it on Friday" : undefined,
@@ -230,7 +271,7 @@ function makeOldNotes(): Kept[] {
                   id: `${id}-1`,
                   at: `${addDays(day, 1)}T10:20-07:00`,
                   by: doer,
-                  text: `${getFirstName(findIn(team, doer).name)} ${app.kinds[kind].done?.said}`,
+                  text: `${getFirstName(findIn(team, doer).name)} ${said[kind]}`,
                   isSystem: true,
                   isClosing: true,
                 },
@@ -242,13 +283,13 @@ function makeOldNotes(): Kept[] {
 
 function makeLastNight(): Kept[] {
   const make = (
-    note: Pick<Kept, "id" | "title" | "kind" | "by"> &
-      Partial<Kept> & { time: string },
+    note: Pick<Kept, "id" | "title" | "by"> &
+      Partial<Omit<Kept, "kind">> & { kind: Kind; time: string },
   ): Kept => {
-    const { time, ...rest } = note;
+    const { time, kind, ...rest } = note;
     return {
       text: "",
-      status: note.kind === "to-know" ? "done" : "open",
+      ...place(kind, kind !== "to-know"),
       urgent: false,
       writtenAt: at(lastNight, time),
       readBy: [],
@@ -332,8 +373,7 @@ function makeFirstNotes(): Kept[] {
     id,
     title,
     text,
-    kind: "broken",
-    status: "done",
+    ...place("broken", false),
     urgent: false,
     thing: "Freezer two",
     cause: "the door seal",
@@ -352,7 +392,7 @@ function makeFirstNotes(): Kept[] {
         id: `${id}-2`,
         at: fixedAt,
         by: "p3",
-        text: `Reyes ${app.kinds.broken.done?.said}`,
+        text: `Reyes ${said.broken}`,
         isSystem: true,
         isClosing: true,
       },
@@ -417,8 +457,7 @@ function makeCrowdedNotes(): Kept[] {
       id: `m${index + 1}`,
       title,
       text,
-      kind,
-      status: kind !== "to-know" && index % 900 === 0 ? "open" : "done",
+      ...place(kind, kind !== "to-know" && index % 900 === 0),
       urgent: false,
       by: `p${1 + (index % 240)}`,
       writtenAt: at(day, `${18 + (index % 5)}:${minute}`),
@@ -474,7 +513,8 @@ function makeNotes(fullness: Fullness): Kept[] {
 const inOrder = new Intl.Collator("en");
 const done = { ok: true, data: undefined } as const;
 const no = <
-  const T extends "not-allowed" | "not-found" | "read-only" | "invalid",
+  const T extends
+    "not-allowed" | "not-found" | "read-only" | "invalid" | "moved",
 >(
   problem: T,
 ) => ({ ok: false, problem }) as const;
@@ -512,7 +552,7 @@ export function createExample({
     return { id, name, phone };
   };
   const me = findPerson(meId);
-  const place: Omit<Place, "owner"> = {
+  const here: Omit<Place, "owner"> = {
     id: placeId,
     name: app.place,
     nightEndsAt: "06:00",
@@ -568,34 +608,47 @@ export function createExample({
   }
 
   /** What matches, and how many each choice would show. Each note is looked at once. */
-  function search({ q, kind, status, by }: Partial<NoteQuery>) {
+  function search({ q, kind, status, by, for: forWhom }: Partial<NoteQuery>) {
     const words = q?.toLowerCase().split(/\s+/) ?? [];
     const found: Kept[] = [];
+    const none = (ids: { id: string }[]): Record<string, number> =>
+      Object.fromEntries(ids.map(({ id }) => [id, 0]));
     const counts = {
-      kind: { broken: 0, "to-do": 0, "to-know": 0 },
-      status: { open: 0, done: 0, "thrown-away": 0 },
-      by: Object.fromEntries(people.map(({ id }) => [id, 0])),
+      kind: none(app.kinds),
+      status: none([...app.statuses, { id: thrownAway }]),
+      by: none(people),
+      for: none(people),
     };
     for (const note of notes) {
-      const is = note.thrownAwayAt ? "thrown-away" : note.status;
+      const is = note.thrownAwayAt ? thrownAway : note.status;
       // What was thrown away only shows when it is asked for.
-      const hasStatus = status ? is === status : is !== "thrown-away";
-      const hasKind = !kind || note.kind === kind;
-      const hasBy = !by || note.by === by;
-      if (Number(hasStatus) + Number(hasKind) + Number(hasBy) < 2) continue;
+      const fits = {
+        status: status ? is === status : is !== thrownAway,
+        kind: !kind || note.kind === kind,
+        by: !by || note.by === by,
+        for: !forWhom || note.for === forWhom,
+      };
+      const misses = Object.values(fits).filter((is) => !is).length;
+      if (misses > 1) continue;
       if (words.length > 0) {
         const text = `${note.title} ${note.text}`.toLowerCase();
         if (!words.every((word) => text.includes(word))) continue;
       }
-      if (hasStatus && hasBy) counts.kind[note.kind] += 1;
-      if (hasKind && hasBy) counts.status[is] += 1;
-      if (hasKind && hasStatus) counts.by[note.by] += 1;
-      if (hasKind && hasStatus && hasBy) found.push(note);
+      // Each choice counts what the other filters let through.
+      if (note.kind && (misses === 0 || !fits.kind))
+        counts.kind[note.kind] += 1;
+      if (misses === 0 || !fits.status) counts.status[is] += 1;
+      if (misses === 0 || !fits.by) counts.by[note.by] += 1;
+      if (note.for && (misses === 0 || !fits.for)) counts.for[note.for] += 1;
+      if (misses === 0) found.push(note);
     }
     return { found, counts };
   }
-  const isStillBroken = ({ kind, status, thrownAwayAt }: Note) =>
-    kind === "broken" && status === "open" && !thrownAwayAt;
+  /** Without a kind for it, whatever isn't finished. */
+  const isStill = (note: Note) =>
+    !note.thrownAwayAt &&
+    !isFinished(note) &&
+    (note.kind === "broken" || !findKind("broken"));
 
   /** With their hours today, seen from now. */
   function withToday(person: Person): Person {
@@ -654,7 +707,7 @@ export function createExample({
   return {
     getMe: () => ({
       ok: true,
-      data: { ...me, place: { ...place, owner: toRef("p1") } },
+      data: { ...me, place: { ...here, owner: toRef("p1") } },
     }),
 
     getPeople: () => ({ ok: true, data: people.map(withToday) }),
@@ -668,7 +721,7 @@ export function createExample({
         data: {
           person: withToday(person),
           open: there
-            .filter((note) => note.for === id && note.status === "open")
+            .filter((note) => note.for === id && !isFinished(note))
             .map(toRow),
           lately: there
             .flatMap((note) => getDone(note, id))
@@ -688,7 +741,7 @@ export function createExample({
           notes,
           // A week that hasn't begun has nothing to show.
           monday && monday < running ? monday : running,
-          { ...app, ...place, now },
+          { ...app, ...here, now },
         ),
       };
     },
@@ -699,8 +752,8 @@ export function createExample({
         ...own,
         place: may(me, "change-place")
           ? {
-              name: place.name,
-              nightEndsAt: place.nightEndsAt,
+              name: here.name,
+              nightEndsAt: here.nightEndsAt,
               thrownAway: notes.filter(({ thrownAwayAt }) => thrownAwayAt)
                 .length,
             }
@@ -713,13 +766,13 @@ export function createExample({
       return {
         ok: true,
         data: {
-          unread: notes.filter(
+          today: notes.filter(
             (note) =>
               nightOf(note) === night &&
               !note.thrownAwayAt &&
               toRow(note).readAt === undefined,
           ).length,
-          broken: notes.filter(isStillBroken).length,
+          still: notes.filter(isStill).length,
         },
       };
     },
@@ -730,9 +783,9 @@ export function createExample({
       return {
         ok: true,
         data: {
-          night,
+          day: night,
           notes: there.filter((note) => nightOf(note) === night).map(toRow),
-          broken: there.filter(isStillBroken).map(toRow),
+          still: there.filter(isStill).map(toRow),
           on: shifts
             .filter(({ person }) => byId.has(person))
             .map(({ person, ...times }) => ({
@@ -746,8 +799,8 @@ export function createExample({
     },
 
     getNotes: (asked) => {
-      const known = asked.by !== undefined && byId.has(asked.by);
-      const query = { ...asked, by: known ? asked.by : undefined };
+      const known = (id?: PersonId) => (id && byId.has(id) ? id : undefined);
+      const query = { ...asked, by: known(asked.by), for: known(asked.for) };
       const { found, counts } = search(query);
       const { perPage } = app;
       const pages = Math.max(Math.ceil(found.length / perPage), 1);
@@ -845,7 +898,7 @@ export function createExample({
           ...splitWords(words),
           id,
           kind,
-          status: kind === "to-know" ? "done" : "open",
+          status: getFirst(kind),
           urgent,
           by: me.id,
           for: forWhom,
@@ -879,11 +932,14 @@ export function createExample({
         return done;
       }),
 
-    change: (id, { words, kind, status, for: forWhom }) =>
+    change: (id, { words, kind, status, from, for: forWhom }) =>
       write(() => {
         const note = find(id);
         if (!note) return no("not-found");
         if (forWhom && !byId.has(forWhom)) return no("invalid");
+        // Somebody else was faster, or the same button was pressed twice.
+        if (status && status !== note.status && from && from !== note.status)
+          return no("moved");
         const at = tick();
         const name = getFirstName(me.name);
         const say = (text: string, isClosing = false) =>
@@ -899,9 +955,9 @@ export function createExample({
           say("changed the words.");
         }
         if (kind && kind !== note.kind) {
+          note.status = getStatusIn(kind, note);
           note.kind = kind;
-          note.status = kind === "to-know" ? "done" : "open";
-          say(`put it under “${app.kinds[kind].label}”.`);
+          say(`put it under “${findKind(kind)?.label}”.`);
         }
         if (forWhom !== undefined) {
           note.for = forWhom ?? undefined;
@@ -912,10 +968,9 @@ export function createExample({
           );
         }
         if (status && status !== note.status) {
+          const isBack = getBefore(note)?.id === status;
           note.status = status;
-          const words = app.kinds[note.kind].done;
-          const isDone = status === "done";
-          if (words) say(isDone ? words.said : words.undone, isDone);
+          say(getSaid(note, isBack), isFinished(note));
         }
         return done;
       }),
@@ -955,7 +1010,7 @@ export function createExample({
         }
         if (change.night) own.night = change.night;
         if (change.place) {
-          Object.assign(place, change.place);
+          Object.assign(here, change.place);
           isReady.hasNight = true;
         }
         return done;

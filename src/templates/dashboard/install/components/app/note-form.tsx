@@ -18,14 +18,16 @@ import { TextArea } from "@/library/text-area/text-area";
 import { app } from "../../lib/app";
 import type { NoteFormState } from "../../lib/changes";
 import type { PersonRef, Problem, Result } from "../../lib/data/types";
+import { texts } from "../../lib/texts";
 import { maxWords } from "../../lib/words";
+import { getChoices } from "./choices";
 import { useApp } from "./app-context";
 import { PageHeader } from "./app-frame";
 import { PageProblem } from "./page-problem";
 import { useLeaveGuard } from "./use-leave-guard";
 
-const title = "Leave a note";
-const kinds = ["broken", "to-do", "to-know"] as const;
+const { new: words, pages } = texts;
+const title = pages.new;
 
 export function NewNotePage({
   result,
@@ -44,7 +46,7 @@ export function NewNotePage({
         <NoteForm people={result.data} forWhom={forWhom} />
       ) : (
         <div className="grid max-w-[46.5rem] gap-6 px-4 md:px-8">
-          <Skeleton shape="block" className="h-40" label="Loading" />
+          <Skeleton shape="block" className="h-40" label={texts.loading} />
           <Skeleton shape="block" className="h-11" />
         </div>
       )}
@@ -52,12 +54,7 @@ export function NewNotePage({
   );
 }
 
-const reasons: Partial<Record<Problem, string>> = {
-  "read-only":
-    "This is example data, so nothing was saved. It’s all still here.",
-  "signed-out": "You’ve been signed out. What you wrote is still here.",
-  "not-allowed": "You can’t leave notes here. It’s all still here.",
-};
+const reasons: Partial<Record<Problem, string>> = words.problems;
 
 function NoteForm({
   people,
@@ -110,7 +107,7 @@ function NoteForm({
           } catch (error) {
             // The way to the new note goes through here, and isn't a problem.
             unstable_rethrow(error);
-            next = { problem: "failed" };
+            next = { problem: "unsure" };
           }
           if (next.problem === "signed-out") onSignedOut();
           startSending(() => setAnswer(next));
@@ -119,7 +116,7 @@ function NoteForm({
       className="grid max-w-[46.5rem] gap-7 px-4 pb-10 md:px-8 md:pb-16"
     >
       <TextArea
-        label="What happened?"
+        label={words.words}
         error={fields?.words}
         name="words"
         autoFocus
@@ -131,26 +128,30 @@ function NoteForm({
         defaultValue={fromServer.values?.words}
         onChange={(event) => setHasWords(event.target.value.trim() !== "")}
       />
-      <ChoiceChips
-        label="What kind of note is it?"
-        name="kind"
-        required
-        requiredMark={false}
-        defaultValue={state.values?.kind ? [state.values.kind] : []}
-        options={kinds.map((value) => ({
-          value,
-          label: app.kinds[value].choice,
-        }))}
-        error={fields?.kind}
-      />
-      <div className="max-w-xs">
-        <Select
-          label="For"
-          name="for"
-          defaultValue={chosen ?? "all"}
-          options={getChoices(people, me.id)}
+      {app.kinds.length > 0 && (
+        <ChoiceChips
+          label={words.kind}
+          name="kind"
+          required
+          requiredMark={false}
+          defaultValue={state.values?.kind ? [state.values.kind] : []}
+          options={app.kinds.map(({ id, choice }) => ({
+            value: id,
+            label: choice,
+          }))}
+          error={fields?.kind}
         />
-      </div>
+      )}
+      {app.who.for && people.length > 0 && (
+        <div className="max-w-xs">
+          <Select
+            label={app.who.for.label}
+            name="for"
+            defaultValue={chosen ?? "all"}
+            options={getChoices(people, me.id)}
+          />
+        </div>
+      )}
       <div className="flex min-h-11 items-center gap-3">
         <Switch
           name="urgent"
@@ -158,7 +159,7 @@ function NoteForm({
           aria-labelledby={id}
         />
         <label id={id} className="font-medium">
-          It can’t wait
+          {words.urgent}
         </label>
       </div>
       <div>
@@ -167,7 +168,7 @@ function NoteForm({
           loading={isSending}
           className="max-sm:w-full max-md:h-11"
         >
-          Leave it for the morning
+          {words.send}
         </Button>
         <p
           role="alert"
@@ -176,8 +177,7 @@ function NoteForm({
           {problem &&
             !isSending &&
             problem !== "invalid" &&
-            (reasons[problem] ??
-              "That didn’t get through. It’s all still here.")}
+            (reasons[problem] ?? words.problems.failed)}
         </p>
       </div>
       {guard}
@@ -190,12 +190,3 @@ const makeKey = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
-
-/** Everybody first, and then the others by name. */
-export const getChoices = (people: PersonRef[], meId: string) => [
-  { value: "all", label: "Everybody" },
-  ...people.map(({ id, name }) => ({
-    value: id,
-    label: id === meId ? "You" : name,
-  })),
-];

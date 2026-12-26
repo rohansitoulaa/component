@@ -7,11 +7,14 @@ import {
   type SettingsGroup,
 } from "@/library/settings-form/settings-form";
 import type { Result, Settings } from "../../lib/data/types";
-import { countFigures } from "../../lib/words";
+import { texts } from "../../lib/texts";
 import { sayProblem, useApp } from "./app-context";
 import { PageHeader } from "./app-frame";
 import { PageProblem } from "./page-problem";
 import { useLeaveGuard } from "./use-leave-guard";
+
+const words = texts.settings;
+const { settings: title } = texts.pages;
 
 const nothing: Settings = {
   you: { name: "", phone: "", email: "" },
@@ -21,7 +24,7 @@ const nothing: Settings = {
 export function SettingsPage({ result }: { result?: Result<Settings> }) {
   if (result && !result.ok)
     return (
-      <PageProblem title="Settings" problem={result.problem} what="settings" />
+      <PageProblem title={title} problem={result.problem} what="settings" />
     );
   // The fields are there at once and get their values when they are known.
   return result ? (
@@ -41,19 +44,19 @@ function getGroups({ you, night, place }: Settings): SettingsGroup[] {
   const groups: SettingsGroup[] = [
     {
       id: "you",
-      title: "You",
+      title: words.you,
       fields: [
         {
           name: "name",
-          label: "Name",
+          label: words.name,
           value: you.name,
-          required: "They need something to call you.",
+          required: texts.checks.yourName,
           autoComplete: "name",
           narrow: true,
         },
         {
           name: "phone",
-          label: "Phone",
+          label: words.phone,
           type: "tel",
           value: you.phone,
           autoComplete: "tel",
@@ -61,33 +64,33 @@ function getGroups({ you, night, place }: Settings): SettingsGroup[] {
         },
         {
           name: "email",
-          label: "Email",
+          label: words.email,
           type: "email",
           value: you.email,
-          required: "Without it you can’t sign in.",
+          required: words.noEmail,
           autoComplete: "email",
         },
       ],
     },
     {
       id: "night",
-      title: "While you’re asleep",
+      title: words.night,
       fields: [
         {
           name: "broken",
-          label: "Ring me when something breaks",
+          label: words.broken,
           type: "switch",
           value: night.broken,
         },
         {
           name: "questions",
-          label: "Ring me when there’s a question",
+          label: words.questions,
           type: "switch",
           value: night.questions,
         },
         {
           name: "from",
-          label: "Only after",
+          label: words.from,
           type: "select",
           value: night.from,
           options: getTimes(["00:00", "04:00", "05:00", "06:00"], night.from),
@@ -100,22 +103,26 @@ function getGroups({ you, night, place }: Settings): SettingsGroup[] {
   const fields: SettingsField[] = [
     {
       name: "name",
-      label: "Name",
+      label: words.name,
       value: place.name,
-      required: "It needs a name.",
+      required: texts.checks.placeName,
       narrow: true,
     },
-    {
-      name: "nightEndsAt",
-      label: "The night ends at",
-      type: "select",
-      value: place.nightEndsAt,
-      options: getTimes(
-        ["04:00", "05:00", "06:00", "07:00", "08:00", "09:00"],
-        place.nightEndsAt,
-      ),
-      narrow: true,
-    },
+    ...(place.nightEndsAt
+      ? [
+          {
+            name: "nightEndsAt",
+            label: words.nightEndsAt,
+            type: "select" as const,
+            value: place.nightEndsAt,
+            options: getTimes(
+              ["04:00", "05:00", "06:00", "07:00", "08:00", "09:00"],
+              place.nightEndsAt,
+            ),
+            narrow: true,
+          },
+        ]
+      : []),
   ];
   return [...groups, { id: "place", title: place.name, fields }];
 }
@@ -127,18 +134,17 @@ function Form({
   settings: Settings;
   isWaiting?: boolean;
 }) {
-  const { actions, go } = useApp();
+  const { actions, go, has } = useApp();
   const [isUnsaved, setIsUnsaved] = useState(false);
   const guard = useLeaveGuard(isUnsaved, go);
-  const thrownAway = settings.place?.thrownAway ?? 0;
-  const notes = countFigures(thrownAway, "note");
+  const thrownAway = (has.deleteThrownAway && settings.place?.thrownAway) || 0;
   return (
     <>
       <PageHeader />
       {/* The form with the heading in it can't be used yet. */}
-      {isWaiting && <h1 className="sr-only">Settings</h1>}
+      {isWaiting && <h1 className="sr-only">{title}</h1>}
       <SettingsForm
-        title="Settings"
+        title={title}
         inert={isWaiting}
         aria-busy={isWaiting || undefined}
         groups={getGroups(settings)}
@@ -149,31 +155,31 @@ function Form({
           const result = await actions.saveSettings(group, values);
           if (result.ok) return;
           if (result.fields) return result.fields;
-          if (result.problem !== "failed") sayProblem(result, "Not saved.");
+          if (result.problem !== "failed") sayProblem(result, words.notSaved);
           throw new Error(result.problem);
         }}
         danger={{
-          title: "No way back",
+          title: words.danger,
           items:
             thrownAway === 0
               ? []
               : [
                   {
-                    title: "Delete what was thrown away",
-                    description: `${notes}. Until then anybody can bring them back.`,
-                    label: "Delete",
+                    title: words.delete,
+                    description: words.getDeleteDetail(thrownAway),
+                    label: words.deleteLabel,
                     confirm: {
-                      title: `Delete ${notes} for good?`,
-                      description: "Nobody can bring them back.",
-                      confirmLabel: `Delete ${notes}`,
-                      cancelLabel: "Keep them",
-                      errorText:
-                        "That didn’t get through. Nothing was deleted.",
+                      title: words.getDeleteTitle(thrownAway),
+                      description: words.deleteQuestion,
+                      confirmLabel: words.getDeleteConfirm(thrownAway),
+                      cancelLabel: words.keep,
+                      errorText: words.notDeleted,
                     },
                     onConfirm: async () => {
                       const result = await actions.deleteThrownAway(thrownAway);
                       if (result.ok) return;
-                      if (result.problem === "read-only")
+                      // The window says that it failed. These say more.
+                      if (["read-only", "unsure"].includes(result.problem))
                         sayProblem(result, "");
                       throw new Error(result.problem);
                     },

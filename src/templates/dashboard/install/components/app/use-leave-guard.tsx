@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/library/confirm-dialog/confirm-dialog";
+import { texts } from "../../lib/texts";
 import type { Go } from "./app-context";
 
 /**
@@ -75,10 +76,10 @@ export function useLeaveGuard(isDirty: boolean, go: Go) {
         }
         setWanted(undefined);
       }}
-      title="Leave without saving?"
-      description="What you wrote goes away."
-      confirmLabel="Leave"
-      cancelLabel="Keep writing"
+      title={texts.leave.title}
+      description={texts.leave.detail}
+      confirmLabel={texts.leave.yes}
+      cancelLabel={texts.leave.no}
       onConfirm={() => {
         isLeaving.current = true;
         if (wanted === "back") history.back();

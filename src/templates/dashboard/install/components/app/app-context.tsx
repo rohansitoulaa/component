@@ -19,6 +19,8 @@ import type {
   Result,
   SettingsValues,
 } from "../../lib/data/types";
+import type { Has } from "../../lib/data/has";
+import { texts } from "../../lib/texts";
 import { toast } from "@/library/toast/toast";
 import { saySlow } from "./say-slow";
 import { useConnection } from "./use-connection";
@@ -58,8 +60,8 @@ type AppValue = {
   go: Go;
   /** Asks for the page's data again. */
   refresh: () => void;
-  /** Whether there is a way back from it. */
-  canThrowAway: boolean;
+  /** What the data can answer. The rest is on no page. */
+  has: Has;
   /** Goes before every path, for an app that isn't at the root. */
   base: string;
 };
@@ -69,6 +71,9 @@ type Given = AppValue & {
   whenOnline: () => Promise<void>;
   /** Opens the window that says so. */
   onSignedOut: () => void;
+  /** Searched for in the bar, and kept out of the address. The list takes it. */
+  searched?: string;
+  onSearched: (words?: string) => void;
 };
 
 const Context = createContext<Given | null>(null);
@@ -87,6 +92,7 @@ export function AppProvider({
 }) {
   const { isOnline, whenOnline, checkOnline } = useConnection(given);
   const [isSignedOut, setIsSignedOut] = useState(false);
+  const [searched, onSearched] = useState<string>();
 
   // The same object until something in it changes. A new one would draw a page
   // again that is still waiting for its scripts, and empty its fields.
@@ -96,7 +102,7 @@ export function AppProvider({
     /** An action that never got to the server is an answer like any other. */
     function wrap<Sent extends unknown[], T>(
       act: (...sent: Sent) => Promise<Result<T>>,
-      { isSlowSaid = false, canWait = true } = {},
+      { isSlowSaid = false, canWait = true, isQuestion = false } = {},
     ) {
       return async (...sent: Sent): Promise<Result<T>> => {
         if (!canWait && !checkOnline()) {
@@ -110,7 +116,8 @@ export function AppProvider({
             setIsSignedOut(true);
           return result;
         } catch {
-          return { ok: false, problem: "failed" };
+          // It was on its way, and nobody can say how far it got.
+          return { ok: false, problem: isQuestion ? "failed" : "unsure" };
         }
       };
     }
@@ -119,9 +126,11 @@ export function AppProvider({
       ...value,
       whenOnline,
       onSignedOut: () => setIsSignedOut(true),
+      searched,
+      onSearched,
       actions: {
         ...actions,
-        findNotes: wrap(actions.findNotes),
+        findNotes: wrap(actions.findNotes, { isQuestion: true }),
         markRead: wrap(actions.markRead),
         addAnswer: wrap(actions.addAnswer),
         change: wrap(actions.change, { isSlowSaid: true }),
@@ -137,7 +146,7 @@ export function AppProvider({
         // have loaded.
       },
     };
-  }, [value, whenOnline, checkOnline]);
+  }, [value, searched, whenOnline, checkOnline]);
 
   return (
     <Context value={all}>
@@ -147,20 +156,20 @@ export function AppProvider({
         onOpenChange={setIsSignedOut}
         dismissible={false}
         size="sm"
-        title="You’ve been signed out."
-        description="What you wrote is still here."
+        title={texts.frame.signedOut}
+        description={texts.frame.signedOutDetail}
         actions={
           <>
             {/* This page can't know that it worked in the other tab. */}
             <Button variant="outline" data-close>
-              I’m back in
+              {texts.frame.backIn}
             </Button>
             <a
               href={`${value.base}/sign-in`}
               target="_blank"
               className={getButtonClass()}
             >
-              Sign in
+              {texts.frame.signIn}
             </a>
           </>
         }
@@ -184,25 +193,34 @@ export function sayProblem(
   again?: () => void,
 ) {
   if (result.ok) return;
+  const { why } = texts;
   switch (result.problem) {
     case "read-only":
       // The same one again, however many buttons are tried.
-      toast("This is example data, so nothing was saved.", { id: "read-only" });
+      toast(why["read-only"], { id: "read-only" });
       break;
     case "not-allowed":
-      toast.error(still, { description: "That isn’t yours to change." });
+      toast.error(still, { description: why["not-allowed"] });
       break;
     case "signed-out":
       // The window over the page says why.
       toast.error(still);
       break;
     case "offline":
-      toast.error(still, { description: "There’s no connection." });
+      toast.error(still, { description: why.offline });
+      break;
+    case "moved":
+      // The page is asked again by itself.
+      toast(why.moved);
+      break;
+    case "unsure":
+      // Not `still`: that isn't known. And no button to do it twice.
+      toast.error(why.noAnswer, { description: why.unsure });
       break;
     default:
       toast.error(still, {
-        description: "That didn’t get through.",
-        action: again && { label: "Again", onClick: again },
+        description: why.failed,
+        action: again && { label: why.again, onClick: again },
       });
   }
 }

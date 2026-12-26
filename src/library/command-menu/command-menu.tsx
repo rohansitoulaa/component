@@ -61,6 +61,8 @@ export interface CommandMenuProps extends Omit<
   recentLabel?: string;
   /** Where a search over everything leads, for what isn't among the items. It gets a last line of its own. */
   getSearchHref?: (query: string) => string;
+  /** The same without an address, for words that shouldn't stand in one. `getSearchHref` goes first. */
+  onSearch?: (query: string) => void;
   /** What that line says. */
   getSearchLabel?: (query: string) => string;
   /** Shown when nothing matches. */
@@ -89,6 +91,7 @@ export function CommandMenu({
   recentKey,
   recentLabel = "Recent",
   getSearchHref,
+  onSearch,
   getSearchLabel = (query) => `Search for “${query}”`,
   getEmptyText = (query) => `Nothing called “${query}”.`,
   getCountText = (count) => `${count} ${count === 1 ? "result" : "results"}`,
@@ -140,10 +143,11 @@ export function CommandMenu({
   const isSearch = query.trim() !== "";
   const found = isSearch ? find(items, query) : [];
   const searchAll = isSearch &&
-    getSearchHref && {
+    (getSearchHref || onSearch) && {
       id: `${ownId}-search`,
       label: getSearchLabel(query.trim()),
-      href: getSearchHref(query.trim()),
+      href: getSearchHref?.(query.trim()),
+      onSelect: getSearchHref ? undefined : () => onSearch?.(query.trim()),
     };
   const groups: Group[] = isSearch
     ? [{ items: found }, ...(searchAll ? [{ items: [searchAll] }] : [])]
@@ -154,6 +158,7 @@ export function CommandMenu({
   function pick(item: CommandMenuItem) {
     if (item === searchAll) {
       flushSync(() => change(false));
+      searchAll.onSelect?.();
       return;
     }
     const next = [item.id, ...picked.filter((each) => each !== item.id)];
@@ -244,6 +249,7 @@ export function CommandMenu({
             </svg>
             <input
               ref={input}
+              id={`${ownId}-input`}
               type="text"
               role="combobox"
               aria-label={label}

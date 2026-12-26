@@ -1,5 +1,5 @@
-/* What a note and a person are. Change this file first: the compiler then
-   shows every place that has to follow. */
+/* What a note and a person are. After a change here the compiler names every
+   place that has to follow, and only those: the words are in lib/texts.ts. */
 
 export type Problem =
   | "not-found"
@@ -11,6 +11,10 @@ export type Problem =
   | "invalid"
   /** Only the browser says this: there is no connection, and it can't wait for one. */
   | "offline"
+  /** Somebody else moved it to another status while the page was open. */
+  | "moved"
+  /** It was sent and no answer came, so it may have arrived. */
+  | "unsure"
   | "failed";
 
 /** Everything that can go wrong comes back as a value. Nothing is thrown. */
@@ -43,8 +47,9 @@ export type Place = {
   id: string;
   name: string;
   /** Such as "06:00". What is read before it was read in time. */
-  nightEndsAt: string;
-  owner: PersonRef;
+  nightEndsAt?: string;
+  /** Who decides what others may see here. */
+  owner?: PersonRef;
 };
 
 /** Who is signed in, and where. */
@@ -53,25 +58,27 @@ export type Me = Person & { place: Place };
 /** As much of a person as a note has to show. */
 export type PersonRef = Pick<Person, "id" | "name" | "phone">;
 
-export type NoteKind = "broken" | "to-do" | "to-know";
-
 export type Note = {
   /** Never a name or a title: it stands in the address. */
   id: string;
   title: string;
   text: string;
-  kind: NoteKind;
-  /** What is only good to know has nothing left to do, so it is done from the start. */
-  status: "open" | "done";
+  /** One of `kinds` in lib/app.ts. */
+  kind?: string;
+  /**
+   * One of `statuses` in lib/app.ts. The door answers "failed" for any other.
+   * What is only good to know is finished from the start.
+   */
+  status: string;
   /** It can't wait. */
-  urgent: boolean;
+  urgent?: boolean;
   /** What it is about, such as "Freezer two". Notes about the same thing are listed together. */
   thing?: string;
-  /** What happens now, such as "Reyes comes at seven". */
+  /** What happens now, such as "Somebody comes at seven". */
   next?: string;
   /** What it turned out to be, such as "the door seal". */
   cause?: string;
-  by: PersonId;
+  by?: PersonId;
   for?: PersonId;
   /** With its offset, such as "2027-06-13T23:40-07:00". */
   writtenAt: string;
@@ -81,11 +88,11 @@ export type Note = {
 
 /** A note in a list, for the one who asks. */
 export type NoteRow = Omit<Note, "by" | "for" | "readBy"> & {
-  by: PersonRef;
+  by?: PersonRef;
   for?: PersonRef;
   /** When the one who asks read it. Your own note is read from the start. */
   readAt?: string;
-  answers: number;
+  answers?: number;
   lastAnswerAt?: string;
 };
 
@@ -95,44 +102,49 @@ export type HistoryItem = {
   /** Who wrote it. */
   by?: PersonRef;
   text: string;
-  /** The app wrote it, such as "Marcus read it." */
+  /** The app wrote it, such as "Ada read it." */
   isSystem?: boolean;
 };
 
 export type NoteWithHistory = {
-  note: NoteRow & { readBy: { person: PersonRef; at: string }[] };
-  /** The oldest first. The note itself is the first one. */
+  note: NoteRow & { readBy?: { person: PersonRef; at: string }[] };
+  /** The oldest first. The note itself is the first one, if it has no other place. */
   history: HistoryItem[];
   /** Earlier notes about the same thing, the newest first. */
-  before: Pick<Note, "id" | "title" | "writtenAt" | "cause">[];
+  before?: Pick<Note, "id" | "title" | "writtenAt" | "cause">[];
   /** Whom it can be given to. */
   people: PersonRef[];
   /** The time at the door when it was opened. */
   now: string;
 };
 
+/** The first page. What belongs on it is the one thing that every product says
+    for itself: here it is last night, and at a workshop what is promised today. */
 export type Today = {
-  /** The day the night began on, such as "2027-06-13". */
-  night: string;
-  /** Every note from it, the newest first. */
+  /** The day it is about, such as "2027-06-13". Here the one the night began on. */
+  day: string;
+  /** What to go through now, in the order it is shown. */
   notes: NoteRow[];
-  /** What is broken and not fixed, from any night. */
-  broken: NoteRow[];
-  on: { person: PersonRef; from: string; until: string }[];
+  /** What isn't finished from before. It stands beside the list. */
+  still: NoteRow[];
+  /** Who works today. Without anybody it isn't shown. */
+  on?: { person: PersonRef; from: string; until: string }[];
   /** Who was there in the night. Rung when nobody wrote anything. */
   nightPerson?: PersonRef;
   /** Only while there has never been a note: what else a new place needs. */
   start?: { hasSomebody: boolean; hasNight: boolean };
 };
 
-/** What the menu shows beside its pages. */
-export type Counts = { unread: number; broken: number };
+/** What the menu shows: how much of today is left, and how much from before. */
+export type Counts = { today: number; still: number };
 
 export type NoteQuery = {
   q?: string;
-  kind?: NoteKind;
-  status?: Note["status"] | "thrown-away";
+  kind?: string;
+  /** One of `statuses` in lib/app.ts, or "thrown-away". */
+  status?: string;
   by?: PersonId;
+  for?: PersonId;
   sort: "-written" | "written" | "title" | "-title";
   page: number;
 };
@@ -149,9 +161,10 @@ export type NotePage = {
   perPage: number;
   /** How many each choice would show, with the other filters as they are. */
   counts: {
-    kind: Record<NoteKind, number>;
-    status: Record<NonNullable<NoteQuery["status"]>, number>;
-    by: Record<PersonId, number>;
+    kind?: Record<string, number>;
+    status: Record<string, number>;
+    by?: Record<PersonId, number>;
+    for?: Record<PersonId, number>;
   };
   people: PersonRef[];
 };
@@ -159,15 +172,18 @@ export type NotePage = {
 export type NewNote = {
   /** The first line becomes the title. */
   words: string;
-  kind: NoteKind;
+  kind?: string;
   for?: PersonId;
   urgent: boolean;
 };
 
 export type NoteChange = {
   words?: string;
-  kind?: NoteKind;
-  status?: Note["status"];
+  kind?: string;
+  status?: string;
+  /** What the page showed, whenever `status` is there. If it is another one by
+      now, answer "moved": two quick taps must not go two steps. */
+  from?: string;
   /** Null takes it from everybody. */
   for?: PersonId | null;
 };
@@ -196,12 +212,12 @@ export type Week = {
   /** More can still come. */
   isRunning: boolean;
   hasBefore: boolean;
-  nightEndsAt: string;
+  nightEndsAt?: string;
   left: Figure;
   leftBefore: Figure;
   readInTime: Figure;
-  /** Written by the end of that week, and not fixed today. */
-  stillBroken: Figure;
+  /** Broken by the end of that week, and not fixed today. */
+  still: Figure;
   /** The week before and this one. None when there has never been a note. */
   nights: { night: string; count: Figure }[];
   /** What broke more than once, the most often first. */
@@ -220,7 +236,7 @@ export type Settings = {
   /** The app rings nobody. Whatever does has to look here first. */
   night: { broken: boolean; questions: boolean; from: string };
   /** Only for whoever may change it. */
-  place?: { name: string; nightEndsAt: string; thrownAway: number };
+  place?: { name: string; nightEndsAt?: string; thrownAway: number };
 };
 
 /** One part of the settings at a time. */

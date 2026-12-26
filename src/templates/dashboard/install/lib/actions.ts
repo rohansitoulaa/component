@@ -3,22 +3,27 @@
 import { refresh } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { createChanges, readNoteForm, type NoteFormState } from "./changes";
-import { api, as } from "./data/index";
+import { api, as, has } from "./data/index";
 import type {
   NoteChange,
   NoteQuery,
   Result,
   SettingsValues,
 } from "./data/types";
+import { getNotePath } from "./query";
 
 /* What the pages can do. The checks are in lib/changes.ts. Each function here
    is an address that anybody can post to. */
 
-const changes = createChanges(api, as, unstable_rethrow);
+const changes = createChanges(api, {
+  as,
+  rethrow: unstable_rethrow,
+  knowsWriters: has.getWriters,
+});
 
 /** The page asks again, so it shows what is there now. */
 function update<T>(result: Result<T>) {
-  if (result.ok) refresh();
+  if (result.ok || result.problem === "moved") refresh();
   return result;
 }
 
@@ -69,5 +74,5 @@ export async function sendNote(
     return { problem: result.problem, fields: result.fields, values };
   }
   refresh();
-  redirect(`/notes/${result.data.id}`, "replace");
+  redirect(getNotePath(result.data.id), "replace");
 }

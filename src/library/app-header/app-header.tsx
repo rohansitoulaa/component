@@ -40,6 +40,8 @@ export interface AppHeaderProps extends Omit<
   searchRecentKey?: string;
   /** Where a search over everything leads. It is the last line of the search. */
   getSearchHref?: (query: string) => string;
+  /** The same without an address, for words that shouldn't stand in one. */
+  onSearch?: (query: string) => void;
   /** What that line says, such as "Search all notes for rye". */
   getSearchLabel?: (query: string) => string;
   /** Who is signed in, and what their menu holds. */
@@ -74,6 +76,7 @@ export function AppHeader({
   searchLabel = "Search",
   searchRecentKey,
   getSearchHref,
+  onSearch,
   getSearchLabel,
   account,
   accountLabel = "Account",
@@ -114,6 +117,7 @@ export function AppHeader({
             placeholder={searchLabel}
             recentKey={searchRecentKey}
             getSearchHref={getSearchHref}
+            onSearch={onSearch}
             getSearchLabel={getSearchLabel}
             linkComponent={linkComponent}
             trigger={

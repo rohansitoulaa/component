@@ -34,7 +34,11 @@ const code = bundle(`
       }} />;
   }
   document.body.innerHTML = "<div></div>";
-  createRoot(document.body.firstChild).render(<List />);
+  const root = createRoot(document.body.firstChild);
+  root.render(<List />);
+  window.drawWithoutMarks = () => root.render(
+    <InboxList label="Orders" items={["1041", "1042"].map((id) => (
+      { id, title: "Oak, 30 by 40", time: id, href: "#" }))} />);
 `);
 
 openPages(code, ["inbox-list", "button", "skeleton"]);
@@ -71,3 +75,16 @@ for (const width of [320, 375, 768, 1440]) {
     }
   });
 }
+
+test("where nobody keeps who read what, no row says that it isn't read", async () => {
+  await run("drawWithoutMarks()");
+  await expect("document.querySelectorAll('li').length", 2, "rows");
+  assert.doesNotMatch(await run("document.body.textContent"), /Not read/);
+  assert.equal(await run("document.querySelectorAll('li button').length"), 0);
+  assert.equal(
+    await run("document.querySelectorAll('[data-unread]').length"),
+    0,
+  );
+  // What stands in front needn't be a time.
+  assert.equal(await run("document.querySelectorAll('li time').length"), 0);
+});

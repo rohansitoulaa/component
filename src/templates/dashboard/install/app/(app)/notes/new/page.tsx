@@ -1,13 +1,20 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { NewNotePage } from "../../../../components/app/note-form";
-import { api } from "../../../../lib/data/index";
+import { api, has } from "../../../../lib/data/index";
+import { texts } from "../../../../lib/texts";
 
-export const metadata: Metadata = { title: "Leave a note" };
+export const metadata: Metadata = { title: texts.pages.new };
 
 type Props = { searchParams: Promise<{ to?: string | string[] }> };
 
 export default async function Page({ searchParams }: Props) {
-  const [people, { to }] = await Promise.all([api.getPeople(), searchParams]);
+  if (!has.addNote) notFound();
+  const [people, { to }] = await Promise.all([
+    // Without them it is for everybody.
+    has.getPeople ? api.getPeople() : ({ ok: true, data: [] } as const),
+    searchParams,
+  ]);
   return (
     <NewNotePage
       result={

@@ -23,50 +23,44 @@ import { app } from "../../lib/app";
 import type {
   HistoryItem,
   NoteChange,
-  NoteKind,
   NoteWithHistory,
   Result,
 } from "../../lib/data/types";
-import { formatDate, formatDay, getMonthName } from "../../lib/dates";
+import { formatDate } from "../../lib/dates";
 import { may } from "../../lib/may";
-import { getFirstName, inWords, joinWords, maxWords } from "../../lib/words";
+import { getNotePath, getNotesPath } from "../../lib/query";
+import {
+  findKind,
+  getBefore,
+  getNext,
+  getStatus,
+  getStatusIn,
+  hasStatus,
+  isFinished,
+} from "../../lib/statuses";
+import { texts } from "../../lib/texts";
+import { getFirstName, joinWords, maxWords } from "../../lib/words";
 import { sayProblem, useApp } from "./app-context";
 import { PageHeader } from "./app-frame";
-import { getChoices } from "./note-form";
-import { getDay, getNightName, getPeople, getTime } from "./note-words";
+import { getChoices } from "./choices";
+import { getFacts, getStory } from "./note-row";
+import { getDay, getNightName, getTime } from "./note-words";
 import { PageProblem } from "./page-problem";
 import { RingLink } from "./ring-link";
 import { linkClass } from "./styles";
 
+const { one: words, list: labels, pages } = texts;
+const unsure = `${texts.why.noAnswer} ${texts.why.unsure}`;
+
+/** A second tap within this time was meant for the button that was there. */
+const doubleTap = 600;
+
 export function NotePage({ result }: { result?: Result<NoteWithHistory> }) {
   if (!result) return <Waiting />;
-  if (!result.ok) return <PageProblem title="Note" problem={result.problem} />;
+  if (!result.ok)
+    return <PageProblem title={texts.pages.one} problem={result.problem} />;
   // Another note starts over: nothing typed for one ends up in the next.
   return <OneNote key={result.data.note.id} {...result.data} />;
-}
-
-/** "Third time since October. It was the door seal both times before." */
-function getStory({ note, before }: NoteWithHistory, meId: string) {
-  if (before.length === 0) {
-    const day = formatDay(getDay(note.writtenAt));
-    return `${getPeople(note, meId)}. ${day}, ${getTime(note.writtenAt)}.`;
-  }
-  const times =
-    "Second Third Fourth Fifth Sixth Seventh Eighth Ninth Tenth".split(" ");
-  const time = times[before.length - 1];
-  const since = getMonthName(getDay(before[before.length - 1].writtenAt));
-  const first = time
-    ? `${time} time since ${since}.`
-    : `It has been here ${before.length} times since ${since}.`;
-  const [{ cause }] = before;
-  if (!cause || before.some((other) => other.cause !== cause)) return first;
-  const often =
-    before.length === 1
-      ? "last time"
-      : before.length === 2
-        ? "both times before"
-        : `all ${inWords(before.length)} times before`;
-  return `${first} It was ${cause} ${often}.`;
 }
 
 const toEntry = ({
@@ -86,18 +80,22 @@ const toEntry = ({
 });
 
 function OneNote(data: NoteWithHistory) {
-  const { history, before, people, now } = data;
-  const { me, actions, to, canThrowAway } = useApp();
+  const { history, before = [], people, now } = data;
+  const { me, actions, to, has } = useApp();
   const [, startChange] = useTransition();
   /** What was chosen shows at once, and goes back if it didn't get through. */
   const [note, setNote] = useOptimistic(data.note);
-  const isUnread = data.note.readAt === undefined;
+  const isUnread = has.markRead && data.note.readAt === undefined;
+  /** The button says the next status at once, so a second tap would skip one. */
+  const lastPress = useRef(-doubleTap);
   const [readFailed, setReadFailed] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   /** Kept while the page is open, so closing the window loses nothing. */
   const [draft, setDraft] = useState<string>();
   const [error, setError] = useState<string>();
   const [isSaving, setIsSaving] = useState(false);
+  /** The last answer was sent, and nobody knows whether it arrived. */
+  const [isUnsure, setIsUnsure] = useState(false);
   const more = useRef<HTMLButtonElement>(null);
 
   // Opening it counts as reading it.
@@ -122,19 +120,27 @@ function OneNote(data: NoteWithHistory) {
       toEntry({
         id: `${id}-read-${me.id}`,
         at: now,
-        text: readFailed
-          ? "It didn’t get through that you read it."
-          : `${getFirstName(me.name)} read it.`,
+        text: readFailed ? words.notRead : words.getRead(getFirstName(me.name)),
         isSystem: true,
       }),
     );
   }
 
-  const mayChange = may(me, "change", note.by.id);
-  const mayThrowAway = canThrowAway && may(me, "throw-away", note.by.id);
+  // Where nobody knows who wrote it, nobody has notes of their own.
+  const writer = has.getWriters ? note.by?.id : undefined;
+  const mayChange = has.change && may(me, "change", writer);
+  const mayThrowAway = has.throwAway && may(me, "throw-away", writer);
   const isAway = note.thrownAwayAt !== undefined;
-  const done = isAway ? undefined : app.kinds[note.kind].done;
-  const name = note.thing ?? `“${note.title}”`;
+  const isOnItsWay = has.change && !isAway && hasStatus(note);
+  const status = getStatus(note);
+  /** The next one, and from the last one back. */
+  const next = getNext(note);
+  const step = next
+    ? { to: next.id, label: next.button ?? next.label }
+    : status.back && { to: getBefore(note)?.id, label: status.back };
+  const kind = findKind(note.kind);
+  const nobody = app.who.for?.nobody ?? texts.frame.everybody;
+  const name = words.getName(note.title, note.thing);
 
   function change(next: NoteChange, still: string, said?: () => void) {
     startChange(async () => {
@@ -142,7 +148,7 @@ function OneNote(data: NoteWithHistory) {
       setNote((before) => ({
         ...before,
         ...(status && { status }),
-        ...(kind && { kind, status: kind === "to-know" ? "done" : "open" }),
+        ...(kind && { kind, status: getStatusIn(kind, before) }),
         ...(forWhom !== undefined && {
           for: people.find((person) => person.id === forWhom),
         }),
@@ -153,17 +159,30 @@ function OneNote(data: NoteWithHistory) {
     });
   }
 
-  function setStatus(status: "open" | "done", isUndo = false) {
+  function goTo(to: string, from: string, isUndo = false) {
+    const { statuses } = app;
+    const isBack =
+      statuses.findIndex((each) => each.id === to) <
+      statuses.findIndex((each) => each.id === from);
+    const say = (status: string) => getStatus({ ...note, status }).is;
     change(
-      { status },
-      `${name} is still ${app.statuses[note.status].toLowerCase()}.`,
+      // The server only does it if the note is still where this page shows it.
+      { status: to, from },
+      words.getStill(name, say(from)),
       () => {
-        if (status === "open" || isUndo) return;
-        toast(`${name} is ${note.kind === "broken" ? "fixed" : "done"}.`, {
-          action: { label: "Undo", onClick: () => setStatus("open", true) },
+        if (isBack || isUndo) return;
+        toast(words.getNow(name, say(to)), {
+          action: { label: labels.undo, onClick: () => goTo(from, to, true) },
         });
       },
     );
+  }
+
+  function press(to?: string) {
+    const now = performance.now();
+    const isSecond = now - lastPress.current < doubleTap;
+    lastPress.current = now;
+    if (to && to !== note.status && !isSecond) goTo(to, note.status);
   }
 
   function move(isBack: boolean) {
@@ -176,20 +195,20 @@ function OneNote(data: NoteWithHistory) {
         ? await actions.bringBack([id])
         : await actions.throwAway([id]);
       if (!result.ok) {
-        const still = isBack ? "It’s still thrown away." : "It’s still here.";
+        const still = isBack ? words.stillAway : words.stillHere;
         sayProblem(result, still, () => move(isBack));
       } else if (!isBack) {
-        toast("Thrown away. It stays for 30 days.", {
-          action: { label: "Undo", onClick: () => move(true) },
+        toast(words.thrownAway, {
+          action: { label: labels.undo, onClick: () => move(true) },
         });
       }
     });
   }
 
   async function saveWords() {
-    const words = draft ?? joinWords(note);
+    const written = draft ?? joinWords(note);
     setIsSaving(true);
-    const result = await actions.change(id, { words });
+    const result = await actions.change(id, { words: written });
     setIsSaving(false);
     if (result.ok) {
       setDraft(undefined);
@@ -200,17 +219,19 @@ function OneNote(data: NoteWithHistory) {
     setError(
       result.fields?.words ??
         (result.problem === "read-only"
-          ? "This is example data, so nothing was saved."
-          : "That didn’t get through. It’s all still here."),
+          ? texts.why["read-only"]
+          : result.problem === "unsure"
+            ? unsure
+            : words.notSaved),
     );
   }
 
   const menu = [
     ...(mayChange && !isAway
-      ? [{ label: "Change the words", onSelect: () => setIsEditing(true) }]
+      ? [{ label: words.change, onSelect: () => setIsEditing(true) }]
       : []),
     ...(mayThrowAway && !isAway
-      ? [{ label: "Throw away", onSelect: () => move(false) }]
+      ? [{ label: labels.throwAway, onSelect: () => move(false) }]
       : []),
   ];
 
@@ -218,12 +239,10 @@ function OneNote(data: NoteWithHistory) {
     <>
       <PageHeader
         title={note.title}
-        detail={
-          isAway ? "Thrown away. It stays for 30 days." : getStory(data, me.id)
-        }
+        detail={isAway ? words.thrownAway : getStory(data, me.id)}
         breadcrumbs={[
-          { label: "All notes", href: to("/notes") },
-          { label: note.title, href: to(`/notes/${id}`) },
+          { label: pages.list, href: to(getNotesPath()) },
+          { label: note.title, href: to(getNotePath(id)) },
         ]}
         actions={
           <>
@@ -234,20 +253,18 @@ function OneNote(data: NoteWithHistory) {
                 className="max-md:h-11"
               />
             )}
-            {done && (
+            {isOnItsWay && step && (
               <Button
                 className="max-md:h-11"
-                variant={note.status === "open" ? "primary" : "outline"}
-                onClick={() =>
-                  setStatus(note.status === "open" ? "done" : "open")
-                }
+                variant={isFinished(note) ? "outline" : "primary"}
+                onClick={() => press(step.to)}
               >
-                {note.status === "open" ? done.label : done.undo}
+                {step.label}
               </Button>
             )}
             {isAway && mayThrowAway && (
               <Button className="max-md:h-11" onClick={() => move(true)}>
-                Bring it back
+                {words.bringBack}
               </Button>
             )}
             {menu.length > 0 && (
@@ -257,7 +274,7 @@ function OneNote(data: NoteWithHistory) {
                   <IconButton
                     ref={more}
                     variant="outline"
-                    label="More"
+                    label={words.more}
                     className="max-md:size-11 max-sm:grow-0!"
                   >
                     <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden>
@@ -274,44 +291,49 @@ function OneNote(data: NoteWithHistory) {
       <Layout
         first={
           <>
-            <Detail label="For" isStacked>
-              {mayChange && !isAway ? (
-                <Select
-                  size="sm"
-                  aria-label="For"
-                  className={selectClass}
-                  options={getChoices(people, me.id)}
-                  value={note.for?.id ?? "all"}
-                  onValueChange={(value) =>
-                    change(
-                      { for: value === "all" ? null : value },
-                      `It’s still for ${note.for ? getFirstName(note.for.name) : "everybody"}.`,
-                    )
-                  }
-                />
-              ) : (
-                (note.for?.name ?? "Everybody")
-              )}
-            </Detail>
-            {app.kinds[note.kind].done && (
-              <Detail label="Status" isStacked>
-                {isAway ? (
-                  app.statuses["thrown-away"]
-                ) : (
+            {app.who.for && (
+              <Detail label={app.who.for.label} isStacked>
+                {mayChange && !isAway ? (
                   <Select
                     size="sm"
-                    aria-label="Status"
+                    name="for"
+                    aria-label={app.who.for.label}
                     className={selectClass}
-                    options={(["open", "done"] as const).map((value) => ({
-                      value,
-                      label: app.statuses[value],
-                    }))}
-                    value={note.status}
+                    options={getChoices(people, me.id)}
+                    value={note.for?.id ?? "all"}
                     onValueChange={(value) =>
-                      value !== note.status &&
-                      setStatus(value === "done" ? "done" : "open")
+                      change(
+                        { for: value === "all" ? null : value },
+                        words.getStillFor(
+                          note.for ? getFirstName(note.for.name) : nobody,
+                        ),
+                      )
                     }
                   />
+                ) : (
+                  (note.for?.name ?? nobody)
+                )}
+              </Detail>
+            )}
+            {hasStatus(note) && (
+              <Detail label={labels.status} isStacked>
+                {isOnItsWay ? (
+                  <Select
+                    size="sm"
+                    name="status"
+                    aria-label={labels.status}
+                    className={selectClass}
+                    options={app.statuses.map(({ id, label }) => ({
+                      value: id,
+                      label,
+                    }))}
+                    value={note.status}
+                    onValueChange={(value) => press(value ?? undefined)}
+                  />
+                ) : isAway ? (
+                  labels.thrownAway
+                ) : (
+                  status.label
                 )}
               </Detail>
             )}
@@ -319,54 +341,59 @@ function OneNote(data: NoteWithHistory) {
         }
         rest={
           <>
-            <Detail label="Kind">
-              {mayChange && !isAway ? (
-                <Select
-                  size="sm"
-                  aria-label="Kind"
-                  className={selectClass}
-                  options={Object.entries(app.kinds).map(
-                    ([value, { label }]) => ({ value, label }),
-                  )}
-                  value={note.kind}
-                  onValueChange={(value) =>
-                    value !== note.kind &&
-                    change(
-                      { kind: value as NoteKind },
-                      `It’s still under “${app.kinds[note.kind].label}”.`,
-                    )
-                  }
-                />
-              ) : (
-                app.kinds[note.kind].label
-              )}
-            </Detail>
-            <Detail label="Written">
-              {formatDay(getDay(note.writtenAt), { short: true })},{" "}
-              {getTime(note.writtenAt)} by {getFirstName(note.by.name)}
-            </Detail>
+            {kind && (
+              <Detail label={labels.kind}>
+                {mayChange && !isAway ? (
+                  <Select
+                    size="sm"
+                    name="kind"
+                    aria-label={labels.kind}
+                    className={selectClass}
+                    options={app.kinds.map(({ id, label }) => ({
+                      value: id,
+                      label,
+                    }))}
+                    value={kind.id}
+                    onValueChange={(value) =>
+                      value &&
+                      value !== kind.id &&
+                      change({ kind: value }, words.getStillUnder(kind.label))
+                    }
+                  />
+                ) : (
+                  kind.label
+                )}
+              </Detail>
+            )}
+            {getFacts(note).map(({ label, value }) => (
+              <Detail key={label} label={label}>
+                {value}
+              </Detail>
+            ))}
             {/* There from the start, so nothing moves once this one counts. */}
-            <Detail label="Read by">
-              {note.readBy.length > 0 ? (
-                <AvatarGroup
-                  size="sm"
-                  people={note.readBy.map(({ person }) => person)}
-                />
-              ) : (
-                "Nobody yet"
-              )}
-            </Detail>
+            {has.markRead && note.readBy && (
+              <Detail label={words.readBy}>
+                {note.readBy.length > 0 ? (
+                  <AvatarGroup
+                    size="sm"
+                    people={note.readBy.map(({ person }) => person)}
+                  />
+                ) : (
+                  words.nobodyYet
+                )}
+              </Detail>
+            )}
           </>
         }
         before={
           before.length > 0 && (
             <section>
-              <h2 className="text-lg font-semibold">It was here before</h2>
+              <h2 className="text-lg font-semibold">{words.before}</h2>
               <ul className="mt-2 divide-y divide-border border-y border-border">
                 {before.map((other) => (
                   <li key={other.id} className="py-3">
                     <SiteLink
-                      href={to(`/notes/${other.id}`)}
+                      href={to(getNotePath(other.id))}
                       className={linkClass}
                     >
                       {formatDate(getDay(other.writtenAt))}
@@ -382,17 +409,27 @@ function OneNote(data: NoteWithHistory) {
         }
       >
         <History
-          label="What happened"
+          label={words.history}
+          emptyText={words.empty}
+          fieldLabel={words.answer}
+          addLabel={words.addAnswer}
           className="py-0"
           entries={entries}
-          closedText={isAway && "Bring it back to add something."}
-          onAdd={async (text, key) => {
-            const result = await actions.addAnswer(id, text, key);
-            if (result.ok) return toEntry(result.data);
-            // The entry says that it isn't saved. This says why.
-            if (result.problem !== "failed") sayProblem(result, "Not added.");
-            throw new Error(result.problem);
-          }}
+          closedText={isAway && words.closed}
+          failedText={isUnsure ? unsure : texts.why.failed}
+          onAdd={
+            !has.addAnswer
+              ? undefined
+              : async (text, key) => {
+                  const result = await actions.addAnswer(id, text, key);
+                  if (result.ok) return toEntry(result.data);
+                  setIsUnsure(result.problem === "unsure");
+                  // The entry says that it isn't saved. This says why.
+                  if (!["failed", "unsure"].includes(result.problem))
+                    sayProblem(result, words.notAdded);
+                  throw new Error(result.problem);
+                }
+          }
         />
       </Layout>
       <Dialog
@@ -400,21 +437,22 @@ function OneNote(data: NoteWithHistory) {
         onOpenChange={setIsEditing}
         dismissible={!isSaving}
         finalFocus={more}
-        title="Change the words"
+        title={words.change}
         actions={
           <>
             <Button variant="outline" data-close disabled={isSaving}>
-              Cancel
+              {words.cancel}
             </Button>
             <Button loading={isSaving} onClick={saveWords}>
-              Save
+              {words.save}
             </Button>
           </>
         }
       >
         <TextArea
-          aria-label="The note"
-          hint="The first line is the title."
+          name="words"
+          aria-label={words.words}
+          hint={words.wordsHint}
           error={error}
           minRows={4}
           maxLength={maxWords}
@@ -485,33 +523,33 @@ function Waiting() {
   return (
     <>
       <PageHeader
-        title={<Skeleton label="Loading">Freezer two is up again.</Skeleton>}
-        detail={
-          <Skeleton>
-            Third time since October. It was the same both times before.
-          </Skeleton>
-        }
+        title={<Skeleton label={texts.loading}>{words.waitingTitle}</Skeleton>}
+        detail={<Skeleton>{words.waitingDetail}</Skeleton>}
         actions={<Skeleton shape="block" className="h-11 md:h-10 md:w-56" />}
       />
       <Layout
         first={
           <>
-            <Detail label="For" isStacked>
-              <Skeleton shape="block" className="h-11 max-w-52 md:h-9" />
-            </Detail>
-            <Detail label="Status" isStacked>
+            {app.who.for && (
+              <Detail label={app.who.for.label} isStacked>
+                <Skeleton shape="block" className="h-11 max-w-52 md:h-9" />
+              </Detail>
+            )}
+            <Detail label={labels.status} isStacked>
               <Skeleton shape="block" className="h-11 max-w-52 md:h-9" />
             </Detail>
           </>
         }
         rest={
-          <Detail label="Kind">
-            <Skeleton lines={1} />
-          </Detail>
+          app.kinds.length > 0 && (
+            <Detail label={labels.kind}>
+              <Skeleton lines={1} />
+            </Detail>
+          )
         }
       >
         <div className="grid gap-4 px-4 md:px-8">
-          <h2 className="text-lg font-semibold">What happened</h2>
+          <h2 className="text-lg font-semibold">{words.history}</h2>
           {["one", "two", "three"].map((key) => (
             <Skeleton key={key} lines={2} />
           ))}

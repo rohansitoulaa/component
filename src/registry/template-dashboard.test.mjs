@@ -13,7 +13,9 @@ const install = "../templates/dashboard/install";
 const lib = `${install}/lib`;
 const { createExample, toApi, toData } = await import(`${lib}/data/example.ts`);
 const { chooseData, createDoor } = await import(`${lib}/data/door.ts`);
-const { notBuilt, own } = await import(`${lib}/data/own.ts`);
+const { own } = await import(`${lib}/data/own.ts`);
+const { leftOut, notBuilt, refuse } = await import(`${lib}/data/refuse.ts`);
+const { getHas, hasPage } = await import(`${lib}/data/has.ts`);
 const { createChanges, readNoteForm } = await import(`${lib}/changes.ts`);
 const { getNotesPath, readQuery, readWeek } = await import(`${lib}/query.ts`);
 const { joinWords, splitWords } = await import(`${lib}/words.ts`);
@@ -74,15 +76,16 @@ run(`
   const actions = { findNotes: nothing, markRead: nothing, addAnswer: nothing, change: nothing,
     throwAway: nothing, bringBack: nothing, deleteThrownAway: nothing,
     saveSettings: nothing, invite: nothing, sendNote: async () => ({}) };
-  globalThis.drawPage = (name, result, me) => {
+  globalThis.drawPage = (name, result, me, has = globalThis.everything) => {
     const Page = pages[name];
     return renderToString(
-      <AppFrame me={me} actions={actions} canThrowAway><Page result={result} /></AppFrame>
+      <AppFrame me={me} actions={actions} has={has}><Page result={result} /></AppFrame>
     );
   };
   globalThis.drawFrame = () => renderToString(<AppFrame />);
 `);
 const { drawPage, drawFrame, drawnApp } = globalThis;
+globalThis.everything = getHas(toData(toApi(createExample())));
 const toText = (html) =>
   html.replaceAll("<!-- -->", "").replaceAll(/<[^>]*>/g, "\n");
 
@@ -106,6 +109,8 @@ const problems = [
   "read-only",
   "invalid",
   "offline",
+  "moved",
+  "unsure",
   "failed",
 ];
 
@@ -219,8 +224,7 @@ function loadActions(setup = `{ data: "own", signIn: "elsewhere" }`) {
      globalThis.door = api;`,
     {
       "../setup": `export const setup = ${setup};`,
-      "./own": `export const own = globalThis.testData;
-        export const notBuilt = () => {};`,
+      "./own": `export const own = globalThis.testData;`,
     },
   );
   return globalThis.loaded;
@@ -347,7 +351,7 @@ test("every function is told who is asking, and that is asked once", async () =>
   }
   // An action knows who it is already.
   times = 0;
-  const changes = createChanges(api, as);
+  const changes = createChanges(api, { as });
   assert.ok((await changes.throwAway(["n318"])).ok);
   assert.equal(times, 1);
 });
@@ -406,7 +410,7 @@ test("what Next.js throws itself goes on", async () => {
   for (const data of ways) {
     const { api, as } = createDoor(data, { rethrow });
     await assert.rejects(api.getToday(), signal);
-    const changes = createChanges(api, as, rethrow);
+    const changes = createChanges(api, { as, rethrow });
     await assert.rejects(changes.markRead(["n318"]), signal);
   }
   assert.equal(log.mock.callCount(), 0);
@@ -505,6 +509,7 @@ test("a number only gets out under a name that is known", async () => {
     kind: spoil(page.counts.kind),
     status: spoil(page.counts.status),
     by: { ...page.counts.by, "ada@example.com": 3, "Ada Brandt": 2 },
+    for: page.counts.for,
   };
   const { api } = createDoor({
     ...own,
@@ -560,6 +565,20 @@ test("the test for two places sees each function that forgets the place", async 
       `${name}: ${wrong}`,
     );
   }
+});
+
+test("the test for two places knows what a function refuses by throwing", async () => {
+  const [data, first, second] = getKitchens();
+  const throwing = Object.fromEntries(
+    Object.entries(data).map(([name, ask]) => [
+      name,
+      async (...given) => {
+        const answer = await ask(...given);
+        return answer.ok ? answer : refuse(answer.problem);
+      },
+    ]),
+  );
+  assert.deepEqual(await checkPlaces(throwing, first, second), []);
 });
 
 test("a function that nobody told that test about is tried too", async () => {
@@ -691,14 +710,16 @@ test("no action does anything for somebody without the right", async () => {
   for (const change of [
     { kind: "to-do" },
     { for: null },
-    { status: "done", for: "p5" },
+    { status: "done", from: "open", for: "p5" },
   ]) {
     const answer = await actions.change("n318", change);
     assert.equal(answer.problem, "not-allowed", JSON.stringify(change));
   }
   assert.equal(JSON.stringify(his.getNote("n318").data.note), before);
   assert.ok((await actions.throwAway(["n314"])).ok, "his own");
-  assert.ok((await actions.change("n318", { status: "done" })).ok);
+  assert.ok(
+    (await actions.change("n318", { status: "done", from: "open" })).ok,
+  );
 
   // Somebody who isn't signed in at all.
   const nobody = async () => ({ ok: false, problem: "signed-out" });
@@ -748,7 +769,9 @@ test("what is sent is looked at before anything is done with it", async () => {
     changes.change("n318", null),
     changes.change("n318", {}),
     changes.change("n318", { by: "p2" }),
-    changes.change("n318", { status: "thrown-away" }),
+    changes.change("n318", { status: "thrown-away", from: "open" }),
+    // Without what the page showed, two taps would be two steps.
+    changes.change("n318", { status: "done" }),
     changes.deleteThrownAway(-1),
     changes.deleteThrownAway("all"),
     changes.saveSettings("place", null),
@@ -778,7 +801,7 @@ test("the log names the action and the problem, never what was sent", async () =
     },
     throwAway: async () => ({ ok: false, problem: "failed" }),
   });
-  const changes = createChanges(api, as);
+  const changes = createChanges(api, { as });
   await changes.addAnswer("n318", "Odile's number is new.");
   await changes.throwAway(["n318"]);
   assert.deepEqual(
@@ -836,10 +859,10 @@ test("every figure of the example is counted from its notes", () => {
   // The menu, the page of last night and the list say the same.
   const open = all.getNotes({ ...normal, kind: "broken", status: "open" }).data;
   assert.equal(open.found, 2);
-  assert.equal(all.getCounts().data.broken, 2);
-  assert.equal(all.getToday().data.broken.length, 2);
+  assert.equal(all.getCounts().data.still, 2);
+  assert.equal(all.getToday().data.still.length, 2);
   const week = all.getWeek().data;
-  assert.equal(week.stillBroken, 2);
+  assert.equal(week.still, 2);
   const shown = toText(drawPage("WeekPage", all.getWeek(), me));
   assert.match(shown, /Still broken\s+2\s/);
   assert.equal(week.left, 38);
@@ -850,12 +873,12 @@ test("every figure of the example is counted from its notes", () => {
   );
   // One is fixed, and every place says so.
   all.change("n318", { status: "done" });
-  assert.equal(all.getCounts().data.broken, 1);
-  assert.equal(all.getToday().data.broken.length, 1);
-  assert.equal(all.getWeek().data.stillBroken, 1);
+  assert.equal(all.getCounts().data.still, 1);
+  assert.equal(all.getToday().data.still.length, 1);
+  assert.equal(all.getWeek().data.still, 1);
   all.change("n318", { status: "open" });
   const unread = all.getToday().data.notes.filter(({ readAt }) => !readAt);
-  assert.equal(all.getCounts().data.unread, unread.length);
+  assert.equal(all.getCounts().data.today, unread.length);
   // Every count beside a choice is what the choice shows.
   for (const kind of ["broken", "to-do", "to-know"]) {
     const { found, counts } = all.getNotes({ ...normal, kind, by: "p1" }).data;
@@ -866,7 +889,7 @@ test("every figure of the example is counted from its notes", () => {
 
 test("the address of a list says all of it, and nothing it doesn't know", () => {
   const path =
-    "/notes?q=freezer&kind=broken&status=open&by=p1&sort=title&page=2";
+    "/notes?q=freezer&kind=broken&status=open&by=p1&for=p3&sort=title&page=2";
   const read = (address) =>
     readQuery(Object.fromEntries(new URL(address, "http://a").searchParams));
   assert.equal(getNotesPath(read(path)), path);
@@ -959,7 +982,7 @@ test("the week says which nights it is from, and never a zero for what isn't kno
   // Before the first note there is nothing to count.
   const early = example.getWeek("2026-10-05").data;
   assert.deepEqual(
-    [early.left, early.readInTime, early.stillBroken],
+    [early.left, early.readInTime, early.still],
     [null, null, null],
   );
   const shown = toText(drawPage("WeekPage", { ok: true, data: early }, me));
@@ -1048,7 +1071,7 @@ test("with very much of it the list still answers at once", () => {
     assert.ok(took < 200, `${JSON.stringify(query)} took ${took} ms`);
   }
   assert.equal(other.getPeople().data.length, 240);
-  assert.ok(other.getCounts().data.unread > 99);
+  assert.ok(other.getCounts().data.today > 99);
 });
 
 test("the page to sign in never looks as if it protected something", () => {
@@ -1265,4 +1288,300 @@ test("somebody's finished app has nothing left, and one name brings it back", ()
     sayLeftovers({ data: "own", signIn: "own" }, { files, api }).has,
     /sendLink, signOut/,
   );
+});
+
+/* What somebody else makes of it: other statuses, no kinds, and data that can't
+   answer everything. */
+
+const stages = [
+  { id: "ordered", label: "Ordered", is: "ordered" },
+  { id: "cut", label: "Being cut", is: "being cut", button: "Start cutting" },
+  { id: "ready", label: "Ready", is: "ready", button: "It’s ready" },
+  {
+    id: "collected",
+    label: "Collected",
+    is: "collected",
+    button: "They have it",
+    back: "They don’t have it",
+    isFinished: true,
+  },
+];
+/** The pages are a bundle with a copy of its own. */
+function setApp(lists) {
+  for (const [name, list] of Object.entries(lists)) {
+    mock.property(app, name, list);
+    mock.property(drawnApp, name, list);
+  }
+}
+const drawAll = (example, has) => {
+  const id = example.getNotes(normal).data.notes[0].id;
+  const me = example.getMe().data;
+  const answers = {
+    TodayPage: example.getToday(),
+    NotesPage: example.getNotes(normal),
+    NotePage: example.getNote(id),
+    NewNotePage: example.getPeople(),
+    PeoplePage: example.getPeople(),
+    PersonPage: example.getPerson("p3"),
+    WeekPage: example.getWeek(),
+    SettingsPage: example.getSettings(),
+  };
+  return Object.fromEntries(
+    Object.entries(answers).map(([page, result]) => [
+      page,
+      drawPage(page, result, me, has),
+    ]),
+  );
+};
+
+test("another way with four statuses and no kinds is only a change of the lists", async () => {
+  setApp({ statuses: stages, kinds: [], who: {} });
+  const board = createExample();
+  const { data } = board.getNotes(normal);
+  assert.deepEqual(Object.keys(data.counts.status), [
+    ...stages.map(({ id }) => id),
+    "thrown-away",
+  ]);
+  const { id } = data.notes[0];
+  const pages = drawAll(board);
+  for (const [page, html] of Object.entries(pages)) {
+    assert.doesNotMatch(toText(html), /undefined|\bBroken\b/, page);
+    assert.doesNotMatch(html, /name="(kind|by|for)"/, page);
+  }
+  // One step after the other, and the last one leads back.
+  const changes = createChanges(toApi(board));
+  const draw = () => toText(drawPage("NotePage", board.getNote(id), me));
+  let from = "ordered";
+  for (const { id: status, button } of stages.slice(1)) {
+    assert.match(draw(), new RegExp(button), from);
+    assert.ok((await changes.change(id, { status, from })).ok, status);
+    from = status;
+  }
+  assert.match(draw(), /They don’t have it/);
+  assert.ok((await changes.addNote({ words: "Oak, 30 by 40." })).ok);
+  assert.equal(board.getNotes(normal).data.notes[0].status, "ordered");
+});
+
+test("two taps on the same button are one step", async () => {
+  setApp({ statuses: stages, kinds: [] });
+  const board = createExample();
+  const { id } = board.getNotes(normal).data.notes[0];
+  const changes = createChanges(toApi(board));
+  const step = { status: "cut", from: "ordered" };
+  assert.ok((await changes.change(id, step)).ok);
+  assert.ok((await changes.change(id, step)).ok, "it is there already");
+  const late = await changes.change(id, { status: "ready", from: "ordered" });
+  assert.equal(late.problem, "moved");
+  assert.equal(board.getNote(id).data.note.status, "cut");
+});
+
+test("a status that isn't in the list stops the answer", async () => {
+  mock.method(console, "error", () => {});
+  const { data } = createExample().getToday();
+  const answer = (status) =>
+    createDoor({
+      ...own,
+      getMe: async () => ({ ok: true, data: me }),
+      getToday: async () => ({
+        ok: true,
+        data: { ...data, notes: [{ ...data.notes[0], status }] },
+      }),
+    }).api.getToday();
+  assert.ok((await answer("done")).ok);
+  assert.equal((await answer("sent")).problem, "failed");
+});
+
+test("the two lists are looked at before anything is built", async () => {
+  const { findMistakes } = await import(`${lib}/statuses.ts`);
+  assert.deepEqual(findMistakes(app), []);
+  const say = (lists) => findMistakes({ ...app, kinds: [], ...lists }).join();
+  assert.equal(say({ statuses: stages }), "");
+  assert.match(say({ statuses: stages.slice(0, 1) }), /two to eight/);
+  assert.match(say({ statuses: stages.slice(0, 3) }), /nothing is ever done/);
+  assert.match(say({ statuses: stages.toReversed() }), /finished already/);
+  assert.match(say({ statuses: [...stages, stages[1]] }), /same id/);
+  assert.match(
+    say({ statuses: [{ ...stages[0], id: "a b" }, ...stages] }),
+    /an id is letters/,
+  );
+});
+
+test("what the data can't answer is on no page", () => {
+  const board = createExample({ meId: "p1" });
+  const real = toData(toApi(board));
+  const without = (...names) =>
+    getHas({
+      ...real,
+      ...Object.fromEntries(names.map((name) => [name, leftOut])),
+    });
+  const all = (has) => Object.values(drawAll(board, has)).join("\n");
+  const full = all();
+  const gone = {
+    markRead: /Not read|Mark as read|Read by|Got it|Read before/,
+    addNote: /Leave a note/,
+    throwAway: /Throw away|Thrown away/,
+    bringBack: /Throw away|Thrown away/,
+    invite: /Let somebody in/,
+    getWeek: /The week/,
+    getSettings: /href="\/settings"/,
+    saveSettings: /href="\/settings"/,
+    getPerson: /href="\/people\/p\d/,
+    addAnswer: /Tell the others/,
+    change: /It’s fixed|It’s done/,
+  };
+  // A page of its own isn't in the app any more, and here it is drawn anyway.
+  const pageOf = { getWeek: "WeekPage", getSettings: "SettingsPage" };
+  pageOf.getPerson = "PersonPage";
+  pageOf.saveSettings = "SettingsPage";
+  pageOf.addNote = "NewNotePage";
+  for (const [name, words] of Object.entries(gone)) {
+    assert.match(full, words, `${name}, with everything`);
+    const pages = drawAll(board, without(name));
+    if (pageOf[name]) delete pages[pageOf[name]];
+    for (const [page, html] of Object.entries(pages))
+      assert.doesNotMatch(
+        html.replaceAll("<!-- -->", ""),
+        words,
+        `${name}, ${page}`,
+      );
+  }
+  const has = without("getToday", "getCounts");
+  assert.equal(hasPage(has, "/today"), false);
+  assert.ok(hasPage(has, "/notes?status=open"));
+  assert.doesNotMatch(all(has), /href="\/today"/);
+});
+
+test("every sentence is in lib/texts.ts", async () => {
+  const { default: ts } = await import("typescript");
+  const said = [];
+  const names =
+    /^(aria-label|title|label|loadingLabel|placeholder|description|detail|hint|emptyText|errorText|header|text|quote)$/;
+  const folder = new URL(`${install}/`, import.meta.url);
+  for (const file of readdirSync(folder, { recursive: true })) {
+    const path = file.replaceAll("\\", "/");
+    // What a row shows has the names of its fields there.
+    if (!/^(app|components)\/.*\.tsx$/.test(path) || /note-row/.test(path))
+      continue;
+    const code = readFileSync(new URL(path, folder), "utf8");
+    const source = ts.createSourceFile(path, code, 99, true, ts.ScriptKind.TSX);
+    const isWords = (node) =>
+      node && ts.isStringLiteralLike(node) && /[a-z]{2}/i.test(node.text);
+    const visit = (node) => {
+      if (ts.isJsxText(node) && /[a-z]{2}/i.test(node.text)) said.push(node);
+      if (
+        (ts.isJsxAttribute(node) || ts.isPropertyAssignment(node)) &&
+        names.test(node.name.getText()) &&
+        isWords(node.initializer)
+      )
+        said.push(node);
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  assert.deepEqual(
+    said.map((node) => `${node.getSourceFile().fileName}: ${node.getText()}`),
+    [],
+  );
+});
+
+test("an API is asked with a time limit, a token, and up to the last page", async () => {
+  const { askAll, createAsk } = await import(`${lib}/data/http.ts`);
+  const asked = [];
+  const server = createServer((request, answer) => {
+    asked.push(request.headers.authorization);
+    const url = new URL(request.url, "http://here");
+    if (url.pathname === "/slow") return;
+    if (url.pathname === "/none") return answer.writeHead(404).end("{}");
+    if (url.pathname === "/breaks")
+      return answer.writeHead(500).end("row of ada@example.com");
+    // Fifty at the most, whatever is asked for, as the real ones do.
+    const page = Number(url.searchParams.get("page") ?? 1);
+    const rows = Array.from({ length: 56 }, (_, index) => ({ id: index + 1 }));
+    answer.setHeader("content-type", "application/json");
+    const items = rows.slice((page - 1) * 50, page * 50);
+    answer.end(JSON.stringify({ items, total: rows.length }));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const url = `http://127.0.0.1:${server.address().port}`;
+    const ask = createAsk({ url, token: "made-up", patience: 200 });
+    const rows = await askAll((page) => ask(`/rows?page=${page}`));
+    assert.equal(rows.length, 56);
+    assert.equal(new Set(rows.map(({ id }) => id)).size, 56);
+    assert.ok(asked.every((token) => token === "Bearer made-up"));
+    const fails = async (work, problem) => {
+      const error = await work.catch((error) => error);
+      assert.equal(error.problem, problem);
+      assert.doesNotMatch(String(error), /ada@/);
+    };
+    await fails(ask("/none"), "not-found");
+    await fails(ask("/breaks"), "failed");
+    // A question that takes too long failed. A change may have arrived.
+    await fails(ask("/slow"), "failed");
+    await fails(ask("/slow", { method: "PATCH", body: {} }), "unsure");
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test("a stand-in and another day only work while developing", async () => {
+  const { getNow, tryAs } = await import(`${lib}/data/try-out.ts`);
+  process.env.TRY_AS = "11";
+  process.env.TRY_NOW = "2027-03-10T15:00:00Z";
+  process.env.NODE_ENV = "development";
+  assert.equal(tryAs(), "11");
+  assert.equal(getNow(), "2027-03-10T15:00:00.000Z");
+  process.env.NODE_ENV = "production";
+  assert.equal(tryAs(), undefined);
+  assert.ok(Math.abs(Date.parse(getNow()) - Date.now()) < 5000);
+  delete process.env.TRY_AS;
+  delete process.env.TRY_NOW;
+});
+
+test("the build finds the example's words, a stand-in and what nothing uses", async () => {
+  const { findUnused } = await import(`${lib}/read-lines.ts`);
+  const built = async () => ({ ok: true });
+  const api = Object.fromEntries(Object.keys(own).map((name) => [name, built]));
+  const say = (files, more) =>
+    sayLeftovers(
+      { data: "own", signIn: "elsewhere" },
+      { files, api: { ...api, ...more } },
+    );
+  assert.match(
+    say({ "lib/texts.ts:4": '  today: "Last night",' }).look,
+    /"night" is still in lib\/texts\.ts:4/,
+  );
+  // The name of a value isn't a word that somebody reads.
+  assert.doesNotMatch(
+    say({ "lib/texts.ts:4": "  `Written ${getDay(note)}`," }).look,
+    /still in/,
+  );
+  assert.doesNotMatch(
+    say({ "lib/texts.ts:4": "  night: getNight(note)," }).look,
+    /still in/,
+  );
+  assert.match(
+    say({ "lib/data/own.ts:9": "  const id = tryAs();" }).has,
+    /No login yet/,
+  );
+  const { has, look } = say({}, { markRead: leftOut, getWeek: leftOut });
+  assert.equal(has, "");
+  assert.doesNotMatch(look, /markRead|getWeek/);
+  assert.match(
+    say({}, { getNotes: leftOut }).has,
+    /Can't be left out.*getNotes/,
+  );
+
+  const files = {
+    "app/page.tsx:1": 'import { List } from "../components/app/list";',
+    "components/app/list.tsx:1": 'import { Row } from "@/components/ui/row";',
+    "components/ui/row.tsx:1": "",
+    "components/app/week.tsx:1": 'import { Bars } from "../ui/bars";',
+    "components/ui/bars.tsx:1": "",
+  };
+  assert.deepEqual(findUnused(files), [
+    "components/app/week.tsx",
+    "components/ui/bars.tsx",
+  ]);
 });

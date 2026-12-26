@@ -23,6 +23,9 @@ export const countFigures = (count: number, one: string, many = `${one}s`) =>
 export const isEmail = (text: string) =>
   text.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text);
 
+export const getPhoneHref = (phone: string) =>
+  `tel:${phone.replaceAll(/[^\d+]/g, "")}`;
+
 export const getFirstName = (name: string) => name.split(" ")[0];
 
 /** Notes longer than this don't arrive. */

@@ -1,4 +1,5 @@
 import { toast } from "@/library/toast/toast";
+import { texts } from "../../lib/texts";
 
 const id = "saving";
 /** What is on its way for longer than a second. All of it has one message. */
@@ -9,13 +10,10 @@ export async function saySlow<T>(saving: Promise<T>): Promise<T> {
   const key = Symbol();
   const timers = [
     setTimeout(() => {
-      if (late.size === 0) toast.loading("Saving", { id });
+      if (late.size === 0) toast.loading(texts.frame.saving, { id });
       late.add(key);
     }, 1000),
-    setTimeout(
-      () => toast.loading("Still trying. You can go on.", { id }),
-      8000,
-    ),
+    setTimeout(() => toast.loading(texts.frame.stillSaving, { id }), 8000),
   ];
   try {
     return await saving;

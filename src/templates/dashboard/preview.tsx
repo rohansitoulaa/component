@@ -17,7 +17,13 @@ import { SignInPage } from "./install/components/app/sign-in-page";
 import { TodayPage } from "./install/components/app/today-page";
 import { WeekPage } from "./install/components/app/week-page";
 import { createChanges, readNoteForm } from "./install/lib/changes";
-import { createExample, toApi, type Example } from "./install/lib/data/example";
+import {
+  createExample,
+  toApi,
+  toData,
+  type Example,
+} from "./install/lib/data/example";
+import { getHas } from "./install/lib/data/has";
 import type { Result } from "./install/lib/data/types";
 import { readQuery, readWeek } from "./install/lib/query";
 
@@ -95,6 +101,7 @@ export default function Preview({
     };
   }, [example, base]);
 
+  const has = useMemo(() => getHas(toData(toApi(example))), [example]);
   const me = example.getMe();
   if (!me.ok) throw new Error("The example knows who is there.");
 
@@ -115,7 +122,7 @@ export default function Preview({
         me={me.data}
         counts={example.getCounts()}
         actions={actions}
-        canThrowAway
+        has={has}
         base={base}
         go={navigate}
         refresh={() => navigate("?state=ready", { replace: true })}

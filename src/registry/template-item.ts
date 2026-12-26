@@ -207,7 +207,7 @@ export async function getTemplateSections(template: TemplateEntry) {
 /** The page an agent reads before making a site with it. */
 export async function getTemplateMarkdown(template: TemplateEntry) {
   const { name, title, mainFile, kind = "website" } = template;
-  const { questions = [], states = [] } = template;
+  const { questions = [], guides = [], states = [] } = template;
   const words = templateKinds[kind];
   const [files, types, themes] = await Promise.all([
     readFiles(name),
@@ -243,6 +243,7 @@ export async function getTemplateMarkdown(template: TemplateEntry) {
     "## Order of work",
     steps.map((step, index) => `${index + 1}. ${step}`).join("\n"),
     list(template.notes),
+    ...guides.flatMap(({ title, text }) => [`## ${title}`, text]),
     "## Examples",
     list(
       template.demos.map(

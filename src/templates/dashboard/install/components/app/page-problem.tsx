@@ -6,35 +6,33 @@ import { Alert } from "@/library/alert/alert";
 import { Button, getButtonClass } from "@/library/button/button";
 import { EmptyState } from "@/library/empty-state/empty-state";
 import { SiteLink } from "@/templates/shared/components/site/site-link";
-import { app } from "../../lib/app";
 import type { Problem } from "../../lib/data/types";
 import { getNotesPath } from "../../lib/query";
+import { thrownAway } from "../../lib/statuses";
 import { setup } from "../../lib/setup";
+import { texts } from "../../lib/texts";
 import { getFirstName } from "../../lib/words";
 import { useApp } from "./app-context";
 import { PageHeader } from "./app-frame";
 import { RingLink } from "./ring-link";
 
+const { problems: words, pages } = texts;
 /** What each page shows, for when it doesn't come. */
-const failed = {
-  notes: "The notes didn’t come through.",
-  people: "The list didn’t come through.",
-  week: "The figures didn’t come through.",
-  settings: "Your settings didn’t come through.",
-};
+const { list, people, week, settings } = words;
+const failed = { list, people, week, settings };
 
 /** Takes the place of a page that has nothing to show. */
 export function PageProblem({
   title,
   problem,
-  what = "notes",
+  what = "list",
 }: {
   /** What the page is called when all is well. */
   title: string;
   problem: Problem;
   what?: keyof typeof failed;
 }) {
-  const { me, to, refresh } = useApp();
+  const { me, to, refresh, has } = useApp();
 
   if (problem === "signed-out") return <SignedOut />;
   if (problem === "not-found") {
@@ -42,11 +40,13 @@ export function PageProblem({
     return (
       <>
         <PageHeader
-          title={isPerson ? "There’s nobody here." : "There’s no note here."}
+          title={isPerson ? words.nobody : words.noNote}
           detail={
             isPerson
-              ? `They may have left ${me.place.name}.`
-              : "It may have been thrown away. Those stay for 30 days."
+              ? words.getNobodyDetail(me.place.name)
+              : has.throwAway
+                ? words.noNoteDetail
+                : words.noNoteAnywhere
           }
         />
         <div className="px-4 md:px-8">
@@ -55,14 +55,16 @@ export function PageProblem({
               isPerson
                 ? "/people"
                 : getNotesPath({
-                    status: "thrown-away",
-                    sort: "-written",
-                    page: 1,
+                    status: has.throwAway ? thrownAway : undefined,
                   }),
             )}
             className={getButtonClass({ className: "max-md:h-11" })}
           >
-            {isPerson ? "Who’s on" : "Look there"}
+            {isPerson
+              ? pages.people
+              : has.throwAway
+                ? words.lookThere
+                : pages.list}
           </SiteLink>
         </div>
       </>
@@ -73,8 +75,8 @@ export function PageProblem({
     return (
       <>
         <PageHeader
-          title={`${title} isn’t open to you.`}
-          detail={`${getFirstName(owner.name)} decides who sees it.`}
+          title={words.getNotOpen(title)}
+          detail={owner && words.getDecides(getFirstName(owner.name))}
         />
         <div className="px-4 md:px-8">
           <RingLink person={owner} meId={me.id} className="max-md:h-11" />
@@ -119,10 +121,10 @@ function TryAgain({
       variant={variant}
       className="max-md:h-11"
       loading={isTrying}
-      loadingLabel="Trying again"
+      loadingLabel={words.trying}
       onClick={() => startTrying(onRetry)}
     >
-      Try again
+      {words.tryAgain}
     </Button>
   );
 }
@@ -135,7 +137,7 @@ function Failed({ title, onRetry }: { title: string; onRetry: () => void }) {
         title={title}
         action={<TryAgain variant="outline" onRetry={onRetry} />}
       >
-        Nothing was changed.
+        {words.unchanged}
       </Alert>
     </div>
   );
@@ -144,20 +146,19 @@ function Failed({ title, onRetry }: { title: string; onRetry: () => void }) {
 /** The code broke. Only app/(app)/error.tsx shows this. */
 export function PageBroke({ onRetry }: { onRetry: () => void }) {
   const { to } = useApp();
-  const [first] = app.menu.items;
   return (
     <>
-      <PageHeader title="This page fell over." detail="The others are fine." />
+      <PageHeader title={words.broke} detail={words.brokeDetail} />
       <div className="flex flex-wrap gap-2 px-4 md:px-8">
         <TryAgain onRetry={onRetry} />
         <SiteLink
-          href={to(first.href)}
+          href={to("/")}
           className={getButtonClass({
             variant: "outline",
             className: "max-md:h-11",
           })}
         >
-          {first.label}
+          {words.toStart}
         </SiteLink>
       </div>
     </>
@@ -169,7 +170,7 @@ export function NoAnswer() {
   const router = useRouter();
   return (
     <main className="mx-auto max-w-2xl py-16">
-      <Failed title={failed.notes} onRetry={() => router.refresh()} />
+      <Failed title={failed.list} onRetry={() => router.refresh()} />
     </main>
   );
 }
@@ -182,18 +183,12 @@ export function SignedOut() {
       <EmptyState
         headingLevel={2}
         size="lg"
-        title={
-          isOpen ? "Nobody checks who opens this yet." : "You’re signed out."
-        }
-        description={
-          isOpen
-            ? "So it shows nothing. Connect a login service and set signIn in lib/setup.ts."
-            : undefined
-        }
+        title={isOpen ? words.unchecked : words.signedOut}
+        description={isOpen ? words.uncheckedDetail : undefined}
         action={
           setup.signIn === "own" && (
             <SiteLink href="/sign-in" className={getButtonClass()}>
-              Sign in
+              {pages.signIn}
             </SiteLink>
           )
         }
@@ -204,18 +199,18 @@ export function SignedOut() {
 
 /** For an address that no page has. It doesn't know who is there. */
 export function NothingHere() {
-  const [first] = app.menu.items;
   return (
     <main className="grid min-h-[80svh] place-items-center">
       <EmptyState
         headingLevel={1}
-        title="There’s nothing at this address."
+        title={words.nothing}
         action={
           <SiteLink
-            href={first.href}
+            // From there the first page is found that this app has.
+            href="/"
             className={getButtonClass({ className: "max-md:h-11" })}
           >
-            {first.label}
+            {words.toStart}
           </SiteLink>
         }
       />

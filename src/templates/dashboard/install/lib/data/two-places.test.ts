@@ -41,20 +41,20 @@ const makeOwner = ({ person, place }: typeof copy.first): Me => ({
   },
 });
 
-/** Two kitchens that know nothing of each other. */
+/** Two places that know nothing of each other. */
 function getExamples() {
   const first = { person: "p1", place: "k1" };
   const second = { person: "p1", place: "k2" };
-  const kitchens = {
+  const places = {
     k1: toApi(createExample({ meId: "p1" })),
     k2: toApi(createExample({ fullness: "first", placeId: "k2" })),
   };
   const data = Object.fromEntries(
-    Object.keys(kitchens.k1).map((name) => [
+    Object.keys(places.k1).map((name) => [
       name,
       (me: Me, ...given: unknown[]) => {
-        const kitchen = kitchens[me.place.id as keyof typeof kitchens];
-        const answer = kitchen[name as keyof typeof kitchen];
+        const place = places[me.place.id as keyof typeof places];
+        const answer = place[name as keyof typeof place];
         return (answer as (...given: unknown[]) => unknown)(...given);
       },
     ]),

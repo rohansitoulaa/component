@@ -4,6 +4,7 @@ import { isId } from "../query";
 import type { Setup } from "../setup";
 import type { Api, Data } from "./api";
 import { answers, readMe } from "./fields";
+import { Refusal } from "./refuse";
 import type { Me, Problem, Result } from "./types";
 
 const no = (problem: "failed" | "not-allowed" | "not-found" | "signed-out") =>
@@ -32,6 +33,8 @@ const problems: Record<Problem, true> = {
   "read-only": true,
   invalid: true,
   offline: true,
+  moved: true,
+  unsure: true,
   failed: true,
 };
 
@@ -95,8 +98,10 @@ export function createDoor(
       rethrow(thrown);
       error = thrown;
     }
-    logFailure(name, error);
-    return no("failed");
+    const problem = error instanceof Refusal ? error.problem : "failed";
+    // The others are no fault: somebody asked for what isn't there.
+    if (problem === "failed" || problem === "unsure") logFailure(name, error);
+    return { ok: false, problem };
   }
 
   const getMe = remember(async () => {

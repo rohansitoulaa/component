@@ -221,13 +221,16 @@ install/
     sign-in/page.tsx
   components/app/
     app-frame.tsx  app-context.tsx  example-bar.tsx  phone-list.tsx
-    page-problem.tsx  note-words.ts  icons.tsx  ring-link.tsx  use-leave-guard.tsx
+    note-row.tsx          all that a row shows, in every list and on its own page
+    page-problem.tsx  note-words.ts  choices.ts  icons.tsx  ring-link.tsx  use-leave-guard.tsx
     use-connection.ts  say-slow.ts  styles.ts
     today-page.tsx  notes-page.tsx  note-page.tsx  note-form.tsx  people-page.tsx
     person-page.tsx  week-page.tsx  settings-page.tsx  sign-in-page.tsx
   lib/
-    app.ts                the name, the words, the menu, the time zone
+    app.ts                the name, the menu, the time zone, the statuses, the kinds
     app-type.ts
+    texts.ts              every sentence of the app
+    statuses.ts           reads the two lists: the next one, the one before, finished or not
     setup.ts              data: "example" | "own", signIn: "none" | "own" | "elsewhere"
     sign-in.ts            "use server". Sends the link and signs out. Without a login service it refuses
     actions.ts            "use server". One function per thing that can be done, and thin
@@ -238,6 +241,10 @@ install/
     data/api.ts           every question and every change, as one type
     data/index.ts         the door. "server-only"
     data/door.ts          who is it, may they, what gets out. Without "server-only" so tests can ask
+    data/refuse.ts        notBuilt, leftOut and refuse
+    data/has.ts           what isn't left out, for the pages and the menu
+    data/http.ts          asks an HTTP API, with a time limit and up to the last page
+    data/try-out.ts       who you are and what day it is, while there is no login
     data/fields.ts        the fields that may leave the server
     data/two-places.test.ts  tries every function as somebody from another place
     data/check-places.ts  what it asks, and that it stays on this computer
@@ -248,86 +255,13 @@ install/
   next.config.ts
 ```
 
-```ts
-export type Problem =
-  | "not-found"
-  | "not-allowed"
-  | "signed-out"
-  | "read-only"
-  | "invalid"
-  | "failed";
+The types are in `lib/data/types.ts` and `lib/data/api.ts`, and the page for agents shows all of them.
 
-/** Everything that can go wrong comes back as a value. Nothing is thrown. */
-export type Result<T> =
-  | { ok: true; data: T }
-  | { ok: false; problem: Problem; fields?: Record<string, string> };
-
-export type Note = {
-  /** Never a name or a title: it stands in the address. */
-  id: string;
-  title: string;
-  text: string;
-  kind: "broken" | "to-do" | "to-know";
-  status: "open" | "done";
-  /** It can't wait. */
-  urgent: boolean;
-  /** What it is about, such as "Freezer two". The page of the week counts by this. */
-  thing?: string;
-  /** What happens now, such as "Reyes comes at seven". */
-  next?: string;
-  /** What it turned out to be, such as "the door seal". */
-  cause?: string;
-  by: PersonId;
-  for?: PersonId;
-  /** With its offset, such as "2027-06-13T23:40-07:00". */
-  writtenAt: string;
-  readBy: { person: PersonId; at: string }[];
-  thrownAwayAt?: string;
-};
-
-export type NoteQuery = {
-  q?: string;
-  kind?: Note["kind"];
-  status?: Note["status"] | "thrown-away";
-  by?: PersonId;
-  sort: "-written" | "written" | "title" | "-title";
-  page: number;
-};
-
-export type Api = {
-  getMe(): Promise<Result<Me>>;
-  getCounts(): Promise<Result<Counts>>;
-  getToday(): Promise<Result<Today>>;
-  /** One page of them, how many there are, and how many each filter would show. */
-  getNotes(query: NoteQuery): Promise<Result<NotePage>>;
-  getNote(id: string): Promise<Result<NoteWithHistory>>;
-  /** Who wrote each of these, in one question. */
-  getWriters(ids: string[]): Promise<Result<PersonId[]>>;
-  getPeople(): Promise<Result<Person[]>>;
-  getPerson(id: PersonId): Promise<Result<PersonPage>>;
-  /** The week that begins on this Monday, or the one that is running. */
-  getWeek(monday?: string): Promise<Result<Week>>;
-  getSettings(): Promise<Result<Settings>>;
-
-  /** The same `key` comes again when something is sent again. */
-  addNote(note: NewNote, key?: string): Promise<Result<{ id: string }>>;
-  addAnswer(
-    id: string,
-    text: string,
-    key?: string,
-  ): Promise<Result<HistoryItem>>;
-  markRead(ids: string[]): Promise<Result<void>>;
-  change(id: string, change: NoteChange): Promise<Result<void>>;
-  throwAway(ids: string[]): Promise<Result<void>>;
-  /** Without this, `throwAway` may not be on any page. */
-  bringBack(ids: string[]): Promise<Result<void>>;
-  /** For good. Only if there are still as many as the person was told. */
-  deleteThrownAway(count: number): Promise<Result<void>>;
-  saveSettings(change: SettingsChange): Promise<Result<void>>;
-  invite(email: string, role: Exclude<Role, "owner">): Promise<Result<void>>;
-};
-```
-
+- **The states are data.** `statuses` in `lib/app.ts`, two to eight in a fixed order: a label, a word for a sentence, the button that leads there, and whether it is finished. `kinds` the same, and it may be empty. No page knows one of them by its name. The door answers `failed` for a status that isn't in the list, and the build says what can't work in the lists.
+- **From one state to the next.** `change` gets the new `status` and `from`, the one that the page showed. If it is another one by now, the answer is `moved`. The button also ignores a second tap within 600 ms, because the next button stands in the same place. So neither two people nor a double tap go two states on.
+- **`notBuilt` and `leftOut`.** The first says "not yet": the page says that it failed, and the build lists it. The second says "never": the page, the line in the menu, the number and the button go, and no list names it. `getMe`, `getNotes` and `getNote` can't be left out.
+- **No answer isn't a no.** A change that was sent and got no answer is `unsure`: "No answer came." "It may have been saved. Look before you do it again." There is no button to do it again, and nothing sends it again by itself.
+- **While there is no login,** `tryAs()` reads the person from `TRY_AS`, and `getNow()` another time from `TRY_NOW`. In a production build the first knows nobody and the second is the clock. The build lists it as "No login yet".
 - **The door is safe when `own.ts` forgets.** `createDoor` in `data/door.ts` asks `getMe` before each question and each change. Whoever isn't known gets its refusal, and no other function of `own.ts` is called. A layout can't do that: Next.js runs the page inside it anyway, and its answer is in the HTML.
 - **Every function in `own.ts` gets `me` first**, with `me.place.id`. The door can't see whose row it is, so that belongs into every WHERE.
 - **Only named fields get out.** The pages are drawn in the browser, so a `SELECT *` would send a password with them. `data/fields.ts` names each field, and a new one in `types.ts` doesn't compile until it is there too.
@@ -352,7 +286,7 @@ export type Api = {
 
 |                                     | Owner | Lead | Everybody else |
 | ----------------------------------- | ----- | ---- | -------------- |
-| Read, write, answer, mark as done   | Yes   | Yes  | Yes            |
+| Read, write, answer, on to the next | Yes   | Yes  | Yes            |
 | Throw away or change                | Yes   | Yes  | Their own      |
 | See the week                        | Yes   | Yes  | No             |
 | Let somebody in, change the kitchen | Yes   | No   | No             |
@@ -492,6 +426,8 @@ One field, one button, and a place for a sentence above. No picture on one half 
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `table`                        | `chosenActions(ids)`: while rows are chosen, their count and the buttons stand in the header row. The rows don't move | There is a way to choose rows, but no place for what to do with them                           |
 | `command-menu`, `app-header`   | `getSearchHref(query)` and `getSearchLabel(query)`: a last line, "Search all notes for rye"                           | It only finds what it was given. Nobody gives it 12,400 notes                                  |
+| `command-menu`, `app-header`   | `onSearch(query)`: the same line without an address                                                                   | With `searchInAddress: false` the search over rows was gone from the bar, and nothing said so  |
+| `inbox-list`                   | Without `isRead` and `onRead` no row is new and none says "Not read"                                                  | Many products don't keep who read what                                                         |
 | `app-header`                   | `status` under the bar, over the whole width. It scrolls away with the title                                          | A place for "Example data" and "No connection"                                                 |
 | `stats-row`, `stat-card`       | `duration={0}` shows the number at once                                                                               | The prop is there. Look whether nothing flashes at zero, neither the number nor the small line |
 | All four themes, `globals.css` | The token `mark`                                                                                                      | Section 7                                                                                      |
@@ -502,14 +438,19 @@ Not missing: `dialog`, `confirm-dialog`, `toast`, `menu`, `pagination`, `profile
 
 In this order. After each step the app runs.
 
-1. **`lib/app.ts`:** name, words, menu, time zone. Take pages out here that the product doesn't have.
-2. **`lib/data/types.ts`:** what one row is. The compiler then shows every place that shows a note.
-3. **`lib/data/example.ts`:** twenty rows of the new kind, still made up. Now the product can be looked at before there is a server.
-4. **`lib/may.ts`:** who may do what.
-5. **`lib/data/own.ts`:** one function after the other. Then `data: "own"` in `setup.ts`.
-6. **The login service:** `getMe`, the sign-in form and signing out. Then `signIn: "own"`.
-7. **The look:** a theme, the font, the icon.
-8. **Delete `example.ts`.** The build is quiet then.
+1. **`lib/app.ts`:** name, menu, time zone, statuses, kinds. Take pages out here that the product doesn't have.
+2. **`lib/texts.ts`:** every sentence. The compiler can't find a sentence, so it is one file to read from top to bottom. A test looks that no page has words of its own.
+3. **`lib/data/types.ts`:** what one row is. A new field is also named in `fields.ts` and shown in `note-row.tsx`. The compiler names what a field that is gone was used for.
+4. **`lib/data/example.ts`:** twenty rows of the new kind, still made up. Not needed with an API to try.
+5. **`lib/may.ts`:** who may do what.
+6. **`lib/data/own.ts`:** one function after the other. Then `data: "own"` in `setup.ts`.
+7. **The login service:** `getMe`, the sign-in form and signing out. Then `signIn: "own"`.
+8. **The look:** a theme, the font, the icon.
+9. **Delete `example.ts`.** The build is quiet then.
+
+Three texts in `src/templates/dashboard/guides.ts` go on the page for agents: what is fixed and what isn't, one change worked through (an order with stages and a promised day), and how to prove on a test build that nothing private gets out.
+
+**Measured on 2026-12-26** with the framing workshop of batch 6. The first version took 39 changed files and 31 deleted ones. With this one, 10 changed, 4 renamed for the address and 14 deleted. It was the same API and somebody who knows the template, and the second app has no page for the late ones alone, so the difference is smaller for a stranger.
 
 What it turns into:
 
@@ -525,8 +466,8 @@ What it turns into:
 
 Printed by `npm run build`, with this headline: "Don't put real people into this until all of it is gone:" `app/robots.ts` prints it, because a build makes that file once. Each word comes with its file and line.
 
-- **First group:** `data` is still `example`. `signIn` is `none`. A function in `own.ts` that isn't built, by name. The words "Leftnote", "Alder Street", "Odile", "Reyes" anywhere in the files, with their place. Addresses in `.example`, phones with 555-01.
-- **Also look at:** `signIn` is `elsewhere`. The app can never see whether that is so, and it stays on the list. `example.ts` is still there. `bringBack` isn't built, so "Throw away" is hidden. "Marcus", "Priya" and "Tomas", because they can be real.
+- **First group:** `data` is still `example`. `signIn` is `none`. A list in `app.ts` that can't work. `tryAs` as "No login yet". A function in `own.ts` that isn't built, by name. The words "Leftnote", "Alder Street", "Odile", "Reyes" anywhere in the files, with their place. Addresses in `.example`, phones with 555-01.
+- **Also look at:** `signIn` is `elsewhere`. The app can never see whether that is so, and it stays on the list. `example.ts` is still there. `bringBack` isn't built, so "Throw away" is hidden. "Marcus", "Priya" and "Tomas", because they can be real. What the example is about, such as "night", "note" and "freezer", between quotes in `app.ts`, `texts.ts` and `note-row.tsx`. Files under `components/` that nothing uses any more.
 
 ### What an agent has to ask
 
@@ -535,13 +476,15 @@ It asks what it can't know, all at once, before the first change:
 1. What is one row, in one word, and what does its first line say?
 2. Who opens it first in the day, and what do they do in the first minute?
 3. When can't something wait? Who says so?
-4. Which states can it have? Two to four.
-5. Who may see it, who may change it, who may throw it away?
-6. Does the list hold people? Then searches stay out of the address (section 11).
-7. Where is the data, and is there a copy to try things with? Never the live one.
-8. Who signs people in?
-9. How long does something thrown away stay?
-10. Which number has changed what somebody did? No answer means no page with figures.
+4. Which states does it go through, in order? Two to eight. Which are finished, and what does the button to the next one say?
+5. Which time zone is the place in, and when does its day begin? That decides what today is.
+6. What can the data not answer: who read it, who works today, what happened before?
+7. Who may see it, who may change it, who may throw it away?
+8. Does the list hold people? Then searches stay out of the address (section 11).
+9. Where is the data, and is there a copy to try things with? Never the live one.
+10. Who signs people in?
+11. How long does something thrown away stay?
+12. Which number has changed what somebody did? No answer means no page with figures.
 
 What it doesn't know stays in the example's words, where the build finds it. It never invents a figure, a customer or a rule for who may see something.
 
@@ -554,11 +497,12 @@ Each has a test, or it isn't done.
 | **Made-up figures that look real**                                    | Made-up data is in one file. The bar shows as long as it is used, on every page and in every state, and no prop turns it off. A function that isn't built answers `failed`, never 0 and never example data. There is no mix: `own` never falls back to `example`                                                                                                                                                                                       |
 | **A figure without its days**                                         | `period` is required in the type of the week. A figure that couldn't be had is an empty place with words, not a zero                                                                                                                                                                                                                                                                                                                                   |
 | **A delete without a way back**                                       | "Throw away" only hides, for 30 days, with "Undo" in the toast and a place to find it. The button is there only if `bringBack` is built. What really can't be taken back is in Settings, behind `confirm-dialog` with the number and the name in its button                                                                                                                                                                                            |
-| **Personal data in the address**                                      | People are `p3`, notes are `n318`. The app itself puts no name, email or phone in a path or after the "?". What somebody types into the search of notes can still be a name, and that is what question 6 is for. Search over people stays in the page. For a list of people `app.ts` has `searchInAddress: false`: the search is then sent as an action and isn't in history, logs or links. A test looks through every link of every page             |
+| **Personal data in the address**                                      | People are `p3`, notes are `n318`. The app itself puts no name, email or phone in a path or after the "?". What somebody types into the search of notes can still be a name, and that is what question 8 is for. Search over people stays in the page. For a list of people `app.ts` has `searchInAddress: false`: the search is then sent as an action and isn't in history, logs or links. A test looks through every link of every page             |
 | **Something that looks protected and isn't**                          | Sections 5 and 6. `src/registry/installed/dashboard.test.mjs` installs, builds and opens the app with an `own.ts` that forgets every check, for `none`, `own`, `elsewhere` and a `getMe` that isn't built. A stranger's whole answer may hold no name, no phone and no word of a note, and no function may have been asked. It takes minutes, so it isn't in `npm test`. There, a test does the same for every function of the door, found by its name |
 | **More in the browser than the page shows**                           | Only the fields in `data/fields.ts` get out, and numbers only under names that are known. A test spoils every answer with a password at every depth, and lets every function throw one                                                                                                                                                                                                                                                                 |
 | **One place reaching into another**                                   | `data/two-places.test.ts`, which every install has. Ours plants the mistake in each function in turn, except `invite`, which leaves nothing to see, and the test has to name it                                                                                                                                                                                                                                                                        |
-| **Something written twice**                                           | What is sent again after no answer has the same `key`. A test sends a note and an answer twice                                                                                                                                                                                                                                                                                                                                                         |
+| **Something written twice**                                           | What is sent again has the same `key`. A test sends a note and an answer twice. An API that takes no key can write twice, so a change without an answer is `unsure`, the page asks people to look first, and nothing goes out again by itself                                                                                                                                                                                                          |
+| **Two states on at once**                                             | `from` at the door and 600 ms at the button. Tests: two taps in the browser, and a change from a state that is gone                                                                                                                                                                                                                                                                                                                                    |
 | **A button that isn't allowed but there, or allowed but not checked** | `may` decides both. A test calls every action as somebody without the right and gets `not-allowed`                                                                                                                                                                                                                                                                                                                                                     |
 | **Words lost**                                                        | A failed save keeps them in the field, and leaving asks. They are kept in the page only, not in the browser's storage: a kitchen has one tablet for everybody                                                                                                                                                                                                                                                                                          |
 | **"Saved" when it wasn't**                                            | Only `ok: true` says so. In the example an invitation says "Nobody was written to. This is the example."                                                                                                                                                                                                                                                                                                                                               |
@@ -582,7 +526,7 @@ There is no second made-up product. Two of them would mean two kinds of data and
 
 ## 13. For Rohan to decide
 
-- **Which login service your dashboards use.** The template stays without one either way. I'd write one tried guide for the one you use most, as a file beside `own.ts`, after batch 5. Until then every builder does step 6 alone, and it is the step where mistakes cost most.
+- **Which login service your dashboards use.** The template stays without one either way. I'd write one tried guide for the one you use most, as a file beside `own.ts`, after batch 5. Until then every builder does step 7 alone, and it is the step where mistakes cost most.
 - **Green and Inter, or something louder.** I'd keep them. An app is looked at for eight hours, and the yellow is what people remember. The price is that a picture of it is less striking than Tidewaiter.
-- **Whether the page of the week belongs in every app.** I'd ship it and tell agents to take it out when question 10 has no answer. The price is one more page that is in the way of a small product.
+- **Whether the page of the week belongs in every app.** I'd ship it and tell agents to take it out when question 12 has no answer. The price is one more page that is in the way of a small product.
 - **Leftnote as the example.** I'd keep it: its people and notes are in the demos of the library already. The price is that a kitchen is far from most of your clients, so the table in section 10 has to do that work.

@@ -16,7 +16,7 @@ export type InboxItem = {
   id: string;
   title: string;
   text?: ReactNode;
-  /** When it came in, as it is shown, such as "23:40". */
+  /** When it came in, as it is shown, such as "23:40". Or what else stands in front, such as a number. */
   time: string;
   /** The same for machines, such as "2027-06-13T23:40". */
   dateTime?: string;
@@ -24,10 +24,11 @@ export type InboxItem = {
   detail?: ReactNode;
   /** Where the title leads. */
   href?: string;
+  /** Leave it out of every item, and `onRead` too, when nobody keeps who read what. */
   isRead?: boolean;
   /** The one that can't wait. It goes first and is set larger. Only one is. */
   isLead?: boolean;
-  /** More buttons beside the first one, such as "Ring Reyes". */
+  /** More buttons beside the first one, such as "Ring them". */
   actions?: ReactNode;
 };
 
@@ -97,6 +98,9 @@ export function InboxList({
   const rows = lead ? [lead, ...items.filter((item) => item !== lead)] : items;
   const isRead = ({ id, isRead = false }: InboxItem) =>
     isRead || pressed[id] === "read";
+  /** Without them no row is new, and none says "Not read". */
+  const hasMarks =
+    onRead !== undefined || items.some((item) => item.isRead !== undefined);
   const isLoading = state === "loading" && items.length === 0;
 
   async function read(id: string) {
@@ -150,6 +154,7 @@ export function InboxList({
               level={(headingLevel + 1) as 3 | 4 | 5}
               isLead={item === lead}
               isRead={isRead(item)}
+              hasMarks={hasMarks}
               wasPressed={pressed[item.id] !== undefined}
               onRead={onRead && (() => read(item.id))}
               error={pressed[item.id] === "failed" && errorText}
@@ -176,7 +181,8 @@ function Row({
   look,
   level,
   isLead,
-  isRead,
+  isRead: isMarkedRead,
+  hasMarks,
   wasPressed,
   onRead,
   error,
@@ -188,6 +194,7 @@ function Row({
   level: 3 | 4 | 5;
   isLead: boolean;
   isRead: boolean;
+  hasMarks: boolean;
   /** Read just now, so the row keeps the size it had. */
   wasPressed: boolean;
   onRead?: () => void;
@@ -196,6 +203,9 @@ function Row({
   linkComponent: ElementType;
 }) {
   const row = useRef<HTMLLIElement>(null);
+  const isRead = isMarkedRead || !hasMarks;
+  const hasDot = look === "dot" && hasMarks;
+  const Time = dateTime === undefined ? "span" : "time";
   const Title = `h${level}` as const;
   const hasButton = onRead && (!isRead || wasPressed);
   /** What stood there before the button was pressed. */
@@ -210,14 +220,14 @@ function Row({
         "grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-3 py-3.5 focus-visible:outline-2 focus-visible:outline-ring",
         look === "paper"
           ? "rounded-lg px-3 transition-colors duration-(--duration) ease-(--ease) data-unread:bg-mark motion-reduce:duration-150 forced-colors:border forced-colors:border-transparent forced-colors:data-unread:border-current"
-          : "grid-cols-[0.5rem_3.5rem_minmax(0,1fr)]",
+          : hasDot && "grid-cols-[0.5rem_3.5rem_minmax(0,1fr)]",
         !isLead &&
-          (look === "paper"
-            ? "@xl:grid-cols-[3.5rem_minmax(0,1fr)_auto]"
-            : "@xl:grid-cols-[0.5rem_3.5rem_minmax(0,1fr)_auto]"),
+          (hasDot
+            ? "@xl:grid-cols-[0.5rem_3.5rem_minmax(0,1fr)_auto]"
+            : "@xl:grid-cols-[3.5rem_minmax(0,1fr)_auto]"),
       )}
     >
-      {look === "dot" && (
+      {hasDot && (
         <span
           aria-hidden
           className={cn(
@@ -227,21 +237,25 @@ function Row({
           )}
         />
       )}
-      <time
-        dateTime={dateTime}
+      <Time
+        {...(dateTime !== undefined && { dateTime })}
         className={cn(
           "text-sm leading-6 whitespace-nowrap text-muted-foreground tabular-nums",
           isLead && "leading-8",
         )}
       >
         {time}
-      </time>
+      </Time>
       <div className="max-w-[42.5rem] min-w-0">
         <Title
           className={cn(
             "text-pretty wrap-anywhere",
             isLead ? "text-[1.375rem]/8 tracking-[-0.01em]" : "text-base",
-            isRead ? "font-normal" : "font-semibold",
+            !hasMarks
+              ? "font-medium"
+              : isRead
+                ? "font-normal"
+                : "font-semibold",
           )}
         >
           {!isRead && <span className="sr-only">{words.unreadLabel}. </span>}
@@ -274,7 +288,7 @@ function Row({
           <div
             className={cn(
               "mt-0.5 text-pretty wrap-anywhere transition-colors duration-(--duration) ease-(--ease) motion-reduce:duration-150",
-              isRead && "text-muted-foreground",
+              isRead && hasMarks && "text-muted-foreground",
             )}
           >
             {text}
@@ -306,14 +320,14 @@ function Row({
         <div
           className={cn(
             "mt-2.5 flex flex-wrap items-center gap-2",
-            look === "paper" ? "col-start-2" : "col-start-3",
+            hasDot ? "col-start-3" : "col-start-2",
             isLead
-              ? look === "paper"
-                ? "@max-xl:col-span-2 @max-xl:col-start-1"
-                : "@max-xl:col-span-3 @max-xl:col-start-1"
+              ? hasDot
+                ? "@max-xl:col-span-3 @max-xl:col-start-1"
+                : "@max-xl:col-span-2 @max-xl:col-start-1"
               : [
                   "@xl:mt-0 @xl:self-start",
-                  look === "paper" ? "@xl:col-start-3" : "@xl:col-start-4",
+                  hasDot ? "@xl:col-start-4" : "@xl:col-start-3",
                 ],
           )}
         >

@@ -30,10 +30,10 @@ export default defineComponent({
     "It takes Cmd on a Mac. Use one per page, or they all open.",
     "keywords find an item by words that aren't in its label, such as “logout” for “Sign out”.",
     "Opened with the keys it is there at once, because people do that all day.",
-    "getSearchHref adds a last line that takes the words to a page that can search everything.",
+    "getSearchHref adds a last line that takes the words to a page that can search everything. onSearch gives it the words without an address, for names that shouldn’t stand in one.",
     "Without recentKey the last picks are forgotten when the page is reloaded.",
   ],
-  version: "1.1.0",
+  version: "1.2.0",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

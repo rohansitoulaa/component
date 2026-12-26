@@ -25,7 +25,10 @@ export type Api = {
   getToday(): Promise<Result<Today>>;
   getNotes(query: NoteQuery): Promise<Result<NotePage>>;
   getNote(id: string): Promise<Result<NoteWithHistory>>;
-  /** Who wrote each of these, in one question. "not-found" if one isn't there. */
+  /**
+   * Who wrote each of these, in one question. "not-found" if one isn't there.
+   * Left out, only the owner and the lead change what others see.
+   */
   getWriters(ids: string[]): Promise<Result<PersonId[]>>;
   getPeople(): Promise<Result<Person[]>>;
   getPerson(id: PersonId): Promise<Result<PersonPage>>;
@@ -35,8 +38,12 @@ export type Api = {
 
   /**
    * The same `key` comes again when somebody sends it again because no answer
-   * came. Keep it with the person in a unique column, and answer the second
-   * time with what the first one made.
+   * came. Keep it with the person, the two together unique, and answer the
+   * second time with what the first one made.
+   *
+   * Can your data not keep a key? Then look first whether the same person wrote
+   * the same words in the last ten minutes, and answer with that. Two at the
+   * same moment still get through, and only a key stops those.
    */
   addNote(note: NewNote, key?: string): Promise<Result<{ id: string }>>;
   addAnswer(
@@ -46,10 +53,15 @@ export type Api = {
   ): Promise<Result<HistoryItem>>;
   /** For all of these: if one isn't there, "not-found" and nothing is done. */
   markRead(ids: string[]): Promise<Result<void>>;
+  /**
+   * With `status` comes `from`, what the page showed. Is it in `status` already?
+   * Then this one arrived before, and all is well. Is it in neither? "moved".
+   * Ask and write in one step, such as UPDATE … WHERE status = from.
+   */
   change(id: string, change: NoteChange): Promise<Result<void>>;
   /** Only hides them. The app says that they stay for 30 days, so a job on your server has to delete the older ones. */
   throwAway(ids: string[]): Promise<Result<void>>;
-  /** Until this is built, "Throw away" isn't on any page. */
+  /** Until this is built, nothing can be thrown away on any page. */
   bringBack(ids: string[]): Promise<Result<void>>;
   /** For good. Only if there are still as many as the person was told. */
   deleteThrownAway(count: number): Promise<Result<void>>;

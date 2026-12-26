@@ -18,8 +18,13 @@ const code = bundle(
   import { PeoplePage } from "@/templates/dashboard/install/components/app/people-page";
   import { SettingsPage } from "@/templates/dashboard/install/components/app/settings-page";
   import { WeekPage } from "@/templates/dashboard/install/components/app/week-page";
+  import { NotesPage } from "@/templates/dashboard/install/components/app/notes-page";
+  import { app } from "@/templates/dashboard/install/lib/app";
+  import { getHas } from "@/templates/dashboard/install/lib/data/has";
+  import { readQuery } from "@/templates/dashboard/install/lib/query";
   import { createChanges } from "@/templates/dashboard/install/lib/changes";
-  import { toApi } from "@/templates/dashboard/install/lib/data/example";
+  import { toApi, toData } from "@/templates/dashboard/install/lib/data/example";
+  window.app = app;
   const example = createExample({ meId: window.meId ?? "p2" });
   const changes = createChanges(toApi(example));
   const answer = (name) => async (...given) => {
@@ -32,7 +37,7 @@ const code = bundle(
     return window.show === "new" ? {} : changes[name](...given);
   };
   const actions = Object.fromEntries(
-    ["markRead", "addAnswer", "change", "throwAway", "bringBack", "sendNote",
+    ["findNotes", "markRead", "addAnswer", "change", "throwAway", "bringBack", "sendNote",
       "deleteThrownAway", "saveSettings", "invite"]
       .map((name) => [name, answer(name)]));
   function Page() {
@@ -41,6 +46,7 @@ const code = bundle(
     if (window.show === "people") return <PeoplePage result={example.getPeople()} />;
     if (window.show === "settings") return <SettingsPage result={example.getSettings()} />;
     if (window.show === "week") return <WeekPage result={example.getWeek()} />;
+    if (window.show === "notes") return <NotesPage result={example.getNotes(readQuery({}))} />;
     return window.show === "new"
       ? <NewNotePage result={example.getPeople()} />
       : <NotePage result={example.getNote("n318")} />;
@@ -61,7 +67,7 @@ const code = bundle(
     const root = createRoot(document.body.firstChild);
     window.draw = () => root.render(
       <AppFrame me={example.getMe().data} counts={example.getCounts()}
-        actions={actions} canThrowAway base={window.showBase}
+        actions={actions} has={getHas(toData(toApi(example)))} base={window.showBase}
         isOnline={window.isOffline ? false : undefined}
         go={(href) => { window.wentTo = href; }}>
         <Page />
@@ -118,6 +124,12 @@ async function write() {
   await click("document.querySelector('input[name=kind]')");
 }
 
+const said = {
+  fails: "That didn’t get through. It’s all still here.",
+  // It was on its way, so it may be there.
+  breaks:
+    "No answer came. It may have been saved, so look in All notes before you send it again.",
+};
 for (const mode of ["fails", "breaks"]) {
   test(`words stay in the field when saving ${mode}`, async () => {
     await run(`window.mode = "${mode}"`);
@@ -126,7 +138,7 @@ for (const mode of ["fails", "breaks"]) {
       await click(button("Leave it for the morning"));
       await expect(
         "document.querySelector('main form [role=alert]').textContent",
-        "That didn’t get through. It’s all still here.",
+        said[mode],
         `round ${round}`,
       );
     }
@@ -197,7 +209,7 @@ test("an answer that failed keeps its words and says so", async () => {
   await type("Rang him.");
   await click(button("Add"));
   const last = "[...document.querySelectorAll('main ol li')].at(-1).innerText";
-  await expect(`${last}.includes("didn’t get through")`, true, "it says");
+  await expect(`${last}.includes("No answer came.")`, true, "it says");
   assert.match(await run(last), /Rang him\./);
 });
 
@@ -355,4 +367,88 @@ test("a search for people stays out of the address", async () => {
   await click(button("Show all 5"));
   await expect(rows, 5, "all of them");
   assert.equal(await run("location.href.includes('repairs')"), false);
+});
+
+test("two quick taps on the button are one step", async () => {
+  await run("start('note')");
+  await expect("window.asked?.join()", "markRead", "it is read");
+  const twice = (selector) =>
+    run(`{ ${selector}.click();
+    setTimeout(() => ${button("Not fixed yet")}.click(), 120); }`);
+  await twice(button("It’s fixed"));
+  await expect(`(${toast}).includes("Freezer two is fixed.")`, true, "one");
+  // As the page does after a change.
+  await run("redraw()");
+  await wait(300);
+  assert.equal(await run("window.asked.join()"), "markRead,change");
+  assert.ok(await run(`Boolean(${button("Not fixed yet")})`), "it stays fixed");
+  // A tap that is meant goes through.
+  await wait(500);
+  await click(button("Not fixed yet"));
+  await expect(`Boolean(${button("It’s fixed")})`, true, "back again");
+  await expect("window.asked.join()", "markRead,change,change", "sent");
+});
+
+test("without an answer nothing is said to be undone", async () => {
+  await run("start('note')");
+  await expect("window.asked?.join()", "markRead", "it is read");
+  await run("window.mode = 'breaks'");
+  await click(button("It’s fixed"));
+  await expect(
+    `(${toast}).includes("No answer came.") && (${toast}).includes("Look before you do it again.")`,
+    true,
+    "it says so",
+  );
+  assert.doesNotMatch(await run(toast), /still open|Again$/);
+});
+
+test("on a phone a message is nowhere near the buttons", async () => {
+  await setSize(375, 667);
+  await run("start('note')");
+  await expect("window.asked?.join()", "markRead", "it is read");
+  await click(button("It’s fixed"));
+  await expect(`(${toast}).includes("Freezer two is fixed.")`, true, "it");
+  await wait(400);
+  const bottom = await run(
+    "document.querySelector('[data-toast]').getBoundingClientRect().bottom",
+  );
+  assert.ok(bottom < 200, `it ends at ${bottom}`);
+});
+
+test("the search in the bar works without the address, too", async () => {
+  await run("app.searchInAddress = false; start('notes')");
+  await expect("Boolean(document.querySelector('main tbody tr'))", true, "it");
+  await run(`[...document.querySelectorAll("header button")].find((each) =>
+    /Search notes/.test(each.textContent + each.ariaLabel)).click()`);
+  await expect(
+    "document.activeElement.getAttribute('role')",
+    "combobox",
+    "it opens",
+  );
+  await type("mixer");
+  await click(`[...document.querySelectorAll("[role=option]")].find((each) =>
+    /Search all notes/.test(each.textContent))`);
+  await expect("window.asked?.includes('findNotes')", true, "it is asked");
+  await expect("window.wentTo", "/notes", "without the words");
+  await expect(
+    "document.querySelector('main tbody')?.textContent.includes('mixer') && !document.querySelector('main tbody').textContent.includes('knives')",
+    true,
+    "what was found",
+  );
+  assert.equal(await run("location.href.includes('mixer')"), false);
+});
+
+test("every field has a name or an id", async () => {
+  for (const show of ["notes", "note", "new", "people", "settings"]) {
+    await run(`start('${show}')`);
+    await expect("Boolean(document.querySelector('main h1'))", true, show);
+    await wait(100);
+    assert.equal(
+      await run(
+        "[...document.querySelectorAll('input, select, textarea')].filter((each) => !each.id && !each.name).map((each) => each.outerHTML).join()",
+      ),
+      "",
+      show,
+    );
+  }
 });

@@ -14,9 +14,10 @@ import {
   sendNote,
   throwAway,
 } from "../../lib/actions";
-import { api, canThrowAway } from "../../lib/data/index";
+import { api, has } from "../../lib/data/index";
 import { setup } from "../../lib/setup";
 import { signOut } from "../../lib/sign-in";
+import { texts } from "../../lib/texts";
 
 const actions = {
   addAnswer,
@@ -42,9 +43,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
     <>
       {/* The pages come in piece by piece, and that takes scripts. */}
       <noscript>
-        <p className="px-4 py-3 md:px-8">
-          Your browser has scripts turned off. Turn them on to read the notes.
-        </p>
+        <p className="px-4 py-3 md:px-8">{texts.frame.noScripts}</p>
       </noscript>
       <Suspense fallback={<AppFrame />}>
         <Frame>{children}</Frame>
@@ -60,9 +59,9 @@ async function Frame({ children }: { children: ReactNode }) {
     <AppFrame
       me={me.data}
       // Not waited for. The menu gets its numbers when they are there.
-      counts={api.getCounts()}
+      counts={has.getCounts ? api.getCounts() : undefined}
       actions={actions}
-      canThrowAway={canThrowAway}
+      has={has}
     >
       {children}
     </AppFrame>

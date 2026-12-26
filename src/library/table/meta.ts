@@ -39,7 +39,7 @@ export default defineComponent({
     "A chosen row that leaves `rows` stays chosen, because it may be on another page. If it can be gone for good, take its id out of `selected`, as the example does.",
     "It has the name of shadcn's own table and takes its place when installed.",
   ],
-  version: "1.2.1",
+  version: "1.2.2",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

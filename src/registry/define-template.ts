@@ -67,6 +67,8 @@ export type TemplateMeta = {
   steps: readonly string[];
   /** What an agent has to ask before the first change. */
   questions?: readonly string[];
+  /** What needs more than a line, after the steps. Markdown, each under a title of its own. */
+  guides?: readonly { title: string; text: string }[];
   /** What the preview can show its pages in, such as loading or empty. The first one is how they normally are. */
   states?: readonly [TemplateState, ...TemplateState[]];
   /** What shadcn says once it is installed. */

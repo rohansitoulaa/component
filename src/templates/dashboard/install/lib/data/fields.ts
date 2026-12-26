@@ -1,4 +1,6 @@
+import { app } from "../app";
 import { isId } from "../query";
+import { findKind, findStatus, thrownAway } from "../statuses";
 import type { Api } from "./api";
 import type {
   Counts,
@@ -54,6 +56,29 @@ const fields =
 
 const number: Read = (value) => (typeof value === "number" ? value : undefined);
 
+/** Only the names from lib/app.ts, which can be others in every app. */
+const numbersOf =
+  (getNames: () => string[]): Read =>
+  (value) =>
+    fields<Record<string, number>>(
+      Object.fromEntries(getNames().map((name) => [name, number])),
+    )(value);
+
+/** Stops the answer. A row would stand under a status that it doesn't have. */
+class UnknownStatus extends Error {
+  name = "UnknownStatus";
+}
+const status: Read = (value) => {
+  if (!findStatus(value)) throw new UnknownStatus();
+  return value;
+};
+/** Without kinds there are none, whatever the data says. */
+const kind: Read = (value) => {
+  if (value === null || app.kinds.length === 0) return undefined;
+  if (!findKind(value)) throw new UnknownStatus();
+  return value;
+};
+
 /** A number for each person, by their id. */
 const numberById: Read = (value) =>
   isObject(value)
@@ -86,8 +111,8 @@ const noteFields = {
   id: plain,
   title: plain,
   text: plain,
-  kind: plain,
-  status: plain,
+  kind,
+  status,
   urgent: plain,
   thing: plain,
   next: plain,
@@ -122,13 +147,17 @@ export const readMe = fields<Me>({
 
 /** For every question and every change. One without a line here doesn't compile. */
 export const answers: Record<Exclude<keyof Api, "getMe">, Read> = {
-  getCounts: fields<Counts>({ unread: plain, broken: plain }),
+  getCounts: fields<Counts>({ today: plain, still: plain }),
   getToday: fields<Today>({
-    night: plain,
+    day: plain,
     notes: list(note),
-    broken: list(note),
+    still: list(note),
     on: list(
-      fields<Today["on"][number]>({ person: ref, from: plain, until: plain }),
+      fields<NonNullable<Today["on"]>[number]>({
+        person: ref,
+        from: plain,
+        until: plain,
+      }),
     ),
     nightPerson: ref,
     start: fields<NonNullable<Today["start"]>>({
@@ -142,6 +171,7 @@ export const answers: Record<Exclude<keyof Api, "getMe">, Read> = {
       kind: plain,
       status: plain,
       by: plain,
+      for: plain,
       sort: plain,
       page: plain,
     }),
@@ -151,17 +181,13 @@ export const answers: Record<Exclude<keyof Api, "getMe">, Read> = {
     pages: plain,
     perPage: plain,
     counts: fields<NotePage["counts"]>({
-      kind: fields<NotePage["counts"]["kind"]>({
-        broken: number,
-        "to-do": number,
-        "to-know": number,
-      }),
-      status: fields<NotePage["counts"]["status"]>({
-        open: number,
-        done: number,
-        "thrown-away": number,
-      }),
+      kind: numbersOf(() => app.kinds.map(({ id }) => id)),
+      status: numbersOf(() => [
+        ...app.statuses.map(({ id }) => id),
+        thrownAway,
+      ]),
       by: numberById,
+      for: numberById,
     }),
     people: list(ref),
   }),
@@ -169,7 +195,7 @@ export const answers: Record<Exclude<keyof Api, "getMe">, Read> = {
     note: fields<NoteWithHistory["note"]>({
       ...noteFields,
       readBy: list(
-        fields<NoteWithHistory["note"]["readBy"][number]>({
+        fields<NonNullable<NoteWithHistory["note"]["readBy"]>[number]>({
           person: ref,
           at: plain,
         }),
@@ -177,7 +203,7 @@ export const answers: Record<Exclude<keyof Api, "getMe">, Read> = {
     }),
     history: list(historyItem),
     before: list(
-      fields<NoteWithHistory["before"][number]>({
+      fields<NonNullable<NoteWithHistory["before"]>[number]>({
         id: plain,
         title: plain,
         writtenAt: plain,
@@ -213,7 +239,7 @@ export const answers: Record<Exclude<keyof Api, "getMe">, Read> = {
     left: plain,
     leftBefore: plain,
     readInTime: plain,
-    stillBroken: plain,
+    still: plain,
     nights: list(
       fields<Week["nights"][number]>({ night: plain, count: plain }),
     ),

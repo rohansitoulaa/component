@@ -7,7 +7,7 @@ import { FilterBar } from "@/library/filter-bar/filter-bar";
 import { InboxList } from "@/library/inbox-list/inbox-list";
 import { Pagination } from "@/library/pagination/pagination";
 import { Skeleton } from "@/library/skeleton/skeleton";
-import { Table, type TableColumn, type TableSort } from "@/library/table/table";
+import { Table, type TableSort } from "@/library/table/table";
 import { toast } from "@/library/toast/toast";
 import { SiteLink } from "@/templates/shared/components/site/site-link";
 import { app } from "../../lib/app";
@@ -17,23 +17,24 @@ import type {
   NoteRow,
   Result,
 } from "../../lib/data/types";
-import { formatDate } from "../../lib/dates";
 import { may } from "../../lib/may";
-import { getNotesPath, readQuery } from "../../lib/query";
-import { countFigures, getFirstName } from "../../lib/words";
+import {
+  getNotePath,
+  getNotesPath,
+  readQuery,
+  readSort,
+} from "../../lib/query";
+import { findKind, findStatus, thrownAway } from "../../lib/statuses";
+import { texts } from "../../lib/texts";
+import { capitalize, getFirstName } from "../../lib/words";
 import { sayProblem, useApp } from "./app-context";
 import { PageHeader } from "./app-frame";
-import {
-  formatWritten,
-  getDay,
-  getKindAndStatus,
-  getPeople,
-} from "./note-words";
+import { getColumns, getListLine, getListMark } from "./note-row";
+import { getDay } from "./note-words";
 import { PageProblem } from "./page-problem";
 import { saySlow } from "./say-slow";
 
-const kinds = ["broken", "to-do", "to-know"] as const;
-const statuses = ["open", "done", "thrown-away"] as const;
+const words = texts.list;
 
 export function NotesPage({
   result,
@@ -46,17 +47,17 @@ export function NotesPage({
   const { me } = useApp();
   const { found, isFinding, find, leave } = useSearch(result);
   if (result && !result.ok)
-    return <PageProblem title="All notes" problem={result.problem} />;
+    return <PageProblem title={texts.pages.list} problem={result.problem} />;
   return (
     <>
       <PageHeader
-        title="All notes"
+        title={texts.pages.list}
         detail={
           result ? (
             result.data.total > 0 &&
-            `${result.data.total.toLocaleString("en")} at ${me.place.name}.`
+            words.getDetail(result.data.total, me.place.name)
           ) : (
-            <Skeleton>72 at {me.place.name}.</Skeleton>
+            <Skeleton>{words.getDetail(72, me.place.name)}</Skeleton>
           )
         }
       />
@@ -79,7 +80,7 @@ export function NotesPage({
  * false` in lib/app.ts. Otherwise there is never anything in here.
  */
 function useSearch(result?: Result<NotePage>) {
-  const { actions } = useApp();
+  const { actions, searched, onSearched } = useApp();
   const [found, setFound] = useState<NotePage>();
   const [isFinding, startFinding] = useTransition();
   /** Goes up with each question. The answer to an earlier one is too late. */
@@ -91,9 +92,16 @@ function useSearch(result?: Result<NotePage>) {
       const answer = await actions.findNotes(query);
       if (mine !== turn.current) return;
       if (answer.ok) startFinding(() => setFound(answer.data));
-      else sayProblem(answer, "Nothing was searched.", () => find(query));
+      else sayProblem(answer, words.notSearched, () => find(query));
     });
   }
+
+  // From the bar at the top of any page.
+  useEffect(() => {
+    if (!searched) return;
+    onSearched(undefined);
+    find(readQuery({ q: searched }));
+  });
 
   // Something was changed, so the page came again. What was found has to, too.
   const seen = useRef(result);
@@ -111,28 +119,74 @@ function useSearch(result?: Result<NotePage>) {
   return { found, isFinding, find, leave };
 }
 
-const columns: TableColumn<NoteRow>[] = [
-  { key: "title", header: "Note", sortBy: true },
-  { key: "kind", header: "Kind", width: "9rem", cell: getKindAndStatus },
-  {
-    key: "by",
-    header: "By",
-    width: "7rem",
-    cell: ({ by }) => getFirstName(by.name),
-  },
-  {
-    key: "for",
-    header: "For",
-    width: "7rem",
-    cell: ({ for: forWhom }) => forWhom && getFirstName(forWhom.name),
-  },
-  {
-    key: "written",
-    header: "Written",
-    width: "10rem",
-    sortBy: ({ writtenAt }) => writtenAt,
-  },
-];
+const titleColumn = {
+  key: "title",
+  header: capitalize(texts.pages.one),
+  sortBy: true,
+} as const;
+
+/** One for each thing that a row has, and what each choice would show. */
+function getFilters(page?: NotePage, canThrowAway = true) {
+  const { query, counts, people = [] } = page ?? {};
+  const { by, for: forWhom } = app.who;
+  const getPeople = (count?: Record<string, number>) =>
+    people.map(({ id, name }) => ({
+      value: id,
+      label: name,
+      count: count?.[id],
+    }));
+  return [
+    ...(app.kinds.length > 0
+      ? [
+          {
+            name: "kind",
+            label: words.kind,
+            value: query?.kind,
+            options: app.kinds.map(({ id, label }) => ({
+              value: id,
+              label,
+              count: counts?.kind?.[id],
+            })),
+          },
+        ]
+      : []),
+    {
+      name: "status",
+      label: words.status,
+      value: query?.status,
+      options: [
+        ...app.statuses,
+        ...(canThrowAway ? [{ id: thrownAway, label: words.thrownAway }] : []),
+      ].map(({ id, label }) => ({
+        value: id,
+        label,
+        count: counts?.status[id],
+      })),
+    },
+    ...(by
+      ? [
+          {
+            name: "by",
+            label: by.label,
+            anyLabel: by.anyone,
+            value: query?.by,
+            options: getPeople(counts?.by),
+          },
+        ]
+      : []),
+    ...(forWhom
+      ? [
+          {
+            name: "for",
+            label: forWhom.label,
+            anyLabel: forWhom.anyone,
+            value: query?.for,
+            options: getPeople(counts?.for),
+          },
+        ]
+      : []),
+  ];
+}
 
 function Notes({
   page,
@@ -147,8 +201,8 @@ function Notes({
   /** Goes back to what the address says. */
   onLeave: () => void;
 }) {
-  const { query, notes, found, pages, perPage, counts, people } = page;
-  const { me, actions, go, to, canThrowAway } = useApp();
+  const { query, notes, found, pages, perPage } = page;
+  const { me, actions, go, to, has } = useApp();
   const [isPending, startTransition] = useTransition();
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const line = useRef<HTMLParagraphElement>(null);
@@ -170,13 +224,16 @@ function Notes({
     });
   };
 
+  const canChoose = has.markRead || has.throwAway;
   // Rows that went away with a filter aren't chosen any more.
   const ids = chosen.filter((id) => notes.some((note) => note.id === id));
   const rows = notes.filter(({ id }) => ids.includes(id));
   const mayThrowAway =
-    canThrowAway &&
+    has.throwAway &&
     rows.every(
-      (note) => !note.thrownAwayAt && may(me, "throw-away", note.by.id),
+      (note) =>
+        !note.thrownAwayAt &&
+        may(me, "throw-away", has.getWriters ? note.by?.id : undefined),
     );
 
   /** The buttons go with the choice, so the focus goes to the line above. */
@@ -188,35 +245,35 @@ function Notes({
   async function markRead(which: string[]) {
     forget();
     const result = await saySlow(actions.markRead(which));
-    if (result.ok)
-      toast(`${countFigures(which.length, "note")} marked as read.`);
-    else sayProblem(result, "Nothing was marked.", () => markRead(which));
+    if (result.ok) toast(words.getMarked(which.length));
+    else sayProblem(result, words.notMarked, () => markRead(which));
   }
 
   async function throwAway(which: string[]) {
     forget();
     const result = await actions.throwAway(which);
-    const what = countFigures(which.length, "note");
     if (!result.ok) {
-      sayProblem(result, `${what} still there.`, () => throwAway(which));
+      sayProblem(result, words.getNotThrown(which.length), () =>
+        throwAway(which),
+      );
       return;
     }
-    toast(`${what} thrown away.`, {
-      action: { label: "Undo", onClick: () => bringBack(which) },
+    toast(words.getThrown(which.length), {
+      action: { label: words.undo, onClick: () => bringBack(which) },
     });
   }
 
   async function bringBack(which: string[]) {
     const result = await actions.bringBack(which);
-    if (!result.ok)
-      sayProblem(result, "Still thrown away.", () => bringBack(which));
+    if (!result.ok) sayProblem(result, words.notBack, () => bringBack(which));
   }
 
   const first = (query.page - 1) * perPage + 1;
-  const night = getDay(notes[0]?.writtenAt ?? new Date(0).toISOString());
-  const sort: TableSort = {
-    key: query.sort.endsWith("title") ? "title" : "written",
-    direction: query.sort.startsWith("-") ? "descending" : "ascending",
+  const lastDay = notes[0] ? getDay(notes[0].writtenAt) : "";
+  const { sort } = query;
+  const tableSort: TableSort = {
+    key: sort.replace("-", ""),
+    direction: sort.startsWith("-") ? "descending" : "ascending",
   };
 
   // Nobody has written anything yet, so there is nothing to look through.
@@ -225,50 +282,18 @@ function Notes({
   return (
     <div className="max-w-[79rem] pb-10 md:pb-16">
       <FilterBar
-        action={to("/notes")}
+        action={to(getNotesPath())}
         // Before the scripts are there, the browser sends it by itself.
         method={app.searchInAddress ? "get" : "post"}
-        clearHref={to("/notes")}
-        aria-label="Filter the notes"
-        search={{ name: "q", label: "Search notes", value: query.q }}
-        filters={[
-          {
-            name: "kind",
-            label: "Kind",
-            value: query.kind,
-            options: kinds.map((value) => ({
-              value,
-              label: app.kinds[value].label,
-              count: counts.kind[value],
-            })),
-          },
-          {
-            name: "status",
-            label: "Status",
-            value: query.status,
-            options: statuses.map((value) => ({
-              value,
-              label: app.statuses[value],
-              count: counts.status[value],
-            })),
-          },
-          {
-            name: "by",
-            label: "By",
-            anyLabel: "Everybody",
-            value: query.by,
-            options: people.map(({ id, name }) => ({
-              value: id,
-              label: name,
-              count: counts.by[id],
-            })),
-          },
-        ]}
+        clearHref={to(getNotesPath())}
+        aria-label={words.filterLabel}
+        search={{ name: "q", label: words.search, value: query.q }}
+        filters={getFilters(page, has.throwAway)}
         onChange={(values, { isTyping }) => {
-          const { q, kind, status, by } = readQuery(values);
-          show({ q, kind, status, by }, { replace: isTyping, scroll: false });
+          const wanted = readQuery(values);
+          show({ ...wanted, sort }, { replace: isTyping, scroll: false });
         }}
-        resultLabel={countFigures(found, "note")}
+        resultLabel={words.getCount(found)}
       />
       <p
         ref={line}
@@ -277,8 +302,8 @@ function Notes({
       >
         {notes.length > 0 &&
           (pages > 1
-            ? `${first.toLocaleString("en")} to ${(first + notes.length - 1).toLocaleString("en")} of ${found.toLocaleString("en")}`
-            : countFigures(found, "note"))}
+            ? words.getRange(first, first + notes.length - 1, found)
+            : words.getCount(found))}
       </p>
       {notes.length === 0 ? (
         <Nothing page={page} onShow={show} />
@@ -289,73 +314,73 @@ function Notes({
             className={`transition-opacity duration-150 md:hidden ${isWaiting ? "opacity-60 delay-150" : ""}`}
           >
             <InboxList
-              label="Notes"
+              label={words.label}
               hideLabel
               look="dot"
               items={notes.map((note) => ({
                 id: note.id,
                 title: note.title,
-                time: formatDate(getDay(note.writtenAt), { short: true }),
-                dateTime: note.writtenAt,
-                detail: `${getKindAndStatus(note)}. ${getPeople(note, me.id)}`,
-                href: to(`/notes/${note.id}`),
-                isRead: note.readAt !== undefined,
+                ...getListMark(note),
+                detail: getListLine(note, me.id),
+                href: to(getNotePath(note.id)),
+                isRead: has.markRead ? note.readAt !== undefined : undefined,
               }))}
+              unreadLabel={words.unread}
               linkComponent={SiteLink}
               className="py-0"
             />
           </div>
           <div className="px-8 max-md:hidden">
             <Table
-              label="Notes"
+              label={words.label}
               density="compact"
-              columns={columns.map((column) =>
-                column.key === "title"
-                  ? {
-                      ...column,
-                      cell: (note: NoteRow) => (
-                        <Title note={note} href={to(`/notes/${note.id}`)} />
-                      ),
-                    }
-                  : column.key === "written"
-                    ? {
-                        ...column,
-                        cell: (note: NoteRow) => (
-                          <time dateTime={note.writtenAt}>
-                            {formatWritten(note.writtenAt, night)}
-                          </time>
-                        ),
-                      }
-                    : column,
-              )}
+              columns={[
+                {
+                  ...titleColumn,
+                  cell: (note: NoteRow) => (
+                    <Title
+                      note={note}
+                      href={to(getNotePath(note.id))}
+                      isUnread={has.markRead && !note.readAt}
+                    />
+                  ),
+                },
+                ...getColumns(lastDay),
+              ]}
               rows={notes}
               getRowId={({ id }) => id}
               getRowLabel={({ title }) => title}
               state={isWaiting ? "loading" : "ready"}
               sortRows={false}
-              sort={sort}
+              sort={tableSort}
               onSortChange={({ key, direction }) =>
                 show(
                   {
-                    sort: `${direction === "descending" ? "-" : ""}${key === "title" ? "title" : "written"}`,
+                    sort: readSort(
+                      `${direction === "descending" ? "-" : ""}${key}`,
+                    ),
                   },
                   { scroll: false },
                 )
               }
-              selected={ids}
-              onSelectedChange={setChosen}
+              {...(canChoose && {
+                selected: ids,
+                onSelectedChange: setChosen,
+              })}
               chosenActions={(which) => (
                 <>
-                  <Button size="sm" onClick={() => markRead(which)}>
-                    Mark as read
-                  </Button>
+                  {has.markRead && (
+                    <Button size="sm" onClick={() => markRead(which)}>
+                      {words.markRead}
+                    </Button>
+                  )}
                   {mayThrowAway && (
                     <Button
                       size="sm"
                       variant="outline"
                       onClick={() => throwAway(which)}
                     >
-                      Throw away
+                      {words.throwAway}
                     </Button>
                   )}
                 </>
@@ -376,14 +401,22 @@ function Notes({
   );
 }
 
-function Title({ note, href }: { note: NoteRow; href: string }) {
+function Title({
+  note,
+  href,
+  isUnread,
+}: {
+  note: NoteRow;
+  href: string;
+  isUnread: boolean;
+}) {
   return (
     <span className="block max-w-[34rem]">
       <SiteLink
         href={href}
-        className={`rounded-sm wrap-anywhere whitespace-normal underline decoration-transparent underline-offset-4 transition-colors duration-(--duration) ease-(--ease) hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-reduce:duration-150 ${note.readAt ? "font-normal" : "font-semibold"}`}
+        className={`rounded-sm wrap-anywhere whitespace-normal underline decoration-transparent underline-offset-4 transition-colors duration-(--duration) ease-(--ease) hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-reduce:duration-150 ${isUnread ? "font-semibold" : "font-normal"}`}
       >
-        {!note.readAt && <span className="sr-only">Not read. </span>}
+        {isUnread && <span className="sr-only">{words.unread}. </span>}
         {note.title}
       </SiteLink>
       {note.text && (
@@ -396,8 +429,9 @@ function Title({ note, href }: { note: NoteRow; href: string }) {
 }
 
 /** Without any filter. */
-const isAnything = ({ q, kind, status, by }: NoteQuery) =>
-  !q && !kind && !status && !by;
+const isAnything = (query: NoteQuery) =>
+  getNotesPath({ ...query, sort: undefined, page: 1 }) === getNotesPath() &&
+  !query.q;
 
 /** Names what was asked for, and takes the last of it away. */
 function Nothing({
@@ -408,49 +442,55 @@ function Nothing({
   /** Takes a filter away. There is none when there are no notes at all. */
   onShow?: (next: Partial<NoteQuery>) => void;
 }) {
-  const { to } = useApp();
-  const { q, kind, status, by } = query;
+  const { to, has } = useApp();
+  const { q, kind, status, by, for: forWhom } = query;
   if (!onShow || isAnything(query)) {
     return (
       <EmptyState
         headingLevel={2}
-        title="Nothing yet. The first note goes here."
+        title={words.empty}
         action={
-          <SiteLink
-            href={to("/notes/new")}
-            className={getButtonClass({ className: "max-md:h-11" })}
-          >
-            Leave a note
-          </SiteLink>
+          has.addNote && (
+            <SiteLink
+              href={to(getNotePath("new"))}
+              className={getButtonClass({ className: "max-md:h-11" })}
+            >
+              {texts.pages.new}
+            </SiteLink>
+          )
         }
       />
     );
   }
-  const person = people.find(({ id }) => id === by);
-  const name = person && getFirstName(person.name);
-  const words = [
-    "No",
-    status && status !== "thrown-away" && app.statuses[status].toLowerCase(),
-    kind ? app.kinds[kind].many : "notes",
-    name && `by ${name}`,
-    q && `with “${q}”`,
-    status === "thrown-away" && "were thrown away",
-  ];
-  const last = by
-    ? { label: "Everybody’s", next: { by: undefined } }
-    : status
-      ? { label: "In any status", next: { status: undefined } }
-      : kind
-        ? { label: "Of any kind", next: { kind: undefined } }
-        : undefined;
+  const getName = (id?: string) => {
+    const person = people.find((person) => person.id === id);
+    return person && getFirstName(person.name);
+  };
+  const { who } = app;
+  const last = forWhom
+    ? { label: who.for?.anyone, next: { for: undefined } }
+    : by
+      ? { label: who.by?.anyone, next: { by: undefined } }
+      : status
+        ? { label: words.anyStatus, next: { status: undefined } }
+        : kind
+          ? { label: words.anyKind, next: { kind: undefined } }
+          : undefined;
   return (
     <EmptyState
       headingLevel={2}
       size="sm"
-      title={`${words.filter(Boolean).join(" ")}.`}
+      title={words.getNothing({
+        status: findStatus(status)?.label.toLowerCase(),
+        kind: findKind(kind)?.many,
+        by: getName(by),
+        forWhom: getName(forWhom),
+        q,
+        isAway: status === thrownAway,
+      })}
       action={
         <div className="flex flex-wrap justify-center gap-2">
-          {last && (
+          {last?.label && (
             <Button className="max-md:h-11" onClick={() => onShow(last.next)}>
               {last.label}
             </Button>
@@ -458,16 +498,9 @@ function Nothing({
           <Button
             variant="outline"
             className="max-md:h-11"
-            onClick={() =>
-              onShow({
-                q: undefined,
-                kind: undefined,
-                status: undefined,
-                by: undefined,
-              })
-            }
+            onClick={() => onShow({ ...readQuery({}), sort: query.sort })}
           >
-            Show all {total.toLocaleString("en")}
+            {words.getAll(total)}
           </Button>
         </div>
       }
@@ -476,22 +509,19 @@ function Nothing({
 }
 
 function Waiting() {
+  const { has } = useApp();
   return (
     <div className="max-w-[79rem] pb-10 md:pb-16">
       <FilterBar
         inert
-        search={{ name: "q", label: "Search notes" }}
-        filters={["Kind", "Status", "By"].map((label) => ({
-          name: label.toLowerCase(),
-          label,
-          options: [],
-        }))}
+        search={{ name: "q", label: words.search }}
+        filters={getFilters().map((filter) => ({ ...filter, options: [] }))}
       />
       <p className="px-4 pt-1 pb-3 text-sm md:px-8">
-        <Skeleton label="Loading">1 to 25 of 72</Skeleton>
+        <Skeleton label={texts.loading}>{words.waitingCount}</Skeleton>
       </p>
       <InboxList
-        label="Notes"
+        label={words.label}
         hideLabel
         look="dot"
         items={[]}
@@ -500,16 +530,18 @@ function Waiting() {
       />
       <div className="px-8 max-md:hidden">
         <Table<NoteRow>
-          label="Notes"
+          label={words.label}
           density="compact"
-          columns={columns}
+          columns={[titleColumn, ...getColumns("")]}
           rows={[]}
           getRowId={({ id }) => id}
           state="loading"
           loadingRows={app.perPage}
           // Holds the place of the boxes in front of the rows.
-          selected={[]}
-          onSelectedChange={() => {}}
+          {...((has.markRead || has.throwAway) && {
+            selected: [],
+            onSelectedChange: () => {},
+          })}
         />
       </div>
     </div>

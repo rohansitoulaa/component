@@ -1,7 +1,10 @@
 import { redirect } from "next/navigation";
 import { app } from "../lib/app";
+import { has } from "../lib/data/index";
+import { hasPage } from "../lib/data/has";
 
-/** The first page of the menu is where everybody starts. */
+/** The first page of the menu that this app has is where everybody starts. */
 export default function Page() {
-  redirect(app.menu.items[0].href);
+  const first = app.menu.items.find(({ href }) => hasPage(has, href));
+  redirect(first?.href ?? app.listPath);
 }

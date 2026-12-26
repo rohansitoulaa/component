@@ -6,14 +6,13 @@ import { SiteLink } from "@/templates/shared/components/site/site-link";
 import { app } from "../../lib/app";
 import type { Result } from "../../lib/data/types";
 import { setup } from "../../lib/setup";
+import { texts } from "../../lib/texts";
 import { ExampleBar } from "./example-bar";
 import { linkClass } from "./styles";
 
 const isExample = setup.data === "example";
-const nobody = "Nobody checks this yet.";
-const why = isExample
-  ? "Anybody with this address can open the example."
-  : "Connect a login service, and set signIn in lib/setup.ts.";
+const { unchecked: nobody, example, connect, open } = texts.signIn;
+const why = isExample ? example : connect;
 
 /** The only page without the frame. As long as there is no login service it
     says so, and it never lets anybody in. */
@@ -50,7 +49,7 @@ export function SignInPage({
               href={`${base}${app.menu.items[0].href}`}
               className={linkClass}
             >
-              Open the example
+              {open}
             </SiteLink>
           )}
         </SignInForm>

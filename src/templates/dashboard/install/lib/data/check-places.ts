@@ -1,6 +1,9 @@
 import { Socket, type NetConnectOpts } from "node:net";
+import { app } from "../app";
+import { thrownAway as away } from "../statuses";
 import type { Data } from "./api";
 import { answers } from "./fields";
+import { Refusal } from "./refuse";
 import type { Me, NoteQuery, Result } from "./types";
 
 /* What two-places.test.ts asks. It knows no function by heart: whatever the door
@@ -81,8 +84,10 @@ export async function checkPlaces(data: Data, first: Me, second: Me) {
     ) => Promise<Result<unknown>>;
     try {
       return await answer(me, ...given);
-    } catch {
-      return { ok: false, problem: "failed" } as const;
+    } catch (error) {
+      // As the door reads it.
+      const problem = error instanceof Refusal ? error.problem : "failed";
+      return { ok: false, problem } as const;
     }
   }
 
@@ -93,15 +98,23 @@ export async function checkPlaces(data: Data, first: Me, second: Me) {
       name === "getNotes"
         ? (answer.data as { notes: object[] }).notes
         : (answer.data as object[]);
-    return rows as { id: string; title?: string; text?: string }[];
+    return rows as {
+      id: string;
+      title?: string;
+      text?: string;
+      kind?: string;
+      status: string;
+    }[];
   }
   /** What only the first place has. */
   async function getOnlyFirst(name: "getNotes" | "getPeople") {
     const others = new Set((await getRows(second, name)).map(({ id }) => id));
     return (await getRows(first, name)).filter(({ id }) => !others.has(id));
   }
+  // The first kind that has a status, and one that it isn't under.
+  const kind = app.kinds.find((each) => !each.isOnlyToKnow)?.id;
   const addNote = (me: Me, words: string) =>
-    ask(me, "addNote", [{ words, kind: "broken", urgent: true }]);
+    ask(me, "addNote", [{ words, kind, urgent: true }]);
 
   if ((await getOnlyFirst("getNotes")).length < 2) {
     await addNote(first, "One of the first place.");
@@ -120,29 +133,31 @@ export async function checkPlaces(data: Data, first: Me, second: Me) {
   const [{ id: note }, { id: thrownAway }] = notes;
   const [{ id: person }] = people;
   await ask(first, "throwAway", [[thrownAway]]);
-  const thrown = await ask(first, "getNotes", [
-    { ...all, status: "thrown-away" },
-  ]);
+  const thrown = await ask(first, "getNotes", [{ ...all, status: away }]);
   const count = thrown.ok ? (thrown.data as { found: number }).found : 1;
   const mine = await addNote(second, "Of the second place.");
   const own = mine.ok ? (mine.data as { id: string }).id : undefined;
 
   /** What is tried with the first place's things. */
+  const [{ status: from }] = notes;
+  const status = app.statuses.find(({ id }) => id !== from)?.id;
+  const otherKind = app.kinds.find(({ id }) => id !== notes[0].kind)?.id;
   const place = { name: "Taken over", nightEndsAt: "04:00" };
   const night = { broken: false, questions: true, from: "03:00" };
   const tries: { [Key in Name]?: unknown[][] } = {
     getNotes: [
       [all],
       [{ ...all, by: person }],
-      [{ ...all, status: "thrown-away" }],
+      [{ ...all, for: person }],
+      [{ ...all, status: away }],
       [{ ...all, q: notes[0].title }],
     ],
-    addNote: [[{ words: "Hello.", kind: "to-do", urgent: false, for: person }]],
+    addNote: [[{ words: "Hello.", kind, urgent: false, for: person }]],
     addAnswer: [[note, "Hello."]],
     change: [
       [note, { words: "Taken over." }],
-      [note, { kind: "to-know" }],
-      [note, { status: "done" }],
+      ...(otherKind ? [[note, { kind: otherKind }]] : []),
+      [note, { status, from }],
       [note, { for: null }],
       ...(own ? [[own, { for: person }]] : []),
     ],
@@ -177,7 +192,7 @@ export async function checkPlaces(data: Data, first: Me, second: Me) {
             : name === "getPerson"
               ? [[person]]
               : name === "getNotes"
-                ? [[all], [{ ...all, status: "thrown-away" }]]
+                ? [[all], [{ ...all, status: away }]]
                 : tries[name]
                   ? [[]]
                   : [[], [note], [person]];
