@@ -29,12 +29,20 @@ export type MoveState =
   | "unknown"
   | "checking"
   | "checkFailed";
+/** How a move is, and `hasDropped` if those after it weren't sent because of it. */
+export type Saving = {
+  state: MoveState;
+  reason?: string;
+  hasDropped?: boolean;
+};
 
 /** What is read out about it. */
 export type MovingNews = {
   what:
     | "held"
     | "over"
+    /** Outside. Let go, and it stays where it was. */
+    | "away"
     | "landed"
     | "back"
     /** The server has it somewhere else, or was asked where. */
@@ -50,16 +58,23 @@ export type MovingNews = {
   count: number;
   /** Why it can't be put there. "" if nobody said why. */
   refused?: string;
+  /** Moves after it weren't sent because of it. */
+  hasDropped?: boolean;
 };
 
 export type MovingOptions = {
   /** What the server knows, in order. */
   lists: readonly MovingList[];
-  /** Saves a move. Give it the place and not a step, so that twice is the same as once. Let the promise fail only if no answer came. */
+  /** Saves a move. Give it the place and not a step, so that twice is the same as once. Let the promise fail only if no answer came. `lists` has this move and those that were sent before it, `before` is the same without this one. */
   onMove: (
     moved: Moved,
     lists: readonly MovingList[],
+    before: readonly MovingList[],
   ) => MoveAnswer | Promise<MoveAnswer>;
+  /** What a save is about. `one`: only what has moved, and that stays where it is until it has its answer. `all`: the whole order. Quick moves wait in line, aren't sent if the one before them fails, and nothing moves while nobody knows the order. */
+  saves?: "one" | "all";
+  /** Called with the ids whose moves have no answer yet, for a question before somebody leaves the page. */
+  onWaitingChange?: (ids: string[]) => void;
   /** Asks the server where it is, and puts that into `lists` before the promise is done. */
   onCheck?: (id: string) => Promise<unknown>;
   /** Turns news into a sentence for screen readers. */
@@ -79,7 +94,7 @@ export type MovingOptions = {
   onReturn?: (id: string, list: string, wanted: string) => void;
   /** Looks of the one that is held. */
   heldClassName?: string;
-  /** After so long without an answer, nobody knows. In milliseconds. */
+  /** After so long without an answer, to a move or to `onCheck`, nobody knows. In milliseconds. */
   patience?: number;
 };
 
@@ -93,7 +108,10 @@ type Move = Moved & {
   origin: string;
   state: MoveState | "done";
   reason?: string;
+  hasDropped?: boolean;
   isSent: boolean;
+  /** The server has said something about it since it was sent. */
+  hadNews?: boolean;
   /** The server's order counts again. */
   isOver: boolean;
 };
@@ -103,6 +121,8 @@ type Held = {
   from: MovingPlace;
   to: MovingPlace;
   refused?: string;
+  /** Outside of everything, where letting go changes nothing. */
+  isAway?: boolean;
 };
 
 type Snapshot = { moves: readonly Move[]; held: Held | null };
@@ -158,6 +178,8 @@ const stepAside = 200;
 const slop = 5;
 const holdSlop = 8;
 const holdTime = 300;
+/** So far beside the lists it is still over them. */
+const beside = 48;
 /** So close to an edge it scrolls, up to so many pixels a second. */
 const edge = 64;
 const topSpeed = 1100;
@@ -188,6 +210,7 @@ type Drag = {
   from: MovingPlace;
   to: MovingPlace;
   refused?: string;
+  isAway: boolean;
   clone: HTMLElement;
   /** Where the copy was at first, and where the pointer took hold of it. */
   left: number;
@@ -226,8 +249,24 @@ function createMover(draw: (snapshot: Snapshot) => void) {
   let letGo: (() => void) | null = null;
   let sayTimer = 0;
   const timers = new Set<number>();
+  let waiting = "";
 
-  const redraw = () => draw({ moves, held });
+  const isWaiting = ({ state, isSent }: Move) => state === "saving" && !isSent;
+  const isUnknown = ({ state }: Move) =>
+    state === "unknown" || state === "checking" || state === "checkFailed";
+  function redraw() {
+    draw({ moves, held });
+    const ids = [
+      ...new Set(
+        moves
+          .filter((move) => move.state === "saving" || isUnknown(move))
+          .map(({ id }) => id),
+      ),
+    ];
+    if (ids.join("\n") === waiting) return;
+    waiting = ids.join("\n");
+    options.onWaitingChange?.(ids);
+  }
   const later = (run: () => void, time: number) => {
     const timer = window.setTimeout(() => {
       timers.delete(timer);
@@ -262,7 +301,7 @@ function createMover(draw: (snapshot: Snapshot) => void) {
   }
   const tell = (
     what: MovingNews["what"],
-    { id, from, to, refused }: Held,
+    { id, from, to, refused, hasDropped }: Held & { hasDropped?: boolean },
     wait?: number,
   ) => {
     const items = getShown().find((each) => each.id === to.list)?.items ?? [];
@@ -273,6 +312,7 @@ function createMover(draw: (snapshot: Snapshot) => void) {
         from,
         to,
         refused,
+        hasDropped,
         count: items.length + (items.includes(id) ? 0 : 1),
       }),
       wait,
@@ -340,26 +380,67 @@ function createMover(draw: (snapshot: Snapshot) => void) {
     (same ?? getHandle(id))?.focus({ preventScroll: true });
   }
 
-  /* Saving, one after the other, so that an older order never comes last */
+  /* Saving, one after the other */
 
   const set = (key: number, change: Partial<Move>) => {
     moves = moves.map((move) =>
       move.key === key ? { ...move, ...change } : move,
     );
   };
+  const patience = () => options.patience ?? 20_000;
+
+  /** Takes a move back that hasn't been sent. */
+  function cancel(key: number) {
+    const id = moves.find((each) => each.key === key && isWaiting(each))?.id;
+    if (!id) return;
+    const before = snapshot();
+    commit(() => {
+      moves = moves.filter((each) => each.key !== key);
+    });
+    if (drag) afterChange(before);
+    else glide(before);
+    const place = find(getShown(), id);
+    const at = place ?? { list: "", index: 0 };
+    tell(place ? "changed" : "gone", { id, from: at, to: at });
+  }
 
   function pump() {
     if (running !== null) return;
-    const next = moves.find(
-      ({ state, isSent }) => state === "saving" && !isSent,
-    );
+    const next = moves.find(isWaiting);
     if (!next) return;
-    const { key } = next;
-    set(key, { isSent: true });
+    const { key, id } = next;
+    // Only what was sent before it, or a move that is refused later would be
+    // saved with this one.
+    const before = apply(
+      options.lists,
+      moves.filter((move) => !isWaiting(move)),
+    );
+    const lists = apply(before, [next]);
+    const from = find(before, id);
+    const to = find(lists, id);
+    if (
+      !from ||
+      to?.list !== next.to.list ||
+      !(options.canMove?.(id) ?? true)
+    ) {
+      cancel(key);
+      return pump();
+    }
+    // Up and down again before its turn came.
+    if (from.list === to.list && from.index === to.index) {
+      moves = moves.filter((each) => each.key !== key);
+      redraw();
+      return pump();
+    }
+    const base = find(options.lists, id)!;
+    set(key, {
+      isSent: true,
+      origin: base.list,
+      followed: follows(options.lists, base),
+    });
     let answer: MoveAnswer | Promise<MoveAnswer>;
     try {
-      const { id, from, to } = next;
-      answer = options.onMove({ id, from, to }, getShown());
+      answer = options.onMove({ id, from, to }, lists, before);
     } catch (error) {
       answer = Promise.reject(error);
     }
@@ -373,10 +454,10 @@ function createMover(draw: (snapshot: Snapshot) => void) {
       running = null;
       pump();
     };
-    const timer = later(() => {
+    const timer = window.setTimeout(() => {
       lose(key);
       goOn();
-    }, options.patience ?? 20_000);
+    }, patience());
     answer
       .then(
         (result) => finish(key, result),
@@ -384,39 +465,51 @@ function createMover(draw: (snapshot: Snapshot) => void) {
       )
       .finally(() => {
         clearTimeout(timer);
-        timers.delete(timer);
         goOn();
       });
     redraw();
   }
 
+  /** Also after a while without one, when nobody knew. */
   function finish(key: number, answer: MoveAnswer, isAtOnce = false) {
     const move = moves.find((each) => each.key === key);
-    // It has been moved again since, and that one's answer counts.
-    if (!move || !root) return;
+    if (!move) return;
     if (answer && typeof answer.refused === "string") {
       refuse(key, answer.refused);
       return;
     }
-    const isOver = hasNews(move, options.lists);
+    const isOver = move.hadNews || hasNews(move, options.lists);
     commit(() => set(key, { state: isAtOnce ? "done" : "saved", isOver }));
     if (!isAtOnce)
       later(() => {
+        // A second answer may have come, or the server's order.
+        if (moves.find((each) => each.key === key)?.state !== "saved") return;
         set(key, { state: "done" });
         moves = moves.filter((each) => each.state !== "done" || !each.isOver);
         redraw();
       }, 2500);
   }
 
-  function refuse(key: number, reason: string) {
+  /** It didn't work out. What waits in line was made on top of it. */
+  function fail(key: number, change: Partial<Move>) {
     const before = snapshot();
+    const left =
+      options.saves === "all"
+        ? moves.filter((move) => !isWaiting(move))
+        : moves;
+    const hasDropped = left.length < moves.length;
     commit(() => {
-      set(key, { state: "refused", reason, isOver: true });
-      follow(key);
+      moves = left;
+      set(key, { ...change, hasDropped });
+      if (change.isOver) follow(key);
     });
     if (drag) afterChange(before);
     else glide(before);
-    tellState(key, "refused", reason);
+    return hasDropped;
+  }
+  function refuse(key: number, reason: string) {
+    const hasDropped = fail(key, { state: "refused", reason, isOver: true });
+    tellState(key, "refused", { refused: reason, hasDropped });
   }
   const follow = (key: number) => {
     const move = moves.find((each) => each.key === key);
@@ -426,17 +519,22 @@ function createMover(draw: (snapshot: Snapshot) => void) {
   function tellState(
     key: number,
     what: "refused" | "unknown" | "checkFailed",
-    refused?: string,
+    more?: { refused?: string; hasDropped?: boolean },
   ) {
     const id = moves.find((each) => each.key === key)?.id;
     const place = id && find(getShown(), id);
-    if (place) tell(what, { id, from: place, to: place, refused });
+    if (place) tell(what, { id, from: place, to: place, ...more });
   }
 
   function lose(key: number) {
-    if (!root || !moves.some((each) => each.key === key)) return;
-    commit(() => set(key, { state: "unknown" }));
-    tellState(key, "unknown");
+    if (moves.find((each) => each.key === key)?.state !== "saving") return;
+    const hasDropped = fail(key, { state: "unknown" });
+    tellState(key, "unknown", { hasDropped });
+    // Taken away meanwhile, so there is nothing left to ask about.
+    const isGone = ({ id }: Move) => !find(options.lists, id);
+    if (!moves.some((each) => each.key === key && isGone(each))) return;
+    moves = moves.filter((each) => each.key !== key);
+    redraw();
   }
 
   /** `index` is counted without the one that moves. */
@@ -444,7 +542,12 @@ function createMover(draw: (snapshot: Snapshot) => void) {
     const shown = getShown();
     const from = find(shown, id);
     const list = shown.find((each) => each.id === wanted.list);
-    if (!from || !list || !isFree(id)) return;
+    if (!from) return;
+    if (!list || !isFree(id)) {
+      commit(() => {});
+      tell("back", { id, from, to: from });
+      return;
+    }
     const items = list.items.filter((each) => each !== id);
     const { first, last } = getReach(shown, id, list.id);
     const index = Math.min(Math.max(wanted.index, first), last);
@@ -470,8 +573,18 @@ function createMover(draw: (snapshot: Snapshot) => void) {
       isSent: false,
       isOver: allowed !== true,
     };
+    const newest = moves.at(-1);
     commit(() => {
-      moves = [...moves.filter((each) => each.id !== id), next];
+      // One that is sent stays until its answer, and those that wait in line
+      // hold on to each other. Only the last of them can be replaced.
+      moves = [
+        ...moves.filter(
+          (each) =>
+            each.id !== id ||
+            (!each.isOver && !(each === newest && isWaiting(each))),
+        ),
+        next,
+      ];
     });
     if (allowed !== true) {
       tell("refused", { id, from, to: from, refused: allowed });
@@ -482,17 +595,14 @@ function createMover(draw: (snapshot: Snapshot) => void) {
   }
 
   /** Nobody moves what nobody knows the place of. */
-  const isFree = (id: string) =>
-    (options.canMove?.(id) ?? true) &&
-    !options.isWall?.(id) &&
-    !(
-      options.onCheck &&
-      moves.some(
-        (each) =>
-          each.id === id &&
-          ["unknown", "checking", "checkFailed"].includes(each.state),
-      )
+  function isFree(id: string) {
+    if (!(options.canMove?.(id) ?? true) || options.isWall?.(id)) return false;
+    return !moves.some((each) =>
+      options.saves === "all"
+        ? isUnknown(each)
+        : each.id === id && (isUnknown(each) || each.state === "saving"),
     );
+  }
 
   /** Between which places it can go without passing one that stays. */
   function getReach(shown: readonly MovingList[], id: string, listId: string) {
@@ -510,29 +620,41 @@ function createMover(draw: (snapshot: Snapshot) => void) {
   }
 
   function retry(id: string) {
-    const old = moves.find((each) => each.id === id);
-    if (old?.state === "refused") move(id, old.to);
+    const old = moves.findLast((each) => each.id === id);
+    if (old?.state !== "refused") return;
+    const { after, to } = old;
+    const list = getShown().find((each) => each.id === to.list);
+    const others = list?.items.filter((each) => each !== id) ?? [];
+    const at = after === undefined ? 0 : others.indexOf(after) + 1;
+    const isThere = after === undefined || at > 0;
+    move(id, isThere ? { list: to.list, index: at } : to);
   }
 
+  let lastCheck = 0;
   async function check(id: string) {
-    const found = moves.find((each) => each.id === id);
-    if (!found || !options.onCheck || found.state === "checking") return;
+    const found = moves.findLast((each) => each.id === id);
+    if (!found || !options.onCheck || !isUnknown(found)) return;
+    if (found.state === "checking") return;
     const { key } = found;
+    const mine = ++lastCheck;
     commit(() => set(key, { state: "checking" }));
-    let isKnown = true;
+    const giveUp = () => {
+      const now = moves.find((each) => each.key === key);
+      if (now?.state !== "checking" || mine !== lastCheck) return;
+      commit(() => set(key, { state: "checkFailed" }));
+      tellState(key, "checkFailed");
+    };
+    const timer = later(giveUp, patience());
     try {
       await options.onCheck(id);
     } catch {
-      isKnown = false;
+      return giveUp();
+    } finally {
+      clearTimeout(timer);
     }
+    // Late or not: the server has said where it is, so only that counts.
     const now = moves.find((each) => each.key === key);
-    if (!root || !now) return;
-    if (!isKnown) {
-      commit(() => set(key, { state: "checkFailed" }));
-      tellState(key, "checkFailed");
-      return;
-    }
-    // The server has said where it is, so only that counts.
+    if (!now || !isUnknown(now)) return;
     const before = snapshot();
     commit(() => {
       set(key, { isOver: true });
@@ -600,8 +722,8 @@ function createMover(draw: (snapshot: Snapshot) => void) {
 
   /** Makes room where it would land, and closes the gap where it was. */
   function makeRoom(isAtOnce = false) {
-    const { lists, from, to, refused, height, gap } = drag!;
-    const goal = refused === undefined ? to : from;
+    const { lists, from, to, refused, isAway, height, gap } = drag!;
+    const goal = refused === undefined && !isAway ? to : from;
     const calm = isAtOnce || isCalm();
     for (const list of lists) {
       const isGoal = list.id === goal.list && !options.isSorted;
@@ -691,6 +813,7 @@ function createMover(draw: (snapshot: Snapshot) => void) {
       pointer: pointer.pointerId,
       from,
       to: from,
+      isAway: false,
       clone,
       left: box.left,
       top: box.top,
@@ -728,6 +851,36 @@ function createMover(draw: (snapshot: Snapshot) => void) {
       else high = middle;
     }
     return low;
+  }
+
+  /** What is seen of the lists. A `data-moving-area` around them counts whole. */
+  function isOutside(boxes: readonly DOMRect[]) {
+    const { at, lists } = drag!;
+    const area = root!
+      .querySelector("[data-moving-area]")
+      ?.getBoundingClientRect();
+    const seen = area
+      ? [area]
+      : boxes.map((box, index) =>
+          lists[index].scrollers
+            .filter((each) => each !== document.scrollingElement)
+            .map((each) => each.getBoundingClientRect())
+            .reduce(
+              (all, { left, top, right, bottom }) => ({
+                left: Math.max(all.left, left),
+                top: Math.max(all.top, top),
+                right: Math.min(all.right, right),
+                bottom: Math.min(all.bottom, bottom),
+              }),
+              box as Pick<DOMRect, "left" | "top" | "right" | "bottom">,
+            ),
+        );
+    return (
+      at.x < Math.min(...seen.map(({ left }) => left)) - beside ||
+      at.x > Math.max(...seen.map(({ right }) => right)) + beside ||
+      at.y < Math.min(...seen.map(({ top }) => top)) - beside ||
+      at.y > Math.max(...seen.map(({ bottom }) => bottom)) + beside
+    );
   }
 
   /** Scrolls what is under the pointer, or what that is in. True if it did. */
@@ -796,6 +949,7 @@ function createMover(draw: (snapshot: Snapshot) => void) {
       if (far < least) [least, nearest] = [far, index];
     });
     const list = lists[nearest];
+    const isAway = isOutside(boxes);
     const x = isAlone ? 0 : at.x - start.x;
     const y = at.y - start.y;
     const index = options.isSorted
@@ -805,15 +959,21 @@ function createMover(draw: (snapshot: Snapshot) => void) {
       : getSlot(list, drag.top + y - boxes[nearest].top);
     clone.style.transform = `translate3d(${x}px, ${y}px, 0)`;
 
-    if (list.id !== drag.to.list || index !== drag.to.index) {
-      const isOther = list.id !== drag.to.list;
+    const goal = isAway ? drag.from : { list: list.id, index };
+    if (
+      isAway !== drag.isAway ||
+      goal.list !== drag.to.list ||
+      goal.index !== drag.to.index
+    ) {
+      const isOther = isAway !== drag.isAway || goal.list !== drag.to.list;
       if (isOther) {
         const allowed =
-          list.id === drag.from.list ||
-          (options.canLand?.(drag.id, list.id) ?? true);
+          goal.list === drag.from.list ||
+          (options.canLand?.(drag.id, goal.list) ?? true);
         drag.refused = allowed === true ? undefined : allowed;
       }
-      drag.to = { list: list.id, index };
+      drag.to = goal;
+      drag.isAway = isAway;
       // Beside a list that doesn't take it, no place is any different.
       if (isOther || drag.refused === undefined) {
         makeRoom();
@@ -822,12 +982,17 @@ function createMover(draw: (snapshot: Snapshot) => void) {
           from: drag.from,
           to: drag.to,
           refused: drag.refused,
+          isAway,
         };
         const number = clone.querySelector("[data-moving-number]");
-        if (number) number.textContent = `${index + 1}`;
+        if (number) number.textContent = `${goal.index + 1}`;
         if (isOther || options.drawsPlaces) redraw();
-        tell("over", held, 300);
+        tell(isAway ? "away" : "over", held, 300);
       }
+    }
+    if (isAway) {
+      drag.lastFrame = 0;
+      return;
     }
     const seconds = drag.lastFrame
       ? Math.min((time - drag.lastFrame) / 1000, 0.05)
@@ -844,7 +1009,7 @@ function createMover(draw: (snapshot: Snapshot) => void) {
   /** Lets go of it: into its new place, or back into the old one. */
   function drop(isLanding: boolean, news: "back" | "changed" = "back") {
     if (!drag || !root) return;
-    const { id, clone, to, from, trail, left, top, frame, at } = drag;
+    const { id, clone, to, from, isAway, trail, left, top, frame, at } = drag;
     cancelAnimationFrame(frame);
     const before = snapshot();
     const box = clone.getBoundingClientRect();
@@ -866,7 +1031,7 @@ function createMover(draw: (snapshot: Snapshot) => void) {
     const old = getItem(id);
     if (old) old.style.opacity = "";
 
-    if (isLanding) move(id, to);
+    if (isLanding && !isAway) move(id, to);
     else {
       commit(() => {});
       const place = find(getShown(), id);
@@ -937,6 +1102,10 @@ function createMover(draw: (snapshot: Snapshot) => void) {
       drop(false, "changed");
       return;
     }
+    if (!isFree(drag.id)) {
+      drop(false);
+      return;
+    }
     const old = before ?? snapshot();
     clear();
     for (const each of getItems()) each.style.transition = "none";
@@ -953,13 +1122,13 @@ function createMover(draw: (snapshot: Snapshot) => void) {
   /* Listening */
 
   function onPointerDown(event: PointerEvent) {
-    if (drag || letGo) {
+    if (letGo) {
       // A second finger. Before it is held, that is a pinch.
-      if (!drag) letGo?.();
+      letGo();
       return;
     }
-    wasDragged = false;
     if (event.button !== 0 || event.ctrlKey || !event.isPrimary) return;
+    wasDragged = false;
     const target = event.target as Element;
     const item = target.closest<HTMLElement>("[data-moving-item]");
     const handle = target.closest("[data-moving-handle]");
@@ -1015,6 +1184,10 @@ function createMover(draw: (snapshot: Snapshot) => void) {
     for (const end of ends) addEventListener(end, onEnd);
   }
 
+  /** A second finger, wherever it is: somebody has changed their mind. */
+  function onSecond(event: PointerEvent) {
+    if (drag && event.pointerId !== drag.pointer) putBack();
+  }
   function onPointerMove(event: PointerEvent) {
     if (!drag || event.pointerId !== drag.pointer) return;
     drag.at = { x: event.clientX, y: event.clientY };
@@ -1062,6 +1235,13 @@ function createMover(draw: (snapshot: Snapshot) => void) {
     event.stopImmediatePropagation();
   }
   function onKeyDown(event: globalThis.KeyboardEvent) {
+    // A key that is held is one press, or it would go on into the menu.
+    if (
+      event.repeat &&
+      event.key === "Enter" &&
+      (event.target as Element).closest("[data-moving-item] button")
+    )
+      event.preventDefault();
     if (!event.altKey || event.ctrlKey || event.metaKey || drag) return;
     const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
     const handle = (event.target as Element).closest<HTMLElement>(
@@ -1069,6 +1249,7 @@ function createMover(draw: (snapshot: Snapshot) => void) {
     );
     if (!step || !handle || options.isSorted) return;
     event.preventDefault();
+    if (event.repeat) return;
     const id = handle.dataset.movingHandle!;
     const place = find(getShown(), id);
     if (place) moveNow(id, { ...place, index: place.index + step });
@@ -1083,7 +1264,8 @@ function createMover(draw: (snapshot: Snapshot) => void) {
     if (drag && event.cancelable) event.preventDefault();
   };
   const onClick = (event: MouseEvent) => {
-    if (!wasDragged) return;
+    // A key's click has no count, and never comes from a drag.
+    if (!wasDragged || event.detail === 0) return;
     wasDragged = false;
     event.preventDefault();
     event.stopPropagation();
@@ -1109,11 +1291,25 @@ function createMover(draw: (snapshot: Snapshot) => void) {
                 items.join("\n") !== options.lists[at].items.join("\n")),
           ));
       options = next;
-      if (!isNew) return;
+      if (!isNew) {
+        // Locked meanwhile.
+        if (drag && !isFree(drag.id)) queueMicrotask(() => afterChange());
+        return;
+      }
       // What the server says now counts, unless an answer is on its way.
       const left = moves.flatMap((move) => {
-        if (move.state === "saving" || !hasNews(move, next.lists))
+        // Sent nowhere yet, and somebody else has moved it on.
+        if (
+          isWaiting(move) &&
+          next.saves !== "all" &&
+          find(next.lists, move.id)?.list !== move.origin
+        ) {
+          queueMicrotask(() => cancel(move.key));
           return [move];
+        }
+        if (!hasNews(move, next.lists)) return [move];
+        if (move.state === "saving")
+          return [move.isSent ? { ...move, hadNews: true } : move];
         if (move.state === "saved") return [{ ...move, isOver: true }];
         if (move.state === "checking") return [move];
         return [];
@@ -1142,6 +1338,7 @@ function createMover(draw: (snapshot: Snapshot) => void) {
       element.addEventListener("dragstart", onDragStart);
       // From the start on, or a phone decides without it.
       element.addEventListener("touchmove", onTouchMove, { passive: false });
+      addEventListener("pointerdown", onSecond, true);
       addEventListener("keydown", onEscape, true);
       addEventListener("blur", putBack);
       screenWidth = innerWidth;
@@ -1171,6 +1368,7 @@ function createMover(draw: (snapshot: Snapshot) => void) {
         element.removeEventListener("contextmenu", onMenu);
         element.removeEventListener("dragstart", onDragStart);
         element.removeEventListener("touchmove", onTouchMove);
+        removeEventListener("pointerdown", onSecond, true);
         removeEventListener("keydown", onEscape, true);
         removeEventListener("blur", putBack);
         removeEventListener("resize", onResize);
@@ -1190,7 +1388,8 @@ function createMover(draw: (snapshot: Snapshot) => void) {
  * Moves things within a list and between lists: by mouse, by finger and by key.
  * Put `rootRef` on what is around the lists, `data-moving-list` on each list,
  * `data-moving-item` on each thing in it, `data-moving-handle` on the button
- * that moves it, and an empty `role="status"` with `data-moving-status` inside
+ * that moves it, `data-moving-area` on what they stand in if that is more than
+ * the lists themselves, and an empty `role="status"` with `data-moving-status` inside
  * the root.
  */
 export function useMoving(options: MovingOptions) {
@@ -1208,9 +1407,9 @@ export function useMoving(options: MovingOptions) {
     /** What is held, and where it would land. */
     held,
     /** How saving went, for those that have something to say. */
-    states: new Map(
-      moves.flatMap(({ id, state, reason }) =>
-        state === "done" ? [] : [[id, { state, reason }] as const],
+    states: new Map<string, Saving>(
+      moves.flatMap(({ id, state, reason, hasDropped }) =>
+        state === "done" ? [] : [[id, { state, reason, hasDropped }]],
       ),
     ),
     /** Moves it without dragging. `index` is counted without itself. */
@@ -1296,7 +1495,9 @@ export function MovingMenu({
       element.style.transformOrigin = `${isRtl ? "right" : "left"} ${isBelow ? "top" : "bottom"}`;
     };
     place();
-    getChoices(element)[0]?.focus({ preventScroll: true });
+    // Where it is now, or no choice at all, so that Enter twice moves nothing.
+    const current = element.querySelector<HTMLElement>("[aria-checked=true]");
+    (current ?? element).focus({ preventScroll: true });
     addEventListener("scroll", place, { capture: true, passive: true });
     addEventListener("resize", place);
     return () => {
@@ -1313,6 +1514,9 @@ export function MovingMenu({
     const all = getChoices(event.currentTarget);
     const at = all.indexOf(document.activeElement as HTMLElement);
     const { key } = event;
+    // The key that opened it may still be down.
+    if (event.repeat && (key === "Enter" || key === " "))
+      return event.preventDefault();
     if (key === "Escape" || key === "Tab") {
       // Only this closes, and not a dialog around it.
       event.stopPropagation();
@@ -1349,7 +1553,7 @@ export function MovingMenu({
       onToggle={(event) => {
         if (anchor && !event.currentTarget.matches(":popover-open")) onClose();
       }}
-      className="pointer-events-none fixed inset-auto z-50 m-0 w-max max-w-[min(20rem,calc(100%-1rem))] min-w-44 overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1 text-start text-popover-foreground opacity-0 shadow-base outline-none transition-[opacity,scale,display,overlay] transition-discrete duration-100 ease-(--ease) select-none data-instant:transition-none open:pointer-events-auto open:scale-none open:opacity-100 open:duration-140 motion-safe:scale-95 motion-reduce:duration-150! starting:open:opacity-0 motion-safe:starting:open:scale-95"
+      className="pointer-events-none fixed inset-auto z-50 m-0 w-max max-w-[min(20rem,calc(100%-1rem))] min-w-44 overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1 text-start text-popover-foreground opacity-0 shadow-base outline-none focus-visible:outline-2 focus-visible:outline-ring transition-[opacity,scale,display,overlay] transition-discrete duration-100 ease-(--ease) select-none data-instant:transition-none open:pointer-events-auto open:scale-none open:opacity-100 open:duration-140 motion-safe:scale-95 motion-reduce:duration-150! starting:open:opacity-0 motion-safe:starting:open:scale-95"
     >
       {groups.map((group, index) => (
         <div
@@ -1365,8 +1569,9 @@ export function MovingMenu({
               aria-checked={isCurrent}
               aria-disabled={disabled || undefined}
               tabIndex={-1}
-              onClick={() => {
-                if (disabled) return;
+              onClick={(event) => {
+                // The second click of two was meant for what was there before.
+                if (disabled || event.detail > 1) return;
                 // Closed first, so that the focus is on its button when that moves.
                 flushSync(onClose);
                 if (!isCurrent) onSelect(to);
@@ -1439,7 +1644,9 @@ const words = {
   retry: "Try again",
   unknown: "We don’t know if this was saved.",
   /** Follows it when there is no `onCheck`. */
-  reload: "Load the page again before you move it.",
+  reload: "Load the page again before you move anything.",
+  /** Follows a move that wasn't saved, when later ones weren't sent because of it. */
+  dropped: "What you moved after it is back where it was.",
   check: "Check",
   checking: "Asking.",
   checkFailed: "Still no answer.",
@@ -1449,6 +1656,8 @@ const words = {
   rank: (index: number) => ordinals[index] ?? `number ${index + 1}`,
   held: (name: string, place: string) => `${name}, held, ${place}.`,
   landed: (name: string, place: string) => `${name}, now ${place}.`,
+  away: (name: string, rank: string) =>
+    `Let go here, and ${name} stays ${rank}.`,
   back: (name: string, place: string) => `${name} is back, ${place}.`,
   changed: (name: string, place: string) =>
     `The list has changed. ${name} is ${place}.`,
@@ -1463,13 +1672,15 @@ export interface SortableListProps extends Omit<
   label: string;
   /** In their order. Put the new one in here once it is saved. */
   items: readonly SortableItem[];
-  /** Called with all ids in their new order. It may return a promise: `{ refused: "why" }` puts the row back, and a promise that fails means that no answer came. */
+  /** Called with all ids in their new order. It may return a promise: `{ refused: "why" }` puts the row back, and a promise that fails means that no answer came. `moved.before` is the order it was made from. */
   onOrderChange: (
     ids: string[],
-    moved: { id: string; from: number; to: number },
+    moved: { id: string; from: number; to: number; before: string[] },
   ) => MoveAnswer | Promise<MoveAnswer>;
   /** Asks the server for the order when no answer came. Put it into `items` before the promise is done. */
   onCheck?: (id: string) => Promise<unknown>;
+  /** Called with the ids whose moves have no answer yet, for a question before somebody leaves the page. */
+  onWaitingChange?: (ids: string[]) => void;
   /** A number before each row. */
   numbered?: boolean;
   /** Stands under the list and doesn't move, such as what happens at its end. */
@@ -1483,12 +1694,15 @@ export interface SortableListProps extends Omit<
 }
 
 const only = "list";
+const isLost = (state?: MoveState) =>
+  state === "unknown" || state === "checking" || state === "checkFailed";
 
 export function SortableList({
   label,
   items,
   onOrderChange,
   onCheck,
+  onWaitingChange,
   numbered = true,
   after,
   disabled = false,
@@ -1500,25 +1714,39 @@ export function SortableList({
 }: SortableListProps) {
   const text = { ...words, ...labels };
   const lost = `${text.unknown}${onCheck ? "" : ` ${text.reload}`}`;
+  const withDropped = (words: string, hasDropped?: boolean) =>
+    hasDropped ? `${words} ${text.dropped}` : words;
   const [open, setOpen] = useState<{ id: string; button: HTMLElement }>();
   const byId = new Map(items.map((item) => [item.id, item]));
 
   const { rootRef, lists, held, states, move, retry, check } = useMoving({
-    lists: [{ id: only, items: items.map((item) => item.id) }],
-    onMove: ({ id, from, to }, [list]) =>
-      onOrderChange([...list.items], { id, from: from.index, to: to.index }),
+    lists: [{ id: only, items: [...byId.keys()] }],
+    saves: "all",
+    onMove: ({ id, from, to }, [list], [before]) =>
+      onOrderChange([...list.items], {
+        id,
+        from: from.index,
+        to: to.index,
+        before: [...before.items],
+      }),
     onCheck,
+    onWaitingChange,
     drawsPlaces: numbered,
-    canMove: () => !disabled && !loading,
+    canMove: () => !disabled,
     isWall: (id) => byId.get(id)?.locked !== undefined,
-    say({ what, id, to, count, refused = "" }) {
+    say({ what, id, to, count, refused = "", hasDropped }) {
       const name = byId.get(id)?.name;
       if (what === "gone" || name === undefined) return text.gone;
       const place = text.place(to.index, count);
       if (what === "over") return `${place}.`;
+      if (what === "away") return text.away(name, text.rank(to.index));
       if (what === "refused")
-        return text.refused(name, text.rank(to.index), refused);
-      if (what === "unknown") return `${name}. ${lost}`;
+        return withDropped(
+          text.refused(name, text.rank(to.index), refused),
+          hasDropped,
+        );
+      if (what === "unknown")
+        return withDropped(`${name}. ${lost}`, hasDropped);
       if (what === "checkFailed") return `${name}. ${text.checkFailed}`;
       return text[what](name, place);
     },
@@ -1527,6 +1755,8 @@ export function SortableList({
   });
   const order = lists[0].items;
   const canMove = !disabled && order.length > 1;
+  /** Then the whole order is in doubt. */
+  const isStuck = [...states.values()].some(({ state }) => isLost(state));
 
   /** Its number while something is held is the one it would get. */
   const getNumber = (index: number) => {
@@ -1580,16 +1810,15 @@ export function SortableList({
             const { name, detail, end, locked } = item;
             const saving = states.get(each);
             const state = saving?.state;
-            const isLost =
-              state === "unknown" ||
-              state === "checking" ||
-              state === "checkFailed";
-            const isWrong = isLost || state === "refused";
+            const isWrong = isLost(state) || state === "refused";
             const said =
               state === "refused"
-                ? text.refused(name, text.rank(index), saving?.reason ?? "")
+                ? withDropped(
+                    text.refused(name, text.rank(index), saving?.reason ?? ""),
+                    saving?.hasDropped,
+                  )
                 : state === "unknown"
-                  ? lost
+                  ? withDropped(lost, saving?.hasDropped)
                   : state && text[state];
             return (
               <li
@@ -1605,9 +1834,9 @@ export function SortableList({
                       aria-label={`${text.move} ${name}`}
                       aria-haspopup="menu"
                       aria-expanded={open?.id === each}
-                      aria-disabled={(isLost && Boolean(onCheck)) || undefined}
+                      aria-disabled={isStuck || undefined}
                       onClick={(event) => {
-                        if (isLost && onCheck) return;
+                        if (isStuck) return;
                         setOpen({ id: each, button: event.currentTarget });
                       }}
                       className="grid w-11 shrink-0 cursor-grab touch-none place-items-center self-stretch rounded-md text-muted-foreground transition-colors duration-(--duration) ease-(--ease) select-none [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-default aria-disabled:opacity-50 aria-expanded:text-foreground motion-reduce:duration-150 noscript:hidden hover:text-foreground"

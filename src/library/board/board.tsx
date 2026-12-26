@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   memo,
   useEffect,
   useId,
@@ -47,7 +48,7 @@ export type BoardColumn = {
   total?: ReactNode;
   /** How many there are, when `cards` doesn't have all of them. */
   count?: number;
-  /** What happens to a card that comes here, such as "Imogen gets a text". It is said before it happens. */
+  /** What happens to a card that comes here from another column, such as "Imogen gets a text". It is said before it happens. */
   effect?: string | ((card: BoardCard) => string | undefined);
   /** Whether a card may come here. A text says why not. */
   accepts?: (card: BoardCard) => boolean | string;
@@ -92,10 +93,17 @@ const words = {
     from === to
       ? `${name}, now ${place} in ${to}.`
       : `${name}, from ${from} to ${to}, ${place}.`,
+  away: (name: string, column: string) =>
+    `Let go here, and ${name} stays in ${column}.`,
   back: (name: string, column: string, place: string) =>
     `${name} is back in ${column}, ${place}.`,
   changed: (name: string, column: string) => `${name} is in ${column} now.`,
   gone: "It isn’t on the board any more.",
+  /** Before the names of cards whose column isn't in `columns`. */
+  elsewhere: (count: number) =>
+    count === 1
+      ? "One card is in a column that isn’t here:"
+      : `${count} cards are in a column that isn’t here:`,
 };
 
 export interface BoardProps extends Omit<
@@ -108,14 +116,17 @@ export interface BoardProps extends Omit<
   columns: readonly BoardColumn[];
   /** In their order within each column. A card keeps its object until something in it changes, so that long columns stay quick. */
   cards: readonly BoardCard[];
-  /** Saves a move. It may return a promise: `{ refused: "why" }` puts the card back, and a promise that fails means that no answer came. Put the new state into `cards` before it is done. */
+  /** Saves a move. It may return a promise: `{ refused: "why" }` puts the card back, and a promise that fails means that no answer came. Put the new state into `cards` before it is done. `from` is the column it was moved from: if it is somewhere else by now, or already in `to`, nothing may be sent to anybody. */
   onMove: (
     id: string,
     to: string,
     index: number,
+    from: string,
   ) => MoveAnswer | Promise<MoveAnswer>;
   /** Asks the server where a card is when no answer came. Put it into `cards` before the promise is done. */
   onCheck?: (id: string) => Promise<unknown>;
+  /** Called with the ids whose moves have no answer yet, for a question before somebody leaves the page. */
+  onWaitingChange?: (ids: string[]) => void;
   /** `fixed` when the app sorts the cards, so that only the column can be chosen. */
   order?: "free" | "fixed";
   /** The column that is shown where there is room for one. */
@@ -142,6 +153,7 @@ export function Board({
   cards,
   onMove,
   onCheck,
+  onWaitingChange,
   order = "free",
   column: givenColumn,
   onColumnChange,
@@ -170,9 +182,14 @@ export function Board({
   );
   const server = useMemo(() => {
     const ids = new Map(columns.map((each) => [each.id, [] as string[]]));
-    for (const card of cards) ids.get(card.column)?.push(card.id);
+    // The last of two with one id, so that it is there once.
+    for (const card of byId.values()) ids.get(card.column)?.push(card.id);
     return columns.map((each) => ({ id: each.id, items: ids.get(each.id)! }));
-  }, [columns, cards]);
+  }, [columns, byId]);
+  /** Not silently: the server may know a column that this app doesn't. */
+  const elsewhere = [...byId.values()].filter(
+    ({ column }) => !columns.some((each) => each.id === column),
+  );
   const getColumn = (id: string) => columns.find((each) => each.id === id);
   const getName = (id: string) => getColumn(id)?.name ?? "";
   /** `true`, or why not. */
@@ -210,9 +227,11 @@ export function Board({
     lists: server,
     lift: "item",
     isSorted: isFixed,
-    onMove: ({ id, to }) => onMove(id, to.list, to.index),
+    saves: "one",
+    onMove: ({ id, from, to }) => onMove(id, to.list, to.index, from.list),
     onCheck,
-    canMove: (id) => !loading && byId.get(id)?.locked === undefined,
+    onWaitingChange,
+    canMove: (id) => byId.get(id)?.locked === undefined,
     canLand: (id, list) => canLand(byId.get(id), list),
     // A phone that followed the card there follows it back.
     onReturn: (_, list, wanted) => {
@@ -238,6 +257,8 @@ export function Board({
               )
             : `${column}. ${refused}`;
         }
+        case "away":
+          return text.away(name, column);
         case "landed":
           return text.landed(name, getName(from.list), column, place);
         case "changed":
@@ -412,6 +433,26 @@ export function Board({
             );
           })}
         </div>
+        {!loading && elsewhere.length > 0 && (
+          <p className="px-4 pt-2 text-sm/6 wrap-anywhere md:px-8">
+            {text.elsewhere(elsewhere.length)}
+            {elsewhere.map(({ id, name, href }, index) => (
+              <Fragment key={id}>
+                {index === 0 ? " " : ", "}
+                {href ? (
+                  <a
+                    href={href}
+                    className="rounded-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    {name}
+                  </a>
+                ) : (
+                  <span className="font-medium">{name}</span>
+                )}
+              </Fragment>
+            ))}
+          </p>
+        )}
         {troubles.length > 0 && (
           <ul className="px-4 pt-2 md:px-8 @3xl:hidden">
             {troubles.map(({ card, column, message }) => (
@@ -436,10 +477,13 @@ export function Board({
             ))}
           </ul>
         )}
-        <div className="relative mt-2 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] px-4 md:px-8 @3xl:mt-3 @3xl:auto-cols-[minmax(15rem,1fr)] @3xl:grid-flow-col @3xl:gap-4 @3xl:overflow-x-auto @3xl:overscroll-x-contain noscript:@max-3xl:block">
+        <div
+          data-moving-area=""
+          className="relative mt-2 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] px-4 md:px-8 @3xl:mt-3 @3xl:auto-cols-[minmax(15rem,1fr)] @3xl:grid-flow-col @3xl:gap-4 @3xl:overflow-x-auto @3xl:overscroll-x-contain noscript:@max-3xl:block"
+        >
           {columns.map((each) => {
             const { items } = lists.find((list) => list.id === each.id)!;
-            const isOver = held?.to.list === each.id;
+            const isOver = !held?.isAway && held?.to.list === each.id;
             const isGuest = isOver && held.from.list !== each.id;
             const note =
               isGuest && heldCard
@@ -614,10 +658,17 @@ function Choices({
         <li key={label}>
           <button
             type="button"
+            // The first to have the focus, so that Enter twice moves nothing.
+            data-autofocus={isCurrent || undefined}
             aria-current={isCurrent || undefined}
             aria-disabled={disabled || undefined}
-            onClick={() => {
-              if (disabled) return;
+            onKeyDown={(event) => {
+              // The key that opened it may still be down.
+              if (event.repeat && event.key === "Enter") event.preventDefault();
+            }}
+            onClick={(event) => {
+              // The second tap of two was meant for what was there before.
+              if (disabled || event.detail > 1) return;
               if (isCurrent) onClose();
               else onSelect(to);
             }}
@@ -683,12 +734,13 @@ const Card = memo(function Card({
   const { id, name, href, detail, amount, movedBy, locked } = card;
   const isLost =
     state === "unknown" || state === "checking" || state === "checkFailed";
-  const isStuck = isLost && canCheck;
+  /** Its own move first, and then the next one. */
+  const isStuck = isLost || state === "saving";
   const says = message ?? locked ?? movedBy;
   const action =
     state === "refused" && !hasReason
       ? { label: text.retry, run: onRetry }
-      : isStuck && state !== "checking"
+      : isLost && canCheck && state !== "checking"
         ? { label: text.check, run: onCheck }
         : undefined;
   return (

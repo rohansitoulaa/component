@@ -72,7 +72,7 @@ export type CallPlayerLabels = typeof defaultLabels;
 
 export interface CallPlayerProps extends Omit<
   ComponentProps<"section">,
-  "title" | "children"
+  "title" | "children" | "onError"
 > {
   title: ReactNode;
   headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
@@ -96,6 +96,8 @@ export interface CallPlayerProps extends Omit<
   defaultTime?: number;
   /** Called with every new second. */
   onTimeChange?: (seconds: number) => void;
+  /** Called when the recording doesn't load or breaks off, with the second it is at. Fetch a new address and pass it as `src`: the place stays, and it goes on by itself once. */
+  onError?: (seconds: number) => void;
   /** The button goes through them. */
   speeds?: readonly number[];
   downloadHref?: string;
@@ -153,6 +155,7 @@ export function CallPlayer({
   summary,
   defaultTime = 0,
   onTimeChange,
+  onError,
   speeds = [1, 1.25, 1.5, 2],
   downloadHref,
   noSoundText,
@@ -172,6 +175,12 @@ export function CallPlayer({
     "still",
   );
   const [soundLength, setSoundLength] = useState<number>();
+  /** How far it is there, for a recording that doesn't say how long it is. */
+  const [loadedLength, setLoadedLength] = useState(0);
+  /** Somebody has pressed Play, and wants to hear it with a new address too. */
+  const wantsSound = useRef(false);
+  /** One new address may start by itself. After that it takes a press, or a broken one would be fetched for ever. */
+  const mayResume = useRef(false);
   const [speed, setSpeed] = useState(speeds[0] ?? 1);
   /** Where it is. What moves with every frame is on the bar itself. */
   const time = useRef(defaultTime);
@@ -187,6 +196,7 @@ export function CallPlayer({
     soundLength ??
     Math.max(
       duration,
+      loadedLength,
       ...lines.slice(-8).map((line) => line.end ?? line.start),
     );
   const timed = useMemo(
@@ -232,6 +242,18 @@ export function CallPlayer({
     if (now.join() !== spoken.join()) setSpoken(now);
   }
 
+  function learnLength(sound: HTMLAudioElement) {
+    if (Number.isFinite(sound.duration)) {
+      setSoundLength(sound.duration);
+      return;
+    }
+    const ends = [sound.seekable, sound.buffered]
+      .map((ranges) => (ranges.length ? ranges.end(ranges.length - 1) : 0))
+      .filter(Number.isFinite);
+    const end = Math.max(sound.currentTime, ...ends);
+    setLoadedLength((before) => Math.max(before, end));
+  }
+
   function read() {
     const sound = audio.current;
     if (sound && sound.readyState > 0) time.current = sound.currentTime;
@@ -254,6 +276,12 @@ export function CallPlayer({
     const sound = audio.current;
     if (!sound) return;
     if (state === "gone") sound.load();
+    wantsSound.current = true;
+    mayResume.current = true;
+    start(sound);
+  }
+
+  function start(sound: HTMLAudioElement) {
     setState("loading");
     setIsFollowing(true);
     sound.play().catch((error: DOMException) => {
@@ -262,6 +290,13 @@ export function CallPlayer({
       else setState((now) => (now === "loading" ? "still" : now));
     });
   }
+
+  const resume = useEffectEvent(() => {
+    if (!audio.current || !wantsSound.current || !mayResume.current) return;
+    mayResume.current = false;
+    start(audio.current);
+  });
+  useEffect(() => resume(), [src]);
 
   function goTo(seconds: number) {
     const to = Math.min(Math.max(seconds, 0), length);
@@ -412,18 +447,26 @@ export function CallPlayer({
               preload="none"
               src={src}
               onLoadedMetadata={({ currentTarget: sound }) => {
-                if (Number.isFinite(sound.duration)) {
-                  setSoundLength(sound.duration);
-                }
+                learnLength(sound);
                 sound.playbackRate = speed;
-                if (time.current > 0 && time.current < sound.duration) {
+                if (time.current > 0 && !(time.current >= sound.duration)) {
                   sound.currentTime = time.current;
                 }
               }}
-              onPlaying={() => setState("playing")}
+              onDurationChange={(event) => learnLength(event.currentTarget)}
+              onProgress={(event) => learnLength(event.currentTarget)}
+              onEnded={({ currentTarget: sound }) => {
+                wantsSound.current = false;
+                setSoundLength(sound.currentTime);
+              }}
+              onPlaying={() => {
+                mayResume.current = true;
+                setState("playing");
+              }}
               onWaiting={() => setState("loading")}
-              onPause={() => {
+              onPause={({ currentTarget: sound }) => {
                 read();
+                if (!sound.error) wantsSound.current = false;
                 // One that doesn't load is paused as well, after that.
                 setState((now) => (now === "gone" ? now : "still"));
               }}
@@ -434,7 +477,10 @@ export function CallPlayer({
               onEmptied={() =>
                 setState((now) => (now === "loading" ? now : "still"))
               }
-              onError={() => setState("gone")}
+              onError={() => {
+                setState("gone");
+                onError?.(time.current);
+              }}
               className="hidden noscript:block noscript:w-full"
               controls
             />

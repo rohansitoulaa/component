@@ -32,7 +32,20 @@ const code = bundle(`
   };
   const full = { who: "Imogen", where: "Tarn Lane", when: "Nine", day: "2027-10-07" };
   const check = (answers, signal) => { looks.push(signal); return new Promise((yes, down) => Object.assign(window, { yes, down })); };
+  const plain = (id, content, more) => ({ id, name: "Name " + id, heading: "Which " + id + "?", content: () => content, summary: (answers) => [{ label: "Your " + id, value: String(answers.get(more?.reads ?? id) ?? "") }], ...more });
+  // A house or a shop, and each has an address.
+  const branch = [
+    plain("kind", <><label>Home<input type="radio" name="kind" value="home" defaultChecked /></label><label>Shop<input type="radio" name="kind" value="shop" /></label></>),
+    ...["home", "shop"].map((id) => plain(id, <input aria-label={id} name="address" required />, { reads: "address", skip: (answers) => answers.get("kind") !== id })),
+  ];
   const pages = {
+    branch: () => <StepForm {...base} steps={branch} onKeep={async (answers) => { kept.push(toObject(answers)); }} />,
+    photo: () => <StepForm {...base} defaultStep="review" steps={[
+      plain("who", <input aria-label="who" name="who" defaultValue="Imogen" />, { check: async () => { looks.push("who"); if (window.taken) return { who: "Taken" }; } }),
+      plain("photo", <input aria-label="photo" type="file" name="photo" required />),
+      plain("phone", <input aria-label="phone" name="phone" required />),
+    ]} />,
+    reopened: () => <StepForm {...base} steps={make(full)} defaultStep="review" unsettledId="from-before" />,
     form: () => <StepForm {...base} steps={make()} />,
     full: () => <StepForm {...base} steps={make(full)} defaultStep="review" />,
     uncheckable: () => <StepForm {...base} onCheck={undefined} steps={make(full)} defaultStep="review" />,
@@ -288,4 +301,118 @@ test("a name that is behind is a way back, and one ahead isn't", async () => {
   await isAt("where");
   await click(button("Back"));
   await isAt("who");
+});
+
+test("without an answer, no way round leads to a second booking", async () => {
+  await open("form");
+  for (const [name, text] of [
+    ["who", "Imogen"],
+    ["where", "Tarn Lane"],
+    ["when", "Nine"],
+  ]) {
+    await write(name, text);
+    await click(button("Continue"));
+  }
+  await isAt("review");
+  await click(button("Book it"));
+  await run("history.back()");
+  await run(`fail(new Error("timeout")); ${settled}`);
+  await run(`history.back(); ${settled}`);
+  // It stays with the question, and nothing can be changed behind it.
+  await isAt("review");
+  await says(unknown);
+  await run(`document.querySelector("form").requestSubmit(); ${settled}`);
+  assert.equal(await run("sent.length"), 1);
+  await click(button("Check"));
+  await run(`done("failed"); ${settled}`);
+  await click(labelled("Change Name when"));
+  await isAt("when");
+});
+
+test("a new try without a way to ask has the answers of the first", async () => {
+  await open("uncheckable");
+  await click(button("Book it"));
+  await run(`fail(new Error("timeout")); ${settled}`);
+  // Something on the page changes an answer all the same.
+  await run(
+    `field("who").value = "Wilf"; field("who").dispatchEvent(new Event("focusout", { bubbles: true })); ${settled}`,
+  );
+  await says("Wilf", false);
+  await click(button("Try again"));
+  await expect("sent.length", 2);
+  assert.deepEqual(await run("sent[1]"), await run("sent[0]"));
+});
+
+test("a page opened again with one unsettled asks before anything else", async () => {
+  await open("reopened");
+  await says(unknown);
+  assert.equal(await run(`!!${button("Book it")}`), false);
+  await click(button("Check"));
+  await expect("checks.join()", "from-before");
+  await run(`done("sent"); ${settled}`);
+  await says("Booked.");
+  assert.equal(await run("sent.length"), 0);
+});
+
+test("a skipped step doesn't take the answer of one with the same field", async () => {
+  await open("branch");
+  await click(button("Continue"));
+  await isAt("home");
+  await write("address", "12 Tarn Lane");
+  await click(button("Continue"));
+  await isAt("review");
+  await says("12 Tarn Lane");
+  await click(labelled("Change Name kind"));
+  await run("document.querySelector('[value=shop]').click()");
+  await click(button("Continue"));
+  await isAt("shop");
+  await run("document.querySelector('[data-step=shop] input').focus()");
+  await send("Input.insertText", { text: "3 Market Row" });
+  await click(button("Continue"));
+  await isAt("review");
+  await says("3 Market Row");
+  await says("12 Tarn Lane", false);
+  assert.deepEqual(await run("kept.at(-1)"), {
+    kind: "shop",
+    address: "3 Market Row",
+  });
+  await click(button("Book it"));
+  await expect("sent.length", 1);
+  assert.equal(await run("sent[0].address"), "3 Market Row");
+  // What the server finds goes to the open one of the two.
+  await run(`done({ errors: { address: "Not our valley." } }); ${settled}`);
+  await isAt("shop");
+  await expect(
+    "document.activeElement === document.querySelector('[data-step=shop] input')",
+    true,
+  );
+});
+
+test("after a reload every step is checked before anything goes out", async () => {
+  await open("photo");
+  await isAt("review");
+  await run(`${button("Book it")}.click(); ${button("Book it")}.click()`);
+  await isAt("photo");
+  await expect("document.activeElement === field('photo')", true);
+  assert.equal(await run("sent.length"), 0);
+  assert.equal(await run("looks.length"), 1);
+  await run(`{
+    const data = new DataTransfer(); data.items.add(new File(["x"], "roof.jpg"));
+    field("photo").files = data.files; field("photo").dispatchEvent(new Event("change", { bubbles: true }));
+  }`);
+  await click(button("Continue"));
+  await isAt("phone");
+  await write("phone", "1");
+  await click(button("Continue"));
+  await isAt("review");
+  // Good when it was looked at, and gone since.
+  await run("window.taken = true");
+  await click(button("Book it"));
+  await isAt("who");
+  assert.equal(await run("sent.length"), 0);
+  await run("window.taken = false");
+  await click(button("Continue"));
+  await isAt("review");
+  await click(button("Book it"));
+  await expect("sent.length", 1);
 });

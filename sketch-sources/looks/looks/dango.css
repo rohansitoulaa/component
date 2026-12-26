@@ -1,0 +1,47 @@
+[data-look="dango"] {
+  --background: light-dark(#dff0d0, #1b2a1d);
+  --foreground: light-dark(#3b1f33, #fbeef2);
+  --card: light-dark(#fffdf9, #28392a);
+  --popover: light-dark(#ffffff, #324634);
+  --primary: #ffa9c6;
+  --primary-foreground: #4a0f2e;
+  --primary-ink: light-dark(#a02560, #ffb6cf);
+  --secondary: #c2e59c;
+  --secondary-foreground: #23350f;
+  --muted: light-dark(#eef7e4, #223324);
+  --muted-foreground: light-dark(#60495a, #cdd9c8);
+  --accent: light-dark(#ffe1ec, #573045);
+  --mark: light-dark(#fff0b8, #51491c);
+  --destructive: light-dark(#ad1f3f, #ff9fae);
+  --destructive-foreground: light-dark(#fff7f8, #30040c);
+  --border: light-dark(#fffdf9, #3a5040);
+  --input: light-dark(#8b7384, #8ea68c);
+  --ring: light-dark(#a02560, #ffd3e1);
+  --font: "Figtree", sans-serif;
+  --font-display: "Itim", cursive;
+  --display-weight: 400;
+  --display-size: 1.12;
+  --radius: 1.5rem;
+  --line: 1px;
+  --lift: inset 0 3px 3px rgb(255 255 255 / 0.65), inset 0 -4px 6px rgb(74 15 46 / 0.16), 0 6px 12px -4px rgb(74 15 46 / 0.3);
+  --card-foreground: light-dark(#3b1f33, #fbeef2);
+  --popover-foreground: light-dark(#3b1f33, #fbeef2);
+  --accent-foreground: light-dark(#3b1f33, #fbeef2);
+  --ground: radial-gradient(130% 90% at 0% 0%, #ffdbe7 0, transparent 62%), radial-gradient(120% 90% at 100% 0%, #fffdf6 0, transparent 60%);
+  --shadow: inset 0 -6px 14px rgb(74 15 46 / 0.06), 0 18px 34px -14px rgb(74 15 46 / 0.24);
+  --duration: 200ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:where(.dark) [data-look="dango"],
+[data-look="dango"].dark,
+[data-look="dango"] .dark {
+  --ground: radial-gradient(130% 90% at 0% 0%, #4b2a3c 0, transparent 62%);
+  --shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 18px 34px -14px rgb(0 0 0 / 0.7);
+}
+
+[data-look="dango"].light,
+[data-look="dango"] .light {
+  --ground: radial-gradient(130% 90% at 0% 0%, #ffdbe7 0, transparent 62%), radial-gradient(120% 90% at 100% 0%, #fffdf6 0, transparent 60%);
+  --shadow: inset 0 -6px 14px rgb(74 15 46 / 0.06), 0 18px 34px -14px rgb(74 15 46 / 0.24);
+}

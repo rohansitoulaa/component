@@ -1,0 +1,29 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Tidewaiter</title>
+<link rel=stylesheet href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400..800&family=Public+Sans:wght@400..700&display=block"><link rel=stylesheet href=base.css>
+<style>
+:root{--bg:light-dark(#ffe7d6,#170b38);--fg:light-dark(#2a0f52,#ffe9d2);--dig:light-dark(#2a0f52,#fff0d9);--sun:light-dark(#fff6d8,#ffcf4d);--sunk:light-dark(#c92a55,#ff7a59);--b:light-dark(#2a0f52,#ffcf4d);--bt:light-dark(#ffe7d6,#170b38);--soft:light-dark(#6b4a74,#c3aede);--r:999px;--head:Literata;--text:"Public Sans";
+--sky:linear-gradient(180deg,light-dark(#8fb4ff,#1b0f4f) 0%,light-dark(#b9b0f5,#43167a) 24%,light-dark(#f2a5cf,#96207f) 46%,light-dark(#ff9c8a,#e2405f) 64%,light-dark(#ffb35c,#ff8a3c) 80%,light-dark(#ffd76e,#ffc65a) 100%)}
+.scene{height:180svh}.st{position:sticky;top:0;height:100svh;overflow:hidden;background:var(--sky)}
+header{position:absolute;inset:0 0 auto;z-index:4;display:flex;justify-content:space-between;align-items:center;padding:16px clamp(16px,2.3vw,32px);color:light-dark(#2a0f52,#ffe9d2)}header b{font:700 20px Literata}
+.say{position:absolute;z-index:4;left:clamp(16px,2.3vw,32px);top:92px;max-width:25ch;color:light-dark(#2a0f52,#ffe9d2)}h1{font-size:28px;line-height:1.2;font-weight:600}.say p{margin:12px 0 20px;font-size:16px;max-width:32ch}
+.d{position:absolute;left:0;right:0;bottom:70px;display:flex;justify-content:space-between;align-items:flex-end;padding-inline:1.6vw 3vw;font:700 min(37vw,74svh)/.86 Literata;letter-spacing:-.055em;color:var(--dig);font-variant-numeric:lining-nums}
+.d span{display:block;transform:scaleY(1)}.c{width:.24em;height:.66em;position:relative;flex:none}.c u{position:absolute;left:0;width:.24em;height:.24em;border-radius:50%;background:var(--sun)}.c u:first-child{top:-.03em}.c u:last-child{bottom:0}
+.water{position:absolute;inset:0;background:var(--bg);clip-path:url(#wv)}.water .d{color:var(--sunk);transform:translateX(.022em)}.water .c u{background:var(--sunk)}
+.after{position:relative;margin-top:-2px;background:var(--bg);padding:24px clamp(16px,2.3vw,32px) 96px}
+.room{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:32px;align-items:end;min-height:92svh}
+.big{font:700 min(62vw,104svh)/.74 Literata;letter-spacing:-.06em;color:var(--sunk)}.pw{position:relative}.pw img{width:100%;height:min(74svh,640px);border-radius:28px}
+.rt h3{font:600 24px/1.25 Literata}.rt{display:flex;align-items:end;justify-content:space-between;gap:24px;margin-top:16px}.rt p{color:var(--soft);max-width:36ch}
+@media(max-width:700px){.d{font-size:min(46.5vw,30svh);padding-inline:3.4vw 5vw;bottom:184px}.d .c{width:.17em;margin-inline:.02em .03em}.d .c u{width:.17em;height:.17em}.d .c u:first-child{top:.08em}.d .c u:last-child{bottom:.03em}.say{max-width:none}.say{top:80px}h1{font-size:26px}
+.m{display:block!important;width:.2em!important}.room{grid-template-columns:1fr;gap:0;min-height:0}.big{font-size:86vw;margin-bottom:-.1em;position:relative;z-index:1;pointer-events:none}.pw img{height:46svh}.rt{flex-direction:column;align-items:stretch;gap:12px}}
+.btn{flex:none}.low{position:absolute;z-index:4;left:clamp(16px,2.3vw,32px);bottom:22px;font-size:18px;font-weight:600;color:var(--fg)}@media(min-width:701px){.pick{display:none}}@media(max-width:700px){.st>header .btn{display:none}.pick{position:absolute;z-index:4;left:16px;right:16px;bottom:24px}.low{font-size:17px;bottom:96px;max-width:24ch;line-height:1.35}h1{font-size:34px}.say p{font-size:17px}}.say p{text-wrap:pretty}</style><script src=base.js></script>
+<div class=scene id=scene><div class=st><header><b>Tidewaiter</b><span class=btn>Pick your nights</span></header>
+<div class=say><h1>The tide leaves at four. You don’t have to.</h1><p>Nine rooms in the old customs house at Saltreath, £145 to £210 a night, breakfast in.</p></div>
+<div class=d id=d1><span>16</span><div class=c><u></u><u></u></div><span>17</span></div>
+<span class='btn pick'>Pick your nights</span><p class=low>Low tide at Saltreath today. High again at 22:30.</p><svg width=0 height=0 style="position:absolute"><clipPath id=wv><path id=wp /></clipPath></svg>
+<div class=water aria-hidden=true><div class=d><span>16</span><div class=c><u></u><u></u></div><span>17</span></div></div></div></div>
+<section class=after id=after><div class=room><div class=big>7</div><div class=pw><img src="https://images.unsplash.com/photo-1639678349557-ffe5bed73ce7?w=1600&q=75&auto=format&fit=crop" alt="A bed with blue cushions and a warm lamp"><div class=rt><div><h3>31 stairs, then a beam you’ll meet once.</h3><p>Under the eaves, for three. £210 a night, breakfast in.</p></div><span class=btn>Room 7</span></div></div></div></section>
+<script>
+function draw(){}
+function onScroll(){const H=innerHeight,w=innerWidth,c=document.querySelector('#d1 .c'),ph=w<700;let rest;if(!ph){const b=c.getBoundingClientRect(),s=document.querySelector('.st').getBoundingClientRect();rest=(b.top+b.bottom)/2-s.top}else {const b=document.querySelector('#d1').getBoundingClientRect(),q=document.querySelector('.st').getBoundingClientRect();rest=(b.top+b.bottom)/2-q.top+4};
+ const p=Q.has('p')?+Q.get('p'):Math.min(1,scrollY/(scene.offsetHeight-H||1));const y=rest*(1-p)-14*p,a=ph?4:7,l=ph?150:300;let d=`M0 ${y}`;const sh=p*l*1.2;for(let x=0;x<=w+8;x+=8)d+=`L${x} ${(y+Math.sin((x+sh)/l*6.283)*a*.6+Math.sin((x-sh)/l*3.9)*a*.5).toFixed(1)}`;wp.setAttribute('d',d+`V${H}H0Z`)}
+</script>

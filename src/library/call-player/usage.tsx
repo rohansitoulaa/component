@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { CallPlayer, type CallLine, type CallSpeaker } from "./call-player";
 
 type Call = {
@@ -14,13 +17,20 @@ type Call = {
 };
 
 export function CallPage({ call }: { call: Call }) {
+  const [src, setSrc] = useState(call.recordingUrl);
+
   return (
     <CallPlayer
       key={call.id}
       title={`Call from ${call.from}`}
       headingLevel={1}
       description={`${call.time}. Answered by the assistant.`}
-      src={call.recordingUrl}
+      src={src}
+      // It has expired while the page was open. The place in the call stays.
+      onError={async () => {
+        const response = await fetch(`/api/calls/${call.id}/recording`);
+        if (response.ok) setSrc((await response.json()).url);
+      }}
       noSoundText="Ask an owner of the account to hear this call."
       duration={call.seconds}
       speakers={call.speakers}

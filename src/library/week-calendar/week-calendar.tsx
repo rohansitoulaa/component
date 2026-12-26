@@ -44,6 +44,16 @@ export type OpeningHours = {
   to: string;
 };
 
+const numbers: Record<number, string> = {
+  2: "Two",
+  3: "Three",
+  4: "Four",
+  5: "Five",
+  6: "Six",
+  7: "Seven",
+  8: "Eight",
+  9: "Nine",
+};
 const words = {
   before: "Before",
   today: "Today",
@@ -68,6 +78,17 @@ const words = {
       ? "no bookings"
       : `${count} ${count === 1 ? "booking" : "bookings"}`,
   nothing: (day: string) => `Nothing on ${day}.`,
+  /** In the place of an end that isn't there, or that is before the start. */
+  noEnd: "end missing",
+  /** Before the names of those that can't be put on a day. */
+  unreadable: (count: number) =>
+    count === 1
+      ? "One booking has no time that can be read:"
+      : `${numbers[count] ?? count} bookings have no time that can be read:`,
+  /** What stands there instead of a time. */
+  written: (text: string) => `It says “${text}”.`,
+  noTime: "The time is empty.",
+  noToday: "This calendar has no date for today, so it can’t show a week.",
 };
 
 export interface WeekCalendarProps extends Omit<
@@ -123,15 +144,19 @@ const margin = 60;
 const dayMinutes = 24 * 60;
 
 /** Days are counted from 1970 in UTC, where no day is shorter than another. */
-const toDay = (date: string) =>
-  Math.floor(Date.parse(`${date.slice(0, 10)}T00:00Z`) / 86_400_000);
 const toDate = (day: number) =>
   new Date(day * 86_400_000).toISOString().slice(0, 10);
 /** 1 is Monday. The first day of 1970 was a Thursday. */
 const toWeekday = (day: number) => ((((day + 3) % 7) + 7) % 7) + 1;
 
-const toMinutes = (time: string) =>
-  Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+/** Also "9:00". Nothing, if it isn't a time. */
+function toMinutes(time: string) {
+  const found = /^(\d{1,2}):(\d\d)$/.exec(String(time));
+  const minutes = found ? Number(found[1]) * 60 + Number(found[2]) : NaN;
+  return found && Number(found[2]) < 60 && minutes <= dayMinutes
+    ? minutes
+    : undefined;
+}
 const toTime = (minutes: number) =>
   [Math.floor(minutes / 60), minutes % 60]
     .map((each) => String(each).padStart(2, "0"))
@@ -139,17 +164,16 @@ const toTime = (minutes: number) =>
 
 type Moment = { day: number; minutes: number; isWhole: boolean };
 
-/** Reads only what is written there. A zone would be another clock's time. */
-function read(text: string): Moment | undefined {
-  const found = /^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d))?/.exec(text);
-  if (!found) return;
-  const day = toDay(found[1]);
-  if (Number.isNaN(day)) return;
-  return {
-    day,
-    minutes: found[2] ? toMinutes(found[2]) : 0,
-    isWhole: !found[2],
-  };
+/** Reads only what is written there. A zone would be another clock's time. A day or a time that doesn't exist is none, or it would be shown somewhere else. */
+function read(text: string | null | undefined): Moment | undefined {
+  const [, date, time] =
+    /^(\d{4}-\d\d-\d\d)(?:[T ](\d{1,2}:\d\d)(?::[\d.]+)?(?:Z|[+-]\d\d:?\d\d)?)?$/.exec(
+      String(text ?? "").trim(),
+    ) ?? [];
+  const day = Math.floor(Date.parse(`${date}T00:00Z`) / 86_400_000);
+  if (Number.isNaN(day) || toDate(day) !== date) return;
+  const minutes = time ? toMinutes(time) : 0;
+  return minutes === undefined ? undefined : { day, minutes, isWhole: !time };
 }
 
 const warned = new Set<string>();
@@ -167,13 +191,16 @@ type Known = {
   from: number;
   to: number;
   isWhole: boolean;
+  /** Drawn at its start and no longer than it has to be. */
+  hasNoEnd: boolean;
 };
 
+/** Nothing, if nobody knows on which day it is. */
 function know(booking: CalendarBooking): Known | undefined {
   const start = read(booking.start);
   const end = read(booking.end);
-  if (!start || !end) {
-    warn(`"${booking.title}" has no time that can be read, so it is left out.`);
+  if (!start) {
+    warn(`"${booking.title}" has no start that can be read.`);
     return;
   }
   if (/(Z|[+-]\d\d:?\d\d)$/.test(booking.start.slice(10))) {
@@ -182,18 +209,15 @@ function know(booking: CalendarBooking): Known | undefined {
     );
   }
   const from = start.minutes;
-  if (start.isWhole) {
-    const days = Math.max(end.day - start.day, 0) + 1;
-    return { booking, start, from: 0, to: days * dayMinutes, isWhole: true };
+  let to = start.isWhole
+    ? ((end?.day ?? -1) - start.day + 1) * dayMinutes
+    : ((end?.day ?? -1) - start.day) * dayMinutes + (end?.minutes ?? 0);
+  const hasNoEnd = to <= from;
+  if (hasNoEnd) {
+    warn(`"${booking.title}" has no end, or one that isn't after its start.`);
+    to = start.isWhole ? dayMinutes : Math.min(from + 30, dayMinutes);
   }
-  let to = (end.day - start.day) * dayMinutes + end.minutes;
-  if (to <= from) {
-    warn(
-      `"${booking.title}" ends before it starts. It is drawn as half an hour.`,
-    );
-    to = from + 30;
-  }
-  return { booking, start, from, to, isWhole: false };
+  return { booking, start, from, to, isWhole: start.isWhole, hasNoEnd };
 }
 
 /** A booking, or the part of it that is on one day. */
@@ -296,27 +320,72 @@ export function WeekCalendar({
   const Day = `h${headingLevel + 1}` as "h3" | "h4" | "h5";
   const text = { ...words, ...labels };
   const id = useId();
-  const [ownWeek, setOwnWeek] = useState(givenWeek ?? now);
+  /** Only a chosen one. Otherwise it goes on with the clock. */
+  const [ownWeek, setOwnWeek] = useState<number>();
   const [ownDay, setOwnDay] = useState(givenDay);
-  const [person, setPerson] = useState<string | null>(null);
+  const [wantedPerson, setPerson] = useState<string | null>(null);
 
-  const present = read(now) ?? { day: 0, minutes: 0 };
+  const hasChoice = people !== undefined && people.length > 1;
+  // Nobody is left out by a choice that can't be seen or taken back.
+  const person =
+    hasChoice && wantedPerson !== null && people.includes(wantedPerson)
+      ? wantedPerson
+      : null;
+  const known: Known[] = [];
+  const unreadable: CalendarBooking[] = [];
+  for (const booking of bookings) {
+    if (person !== null && booking.person !== person) continue;
+    const each = know(booking);
+    if (each) known.push(each);
+    else unreadable.push(booking);
+  }
+
+  /** What isn't there matches no day. */
+  const present = read(now) ?? { day: NaN, minutes: NaN };
+  const isDated = !Number.isNaN(present.day);
+  if (!isDated) warn(`now can't be read: "${now}"`);
+  const wantedWeek = givenWeek === undefined ? undefined : read(givenWeek)?.day;
+  if (givenWeek !== undefined && wantedWeek === undefined)
+    warn(`week can't be read: "${givenWeek}"`);
+  const someDay =
+    wantedWeek ??
+    ownWeek ??
+    (isDated
+      ? present.day
+      : known.length > 0
+        ? Math.min(...known.map(({ start }) => start.day))
+        : undefined);
   const getFirst = (day: number) => day - ((toWeekday(day) - firstDay + 7) % 7);
-  const first = getFirst(toDay(givenWeek ?? ownWeek));
+  const first = getFirst(someDay ?? 0);
   const days = Array.from({ length: 7 }, (_, index) => first + index);
 
   const reasons = new Map(
-    closedDays.map(({ date, reason }) => [toDay(date), reason]),
+    closedDays.map(({ date, reason }) => {
+      const day = read(date)?.day;
+      if (day === undefined) warn(`a closed day can't be read: "${date}"`);
+      return [day, reason];
+    }),
   );
+  const isReadable = ({ from, to }: OpeningHours) =>
+    toMinutes(from) !== undefined && toMinutes(to) !== undefined;
+  /** It would be wrong to call it closed. */
+  const isVague = (day: number) =>
+    !reasons.has(day) &&
+    hours.some((each) => each.day === toWeekday(day) && !isReadable(each));
+  const readable = hours.filter(isReadable).map(({ day, from, to }) => ({
+    day,
+    from: toMinutes(from)!,
+    to: toMinutes(to)!,
+  }));
+  if (readable.length < hours.length)
+    warn("some opening hours can't be read. Write them as 09:00.");
   /** With what is left of the night before. */
   const getOpen = (day: number) =>
     [day - 1, day].flatMap((each) => {
       if (reasons.has(each)) return [];
-      return hours
+      return readable
         .filter((some) => some.day === toWeekday(each))
-        .flatMap((some) => {
-          const from = toMinutes(some.from);
-          const end = toMinutes(some.to);
+        .flatMap(({ from, to: end }) => {
           const to = end <= from ? end + dayMinutes : end;
           const offset = (day - each) * dayMinutes;
           const open = {
@@ -327,9 +396,6 @@ export function WeekCalendar({
         });
     });
 
-  const known = bookings
-    .filter((each) => person === null || each.person === person)
-    .flatMap((each) => know(each) ?? []);
   const found = days.map((day) => ({
     day,
     ...getPieces(known, day),
@@ -338,10 +404,7 @@ export function WeekCalendar({
   const [opens, closes] = getSpan(
     [
       found.flatMap(({ open }) => open),
-      hours.map((each) => ({
-        from: toMinutes(each.from),
-        to: Math.max(toMinutes(each.to), toMinutes(each.from)),
-      })),
+      readable.map((each) => ({ ...each, to: Math.max(each.to, each.from) })),
       found.flatMap(({ pieces }) =>
         pieces.map((piece) => ({ from: piece.top, to: getFoot(piece) })),
       ),
@@ -391,8 +454,7 @@ export function WeekCalendar({
     (_, index) => from + index * 60,
   );
 
-  const wantedDay = givenDay ?? ownDay;
-  const wanted = wantedDay ? days.indexOf(toDay(wantedDay)) : -1;
+  const wanted = days.indexOf(read(givenDay ?? ownDay)?.day ?? NaN);
   const chosen = [
     wanted,
     days.indexOf(present.day),
@@ -401,7 +463,7 @@ export function WeekCalendar({
   ].find((index) => index !== -1)!;
   const firstOfThree = Math.min(Math.max(chosen - 1, 0), 4);
   const isSlim = columns.map(
-    ({ open, isEmpty }) => open.length === 0 && isEmpty,
+    ({ day, open, isEmpty }) => open.length === 0 && isEmpty && !isVague(day),
   );
   const getColumns = (some: boolean[]) =>
     some
@@ -419,7 +481,7 @@ export function WeekCalendar({
     `${writeWeekday(day, "long")} ${write(day, { day: "numeric", month: "long" })}`;
   const writeWeek = () => {
     const [start, end] = [days[0], days[6]].map(toDate);
-    const thisYear = toDate(present.day).slice(0, 4);
+    const thisYear = toDate(isDated ? present.day : first).slice(0, 4);
     const dayFirst = /^\d/.test(write(0, { day: "numeric", month: "long" }));
     const isOneMonth = dayFirst && start.slice(0, 7) === end.slice(0, 7);
     const isOneYear = start.slice(0, 4) === end.slice(0, 4);
@@ -437,7 +499,9 @@ export function WeekCalendar({
   };
 
   /** "9:00 to 11:00", with the days when there are two of them. */
-  const writeTimes = ({ start, from, to, isWhole }: Known) => {
+  const writeTimes = ({ start, from, to, isWhole, hasNoEnd }: Known) => {
+    if (hasNoEnd)
+      return `${isWhole ? text.allDay : formatTime(toTime(from))}, ${text.noEnd}`;
     const last = start.day + Math.ceil(to / dayMinutes) - 1;
     if (isWhole) {
       return last === start.day
@@ -467,21 +531,30 @@ export function WeekCalendar({
     ]
       .filter(Boolean)
       .join(", ");
-  const isOver = ({ start, to }: Known) =>
-    (start.day - present.day) * dayMinutes + to <= present.minutes;
+  /** Without an end not before its day is. */
+  const isOver = ({ start, to, hasNoEnd }: Known) =>
+    (start.day - present.day) * dayMinutes + (hasNoEnd ? dayMinutes : to) <=
+    present.minutes;
 
-  function showDay(day: number) {
-    setOwnDay(toDate(day));
+  /** Today goes on with the clock, any other day stays. */
+  function showDay(day: number, week = first) {
+    setOwnDay(day === present.day ? undefined : toDate(day));
+    setOwnWeek(day === present.day ? undefined : week);
     onDayChange?.(toDate(day));
   }
   function showWeek(week: number, day: number) {
-    setOwnWeek(toDate(week));
     onWeekChange?.(toDate(week));
-    showDay(day);
+    showDay(day, week);
   }
 
-  const renderFacts = (known: Known, isTitled = false) => {
-    const { booking } = known;
+  /** What stands where a time should be. */
+  const renderWritten = (some: unknown) => (
+    <p className="wrap-anywhere">
+      {String(some ?? "") ? text.written(String(some)) : text.noTime}
+    </p>
+  );
+  const renderFacts = (booking: CalendarBooking, isTitled = false) => {
+    const known = know(booking);
     const state = getState(booking);
     return (
       <>
@@ -497,8 +570,13 @@ export function WeekCalendar({
         )}
         <div className="text-sm/6">
           <p className="tabular-nums">
-            {[writeTimes(known), booking.person].filter(Boolean).join(", ")}
+            {[known && writeTimes(known), booking.person]
+              .filter(Boolean)
+              .join(", ")}
           </p>
+          {!known
+            ? renderWritten(booking.start)
+            : known.hasNoEnd && booking.end && renderWritten(booking.end)}
           {state && <p>{state}</p>}
           {booking.detail && <p>{booking.detail}</p>}
           {booking.bookedBy === "assistant" && (
@@ -546,6 +624,7 @@ export function WeekCalendar({
           : formatTime(toTime(known.from));
     const time = [times, booking.person].filter(Boolean).join(" ");
     const facts = [
+      known.hasNoEnd && text.noEnd,
       state,
       booking.detail,
       booking.bookedBy === "assistant" && text.byAssistant,
@@ -563,6 +642,7 @@ export function WeekCalendar({
           <span className={cn("font-semibold", isOff && "line-through")}>
             {booking.title}
           </span>
+          {known.hasNoEnd && <span className="block">{text.noEnd}</span>}
           {state && <span className="block">{state}</span>}
         </span>
       </>
@@ -634,7 +714,7 @@ export function WeekCalendar({
         align="start"
         className="w-72"
       >
-        {renderFacts(known)}
+        {renderFacts(booking)}
       </Popover>
     );
   };
@@ -705,7 +785,7 @@ export function WeekCalendar({
                   key={piece.booking.id}
                   className="border-t border-border pt-3"
                 >
-                  {renderFacts(piece, true)}
+                  {renderFacts(piece.booking, true)}
                 </li>
               ))}
             </ul>
@@ -735,6 +815,28 @@ export function WeekCalendar({
   const isWaiting = loading && columns.every((each) => each.count === 0);
   const hasWhole = columns.some(({ whole }) => whole.length > 0);
 
+  if (someDay === undefined) {
+    return (
+      <section
+        {...props}
+        aria-labelledby={`${id}-title`}
+        aria-busy={loading || undefined}
+        className={cn("bg-background px-4 py-6 text-foreground", className)}
+      >
+        <Heading id={`${id}-title`} className="text-xl leading-7 font-semibold">
+          {title ?? (loading ? text.loading : text.noToday)}
+        </Heading>
+        {error ? (
+          <div role="alert" className="mt-3 text-sm/6">
+            {error}
+          </div>
+        ) : (
+          title && !loading && <p className="mt-3 text-sm/6">{text.noToday}</p>
+        )}
+      </section>
+    );
+  }
+
   return (
     <section
       {...props}
@@ -763,7 +865,7 @@ export function WeekCalendar({
             )}
           </Heading>
           <div className="flex flex-wrap gap-2 noscript:hidden">
-            {people && people.length > 1 && (
+            {hasChoice && (
               <Select
                 aria-label={text.people}
                 className="w-36"
@@ -783,16 +885,19 @@ export function WeekCalendar({
                 [text.today, getFirst(present.day), present.day],
                 [text.after, first + 7, days[chosen] + 7],
               ] as const
-            ).map(([label, week, day]) => (
-              <Button
-                key={label}
-                variant="outline"
-                onClick={() => showWeek(week, day)}
-                className="px-3 pointer-coarse:h-11"
-              >
-                {label}
-              </Button>
-            ))}
+            ).map(
+              ([label, week, day]) =>
+                !Number.isNaN(day) && (
+                  <Button
+                    key={label}
+                    variant="outline"
+                    onClick={() => showWeek(week, day)}
+                    className="px-3 pointer-coarse:h-11"
+                  >
+                    {label}
+                  </Button>
+                ),
+            )}
           </div>
         </div>
         <span role="status" className="sr-only">
@@ -801,6 +906,56 @@ export function WeekCalendar({
         {error && (
           <div role="alert" className="mt-3 text-sm/6 text-pretty">
             {error}
+          </div>
+        )}
+        {unreadable.length > 0 && !isWaiting && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm/6">
+            <p>{text.unreadable(unreadable.length)}</p>
+            {unreadable.slice(0, mostNames).map((booking) => (
+              <Popover
+                key={booking.id}
+                trigger={
+                  <button className={cn(nameButton, "wrap-anywhere")}>
+                    <span
+                      className={cn(
+                        "line-clamp-2",
+                        booking.state === "called-off" && "line-through",
+                      )}
+                    >
+                      {booking.title}
+                    </span>
+                  </button>
+                }
+                title={booking.title}
+                align="start"
+                className="w-72"
+              >
+                {renderFacts(booking)}
+              </Popover>
+            ))}
+            {unreadable.length > mostNames && (
+              <Popover
+                trigger={
+                  <button className={nameButton}>
+                    {text.more(unreadable.length - mostNames)}
+                  </button>
+                }
+                title={text.more(unreadable.length - mostNames)}
+                align="start"
+                className="w-72"
+              >
+                <ul className="flex flex-col gap-3">
+                  {unreadable.slice(mostNames).map((booking) => (
+                    <li
+                      key={booking.id}
+                      className="border-t border-border pt-3 wrap-anywhere"
+                    >
+                      {renderFacts(booking, true)}
+                    </li>
+                  ))}
+                </ul>
+              </Popover>
+            )}
           </div>
         )}
         <div className="mt-4 grid grid-cols-7 gap-1 @min-[63rem]:hidden noscript:hidden">
@@ -917,28 +1072,30 @@ export function WeekCalendar({
                     style={{ height: toY(to) }}
                     className="relative row-start-4 border-s border-b border-border bg-[repeating-linear-gradient(to_bottom,var(--border)_0_1px,transparent_1px_3.5rem)]"
                   >
-                    {getClosed(open, from, to).map((closed) => {
-                      const height = toY(closed.to) - toY(closed.from);
-                      return (
-                        <div
-                          key={closed.from}
-                          style={{ top: toY(closed.from), height }}
-                          className="absolute inset-x-0 overflow-hidden border-t border-border bg-muted text-sm/6 text-muted-foreground"
-                        >
-                          {height >= 28 && (
-                            <p
-                              className={cn(
-                                "px-1.5 py-0.5",
-                                isSlim[index] &&
-                                  "@min-[63rem]:py-2 @min-[63rem]:ps-3 @min-[63rem]:[text-orientation:sideways] @min-[63rem]:[writing-mode:vertical-rl]",
-                              )}
-                            >
-                              {reason}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
+                    {(isVague(day) ? [] : getClosed(open, from, to)).map(
+                      (closed) => {
+                        const height = toY(closed.to) - toY(closed.from);
+                        return (
+                          <div
+                            key={closed.from}
+                            style={{ top: toY(closed.from), height }}
+                            className="absolute inset-x-0 overflow-hidden border-t border-border bg-muted text-sm/6 text-muted-foreground"
+                          >
+                            {height >= 28 && (
+                              <p
+                                className={cn(
+                                  "px-1.5 py-0.5",
+                                  isSlim[index] &&
+                                    "@min-[63rem]:py-2 @min-[63rem]:ps-3 @min-[63rem]:[text-orientation:sideways] @min-[63rem]:[writing-mode:vertical-rl]",
+                                )}
+                              >
+                                {reason}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      },
+                    )}
                     {isWaiting && open.length > 0
                       ? places[index].map(([hour, length]) => (
                           <span
@@ -955,7 +1112,8 @@ export function WeekCalendar({
                         ))
                       : isEmpty &&
                         open.length > 0 &&
-                        !isUnknown && (
+                        !isUnknown &&
+                        unreadable.length === 0 && (
                           <p className="px-3 py-2 text-pretty text-muted-foreground @2xl:sr-only">
                             {text.nothing(name)}
                           </p>
@@ -1016,10 +1174,10 @@ export function WeekCalendar({
                   )}
                   {onAdd && (
                     <div className="row-start-6 pt-2 noscript:hidden">
-                      {day >= present.day && opening && (
+                      {!(day < present.day) && (opening || isVague(day)) && (
                         <AddBooking
                           day={writeDay(day)}
-                          first={toTime(opening.from)}
+                          first={toTime(opening?.from ?? 540)}
                           text={text}
                           onAdd={(time) => onAdd(toDate(day), time)}
                         />
@@ -1035,6 +1193,11 @@ export function WeekCalendar({
     </section>
   );
 }
+
+/** So many names in a row, and the rest behind one button. */
+const mostNames = 6;
+const nameButton =
+  "min-h-8 max-w-full cursor-pointer touch-manipulation rounded-md border border-input bg-card px-2.5 py-1 text-start text-sm/5 font-medium text-card-foreground transition-colors duration-(--duration) ease-(--ease) select-none [-webkit-tap-highlight-color:transparent] hover:bg-accent hover:text-accent-foreground active:bg-accent active:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-expanded:bg-accent aria-expanded:text-accent-foreground motion-reduce:duration-150 pointer-coarse:min-h-11";
 
 /** Nobody is called that. */
 const everyone = "*";

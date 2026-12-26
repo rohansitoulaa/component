@@ -1,0 +1,84 @@
+/*
+ * What a look can change that a colour theme can't. Installed once, with the
+ * first look. Every value has a fallback that is what Tailwind does by itself,
+ * so without a look nothing changes.
+ *
+ *   --ground          layers behind a page or section: gradient, splash, pattern
+ *   --fill            an image over --primary: gradient, stripes
+ *   --primary-ink     --primary where it is text or a line, if it's too light for that
+ *   --font-display    from text-2xl up, and headings from text-xl
+ *   --display-weight  of that font, in place of semibold and bold
+ *   --display-size    a factor, because fonts run wide or narrow
+ *   --line            the width of a border
+ *   --lift            the shadow of a filled button
+ */
+@theme inline {
+  --default-border-width: var(--line, 1px);
+  --text-2xl: calc(1.5rem * var(--display-size, 1));
+  --text-3xl: calc(1.875rem * var(--display-size, 1));
+  --text-4xl: calc(2.25rem * var(--display-size, 1));
+  --text-5xl: calc(3rem * var(--display-size, 1));
+  --text-6xl: calc(3.75rem * var(--display-size, 1));
+  --text-7xl: calc(4.5rem * var(--display-size, 1));
+  --text-8xl: calc(6rem * var(--display-size, 1));
+  --text-9xl: calc(8rem * var(--display-size, 1));
+  --font-weight-semibold: var(--strong, 600);
+  --font-weight-bold: var(--strong, 700);
+}
+
+@layer components {
+  [data-look] {
+    background: var(--ground, none);
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font);
+  }
+
+  /* A page section gets the ground again. A part that measures its own width,
+     such as a chart or a list, stays plain so that it can be read. */
+  :is(section, header, footer, main).bg-background:not(.\@container) {
+    background: var(--ground, none);
+  }
+
+  :is(.text-2xl, .text-3xl, .text-4xl, .text-5xl, .text-6xl, .text-7xl, .text-8xl, .text-9xl),
+  :is(h1, h2, h3, h4).text-xl {
+    --strong: var(--display-weight);
+    font-family: var(--font-display, inherit);
+    font-feature-settings: "lnum";
+  }
+
+  :is(button, a):is(.bg-primary, .bg-secondary, .bg-destructive):not([role]) {
+    box-shadow: var(--lift);
+  }
+}
+
+@utility bg-primary {
+  background-image: var(--fill, none);
+
+  /* A fill covers the colour that changes on hover, so the fill moves instead. */
+  &:is(button, a) {
+    background-size: var(--fill-size, auto);
+  }
+
+  @media (hover: hover) {
+    &:is(button, a):hover {
+      background-position: 100% 0;
+    }
+  }
+
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
+
+@utility text-primary {
+  color: var(--primary-ink, var(--primary));
+}
+
+@utility stroke-primary {
+  stroke: var(--primary-ink, var(--primary));
+}
+
+@utility fill-primary {
+  fill: var(--primary-ink, var(--primary));
+}

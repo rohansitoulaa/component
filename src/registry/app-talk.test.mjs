@@ -212,7 +212,9 @@ for (const [query, name] of Object.entries(first)) {
 
 const box = (props) =>
   page.render("MessageBox", {
+    conversationId: "imogen",
     recipientName: "Imogen",
+    onUnsettled() {},
     onSend() {},
     onNote() {},
     ...props,
@@ -232,7 +234,9 @@ test("the box says who reads it, and what the assistant wrote", () => {
 test("a suggestion doesn't take the place of what was typed before", () => {
   const html = box({
     draft: { id: "d", text: "Thursday it is." },
-    defaultText: { customer: "Hello" },
+    defaultKept: {
+      customer: { field: { text: "Hello", files: [] }, rows: [] },
+    },
   });
   assert.match(html, /<textarea[^>]*>Hello</);
   assert.match(read(html), /The assistant has a suggestion\.\|Put it in\|/);

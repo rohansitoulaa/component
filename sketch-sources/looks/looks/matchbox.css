@@ -1,0 +1,49 @@
+[data-look="matchbox"] {
+  --background: light-dark(#ffcb2e, #14174d);
+  --foreground: light-dark(#161a55, #fff4d2);
+  --card: light-dark(#fff6de, #1e2270);
+  --popover: light-dark(#fffaec, #282d86);
+  --primary: light-dark(#c4210f, #ff6a4d);
+  --primary-foreground: light-dark(#fff8e6, #14174d);
+  --primary-ink: light-dark(#941607, #ff9a82);
+  --secondary: light-dark(#07472a, #ffcb2e);
+  --secondary-foreground: light-dark(#fff8e6, #14174d);
+  --muted: light-dark(#ffe08a, #1b1f63);
+  --muted-foreground: light-dark(#3a3c6e, #d3d2ea);
+  --accent: light-dark(#ffb3a0, #7a2415);
+  --mark: light-dark(#ffb3a0, #7a2415);
+  --destructive: light-dark(#8f1030, #ffb0a0);
+  --destructive-foreground: light-dark(#fff8e6, #2e0b08);
+  --border: light-dark(#161a55, #ffcb2e);
+  --input: light-dark(#161a55, #fff4d2);
+  --ring: light-dark(#161a55, #fff4d2);
+  --font: "Bricolage Grotesque", sans-serif;
+  --font-display: "Bricolage Grotesque", sans-serif;
+  --display-weight: 800;
+  --display-size: 1.08;
+  --radius: 0.625rem;
+  --line: 2.5px;
+  --card-foreground: light-dark(#161a55, #fff4d2);
+  --popover-foreground: light-dark(#161a55, #fff4d2);
+  --accent-foreground: light-dark(#161a55, #fff4d2);
+  --ground: repeating-conic-gradient(from 0deg at 50% 118%, #ffcb2e 0 5deg, #ffb60f 5deg 10deg);
+  --shadow: 6px 6px 0 #c4210f;
+  --lift: 0 0 0 2.5px #161a55, 3px 3px 0 2.5px #161a55;
+  --duration: 200ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:where(.dark) [data-look="matchbox"],
+[data-look="matchbox"].dark,
+[data-look="matchbox"] .dark {
+  --ground: repeating-conic-gradient(from 0deg at 50% 118%, #14174d 0 5deg, #1c2066 5deg 10deg);
+  --shadow: 6px 6px 0 #ff6a4d;
+  --lift: 0 0 0 2.5px #0b0d33, 3px 3px 0 2.5px #fff4d2;
+}
+
+[data-look="matchbox"].light,
+[data-look="matchbox"] .light {
+  --ground: repeating-conic-gradient(from 0deg at 50% 118%, #ffcb2e 0 5deg, #ffb60f 5deg 10deg);
+  --shadow: 6px 6px 0 #c4210f;
+  --lift: 0 0 0 2.5px #161a55, 3px 3px 0 2.5px #161a55;
+}

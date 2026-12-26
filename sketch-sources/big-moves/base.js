@@ -1,0 +1,2 @@
+const Q=new URLSearchParams(location.search);if(Q.get('t')=='dark')document.documentElement.classList.add('dark');
+document.addEventListener('DOMContentLoaded',()=>document.fonts.ready.then(()=>{const go=()=>{window.draw&&draw();const s=Q.get('to');scrollTo(0,s?document.querySelector(s).getBoundingClientRect().top+scrollY-(+Q.get('off')||0):+Q.get('y')||0);window.onScroll&&onScroll()};go();setTimeout(go,300);setTimeout(go,1500);addEventListener('scroll',()=>window.onScroll&&requestAnimationFrame(onScroll),{passive:true})}));

@@ -1,0 +1,48 @@
+[data-look="seventies"] {
+  --background: light-dark(#f8ead0, #24140d);
+  --foreground: light-dark(#2c150c, #fdeed5);
+  --card: light-dark(#fffaf0, #332016);
+  --popover: light-dark(#fffdf8, #40291d);
+  --primary: light-dark(#8f2d10, #ffb35c);
+  --primary-foreground: light-dark(#fff6e6, #2c150c);
+  --primary-ink: light-dark(#5f1c08, #ffd3a0);
+  --secondary: light-dark(#f7c548, #1f6b62);
+  --secondary-foreground: light-dark(#2c150c, #fdeed5);
+  --muted: light-dark(#f0dcb8, #3a2418);
+  --muted-foreground: light-dark(#53301f, #f0dfc6);
+  --accent: light-dark(#fbd9b0, #5e3517);
+  --mark: light-dark(#fbe08c, #5e4710);
+  --destructive: light-dark(#a3182a, #ff9f94);
+  --destructive-foreground: light-dark(#fff6f0, #2e0b08);
+  --border: light-dark(#e2c79a, #5c3d2b);
+  --input: light-dark(#8a6645, #a98663);
+  --ring: light-dark(#8f2d10, #ffd9a6);
+  --font: "Public Sans", sans-serif;
+  --font-display: "Fraunces", serif;
+  --display-weight: 900;
+  --display-size: 1.05;
+  --radius: 0.875rem;
+  --shadow: none;
+  --line: 1px;
+  --lift: none;
+  --card-foreground: light-dark(#2c150c, #fdeed5);
+  --popover-foreground: light-dark(#2c150c, #fdeed5);
+  --accent-foreground: light-dark(#2c150c, #fdeed5);
+  --ground: radial-gradient(circle farthest-side at 100% 100%, transparent 42%, #f7c548 42% 47.0%, #f7a23f 47% 52.0%, #f58a4e 52% 57.0%, #f28c78 57% 62.0%, #86c9bb 62% 67.0%, transparent 67.0%);
+  --fill: linear-gradient(0deg, #f7c548 0 5%, #f7a23f 0 10%, #ee6a3a 0 15%, transparent 0);
+  --duration: 200ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:where(.dark) [data-look="seventies"],
+[data-look="seventies"].dark,
+[data-look="seventies"] .dark {
+  --ground: radial-gradient(circle farthest-side at 100% 100%, transparent 42%, #805000 42% 47.0%, #8f420c 47% 52.0%, #93331d 52% 57.0%, #862841 57% 62.0%, #1d655c 62% 67.0%, transparent 67.0%);
+  --fill: linear-gradient(0deg, #2a8a7d 0 5%, #e2543a 0 10%, #f58a4e 0 15%, transparent 0);
+}
+
+[data-look="seventies"].light,
+[data-look="seventies"] .light {
+  --ground: radial-gradient(circle farthest-side at 100% 100%, transparent 42%, #f7c548 42% 47.0%, #f7a23f 47% 52.0%, #f58a4e 52% 57.0%, #f28c78 57% 62.0%, #86c9bb 62% 67.0%, transparent 67.0%);
+  --fill: linear-gradient(0deg, #f7c548 0 5%, #f7a23f 0 10%, #ee6a3a 0 15%, transparent 0);
+}

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { conversation, customer, draft } from "@/lib/smeech";
 import {
   MessageThread,
+  type MessageState,
   type ThreadEntry,
 } from "@/library/message-thread/message-thread";
 import type { DemoProps } from "@/registry/define";
@@ -35,22 +36,28 @@ function Talk({ draft: hasDraft, offline, answer, sendWith }: Props) {
       }
       if (answer === "doesn't answer") throw new Error("No answer");
     }
-    const { id, text, files, draftId, wasChanged } = message;
-    add({
-      ...time,
-      id,
-      kind: "message",
-      from: "business",
-      writer: draftId
-        ? { kind: "assistant" }
-        : { kind: "person", name: "Hattie" },
-      sentBy: draftId && "Hattie",
-      wasChanged,
-      text,
-      files: files.map(({ name }) => ({ name })),
-      state: offline ? "waiting" : "sent",
-    });
+    add(toEntry(message, offline ? "waiting" : "sent"));
   }
+
+  const toEntry = (
+    { id, text, files, draftId, wasChanged }: OutgoingMessage,
+    state: MessageState,
+    reason?: string,
+  ): ThreadEntry => ({
+    ...time,
+    id,
+    kind: "message",
+    from: "business",
+    writer: draftId
+      ? { kind: "assistant" }
+      : { kind: "person", name: "Hattie" },
+    sentBy: draftId && "Hattie",
+    wasChanged,
+    text,
+    files: files.map(({ name }) => ({ name })),
+    state,
+    reason,
+  });
 
   return (
     <MessageThread
@@ -61,6 +68,7 @@ function Talk({ draft: hasDraft, offline, answer, sendWith }: Props) {
       }
     >
       <MessageBox
+        conversationId="imogen"
         recipientName={customer.firstName}
         draft={hasDraft ? draft : undefined}
         offline={offline}
@@ -78,6 +86,9 @@ function Talk({ draft: hasDraft, offline, answer, sendWith }: Props) {
             text,
           });
         }}
+        onUnsettled={({ message, state, reason }) =>
+          add(toEntry(message, state, reason))
+        }
         onCheck={async () => {
           await wait(900);
           return "failed";

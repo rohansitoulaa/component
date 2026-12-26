@@ -33,12 +33,18 @@ const code = bundle(`
     return <div style={{ height: 600 }}><MessageThread customerName="Imogen" entries={entries}
       onRetry={answer("retry")} onCheck={answer("check")} onCancel={answer("cancel")} onOlder={answer("older")} {...props} /></div>;
   }
+  const hebrew = "קבלה 4.pdf", arabic = "فاتورة.pdf";
   Object.assign(window, { customer, own });
   const pages = {
     long: () => <Thread start={make(1000, 1200)} hasOlder />,
     huge: () => <Thread start={make(0, 2000)} />,
     failed: () => <Thread start={[customer("one"), own({ state: "failed" })]} />,
     waiting: () => <Thread start={[customer("one"), own({ state: "waiting" })]} />,
+    files: () => <Thread start={[customer("one", {
+      text: "Look: \\u202E https://example.com/\\u202Egpj.exe and more",
+      files: [{ name: "grate\\u202Egpj.exe", href: "#" }, { name: "\\u200F" + hebrew }, { name: "\\u2067" + arabic + "\\u2069", href: "#" }],
+    })]} />,
+    note: () => <Thread start={[customer("one"), own({ kind: "note", from: undefined, state: undefined })]} />,
     empty: () => <Thread start={[]} />,
   };
   const root = createRoot(document.body.appendChild(document.createElement("div")));
@@ -202,4 +208,42 @@ test("only what can be pressed is a stop", async () => {
   await expect("document.activeElement === box()", true);
   await press("Tab");
   await expect(`document.activeElement === ${button("Send it again")}`, true);
+});
+
+test("a hidden character can't dress an .exe up as a .jpg", async () => {
+  await show("files");
+  assert.deepEqual(
+    await run(
+      `[...rowOf("one").querySelectorAll("bdi")].map((each) => each.textContent).slice(-4)`,
+    ),
+    ["https://example.com/gpj.exe", "grategpj.exe", "קבלה 4.pdf", "فاتورة.pdf"],
+  );
+  const link = `rowOf("one").querySelector("a")`;
+  assert.equal(
+    await run(`${link}.getAttribute("href")`),
+    "https://example.com/gpj.exe",
+  );
+  // And what stands before a link doesn't turn it round.
+  assert.equal(
+    await run(`(() => {
+      const text = ${link}.querySelector("bdi").firstChild;
+      const at = (from) => { const range = new Range(); range.setStart(text, from); range.setEnd(text, from + 1); return range.getBoundingClientRect().left; };
+      return at(0) < at(text.length - 1);
+    })()`),
+    true,
+  );
+});
+
+test("a note that may not have been added says so, in its own words", async () => {
+  await show("note");
+  const says = (text) => run(`rowOf("own").innerText.includes("${text}")`);
+  assert.equal(await says("Only your team sees this."), true);
+  await run(`put("unknown"); ${settled}`);
+  assert.equal(await says("We don’t know if this was added."), true);
+  assert.equal(await says("Only your team"), false);
+  assert.equal(await run("heard()"), "We don’t know if this was added.");
+  await run(`put("failed"); ${settled}`);
+  await click(button("Add it again"));
+  await expect(`calls.join()`, "retry own");
+  assert.equal(await says("Adding."), true);
 });

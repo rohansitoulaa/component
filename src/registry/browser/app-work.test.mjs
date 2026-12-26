@@ -13,6 +13,7 @@ import {
   run,
   setSize,
   show,
+  wait,
 } from "./page.mjs";
 
 const code = bundle(`
@@ -36,6 +37,19 @@ const code = bundle(`
       { id: "early", title: "Quarry House by the old lime kiln", start: "2027-10-05T02:10", end: "2027-10-05T03:30", person: "Wilf" },
       { id: "late", title: "The Plough", start: "2027-10-05T22:00", end: "2027-10-06T01:00", person: "Tariq" }]} />,
     weekWithAll: () => <Week people={people} onAdd={(day, time) => (window.asked = day + " " + time)} />,
+    weekOfPeople: () => {
+      const [names, setNames] = useState(people);
+      window.setNames = setNames;
+      return <Week people={names} />;
+    },
+    weekOpen: () => {
+      const [time, setTime] = useState("2027-10-10T23:50");
+      window.setTime = setTime;
+      return <Week now={time} />;
+    },
+    weekWrong: () => <Week bookings={[...bookings,
+      { id: "x", title: "Kiln Cottage", start: "07/10/2027 09:00", end: "" },
+      ...Array.from({ length: 9 }, (_, at) => ({ id: "y" + at, title: "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch " + at, start: "", end: "" }))]} />,
     weekLoading: () => {
       const [isLoading, setLoading] = useState(true);
       window.load = () => setLoading(false);
@@ -356,6 +370,74 @@ test("week calendar: whose bookings, and adding one", async () => {
   );
   await expect("window.asked", "2027-10-07 08:00", "what the app hears");
   await expect(opened, undefined, "closed");
+});
+
+test("week calendar: whose bookings, when that person is gone", async () => {
+  await setSize(1440, 900);
+  await show("weekOfPeople");
+  const all = `new Set([...document.querySelectorAll("[data-said]")].map((each) => each.textContent)).size`;
+  const before = await run(all);
+  await click("document.querySelector('[role=combobox]')");
+  await click(
+    `[...document.querySelectorAll("[role=option]")].find((each) => each.innerText === "Hattie")`,
+  );
+  await expect(all, 2, "only hers");
+  await run(`setNames(["Wilf"])`);
+  await expect(all, before, "without a choice nobody is left out");
+  await run(`setNames(["Wilf", "Tariq"])`);
+  await expect(
+    "document.querySelector('[role=combobox]').innerText.trim()",
+    "Everyone",
+    "and it says so",
+  );
+  assert.equal(await run(all), before);
+});
+
+test("week calendar: left open over Sunday night it goes on, unless a week was chosen", async () => {
+  const title = "document.querySelector('h2').innerText";
+  await setSize(1440, 900);
+  await show("weekOpen");
+  await expect(title, "4 to 10 October", "Sunday");
+  await run(`setTime("2027-10-11T00:10")`);
+  await expect(title, "11 to 17 October", "Monday");
+  await click(button("After"));
+  await run(`setTime("2027-10-18T00:10")`);
+  await wait(100);
+  assert.equal(await run(title), "18 to 24 October");
+  await run(`setTime("2027-10-25T00:10")`);
+  await wait(100);
+  assert.equal(await run(title), "18 to 24 October", "it was chosen");
+  await click(button("Today"));
+  await expect(title, "25 to 31 October", "today again");
+  await run(`setTime("2027-11-01T00:10")`);
+  await expect(title, "1 to 7 November", "and it goes on again");
+  await setSize(375, 900);
+  await expect(days, "Monday 1 November, today", "with its day");
+});
+
+test("week calendar: the ones without a time open, and fit", async () => {
+  for (const width of [320, 1440]) {
+    await setSize(width, 900);
+    await show("weekWrong");
+    assert.equal(
+      await run(
+        "document.documentElement.scrollWidth - document.documentElement.clientWidth",
+      ),
+      0,
+    );
+    await click(button("Kiln Cottage"));
+    await expect(
+      "document.querySelector(':popover-open').innerText.includes('07/10/2027 09:00')",
+      true,
+      "what is written there",
+    );
+    await press("Escape");
+    await expect(
+      `document.activeElement === ${button("Kiln Cottage")}`,
+      true,
+      "back",
+    );
+  }
 });
 
 test("week calendar: nothing moves when the week arrives", async () => {

@@ -1,0 +1,45 @@
+[data-look="courtyard"] {
+  --background: light-dark(#ad1156, #5e0d38);
+  --foreground: light-dark(#ffffff, #fff3f7);
+  --card: light-dark(#1f3fae, #1a2a78);
+  --popover: light-dark(#1a3594, #22348f);
+  --primary: #ffc21a;
+  --primary-foreground: #2a0a1e;
+  --primary-ink: light-dark(#fff0c2, #ffd25a);
+  --secondary: light-dark(#a83200, #9c3208);
+  --secondary-foreground: #ffffff;
+  --muted: light-dark(#8f0c46, #4a0a2c);
+  --muted-foreground: light-dark(#fff5f9, #f3c9da);
+  --accent: light-dark(#5b1a8c, #4c1a78);
+  --mark: light-dark(#8a4300, #7a3f00);
+  --destructive: light-dark(#ffd0c4, #ffb9aa);
+  --destructive-foreground: #3a0b08;
+  --border: light-dark(#1f3fae, #1a2a78);
+  --input: light-dark(#b9c6ff, #a9b4ee);
+  --ring: #ffffff;
+  --font: "Geist", sans-serif;
+  --font-display: "Unbounded", sans-serif;
+  --display-weight: 800;
+  --display-size: 0.82;
+  --radius: 0.5rem;
+  --shadow: none;
+  --line: 1px;
+  --lift: none;
+  --card-foreground: light-dark(#ffffff, #fff3f7);
+  --popover-foreground: light-dark(#ffffff, #fff3f7);
+  --accent-foreground: light-dark(#ffffff, #fff3f7);
+  --ground: linear-gradient(118deg, #d01a68 0 58%, #980d4b 58.1%);
+  --duration: 200ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:where(.dark) [data-look="courtyard"],
+[data-look="courtyard"].dark,
+[data-look="courtyard"] .dark {
+  --ground: linear-gradient(118deg, #6b1041 0 58%, #470a2b 58.1%);
+}
+
+[data-look="courtyard"].light,
+[data-look="courtyard"] .light {
+  --ground: linear-gradient(118deg, #d01a68 0 58%, #980d4b 58.1%);
+}

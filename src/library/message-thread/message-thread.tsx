@@ -87,6 +87,9 @@ export type ThreadEntry =
       writer: MessageWriter;
       text: string;
       files?: readonly MessageFile[];
+      /** Only until your server has it. Without it, it has. */
+      state?: "waiting" | "sending" | "failed" | "unknown";
+      reason?: string;
     })
   /** A call, a booking or something else that happened. */
   | (Base & { kind: "event"; text: ReactNode; action?: ReactNode });
@@ -108,6 +111,12 @@ const defaultLabels = {
   returned: "Sent, but it didn’t arrive.",
   failed: "Not sent.",
   unknown: "We don’t know if this went out.",
+  noteWaiting: "Not added yet. It goes when you’re back online.",
+  noteSending: "Adding.",
+  noteFailed: "Not added.",
+  noteUnknown: "We don’t know if this was added.",
+  noteRetry: "Add it again",
+  noteCancel: "Don’t add it",
   cancel: "Don’t send it",
   retry: "Send it again",
   check: "Check",
@@ -179,14 +188,31 @@ const wentWrong = new Set<MessageState | undefined>([
   "unknown",
 ]);
 
-const getState = (entry: ThreadEntry) =>
-  entry.kind === "message" && entry.from === "business"
-    ? entry.state
-    : undefined;
+/** What comes from here, and may go wrong on its way. */
+const isOurs = (entry: ThreadEntry) =>
+  entry.kind === "note" ||
+  (entry.kind === "message" && entry.from === "business");
+const getState = (entry: ThreadEntry): MessageState | undefined =>
+  isOurs(entry) && "state" in entry ? entry.state : undefined;
 const getReason = (entry: ThreadEntry) =>
-  entry.kind === "message" && entry.from === "business"
-    ? entry.reason
-    : undefined;
+  isOurs(entry) && "reason" in entry ? entry.reason : undefined;
+
+/** A note isn't sent, so it has words of its own. */
+function nameIt(
+  words: ThreadLabels,
+  entry: ThreadEntry,
+  what: MessageState | Action,
+) {
+  if (entry.kind === "note") {
+    const own = `note${what[0].toUpperCase()}${what.slice(1)}`;
+    if (own in words) return words[own as "noteFailed"];
+  }
+  return words[what];
+}
+
+/** Hidden characters that turn the direction can make an .exe look like a .jpg. */
+const withoutTurns = (text: string) =>
+  text.replace(/[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "");
 const sum = (entry: ThreadEntry) =>
   `${getState(entry)} ${getReason(entry) ?? ""}`;
 
@@ -298,14 +324,16 @@ export function MessageThread({
     const news = [
       ...arrived.flatMap((entry) =>
         entry.kind === "message" && entry.from === "customer"
-          ? `${customerName}: ${[entry.text.slice(0, 300), ...(entry.files ?? []).map(({ name }) => name)].filter(Boolean).join(", ")}`
+          ? `${customerName}: ${[entry.text.slice(0, 300), ...(entry.files ?? []).map(({ name }) => withoutTurns(name))].filter(Boolean).join(", ")}`
           : [],
       ),
       ...entries.flatMap((entry) => {
         const state = getState(entry);
-        const isChange = states.has(entry.id) && states.get(entry.id) !== state;
+        const isChange = states.has(entry.id)
+          ? states.get(entry.id) !== state
+          : arrived.includes(entry);
         return state && isChange && (wentWrong.has(state) || doing[entry.id])
-          ? `${words[state]} ${getReason(entry) ?? ""}`
+          ? `${nameIt(words, entry, state)} ${getReason(entry) ?? ""}`
           : [];
       }),
     ];
@@ -469,10 +497,10 @@ export function MessageThread({
       [id]: failure ?? { what: "done", before },
     }));
     if (failure) {
-      const { unknown, checkFailed, cancelFailed } = words;
+      const { checkFailed, cancelFailed } = words;
       say([
         failure.what === "lost"
-          ? unknown
+          ? nameIt(words, entry, "unknown")
           : failure.what === "checkFailed"
             ? checkFailed
             : cancelFailed,
@@ -513,7 +541,7 @@ export function MessageThread({
   function getStatus(entry: ThreadEntry, isLast: boolean): Status | undefined {
     const now = doing[entry.id];
     const what = now?.before === sum(entry) ? now.what : undefined;
-    if (what === "retry") return { text: words.sending };
+    if (what === "retry") return { text: nameIt(words, entry, "sending") };
     if (what === "check") return { text: words.checking };
     if (what === "cancel") return { text: words.cancelling };
     const state = what === "lost" ? "unknown" : getState(entry);
@@ -525,7 +553,7 @@ export function MessageThread({
     const action = actionOf[state];
     const canAct = { retry: onRetry, check: onCheck, cancel: onCancel };
     return {
-      text: words[state],
+      text: nameIt(words, entry, state),
       more:
         what === "checkFailed" || what === "cancelFailed"
           ? words[what]
@@ -658,7 +686,10 @@ export function MessageThread({
                           statusMore={status?.more}
                           isBad={status?.isBad}
                           action={status?.action}
-                          actionLabel={status?.action && words[status.action]}
+                          actionLabel={
+                            status?.action &&
+                            nameIt(words, entry, status.action)
+                          }
                           showAll={words.showAll}
                           showLess={words.showLess}
                           fileGone={words.fileGone}
@@ -753,8 +784,28 @@ const Row = memo(function Row({
       {entry.time}
     </time>
   );
-  const isOurs = entry.kind === "message" && entry.from === "business";
-  const isPerson = isOurs && entry.writer?.kind === "person";
+  const isRight = entry.kind === "message" && entry.from === "business";
+  const isPerson = isRight && entry.writer?.kind === "person";
+
+  const status = statusText && (
+    <>
+      <span className={cn(isBad && "text-destructive")}>
+        {statusText} {statusMore}
+      </span>{" "}
+      {action && (
+        <button
+          type="button"
+          onClick={(event) => onAct(event, action, entry.id)}
+          className={cn(
+            quietLink,
+            "whitespace-nowrap text-foreground focus-visible:outline-ring noscript:hidden",
+          )}
+        >
+          {actionLabel}
+        </button>
+      )}
+    </>
+  );
 
   return (
     <li
@@ -769,7 +820,7 @@ const Row = memo(function Row({
       ) : entry.kind === "note" ? (
         <div className="flex flex-col gap-0.5 rounded-xl border border-dashed border-input bg-muted px-3 py-2">
           <p className="order-2 text-sm/6 wrap-anywhere text-muted-foreground">
-            <bdi>{who}</bdi>, {time}. {noteReaders}
+            <bdi>{who}</bdi>, {time}. {status || noteReaders}
           </p>
           <Words entry={entry} {...{ showAll, showLess, fileGone }} />
         </div>
@@ -778,11 +829,11 @@ const Row = memo(function Row({
         <div
           className={cn(
             "flex flex-wrap gap-x-2 gap-y-0.5 text-sm/6",
-            isOurs && "justify-end text-end",
+            isRight && "justify-end text-end",
           )}
         >
           <p className="order-2 max-w-full wrap-anywhere text-muted-foreground">
-            <span className={cn(!isOurs && "sr-only")}>
+            <span className={cn(!isRight && "sr-only")}>
               <bdi>{who}</bdi>,{" "}
             </span>
             {time}
@@ -790,15 +841,15 @@ const Row = memo(function Row({
           <div
             className={cn(
               "order-1 flex basis-full text-start",
-              isOurs && "justify-end",
+              isRight && "justify-end",
             )}
           >
             <div
               className={cn(
                 "max-w-[85%] min-w-0 rounded-xl border px-3 py-2 @xl:max-w-[70%]",
-                !isOurs &&
+                !isRight &&
                   "border-transparent bg-secondary text-secondary-foreground",
-                isOurs && !isPerson && "border-input bg-background",
+                isRight && !isPerson && "border-input bg-background",
                 isPerson &&
                   "border-transparent bg-primary text-primary-foreground",
               )}
@@ -806,26 +857,9 @@ const Row = memo(function Row({
               <Words entry={entry} {...{ showAll, showLess, fileGone }} />
             </div>
           </div>
-          {statusText && (
-            <p
-              className={cn(
-                "order-3 max-w-[85%] text-pretty wrap-anywhere text-muted-foreground",
-                isBad && "text-destructive",
-              )}
-            >
-              {statusText} {statusMore}{" "}
-              {action && (
-                <button
-                  type="button"
-                  onClick={(event) => onAct(event, action, entry.id)}
-                  className={cn(
-                    quietLink,
-                    "whitespace-nowrap text-foreground focus-visible:outline-ring noscript:hidden",
-                  )}
-                >
-                  {actionLabel}
-                </button>
-              )}
+          {status && (
+            <p className="order-3 max-w-[85%] text-pretty wrap-anywhere text-muted-foreground">
+              {status}
             </p>
           )}
         </div>
@@ -863,8 +897,10 @@ function Words({
             isLong && !isOpen && "line-clamp-12 noscript:line-clamp-none",
           )}
         >
-          {text.split(address).map((part, index) =>
-            index % 2 ? (
+          {text.split(address).map((each, index) => {
+            if (index % 2 === 0) return each;
+            const part = withoutTurns(each);
+            return (
               <a
                 key={index}
                 href={part}
@@ -872,12 +908,11 @@ function Words({
                 rel="noopener noreferrer nofollow"
                 className="rounded-sm underline decoration-1 underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2"
               >
-                {part}
+                {/* What stands before it can't turn it round either. */}
+                <bdi>{part}</bdi>
               </a>
-            ) : (
-              part
-            ),
-          )}
+            );
+          })}
         </p>
       )}
       {isLong && (
@@ -901,12 +936,12 @@ function Words({
                   rel="noopener noreferrer"
                   className="relative rounded-sm underline decoration-1 underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2"
                 >
-                  <bdi>{name}</bdi>
+                  <bdi>{withoutTurns(name)}</bdi>
                   {size && `, ${size}`}
                 </a>
               ) : (
                 <>
-                  <bdi>{name}</bdi> {fileGone}
+                  <bdi>{withoutTurns(name)}</bdi> {fileGone}
                 </>
               )}
             </li>

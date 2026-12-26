@@ -28,7 +28,7 @@ export type FormStep = {
   heading: ReactNode;
   /** The fields. Each has a `name`, and keeps its own value. Show it what is wrong with it. */
   content: (errors: StepErrors) => ReactNode;
-  /** Looks at the answers of this step on Continue. What the browser itself checks, such as `required`, needs nothing here. */
+  /** Looks at the answers of this step on Continue, and once more before they are sent. What the browser itself checks, such as `required`, needs nothing here. */
   check?: (
     answers: FormData,
     signal: AbortSignal,
@@ -37,12 +37,12 @@ export type FormStep = {
   checkingText?: string;
   /** What the last step reads back. */
   summary: (answers: FormData) => readonly StepAnswer[];
-  /** Leaves it out, because of an answer further up. Its answers aren't sent then. */
+  /** Leaves it out, because of an answer further up. Then nobody gets its answers, and another step may have fields with the same names. */
   skip?: (answers: FormData) => boolean;
 };
 
 export type Submission = {
-  /** The same when the same answers are sent again, so that the server can keep one booking from becoming two. */
+  /** The same when the same answers are sent again, and until there is an answer, so that the server can keep one booking from becoming two. */
   id: string;
   signal: AbortSignal;
 };
@@ -106,6 +106,8 @@ export interface StepFormProps extends Omit<
     answers: FormData,
     submission: Submission,
   ) => Promise<StepRefusal | void>;
+  /** The id of one that had no answer when the page was closed. Then the form asks about it before anything else. Needs `onCheck`. */
+  unsettledId?: string;
   /** Asks what became of one without an answer. It must not send it. */
   onCheck?: (id: string) => Promise<"sent" | "failed">;
   /** What the last button does, such as "Book Thursday at 9". */
@@ -160,6 +162,7 @@ export function StepForm({
   onStepChange,
   onKeep,
   onSend,
+  unsettledId,
   onCheck,
   submitLabel,
   reviewHeading,
@@ -186,20 +189,26 @@ export function StepForm({
   );
 
   const ids = [...steps.map(({ id }) => id), review];
-  const first = defaultStep && ids.includes(defaultStep) ? defaultStep : ids[0];
+  const isUnsettled = Boolean(unsettledId && onCheck);
+  const wanted = isUnsettled ? review : defaultStep;
+  const first = wanted && ids.includes(wanted) ? wanted : ids[0];
   const [current, setCurrent] = useState(first);
-  /** Checked, and not changed since. Nobody gets further than the first one that isn't. */
+  /** Behind somebody, and not changed since. Nobody gets further than the first one that isn't. After a reload nothing in them has been checked. */
   const [passed, setPassed] = useState<readonly string[]>(() =>
     ids.slice(0, ids.indexOf(first)),
   );
   const [errors, setErrors] = useState<StepErrors>({});
   const [problem, setProblem] = useState<string>();
-  const [status, setStatus] = useState<Status>("still");
+  const [status, setStatus] = useState<Status>(
+    isUnsettled ? "unknown" : "still",
+  );
   const [keeping, setKeeping] = useState<"no" | "busy" | "kept" | "failed">(
     "no",
   );
   /** The answers as they were at the last step or change. There are none in the server's HTML. */
   const [answers, setAnswers] = useState<FormData>();
+  /** The steps that had fallen away then. */
+  const [skipped, setSkipped] = useState<readonly string[]>([]);
   /** Continue goes back to the end, where somebody pressed Change. */
   const isChanging = useRef(false);
   const known = useRef<string>(undefined);
@@ -207,15 +216,28 @@ export function StepForm({
   const looking = useRef<AbortController>(undefined);
   const keepingNow = useRef<AbortController>(undefined);
   const sending = useRef<AbortController>(undefined);
-  const lastSent = useRef<{ id: string; text: string; answers: FormData }>(
-    undefined,
+  /** After a reload only its id is known. */
+  const lastSent = useRef<{ id: string; text?: string; answers?: FormData }>(
+    unsettledId ? { id: unsettledId } : undefined,
   );
 
-  const read = () => new FormData(form.current ?? undefined);
-  const isSkipped = (step: FormStep, from = answers) =>
-    Boolean(from && step.skip?.(from));
-  const getOpen = (from = answers) => [
-    ...steps.filter((step) => !isSkipped(step, from)).map(({ id }) => id),
+  function getStep(id: string) {
+    return form.current?.querySelector(`[data-step="${CSS.escape(id)}"]`);
+  }
+
+  /** The answers of the open steps only. One that has fallen away may have fields with the same names, and those would stand in front. */
+  function read() {
+    const out: string[] = [];
+    let now = new FormData(form.current ?? undefined);
+    for (const { id, skip } of steps) {
+      if (!skip?.(now)) continue;
+      out.push(id);
+      now = readWithout(form.current, out.map(getStep));
+    }
+    return { now, skipped: out };
+  }
+  const getOpen = (without = skipped) => [
+    ...steps.map(({ id }) => id).filter((id) => !without.includes(id)),
     review,
   ];
 
@@ -245,7 +267,9 @@ export function StepForm({
 
   /** Some fields change without an event, so this looks at all of them. */
   function look() {
-    const now = read();
+    const { now, skipped: out } = read();
+    // It goes on showing what was sent.
+    if (isUnknown || status === "sending") return { now, skipped: out };
     const text = toText(now);
     const isNew = known.current !== undefined && known.current !== text;
     known.current = text;
@@ -256,14 +280,16 @@ export function StepForm({
       setKeeping("no");
       setProblem(undefined);
       setAnswers(now);
+      setSkipped(out);
     }
-    return now;
+    return { now, skipped: out };
   }
 
   const start = useEffectEvent(() => {
-    const now = read();
+    const { now, skipped: out } = read();
     known.current = toText(now);
     setAnswers(now);
+    setSkipped(out);
   });
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- only the page knows what is in the fields
@@ -287,15 +313,14 @@ export function StepForm({
   function show(id: string) {
     flushSync(() => {
       stopLooking();
-      setAnswers(read());
+      const { now, skipped: out } = read();
+      setAnswers(now);
+      setSkipped(out);
       setCurrent(id);
     });
     onStepChange?.(id);
     getStep(id)?.querySelector<HTMLElement>("[data-question]")?.focus();
   }
-
-  const getStep = (id: string) =>
-    form.current?.querySelector(`[data-step="${CSS.escape(id)}"]`);
 
   /** The browser's own Back button goes one step back, and not away. */
   function goTo(id: string) {
@@ -308,10 +333,11 @@ export function StepForm({
   }
 
   const onPopState = useEffectEvent((event: PopStateEvent) => {
-    if (status === "done") return;
+    // Until there is an answer, nobody gets back to what was sent.
+    if (status === "done" || isWaiting || isUnknown) return;
     const wanted: string = event.state?.[formId]?.step ?? first;
     look();
-    const reach = getOpen(read());
+    const reach = getOpen(read().skipped);
     const limit = reach.find((id) => !passed.includes(id)) ?? review;
     const to = Math.min(
       Math.max(reach.indexOf(wanted), 0),
@@ -345,8 +371,9 @@ export function StepForm({
   function complain(wrong: StepErrors, id: string) {
     const box = getStep(id);
     const own = Object.keys(wrong).filter((name) => findField(box, name));
+    const boxes = getOpen(read().skipped).map(getStep);
     const rest = Object.entries(wrong)
-      .filter(([name]) => !findField(form.current, name))
+      .filter(([name]) => !boxes.some((each) => findField(each, name)))
       .map(([, text]) => text);
     flushSync(() => {
       setErrors((before) => ({ ...before, ...wrong }));
@@ -369,8 +396,8 @@ export function StepForm({
   async function goOn() {
     const step = steps.find(({ id }) => id === current);
     // Both know at once. A second press comes before the next render.
-    const now = look();
-    if (!step || looking.current) return;
+    const { now, skipped: out } = look();
+    if (!step || looking.current || isUnknown) return;
     const controller = new AbortController();
     looking.current = controller;
     const names = getNames(getStep(step.id));
@@ -404,7 +431,7 @@ export function StepForm({
     const nowPassed = [...new Set([...passed, step.id])];
     setPassed(nowPassed);
     keep(now, step.id);
-    const reach = getOpen(now);
+    const reach = getOpen(out);
     const to = isChanging.current
       ? (reach.find((id) => !nowPassed.includes(id)) ?? review)
       : reach[reach.indexOf(step.id) + 1];
@@ -432,34 +459,83 @@ export function StepForm({
 
   /* Sending */
 
-  async function send(isAgain = false) {
-    // The ref knows at once. A second press comes before the next render.
-    if (sending.current || (isUnknown && !isAgain)) return;
-    const now = look();
-    const missing = getOpen(now).find(
-      (id) => id !== review && !passed.includes(id),
+  /** The first open step with something wrong in it. It throws if nobody could look. */
+  async function findWrong(
+    now: FormData,
+    open: readonly string[],
+    signal: AbortSignal,
+  ) {
+    const looked = steps
+      .filter(({ id }) => open.includes(id))
+      .map(({ id, check }) => ({
+        id,
+        own: getOwnErrors(getStep(id)),
+        more: check?.(now, signal),
+      }));
+    if (looked.some(({ more }) => more instanceof Promise)) {
+      setStatus("checking");
+    }
+    const all = await Promise.all(
+      looked.map(async ({ id, own, more }) => ({
+        id,
+        wrong: { ...own, ...(await more) },
+      })),
     );
+    return all.filter(({ wrong }) => Object.keys(wrong).length > 0);
+  }
+
+  async function send() {
+    // The refs know at once. A second press comes before the next render.
+    if (sending.current || looking.current || isUnknown) return;
+    const { now, skipped: out } = look();
+    const reach = getOpen(out);
+    const missing = reach.find((id) => id !== review && !passed.includes(id));
     if (missing) {
       goTo(missing);
       return;
     }
-    for (const step of steps) {
-      if (!isSkipped(step, now)) continue;
-      getNames(getStep(step.id)).forEach((name) => now.delete(name));
+    // Some were passed before a reload, and others may have changed since.
+    const controller = new AbortController();
+    looking.current = controller;
+    setProblem(undefined);
+    let bad: Awaited<ReturnType<typeof findWrong>>;
+    try {
+      bad = await findWrong(now, reach, controller.signal);
+    } catch {
+      if (controller.signal.aborted) return;
+      looking.current = undefined;
+      setStatus("still");
+      setProblem(words.checkFailed);
+      return;
+    }
+    if (controller.signal.aborted) return;
+    looking.current = undefined;
+    if (bad.length > 0) {
+      setStatus("still");
+      openWrong(bad.map(({ id }) => id));
+      complain(Object.assign({}, ...bad.map(({ wrong }) => wrong)), bad[0].id);
+      return;
     }
     const text = toText(now);
-    if (lastSent.current?.text !== text) {
-      lastSent.current = { id: makeId(), text, answers: now };
-    }
+    const last = lastSent.current;
+    const id = last?.text === text ? last.id : makeId();
+    lastSent.current = { id, text, answers: now };
+    handOver(id, now);
+  }
+
+  /** A new try has the answers of the first one, whatever the fields say now. */
+  function sendAgain() {
+    const { id, answers: before } = lastSent.current ?? {};
+    if (!sending.current && id && before) handOver(id, before);
+  }
+
+  async function handOver(id: string, now: FormData) {
     const controller = new AbortController();
     sending.current = controller;
     setStatus("sending");
     setProblem(undefined);
     try {
-      const refusal = await onSend(now, {
-        id: lastSent.current.id,
-        signal: controller.signal,
-      });
+      const refusal = await onSend(now, { id, signal: controller.signal });
       if (refusal) refuse(refusal);
       else finish(now);
     } catch {
@@ -467,6 +543,13 @@ export function StepForm({
     } finally {
       sending.current = undefined;
     }
+  }
+
+  /** Goes to the first of them. None of them can be jumped over then. */
+  function openWrong(wrong: readonly string[]) {
+    setPassed((all) => all.filter((id) => !wrong.includes(id)));
+    isChanging.current = true;
+    if (wrong[0] !== current) goTo(wrong[0]);
   }
 
   function finish(now: FormData) {
@@ -481,18 +564,13 @@ export function StepForm({
 
   function refuse({ errors: wrong = {}, problem: why }: StepRefusal) {
     setStatus("still");
-    const bad = steps.filter(({ id }) =>
+    // Only an open one can show it. A skipped one may have the same field.
+    const bad = getOpen(read().skipped).filter((id) =>
       Object.keys(wrong).some((name) => findField(getStep(id), name)),
     );
     const step = bad.at(0);
-    if (step) {
-      setPassed((all) =>
-        all.filter((id) => !bad.some((each) => each.id === id)),
-      );
-      isChanging.current = true;
-      if (step.id !== current) goTo(step.id);
-    }
-    complain(wrong, step?.id ?? review);
+    if (step) openWrong(bad);
+    complain(wrong, step ?? review);
     if (why || !step) {
       setProblem(
         [why, ...(step ? [] : Object.values(wrong))]
@@ -507,7 +585,8 @@ export function StepForm({
     if (!sent || !onCheck || status === "asking") return;
     setStatus("asking");
     try {
-      if ((await onCheck(sent.id)) === "sent") finish(sent.answers);
+      if ((await onCheck(sent.id)) === "sent")
+        finish(sent.answers ?? read().now);
       else {
         setStatus("still");
         setProblem(words.notSent);
@@ -744,7 +823,7 @@ export function StepForm({
                     size="sm"
                     loading={status === "asking"}
                     loadingLabel={words.askingAgain}
-                    onClick={() => (onCheck ? ask() : send(true))}
+                    onClick={() => (onCheck ? ask() : sendAgain())}
                   >
                     {onCheck ? words.check : words.again}
                   </Button>
@@ -801,6 +880,23 @@ const getFields = (box: Element | null | undefined) => [
 ];
 const getNames = (box: Element | null | undefined) =>
   new Set(getFields(box).map(({ name }) => name));
+
+/** The form's answers, but for those in these steps. */
+function readWithout(
+  form: HTMLFormElement | null,
+  boxes: readonly (Element | null | undefined)[],
+) {
+  const off = [...(form?.elements ?? [])].filter(
+    (field): field is Field =>
+      "disabled" in field &&
+      !field.disabled &&
+      boxes.some((box) => box?.contains(field)),
+  );
+  off.forEach((field) => (field.disabled = true));
+  const answers = new FormData(form ?? undefined);
+  off.forEach((field) => (field.disabled = false));
+  return answers;
+}
 
 function findField(box: Element | null | undefined, name: string) {
   const fields = getFields(box).filter((field) => field.name === name);

@@ -362,6 +362,7 @@ test("week calendar: short ones, backward ones and whole days", () => {
       ],
     });
     assert.equal(getBoxes(wrong)[0].height, 28);
+    assert.match(wrong, /9:00, end missing/);
     assert.doesNotMatch(wrong, /NaN/);
   } finally {
     console.warn = warn;
@@ -375,6 +376,105 @@ test("week calendar: short ones, backward ones and whole days", () => {
     [0, 0, 0, 1, 1, 0, 0],
   );
   assert.match(whole, /Van away, all day/);
+});
+
+/** Without the warnings, which are for the developer. */
+const quietly = (run) => {
+  const { warn } = console;
+  console.warn = () => {};
+  try {
+    return run();
+  } finally {
+    console.warn = warn;
+  }
+};
+
+test("week calendar: what has no time that can be read is named and not left out", () => {
+  quietly(() => {
+    const texts = [
+      "",
+      null,
+      "2027-02-30T09:00",
+      "2027-10-07T25:00",
+      "2027-10-07T9",
+      "2027-10-07 nine",
+      "07/10/2027 09:00",
+    ];
+    for (const text of texts) {
+      const html = drawWeek({
+        week: "2027-10-04",
+        bookings: [visit(text, "2027-10-07T10:00", { title: "Lost one" })],
+      });
+      assert.match(
+        toText(html),
+        /One booking has no time that can be read: .*Lost one/,
+        String(text),
+      );
+      assert.match(html, /<button[^>]*>[^<]*<span[^>]*>Lost one/);
+      assert.equal(getDays(html).flat().length, 0, String(text));
+      // Nobody knows if it is on one of these days.
+      assert.doesNotMatch(html, /Nothing on/);
+    }
+    const two = drawWeek({
+      bookings: [
+        visit("", "", { title: "One" }),
+        visit("x", "y", { title: "Two" }),
+      ],
+    });
+    assert.match(toText(two), /Two bookings have no time that can be read:/);
+    // One digit for the hour is still a time.
+    const short = drawWeek({
+      bookings: [visit("2027-10-07T9:00", "2027-10-07T10:00")],
+    });
+    assert.match(short, /9:00 to 10:00/);
+  });
+  assert.doesNotMatch(drawWeek(), /can be read/);
+});
+
+test("week calendar: an end that is missing isn't made up", () => {
+  quietly(() => {
+    for (const end of [null, "", "2027-10-07T23:00", "2027-10-07T01:00"]) {
+      const html = drawWeek({ bookings: [visit("2027-10-07T23:00", end)] });
+      assert.match(html, /23:00, end missing/, String(end));
+      assert.doesNotMatch(html, /23:30|to 1:00/);
+      assert.equal(getDays(html).flat().length, 1, "on its own day only");
+    }
+    assert.match(
+      drawWeek({ bookings: [visit("2027-10-07", "")] }),
+      /all day, end missing/,
+    );
+  });
+});
+
+test("week calendar: a clock, a week or hours that can't be read don't break the page", () => {
+  quietly(() => {
+    for (const now of ["", "soon", "2027-13-45T10:00", null]) {
+      const html = drawWeek({ now });
+      assert.doesNotMatch(html, /NaN|Invalid/, String(now));
+      assert.match(html, /4 to 10 October/, "the week of the first booking");
+      assert.doesNotMatch(html, /, today|>Today</);
+      const none = drawWeek({ now, bookings: [] });
+      assert.match(none, /no date for today/);
+      assert.doesNotMatch(none, /1970|NaN/);
+    }
+    assert.match(drawWeek({ week: "next" }), /4 to 10 October/);
+    assert.doesNotMatch(drawWeek({ day: "next" }), /NaN/);
+    const early = drawWeek({
+      hours: [{ day: 4, from: "9:00", to: "17:00" }],
+      bookings: [],
+    });
+    assert.match(early, />16:00</);
+    assert.doesNotMatch(early, /NaN|>8:00</);
+    // It would be wrong to say that it's closed.
+    const wrong = drawWeek({
+      hours: [
+        { day: 4, from: "nine", to: "17:00" },
+        { day: 5, from: "08:00", to: "17:00" },
+      ],
+    });
+    assert.doesNotMatch(wrong, /NaN/);
+    assert.equal(wrong.match(/>Closed</g).length, 5);
+  });
 });
 
 test("week calendar: at the same time two stand side by side, the rest are counted", () => {

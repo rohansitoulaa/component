@@ -4,7 +4,12 @@ import { StepForm, type FormStep } from "./step-form";
 import { TextField } from "@/library/text-field/text-field";
 
 /** What the server kept from last time. */
-type Draft = { step?: string; answers: Record<string, string> };
+type Draft = {
+  step?: string;
+  answers: Record<string, string>;
+  /** One that was sent, and nobody heard how it went. */
+  unsettledId?: string;
+};
 
 export function NewCustomer({ draft }: { draft: Draft }) {
   const { answers: before } = draft;
@@ -69,6 +74,9 @@ export function NewCustomer({ draft }: { draft: Draft }) {
         });
         if (!response.ok) throw new Error("Not kept");
       }}
+      unsettledId={draft.unsettledId}
+      // The server keeps the id with the draft before it does anything else.
+      // So a second try after a reload can't add the customer twice.
       onSend={async (answers, { id }) => {
         const response = await fetch(`/api/customers/${id}`, {
           method: "PUT",

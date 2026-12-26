@@ -1,0 +1,101 @@
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
+import { Button } from "@/library/button/button";
+import { TextField } from "@/library/text-field/text-field";
+import { PricingCard } from "@/library/pricing-card/pricing-card";
+import { ProfileCard } from "@/library/profile-card/profile-card";
+import { HeroHeadline } from "@/library/hero-headline/hero-headline";
+import { BarChart } from "@/library/bar-chart/bar-chart";
+import { Dialog } from "@/library/dialog/dialog";
+import { Switch } from "@/library/switch/switch";
+import { Checkbox } from "@/library/checkbox/checkbox";
+
+const words = {
+  poster: { title: "Saturday. Loud. Bring a\u00a0friend.", text: "Four bands in the old bus depot on Mercer Street. The door opens at seven and the noise starts at eight.", go: "Get a ticket", other: "Who’s playing", chart: "Tickets a day", sum: "The poster went up on Wednesday. Friday sold the most, 48.", values: [9, 12, 31, 40, 48, 36, 22] },
+  splash: { title: "Wear what you don’t mind ruining.", text: "Sunday in the car park behind the market. We bring the colour and the hoses, you bring an old white shirt.", go: "Save me a shirt", other: "What to bring", chart: "Buckets a day", sum: "Sunday took the most, 48 buckets before noon.", values: [6, 9, 12, 20, 28, 41, 48] },
+  hazard: { title: "Doors at ten. Mind the columns.", text: "The floor used to be a boat showroom. Coats go left, sound goes everywhere, and the last bus leaves at 3:40.", go: "Get on the list", other: "Find the door", chart: "People an hour", sum: "One o’clock was the fullest, 480 people.", values: [12, 26, 41, 48, 44, 30, 11] },
+  matchbox: { title: "Strike once. Keep\u00a0dry.", text: "Fifty matches in a box, printed two colours at a time in a shop that still smells of ink.", go: "Send me a box", other: "See the labels", chart: "Boxes a day", sum: "Thursday packed the most, 48 cartons.", values: [30, 36, 41, 48, 39, 20, 8] },
+  dango: { title: "Three on a\u00a0stick, still\u00a0warm.", text: "Pink, white and green, in that order. Kiyo makes them until the rice runs out, which is usually by two.", go: "Keep me three", other: "Today’s flavours", chart: "Sticks a day", sum: "Saturday sold the most, 48 before two.", values: [18, 22, 20, 27, 33, 48, 44] },
+  cyanotype: { title: "Leave it in the sun and walk\u00a0away.", text: "A fern, a sheet of coated paper and eleven minutes of daylight. Rinse it in the sink and it turns blue.", go: "Order the paper", other: "How it works", chart: "Prints a day", sum: "Tuesday had the best sun, 48 prints.", values: [22, 48, 31, 9, 14, 37, 40] },
+  seventies: { title: "Side B is the good\u00a0one.", text: "Used records, cleaned by hand and played once before they go in the bin. If it skips, bring it back.", go: "Hear this week’s", other: "Sell us yours", chart: "Records a day", sum: "Saturday sold the most, 48 records.", values: [12, 15, 14, 22, 35, 48, 29] },
+  courtyard: { title: "The wall is pink at\u00a0noon.", text: "Two rooms, one tree and a pool that catches the light at four. Come when it’s hot and nobody’s about.", go: "Ask for a night", other: "See the rooms", chart: "Guests a day", sum: "Saturday was the busiest, 48 guests for lunch.", values: [10, 14, 19, 17, 32, 48, 40] },
+};
+const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const q = new URLSearchParams(location.search);
+const look = document.documentElement.dataset.look || q.get("look");
+const part = q.get("part") || "sheet";
+const w = words[look];
+
+const Buttons = () => (
+  <div className="flex flex-wrap items-center gap-3">
+    <Button>{w.go}</Button>
+    <Button variant="secondary">Duplicate</Button>
+    <Button variant="outline">Preview</Button>
+    <Button variant="ghost">Cancel</Button>
+    <Button variant="destructive">Delete</Button>
+    <Button loading>Saving</Button>
+    <Button variant="secondary" disabled>Sold out</Button>
+    <Button size="sm">Add</Button>
+  </div>
+);
+const Field = (props) => <TextField label="Email" type="email" placeholder="maya@riverside.studio" hint="One message, the day before." {...props} />;
+const Plans = () => (
+  <>
+    <PricingCard title="Studio" description="For a shared studio with one kiln" price={{ monthly: 29, yearly: 24 }} billingNote={{ monthly: "Billed monthly", yearly: "" }} features={["40 members", "Kiln and wheel booking", "Firing reminders"]} actionLabel="Choose Studio" />
+    <PricingCard highlighted title="Workshop" description="For studios that also teach" price={{ monthly: 64, yearly: 52 }} billingNote={{ monthly: "Billed monthly", yearly: "" }} features={["200 members", "Class sign-ups and payments", "Waiting lists that fill"]} actionLabel="Choose Workshop" />
+  </>
+);
+const Person = () => <ProfileCard photo={<img src={window.portrait} alt="" />} name="Inaya Moreau" jobTitle="Ceramic artist in Marseille" followers={2489} stats={[{ label: "Pieces", value: 136 }, { label: "Shows", value: 7 }]} />;
+const Chart = () => <BarChart title={w.chart} summary={w.sum} items={w.values.map((value, i) => ({ label: days[i], longLabel: days[i], value }))} compareFrom={0} names={["Before", "Now"]} labels={{ item: "Day", value: "Count" }} />;
+const Popup = () => (
+  <Dialog trigger={<Button>Send the recipe</Button>} title="Send Nani’s dal to someone" description="They get the recipe and the note about the garlic. Your other recipes stay yours."
+    actions={<><Button variant="ghost" data-close>Not now</Button><Button data-close>Send the recipe</Button></>}>
+    <TextField label="Their email" type="email" placeholder="asha@example.com" />
+  </Dialog>
+);
+const Hero = (props) => <HeroHeadline size="larger" title={w.title} description={w.text} actions={[{ label: w.go, href: "#go" }, { label: w.other, href: "#more" }]} {...props} className="bg-background" />;
+
+function Sheet() {
+  return (
+    <>
+      <Hero />
+      <main className="bg-background px-4 py-12 md:px-8 md:py-16 xl:px-20 xl:py-20">
+        <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-12">
+          <div className="flex min-w-0 flex-col gap-8 lg:col-span-7">
+          <div className="flex flex-col justify-center gap-8 rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-base md:p-8">
+            <Buttons />
+            <div className="grid gap-6 sm:grid-cols-2">
+              <Field />
+              <Field label="Phone" type="tel" defaultValue="0142" hint={undefined} error="Add the area code, like 541" />
+            </div>
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+              <Switch checked onCheckedChange={() => {}} aria-label="Remind me" />
+              <Checkbox defaultChecked label="Remind me the day before" />
+            </div>
+          </div>
+          <div className="grid grow gap-8 sm:grid-cols-2"><Plans /></div>
+          </div>
+          <div className="flex min-w-0 flex-col gap-8 lg:col-span-5">
+          <Person />
+          <div className="grow overflow-hidden rounded-2xl border border-border shadow-base [&>section]:h-full"><Chart /></div>
+          </div>
+          <iframe title="The dialog, open" src={"?part=dialog&mode=" + document.documentElement.className} className="h-[30rem] w-full rounded-2xl border border-border lg:col-span-12" />
+        </div>
+      </main>
+    </>
+  );
+}
+const Tile = () => (
+  <section className="flex h-screen flex-col justify-between gap-6 overflow-hidden bg-background p-8">
+    <div>
+      <h2 className="text-6xl leading-none font-bold tracking-[-0.03em] text-balance">{w.title}</h2>
+      <div className="mt-6 flex flex-wrap gap-3"><Button size="lg">{w.go}</Button><Button size="lg" variant="secondary">{w.other}</Button></div>
+    </div>
+    <Person />
+  </section>
+);
+const Pop = () => <section className="grid h-screen place-items-center bg-background p-8"><Popup /></section>;
+const parts = { sheet: Sheet, dialog: Pop, tile: Tile };
+const Part = parts[part];
+flushSync(() => createRoot(document.getElementById("root")).render(<Part />));
+if (part === "dialog") setTimeout(() => document.querySelector("button").click(), 60);

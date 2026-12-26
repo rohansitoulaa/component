@@ -1,0 +1,34 @@
+[data-look="hazard"] {
+  --background: #0c0c0c;
+  --foreground: #fff200;
+  --card: #171717;
+  --card-foreground: #fafae6;
+  --popover: #1f1f1f;
+  --popover-foreground: #fafae6;
+  --primary: #fff200;
+  --primary-foreground: #0c0c0c;
+  --secondary: #fafae6;
+  --secondary-foreground: #0c0c0c;
+  --muted: #242424;
+  --muted-foreground: #c9c9b4;
+  --accent: #3a3700;
+  --accent-foreground: #fafae6;
+  --mark: #4f4a00;
+  --destructive: #ff8a75;
+  --destructive-foreground: #240500;
+  --border: #fff200;
+  --input: #a8a47a;
+  --ring: #ffffff;
+  --ground: repeating-linear-gradient(135deg, #fff200 0 18px, #0c0c0c 18px 36px) right / 3.4% 100% no-repeat;
+  --font: "Space Grotesk", sans-serif;
+  --font-display: "JetBrains Mono", monospace;
+  --display-weight: 800;
+  --display-size: 0.86;
+  --radius: 0.25rem;
+  --shadow: none;
+  --line: 2px;
+  --lift: none;
+
+  --duration: 200ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}

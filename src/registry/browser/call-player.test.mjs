@@ -34,6 +34,26 @@ const code = bundle(`
   const speakers = [{ id: "a", name: "Assistant", kind: "assistant" }, { id: "b", name: "Imogen", kind: "person" }];
   // One second each, with a second of silence in between.
   const make = (count) => Array.from({ length: count }, (_, at) => ({ id: "l" + at, start: at * 2, end: at * 2 + 1, speaker: at % 2 ? "b" : "a", text: "Line " + at + (at % 5 ? "" : " soot") }));
+  window.tone = tone;
+  // Nobody has said how long it is, such as one that is still being written.
+  window.record = async (time) => {
+    const context = new AudioContext(); await context.resume();
+    const from = new OscillatorNode(context), to = new MediaStreamAudioDestinationNode(context);
+    from.connect(to); from.start();
+    const parts = [], recorder = new MediaRecorder(to.stream);
+    recorder.ondataavailable = ({ data }) => parts.push(data);
+    recorder.start(); await new Promise((done) => setTimeout(done, time));
+    await new Promise((done) => { recorder.onstop = done; recorder.stop(); });
+    await context.close();
+    const source = new MediaSource();
+    source.onsourceopen = async () => {
+      const buffer = source.addSourceBuffer("audio/webm;codecs=opus");
+      buffer.appendBuffer(await new Blob(parts).arrayBuffer());
+      buffer.onupdateend = () => { source.duration = Infinity; };
+    };
+    return URL.createObjectURL(source);
+  };
+  window.failed = [];
   window.make = make;
   window.times = [];
   function Player(props) {
@@ -46,6 +66,8 @@ const code = bundle(`
     long: () => <Player src={tone(120)} duration={120} lines={make(60)} />,
     link: () => <Player src={tone(20)} duration={20} lines={make(10)} defaultTime={8} />,
     wordless: () => <Player src={tone(6)} duration={6} />,
+    expired: () => <Player src="data:audio/wav,gone" duration={20} lines={make(10)} defaultTime={8} onError={(at) => failed.push(at)} />,
+    endless: () => <Player lines={[]} />,
     gone: () => <Player src="data:audio/wav,gone" duration={6} lines={make(3)} />,
   };
   const root = createRoot(document.body.appendChild(document.createElement("div")));
@@ -269,7 +291,12 @@ test("a new address for the same call keeps the place", async () => {
   await click(labelled("Play"));
   await expect("audio().currentTime >= 8.3", true);
   await run(`set({ src: audio().src + "#new" }); ${settled}`);
-  await expect(`!!${labelled("Play")}`, true);
+  await expect("audio().currentTime >= 8.3 && !audio().paused", true);
+  // Somebody who has stopped it isn't surprised by it.
+  await click(labelled("Pause"));
+  await run(`set({ src: audio().src + "er" }); ${settled}`);
+  await run(settled);
+  assert.equal(await run("audio().paused"), true);
   await click(labelled("Play"));
   await expect("audio().currentTime >= 8.3 && !audio().paused", true);
 });
@@ -302,4 +329,46 @@ test("a search counts, and Enter goes from one to the next", async () => {
   await run("document.querySelector('input').select()");
   await send("Input.insertText", { text: "owl" });
   await says("Not in this call");
+});
+
+test("the app hears that a recording has expired, and it goes on from there", async () => {
+  await open("expired");
+  await click(labelled("Play"));
+  await expect("failed.join()", "8");
+  await says("Try again");
+  // The press still counts, so the new address plays by itself.
+  await run(`set({ src: tone(20) }); ${settled}`);
+  await expect(`!!${labelled("Pause")}`, true);
+  await expect("audio().currentTime >= 8 && audio().currentTime < 10", true);
+  // Broken off in the middle, the place stays as well.
+  await run(`audio().currentTime = 12; ${settled}`);
+  await run(`set({ src: "data:audio/wav,gone" }); ${settled}`);
+  await expect("failed.length", 2);
+  assert.ok(await run("failed[1] >= 12 && failed[1] < 14"));
+  // One that is broken as well isn't tried for ever.
+  await run(`set({ src: "data:audio/wav,gone2" }); ${settled}`);
+  await run(settled);
+  assert.equal(await run("failed.length"), 2);
+  await run(`set({ src: tone(20) }); ${settled}`);
+  assert.equal(await run("audio().paused"), true);
+  await click(labelled("Play"));
+  await expect("audio().currentTime >= 12", true);
+});
+
+test("a recording that doesn't say its length can be heard to the end", async () => {
+  await open("endless");
+  // The press lets the page make a sound.
+  await clickAt(5, 5);
+  await run("record(3000).then((src) => set({ src })); 0");
+  await wait(3300);
+  await expect("!!audio()", true);
+  await click(labelled("Play"));
+  // The one place that knows says that nobody does.
+  await expect("String(audio().duration)", "Infinity");
+  await expect("Number(bar().getAttribute('aria-valuemax')) >= 2", true);
+  await run("bar().focus()");
+  await key("End");
+  await expect("audio().currentTime > 2", true);
+  await key("Home");
+  await expect("audio().currentTime < 1", true);
 });

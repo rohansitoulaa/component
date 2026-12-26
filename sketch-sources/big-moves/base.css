@@ -1,0 +1,6 @@
+*{box-sizing:border-box;margin:0}html{color-scheme:light;overflow-x:clip;-webkit-text-size-adjust:100%}html.dark{color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:400 16px/1.5 var(--text);overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--head);text-wrap:balance}img{display:block;object-fit:cover;max-width:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:var(--r);background:var(--b,var(--fg));color:var(--bt,var(--bg));font:600 16px/1 var(--text);white-space:nowrap;border:0;transition:transform 160ms cubic-bezier(.23,1,.32,1);touch-action:manipulation}
+.btn:active{transform:scale(.97)}.btn.o{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.num{font-variant-numeric:tabular-nums}
