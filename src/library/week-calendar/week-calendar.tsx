@@ -1,0 +1,1022 @@
+"use client";
+
+import {
+  useId,
+  useState,
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/library/button/button";
+import { Popover } from "@/library/popover/popover";
+import { Select } from "@/library/select/select";
+import { TimePicker } from "@/library/time-picker/time-picker";
+
+const styles = `
+@keyframes week-calendar-breathe { 50% { opacity: 0.5 } }
+`;
+
+export type CalendarBooking = {
+  id: string;
+  title: string;
+  /**
+   * In the business's own time, such as "2027-10-07T09:00", without a zone.
+   * Only a day, such as "2027-10-07", is the whole day.
+   */
+  start: string;
+  /** Of whole days, the last one. */
+  end: string;
+  person?: string;
+  detail?: string;
+  state?: "called-off" | "unconfirmed";
+  /** Said in the details, so that nobody takes a machine for a colleague. */
+  bookedBy?: "assistant";
+  /** The page of this booking. Without one its details open here. */
+  href?: string;
+};
+
+export type OpeningHours = {
+  /** 1 is Monday, 7 is Sunday. A day that isn't there is closed. */
+  day: number;
+  from: string;
+  /** Earlier than `from`, it is after midnight. "24:00" is midnight. */
+  to: string;
+};
+
+const words = {
+  before: "Before",
+  today: "Today",
+  after: "After",
+  /** Between two days or two times. */
+  to: "to",
+  closed: "Closed",
+  allDay: "all day",
+  calledOff: "Called off",
+  unconfirmed: "Waiting for a yes",
+  byAssistant: "The assistant booked it",
+  open: "Open",
+  people: "Whose bookings",
+  everyone: "Everyone",
+  add: "Add a booking",
+  addTime: "When",
+  addDone: "Go on",
+  loading: "Getting the week",
+  more: (count: number) => `${count} more`,
+  count: (count: number) =>
+    count === 0
+      ? "no bookings"
+      : `${count} ${count === 1 ? "booking" : "bookings"}`,
+  nothing: (day: string) => `Nothing on ${day}.`,
+};
+
+export interface WeekCalendarProps extends Omit<
+  ComponentProps<"section">,
+  "title" | "children"
+> {
+  /** Stands over it. The dates of the week, if left out. */
+  title?: ReactNode;
+  /** The heading's level on the page. The days are one below it. */
+  headingLevel?: 2 | 3 | 4;
+  /** A day of the week that is shown, such as "2027-10-04". */
+  week?: string;
+  /** Called with the first day of the week that is wanted. */
+  onWeekChange?: (week: string) => void;
+  /** The day that is shown where there is room for one or three. */
+  day?: string;
+  /** Called with the day that is wanted. */
+  onDayChange?: (day: string) => void;
+  bookings: readonly CalendarBooking[];
+  /** Goes under the details of a booking, such as buttons. */
+  renderDetails?: (booking: CalendarBooking) => ReactNode;
+  /** When it is open. More than one for a day leaves a break. */
+  hours: readonly OpeningHours[];
+  /** Holidays and the like. */
+  closedDays?: readonly { date: string; reason?: string }[];
+  /** What the clock says at the business, such as "2027-10-05T10:20", and not where the visitor is. */
+  now: string;
+  /** Adds a choice of whose bookings are shown. */
+  people?: readonly string[];
+  /** Adds a button to each day from today on. Called with "2027-10-07" and "09:00". */
+  onAdd?: (day: string, time: string) => void;
+  /** 1 is Monday, 7 is Sunday. */
+  firstDay?: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  /** The language of the days. */
+  locale?: string;
+  /** How a time is written. It gets "09:00". */
+  formatTime?: (time: string) => string;
+  /** Dims the week that is there. Without any bookings, grey blocks stand in. */
+  loading?: boolean;
+  /** Why the week isn't there, or how old it is. Then an empty day isn't called free. */
+  error?: ReactNode;
+  /** The words of the calendar itself, for another language. */
+  labels?: Partial<typeof words>;
+}
+
+/** As high as an hour, and as the smallest booking. In pixels. */
+const hourHeight = 56;
+const least = 24;
+const dayMinutes = 24 * 60;
+
+/** Days are counted from 1970 in UTC, where no day is shorter than another. */
+const toDay = (date: string) =>
+  Math.floor(Date.parse(`${date.slice(0, 10)}T00:00Z`) / 86_400_000);
+const toDate = (day: number) =>
+  new Date(day * 86_400_000).toISOString().slice(0, 10);
+/** 1 is Monday. The first day of 1970 was a Thursday. */
+const toWeekday = (day: number) => ((((day + 3) % 7) + 7) % 7) + 1;
+
+const toMinutes = (time: string) =>
+  Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+const toTime = (minutes: number) =>
+  [Math.floor(minutes / 60), minutes % 60]
+    .map((each) => String(each).padStart(2, "0"))
+    .join(":");
+
+type Moment = { day: number; minutes: number; isWhole: boolean };
+
+/** Reads only what is written there. A zone would be another clock's time. */
+function read(text: string): Moment | undefined {
+  const found = /^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d))?/.exec(text);
+  if (!found) return;
+  const day = toDay(found[1]);
+  if (Number.isNaN(day)) return;
+  return {
+    day,
+    minutes: found[2] ? toMinutes(found[2]) : 0,
+    isWhole: !found[2],
+  };
+}
+
+const warned = new Set<string>();
+/** Once, while developing. */
+function warn(message: string) {
+  if (process.env.NODE_ENV === "production" || warned.has(message)) return;
+  warned.add(message);
+  console.warn(`WeekCalendar: ${message}`);
+}
+
+type Known = {
+  booking: CalendarBooking;
+  start: Moment;
+  /** Minutes from the start of its first day. */
+  from: number;
+  to: number;
+  isWhole: boolean;
+};
+
+function know(booking: CalendarBooking): Known | undefined {
+  const start = read(booking.start);
+  const end = read(booking.end);
+  if (!start || !end) {
+    warn(`"${booking.title}" has no time that can be read, so it is left out.`);
+    return;
+  }
+  if (/(Z|[+-]\d\d:?\d\d)$/.test(booking.start.slice(10))) {
+    warn(
+      `"${booking.title}" has a time zone. Pass the time at the business, without one.`,
+    );
+  }
+  const from = start.minutes;
+  if (start.isWhole) {
+    const days = Math.max(end.day - start.day, 0) + 1;
+    return { booking, start, from: 0, to: days * dayMinutes, isWhole: true };
+  }
+  let to = (end.day - start.day) * dayMinutes + end.minutes;
+  if (to <= from) {
+    warn(
+      `"${booking.title}" ends before it starts. It is drawn as half an hour.`,
+    );
+    to = from + 30;
+  }
+  return { booking, start, from, to, isWhole: false };
+}
+
+/** A booking, or the part of it that is on one day. */
+type Piece = Known & { top: number; bottom: number; isRest: boolean };
+
+function getPieces(known: readonly Known[], day: number) {
+  const whole: Known[] = [];
+  const pieces: Piece[] = [];
+  for (const each of known) {
+    const offset = (day - each.start.day) * dayMinutes;
+    const top = Math.max(each.from - offset, 0);
+    const bottom = Math.min(each.to - offset, dayMinutes);
+    if (bottom <= top) continue;
+    if (each.isWhole || bottom - top === dayMinutes) whole.push(each);
+    else pieces.push({ ...each, top, bottom, isRest: each.from < offset });
+  }
+  pieces.sort((a, b) => a.top - b.top || b.bottom - a.bottom);
+  return { whole, pieces };
+}
+
+/** How low it reaches on the screen: the shortest are higher than their time. */
+const getFoot = ({ top, bottom }: Piece) =>
+  Math.max(bottom, top + (least / hourHeight) * 60);
+
+/** Those that overlap, each with its place from the side. */
+type Group = { pieces: { piece: Piece; lane: number }[]; lanes: number };
+
+/** The longest of those that begin together comes first. */
+function getGroups(pieces: readonly Piece[]) {
+  const groups: Group[] = [];
+  /** Where each lane is free again. */
+  let ends: number[] = [];
+  for (const piece of pieces) {
+    if (ends.every((end) => end <= piece.top)) {
+      ends = [];
+      groups.push({ pieces: [], lanes: 0 });
+    }
+    const free = ends.findIndex((end) => end <= piece.top);
+    const lane = free === -1 ? ends.length : free;
+    ends[lane] = getFoot(piece);
+    const group = groups[groups.length - 1];
+    group.pieces.push({ piece, lane });
+    group.lanes = ends.length;
+  }
+  return groups;
+}
+
+/** When it is closed, in minutes, between two times. */
+function getClosed(
+  open: readonly { from: number; to: number }[],
+  from: number,
+  to: number,
+) {
+  const closed: { from: number; to: number }[] = [];
+  let at = from;
+  for (const each of open.toSorted((a, b) => a.from - b.from)) {
+    if (each.from > at) closed.push({ from: at, to: Math.min(each.from, to) });
+    at = Math.max(at, each.to);
+  }
+  if (at < to) closed.push({ from: at, to });
+  return closed;
+}
+
+export function WeekCalendar({
+  title,
+  headingLevel = 2,
+  week: givenWeek,
+  onWeekChange,
+  day: givenDay,
+  onDayChange,
+  bookings,
+  renderDetails,
+  hours,
+  closedDays = [],
+  now,
+  people,
+  onAdd,
+  firstDay = 1,
+  locale = "en-GB",
+  formatTime = (time) => time.replace(/^0/, ""),
+  loading = false,
+  error,
+  labels,
+  className,
+  ...props
+}: WeekCalendarProps) {
+  const Heading = `h${headingLevel}` as const;
+  const Day = `h${headingLevel + 1}` as "h3" | "h4" | "h5";
+  const text = { ...words, ...labels };
+  const id = useId();
+  const [ownWeek, setOwnWeek] = useState(givenWeek ?? now);
+  const [ownDay, setOwnDay] = useState(givenDay);
+  const [person, setPerson] = useState<string | null>(null);
+
+  const present = read(now) ?? { day: 0, minutes: 0 };
+  const getFirst = (day: number) => day - ((toWeekday(day) - firstDay + 7) % 7);
+  const first = getFirst(toDay(givenWeek ?? ownWeek));
+  const days = Array.from({ length: 7 }, (_, index) => first + index);
+
+  const reasons = new Map(
+    closedDays.map(({ date, reason }) => [toDay(date), reason]),
+  );
+  /** With what is left of the night before. */
+  const getOpen = (day: number) =>
+    [day - 1, day].flatMap((each) => {
+      if (reasons.has(each)) return [];
+      return hours
+        .filter((some) => some.day === toWeekday(each))
+        .flatMap((some) => {
+          const from = toMinutes(some.from);
+          const end = toMinutes(some.to);
+          const to = end <= from ? end + dayMinutes : end;
+          const offset = (day - each) * dayMinutes;
+          const open = {
+            from: Math.max(from - offset, 0),
+            to: Math.min(to - offset, dayMinutes),
+          };
+          return open.to > open.from ? [open] : [];
+        });
+    });
+
+  const known = bookings
+    .filter((each) => person === null || each.person === person)
+    .flatMap((each) => know(each) ?? []);
+  const columns = days.map((day) => {
+    const { whole, pieces } = getPieces(known, day);
+    const open = getOpen(day);
+    const count = [...whole, ...pieces].filter(
+      ({ booking }) => booking.state !== "called-off",
+    ).length;
+    return { day, whole, pieces, open, count };
+  });
+
+  /** The opening hours, and more only when something lies outside them. */
+  const shown = columns.flatMap(({ open, pieces }) => [
+    ...open,
+    ...pieces.map((piece) => ({ from: piece.top, to: getFoot(piece) })),
+  ]);
+  const busy = shown.length > 0 ? shown : [{ from: 540, to: 1020 }];
+  const from = Math.floor(Math.min(...busy.map((each) => each.from)) / 60) * 60;
+  const to =
+    Math.min(Math.ceil(Math.max(...busy.map((each) => each.to)) / 60), 24) * 60;
+  const toY = (minutes: number) => ((minutes - from) / 60) * hourHeight;
+  const hoursShown = Array.from(
+    { length: (to - from) / 60 },
+    (_, index) => from + index * 60,
+  );
+
+  const wantedDay = givenDay ?? ownDay;
+  const wanted = wantedDay ? days.indexOf(toDay(wantedDay)) : -1;
+  const chosen = [
+    wanted,
+    days.indexOf(present.day),
+    columns.findIndex(({ open }) => open.length > 0),
+    0,
+  ].find((index) => index !== -1)!;
+  const firstOfThree = Math.min(Math.max(chosen - 1, 0), 4);
+  const isSlim = columns.map(
+    ({ open, count, whole, pieces }) =>
+      open.length + count + whole.length + pieces.length === 0,
+  );
+  const getColumns = (some: boolean[]) =>
+    some
+      .map((slim) => (slim && !some.every(Boolean) ? "3rem" : "minmax(0,1fr)"))
+      .join(" ");
+
+  const write = (day: number, options: Intl.DateTimeFormatOptions) =>
+    new Date(day * 86_400_000).toLocaleDateString(locale, {
+      ...options,
+      timeZone: "UTC",
+    });
+  const writeWeekday = (day: number, weekday: "short" | "long") =>
+    write(day, { weekday });
+  const writeDay = (day: number) =>
+    `${writeWeekday(day, "long")} ${write(day, { day: "numeric", month: "long" })}`;
+  const writeWeek = () => {
+    const [start, end] = [days[0], days[6]].map(toDate);
+    const thisYear = toDate(present.day).slice(0, 4);
+    const dayFirst = /^\d/.test(write(0, { day: "numeric", month: "long" }));
+    const isOneMonth = dayFirst && start.slice(0, 7) === end.slice(0, 7);
+    const isOneYear = start.slice(0, 4) === end.slice(0, 4);
+    const getYear = (date: string) =>
+      date.slice(0, 4) === thisYear ? undefined : ("numeric" as const);
+    return `${write(days[0], {
+      day: "numeric",
+      month: isOneMonth ? undefined : "long",
+      year: isOneYear ? undefined : getYear(start),
+    })} ${text.to} ${write(days[6], {
+      day: "numeric",
+      month: "long",
+      year: getYear(end),
+    })}`;
+  };
+
+  /** "9:00 to 11:00", with the days when there are two of them. */
+  const writeTimes = ({ start, from, to, isWhole }: Known) => {
+    const last = start.day + Math.ceil(to / dayMinutes) - 1;
+    if (isWhole) {
+      return last === start.day
+        ? text.allDay
+        : `${text.allDay}, ${writeDay(start.day)} ${text.to} ${writeDay(last)}`;
+    }
+    const end = start.day + Math.floor(to / dayMinutes);
+    const [starts, ends] = [from, to % dayMinutes].map((each) =>
+      formatTime(toTime(each)),
+    );
+    if (end === start.day) return `${starts} ${text.to} ${ends}`;
+    return `${writeDay(start.day)}, ${starts} ${text.to} ${writeDay(end)}, ${ends}`;
+  };
+  const getState = ({ state }: CalendarBooking) =>
+    state === "called-off"
+      ? text.calledOff
+      : state === "unconfirmed"
+        ? text.unconfirmed
+        : undefined;
+  const say = (known: Known) =>
+    [
+      known.booking.title,
+      writeTimes(known),
+      known.booking.person,
+      getState(known.booking),
+      known.booking.detail,
+    ]
+      .filter(Boolean)
+      .join(", ");
+  const isOver = ({ start, to }: Known) =>
+    (start.day - present.day) * dayMinutes + to <= present.minutes;
+
+  function showDay(day: number) {
+    setOwnDay(toDate(day));
+    onDayChange?.(toDate(day));
+  }
+  function showWeek(week: number, day: number) {
+    setOwnWeek(toDate(week));
+    onWeekChange?.(toDate(week));
+    showDay(day);
+  }
+
+  const renderFacts = (known: Known, isTitled = false) => {
+    const { booking } = known;
+    const state = getState(booking);
+    return (
+      <>
+        {isTitled && (
+          <p
+            className={cn(
+              "font-semibold",
+              booking.state === "called-off" && "line-through",
+            )}
+          >
+            {booking.title}
+          </p>
+        )}
+        <div className="text-sm/6">
+          <p className="tabular-nums">
+            {[writeTimes(known), booking.person].filter(Boolean).join(", ")}
+          </p>
+          {state && <p>{state}</p>}
+          {booking.detail && <p>{booking.detail}</p>}
+          {booking.bookedBy === "assistant" && (
+            <p className="text-muted-foreground">{text.byAssistant}</p>
+          )}
+        </div>
+        {(renderDetails || (isTitled && booking.href)) && (
+          <div className="mt-3 empty:hidden">
+            {isTitled && booking.href && (
+              <a
+                href={booking.href}
+                className="rounded-sm text-sm font-medium underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+              >
+                {text.open}
+                <span className="sr-only"> {booking.title}</span>
+              </a>
+            )}
+            {renderDetails?.(booking)}
+          </div>
+        )}
+      </>
+    );
+  };
+
+  /** A booking on the calendar: a link, or a button that opens its details. */
+  const renderBooking = (
+    known: Known,
+    look: { lines: number; isSmall: boolean; isRest?: boolean },
+  ) => {
+    const { booking } = known;
+    const state = getState(booking);
+    const isOff = booking.state === "called-off";
+    const { lines, isSmall, isRest } = look;
+    const times = known.isWhole
+      ? undefined
+      : isRest
+        ? `${text.to} ${formatTime(toTime(known.to % dayMinutes))}`
+        : formatTime(toTime(known.from));
+    const time = [times, booking.person].filter(Boolean).join(" ");
+    const facts = [
+      state,
+      booking.detail,
+      booking.bookedBy === "assistant" && text.byAssistant,
+    ].filter(Boolean);
+    const content = (
+      <>
+        <span data-said="" className="sr-only">
+          {say(known)}
+        </span>
+        {/* It ends after a whole line, so nobody's name is cut in half. A
+            sentence that has no room for all of it goes out of sight beside
+            the others: "The assistant" alone would be a colleague. */}
+        <span
+          aria-hidden
+          style={{ height: lines * (isSmall ? 16 : 20) }}
+          className={cn(
+            "flex w-full flex-wrap overflow-hidden wrap-break-word",
+            isSmall ? "text-xs/4" : "text-sm/5",
+            lines === 1 ? "gap-x-1.5" : "flex-col gap-x-4",
+          )}
+        >
+          <span
+            className={
+              lines === 1
+                ? "contents"
+                : "block max-h-full w-full overflow-hidden"
+            }
+          >
+            <span
+              className={cn(
+                "font-semibold",
+                isOff && "line-through",
+                lines === 1 ? "max-w-full truncate" : "line-clamp-(--lines)",
+              )}
+              style={{ "--lines": lines } as CSSProperties}
+            >
+              {booking.title}
+            </span>
+            {!isOff && time && (
+              <span className="block tabular-nums">{time}</span>
+            )}
+          </span>
+          {facts.map((fact, index) => (
+            <span key={index} className={cn(lines > 1 && "w-full")}>
+              {fact}
+            </span>
+          ))}
+        </span>
+      </>
+    );
+    const box = cn(
+      "flex size-full cursor-pointer touch-manipulation flex-col justify-start overflow-hidden rounded-md border border-input bg-card py-0.5 text-start text-card-foreground transition-colors duration-(--duration) ease-(--ease) select-none [-webkit-tap-highlight-color:transparent] hover:bg-accent hover:text-accent-foreground active:bg-accent active:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring aria-expanded:bg-accent aria-expanded:text-accent-foreground motion-reduce:duration-150",
+      isSmall ? "px-1" : "px-1.5",
+      isOff && "border-dashed bg-background",
+      (isOff || isOver(known)) && "text-muted-foreground",
+    );
+    if (booking.href) {
+      return (
+        <a href={booking.href} className={box}>
+          {content}
+        </a>
+      );
+    }
+    return (
+      <Popover
+        trigger={<button className={box}>{content}</button>}
+        title={
+          <span className={cn(isOff && "line-through")}>{booking.title}</span>
+        }
+        side="right"
+        align="start"
+        className="w-72"
+      >
+        {renderFacts(known)}
+      </Popover>
+    );
+  };
+
+  /** Side by side, and what has no room as one button at the end. */
+  const renderGroup = (
+    { pieces, lanes: all }: Group,
+    most: number,
+    className?: string,
+  ) => {
+    const lanes = Math.min(all, most);
+    const rest = pieces
+      .filter(({ lane }) => lane >= lanes)
+      .map(({ piece }) => piece);
+    const room = rest.length > 0 ? `(100% - ${restWidth}px)` : "100%";
+    const top = rest[0]?.top;
+    const foot = Math.max(top + restLeast, ...rest.map(getFoot));
+    return [
+      ...pieces
+        .filter(({ lane }) => lane < lanes)
+        .map(({ piece, lane }) => {
+          const height = Math.max(toY(piece.bottom) - toY(piece.top), least);
+          return (
+            <li
+              key={`${most} ${piece.booking.id}`}
+              style={{
+                top: toY(piece.top),
+                height,
+                insetInlineStart: `calc(${room} * ${lane / lanes})`,
+                width: `calc(${room} / ${lanes})`,
+              }}
+              className={cn("absolute p-px", className)}
+            >
+              {renderBooking(piece, {
+                ...getLook(piece, height, lanes),
+                isRest: piece.isRest,
+              })}
+            </li>
+          );
+        }),
+      rest.length > 0 && (
+        <li
+          key={`${most} rest ${rest[0].booking.id}`}
+          style={{
+            top: toY(top),
+            height: toY(foot) - toY(top),
+            width: restWidth,
+          }}
+          className={cn("absolute end-0 p-px", className)}
+        >
+          <Popover
+            trigger={
+              <button className="grid size-full cursor-pointer touch-manipulation place-items-center rounded-md border border-input bg-secondary text-xs/4 font-medium whitespace-nowrap text-secondary-foreground transition-colors duration-(--duration) ease-(--ease) select-none [-webkit-tap-highlight-color:transparent] hover:bg-accent hover:text-accent-foreground active:bg-accent active:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring aria-expanded:bg-accent aria-expanded:text-accent-foreground motion-reduce:duration-150">
+                <span className="[text-orientation:sideways] [writing-mode:vertical-rl]">
+                  {text.more(rest.length)}
+                </span>
+              </button>
+            }
+            title={text.more(rest.length)}
+            side="right"
+            align="start"
+            className="w-72"
+          >
+            <ul className="flex flex-col gap-3">
+              {rest.map((piece) => (
+                <li
+                  key={piece.booking.id}
+                  className="border-t border-border pt-3"
+                >
+                  {renderFacts(piece, true)}
+                </li>
+              ))}
+            </ul>
+          </Popover>
+        </li>
+      ),
+    ];
+  };
+
+  const isUnknown = Boolean(error) || loading;
+  const isWaiting = loading && columns.every((each) => each.count === 0);
+  const hasWhole = columns.some(({ whole }) => whole.length > 0);
+
+  return (
+    <section
+      {...props}
+      aria-labelledby={`${id}-title`}
+      aria-busy={loading || undefined}
+      className={cn(
+        "@container min-w-0 bg-background text-foreground",
+        className,
+      )}
+    >
+      <style href="week-calendar" precedence="component">
+        {styles}
+      </style>
+      <div className="px-4 py-6 md:px-8">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <Heading
+            id={`${id}-title`}
+            aria-live="polite"
+            className="me-auto text-xl leading-7 font-semibold text-balance wrap-anywhere"
+          >
+            {title ?? writeWeek()}
+            {title && (
+              <span className="block text-sm/6 font-normal text-muted-foreground">
+                {writeWeek()}
+              </span>
+            )}
+          </Heading>
+          <div className="flex flex-wrap gap-2 noscript:hidden">
+            {people && people.length > 1 && (
+              <Select
+                aria-label={text.people}
+                className="w-36"
+                options={[
+                  { value: everyone, label: text.everyone },
+                  ...people.map((each) => ({ value: each, label: each })),
+                ]}
+                value={person ?? everyone}
+                onValueChange={(value) =>
+                  setPerson(value === everyone ? null : value)
+                }
+              />
+            )}
+            {(
+              [
+                [text.before, first - 7, days[chosen] - 7],
+                [text.today, getFirst(present.day), present.day],
+                [text.after, first + 7, days[chosen] + 7],
+              ] as const
+            ).map(([label, week, day]) => (
+              <Button
+                key={label}
+                variant="outline"
+                onClick={() => showWeek(week, day)}
+                className="px-3 pointer-coarse:h-11"
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <span role="status" className="sr-only">
+          {loading && text.loading}
+        </span>
+        {error && (
+          <div role="alert" className="mt-3 text-sm/6 text-pretty">
+            {error}
+          </div>
+        )}
+        <div className="mt-4 grid grid-cols-7 gap-1 @min-[63rem]:hidden noscript:hidden">
+          {columns.map(({ day, open, count }, index) => (
+            <button
+              key={day}
+              type="button"
+              aria-pressed={index === chosen}
+              onClick={() => showDay(day)}
+              className={cn(
+                "flex min-h-14 cursor-pointer touch-manipulation flex-col items-center justify-center rounded-md text-sm/6 font-medium transition-[background-color,color,scale] duration-(--duration) ease-(--ease) select-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-97 motion-reduce:duration-150",
+                index === chosen
+                  ? "bg-primary text-primary-foreground forced-colors:outline-2"
+                  : "hover:bg-accent hover:text-accent-foreground",
+                index !== chosen &&
+                  open.length === 0 &&
+                  "text-muted-foreground",
+              )}
+            >
+              <span aria-hidden>{writeWeekday(day, "short")}</span>
+              <span aria-hidden className="tabular-nums">
+                {write(day, { day: "numeric" })}
+              </span>
+              <span className="sr-only">
+                {writeDay(day)}
+                {!isUnknown && `, ${text.count(count)}`}
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="mt-4">
+          <div
+            style={
+              {
+                "--three": getColumns(
+                  isSlim.slice(firstOfThree, firstOfThree + 3),
+                ),
+                "--week": getColumns(isSlim),
+              } as CSSProperties
+            }
+            className={cn(
+              "grid grid-cols-[2.75rem_minmax(0,1fr)] grid-rows-[auto_auto_auto_auto] @2xl:grid-cols-[2.75rem_var(--three)] @min-[63rem]:grid-cols-[2.75rem_var(--week)]",
+              // Without scripts no other day could be reached, so all are there.
+              "noscript:@max-[63rem]:block",
+              "transition-opacity duration-150",
+              loading && !isWaiting && "opacity-60 delay-150",
+            )}
+          >
+            <div
+              aria-hidden
+              style={{ height: toY(to) }}
+              className="relative col-start-1 row-start-3 text-xs text-muted-foreground tabular-nums noscript:@max-[63rem]:hidden"
+            >
+              {hoursShown.map((hour) => (
+                <span
+                  key={hour}
+                  style={{ top: toY(hour) }}
+                  className="absolute start-0 -translate-y-1/2 leading-4"
+                >
+                  {formatTime(toTime(hour))}
+                </span>
+              ))}
+            </div>
+            {columns.map(({ day, whole, pieces, open }, index) => {
+              const isToday = day === present.day;
+              const name = writeWeekday(day, "long");
+              const reason = reasons.get(day) ?? text.closed;
+              const isEmpty = whole.length + pieces.length === 0;
+              /** Not what is left of the night before. */
+              const opening = open.findLast((each) => each.from > 0) ?? open[0];
+              return (
+                <div
+                  key={day}
+                  className={cn(
+                    "row-span-4 row-start-1 grid min-w-0 grid-rows-subgrid",
+                    index !== chosen && "@max-2xl:hidden",
+                    (index < firstOfThree || index > firstOfThree + 2) &&
+                      "@2xl:@max-[63rem]:hidden",
+                    "noscript:@max-[63rem]:mt-6 noscript:@max-[63rem]:block!",
+                  )}
+                >
+                  <Day className="px-1.5 pb-2 text-sm/6 font-semibold @max-2xl:sr-only noscript:not-sr-only noscript:px-0 noscript:pb-2">
+                    <span className="sr-only">
+                      {writeDay(day)}
+                      {isToday && `, ${text.today.toLowerCase()}`}
+                    </span>
+                    <span aria-hidden>
+                      {writeWeekday(day, "short")}{" "}
+                      {write(day, { day: "numeric" })}
+                      {isToday && (
+                        <span className="block font-normal text-muted-foreground">
+                          {text.today}
+                        </span>
+                      )}
+                    </span>
+                  </Day>
+                  <div className={cn("row-start-2", hasWhole && "pb-1")}>
+                    {whole.length > 0 && (
+                      <ul className="flex flex-col">
+                        {whole.map((each) => (
+                          <li key={each.booking.id} className="h-7 p-px">
+                            {renderBooking(each, { lines: 1, isSmall: true })}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <div
+                    style={{ height: toY(to) }}
+                    className="relative row-start-3 border-s border-b border-border bg-[repeating-linear-gradient(to_bottom,var(--border)_0_1px,transparent_1px_3.5rem)]"
+                  >
+                    {getClosed(open, from, to).map((closed) => {
+                      const height = toY(closed.to) - toY(closed.from);
+                      return (
+                        <div
+                          key={closed.from}
+                          style={{ top: toY(closed.from), height }}
+                          className="absolute inset-x-0 overflow-hidden border-t border-border bg-muted text-sm/6 text-muted-foreground"
+                        >
+                          {height >= 28 && (
+                            <p
+                              className={cn(
+                                "px-1.5 py-0.5",
+                                isSlim[index] &&
+                                  "@min-[63rem]:py-2 @min-[63rem]:ps-3 @min-[63rem]:[text-orientation:sideways] @min-[63rem]:[writing-mode:vertical-rl]",
+                              )}
+                            >
+                              {reason}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {isWaiting && open.length > 0
+                      ? places[index].map(([hour, length]) => (
+                          <span
+                            key={hour}
+                            aria-hidden
+                            style={{
+                              top: hour * hourHeight,
+                              height: length * hourHeight,
+                            }}
+                            className="absolute inset-x-0 max-h-full p-px"
+                          >
+                            <span className="block size-full rounded-md bg-secondary motion-safe:animate-[week-calendar-breathe_1.8s_ease-in-out_infinite] forced-colors:border" />
+                          </span>
+                        ))
+                      : isEmpty &&
+                        open.length > 0 &&
+                        !isUnknown && (
+                          <p className="px-3 py-2 text-pretty text-muted-foreground @2xl:sr-only">
+                            {text.nothing(name)}
+                          </p>
+                        )}
+                    {pieces.length > 0 && (
+                      <ol className="absolute inset-0">
+                        {getGroups(pieces).map((group) =>
+                          group.lanes < 3
+                            ? renderGroup(group, 2)
+                            : // Three only where each still has room for a name.
+                              [
+                                renderGroup(
+                                  group,
+                                  2,
+                                  "@max-2xl:hidden @min-[112rem]:hidden",
+                                ),
+                                renderGroup(
+                                  group,
+                                  3,
+                                  "@2xl:@max-[112rem]:hidden",
+                                ),
+                              ],
+                        )}
+                      </ol>
+                    )}
+                    {isToday &&
+                      present.minutes >= from &&
+                      present.minutes <= to && (
+                        <div
+                          style={{ top: toY(present.minutes) }}
+                          className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-destructive"
+                        >
+                          <time
+                            dateTime={now}
+                            className={cn(
+                              "absolute end-0 rounded-sm bg-background px-1 text-xs/4 font-semibold tabular-nums",
+                              // A booking has its words at its top, so it
+                              // stays clear of one that is about to begin.
+                              present.minutes + 20 > to ||
+                                pieces.some(
+                                  ({ top }) =>
+                                    top > present.minutes - 5 &&
+                                    top < present.minutes + 20,
+                                )
+                                ? "bottom-0.5"
+                                : "top-0",
+                            )}
+                          >
+                            {formatTime(toTime(present.minutes))}
+                          </time>
+                        </div>
+                      )}
+                  </div>
+                  {onAdd && (
+                    <div className="row-start-4 pt-2 noscript:hidden">
+                      {day >= present.day && opening && (
+                        <AddBooking
+                          day={writeDay(day)}
+                          first={toTime(opening.from)}
+                          text={text}
+                          onAdd={(time) => onAdd(toDate(day), time)}
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Nobody is called that. */
+const everyone = "*";
+
+/** As wide as the button for the rest, and as high as its words need. */
+const restWidth = 26;
+const restLeast = (52 / hourHeight) * 60;
+
+/** How many lines fit into a booking, and how large they are. */
+function getLook({ booking }: Known, height: number, lanes: number) {
+  const inner = height - 8;
+  const isSmall = lanes > 1 || inner < 40 || booking.state === "unconfirmed";
+  return {
+    isSmall,
+    lines: Math.max(1, Math.floor(inner / (isSmall ? 16 : 20))),
+  };
+}
+
+/** Where the grey blocks are while the week loads: when, and for how long. */
+const places = [
+  [
+    [1, 1],
+    [5, 2],
+  ],
+  [
+    [0.5, 1],
+    [3, 1],
+  ],
+  [[0, 3]],
+  [
+    [1, 2],
+    [7, 1],
+  ],
+  [[2, 1]],
+  [[0, 1]],
+  [[1, 1]],
+];
+
+/** A button that asks for the time. */
+function AddBooking({
+  day,
+  first,
+  text,
+  onAdd,
+}: {
+  day: string;
+  /** The time it opens. */
+  first: string;
+  text: typeof words;
+  onAdd: (time: string) => void;
+}) {
+  const [time, setTime] = useState(first);
+  return (
+    <Popover
+      trigger={
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-auto min-h-8 w-full px-1.5 py-1 text-xs whitespace-normal pointer-coarse:min-h-11"
+        >
+          {text.add}
+          <span className="sr-only">, {day}</span>
+        </Button>
+      }
+      title={day}
+      side="top"
+      className="w-64"
+    >
+      <TimePicker
+        label={text.addTime}
+        value={time}
+        onValueChange={setTime}
+        step={30}
+        hour12={false}
+      />
+      <Button
+        data-close=""
+        disabled={time === ""}
+        onClick={() => onAdd(time)}
+        className="mt-3 w-full pointer-coarse:h-11"
+      >
+        {text.addDone}
+      </Button>
+    </Popover>
+  );
+}

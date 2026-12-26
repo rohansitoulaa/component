@@ -5,7 +5,7 @@ import { find, namesIn } from "./library.mjs";
 
 const basics = {
   Navigation: ["accordion", "breadcrumbs", "pagination", "tabs"],
-  Data: ["avatar", "badge", "bar-chart", "side-by-side", "table"],
+  Data: ["avatar", "badge", "bar-chart", "line-chart", "side-by-side", "table"],
   Status: ["alert", "empty-state", "loader", "progress-bar", "skeleton"],
 };
 
