@@ -15,7 +15,7 @@ const { fillAddress } = await import(`${shared}/hand-over.ts`);
 const { findMadeUp } = await import(`${shared}/find-leftovers.ts`);
 const { getCost, getOffer } = await import(`${lib}/cost.ts`);
 const { getSeasonPrice } = await import(`${lib}/season-price.ts`);
-const { getWhyNot } = await import(`${lib}/rules.ts`);
+const { getSeasons, getWhyNot } = await import(`${lib}/rules.ts`);
 const { getShape } = await import(`${lib}/shape.ts`);
 const { readPlaces, readSearch, toHref, toQuery, usualParty } = await import(
   `${lib}/search.ts`
@@ -30,7 +30,7 @@ const { own } = await import(`${lib}/data/own.ts`);
 /** Thursday 20 May 2027, 20:10. */
 const site = { ...agency, now: "2027-05-20T20:10+02:00" };
 const today = getToday(site);
-const terms = { today, fees: agency.fees };
+const terms = { today, fees: agency.fees, usualNights: 3 };
 const find = (slug) => places.find((place) => place.slug === slug);
 
 const four = { adults: 4, children: 0, dogs: 0 };
@@ -57,9 +57,9 @@ const house = (more = {}, season = {}) => ({
   ],
   ...more,
 });
-const noFees = { today, fees: [] };
+const noFees = { ...terms, fees: [] };
 const cost = (place, stay, fees = []) =>
-  getCost(place, { ...four, ...stay }, { today, fees });
+  getCost(place, { ...four, ...stay }, { ...terms, fees });
 
 /* What it costs. */
 
@@ -88,11 +88,19 @@ test("the seven totals of the plan, two of them worked out by hand", () => {
     {
       what: "fee",
       name: "Cleaning, once",
+      per: "stay",
       count: 1,
       each: 75_00,
       amount: 75_00,
     },
-    { what: "fee", name: "Visitor tax", count: 12, each: 2_00, amount: 24_00 },
+    {
+      what: "fee",
+      name: "Visitor tax",
+      per: "adult-night",
+      count: 12,
+      each: 2_00,
+      amount: 24_00,
+    },
   ]);
 });
 
@@ -167,6 +175,7 @@ test("each kind of fee counts what it says", () => {
   assert.equal(count("person-night"), 15);
   assert.equal(count("adult-night"), 6);
   assert.equal(count("dog-stay"), 2);
+  assert.equal(count("person-stay"), 5);
 });
 
 test("children pay no visitor tax, and need a bed all the same", () => {
@@ -277,6 +286,102 @@ test("300 houses without nights take a moment and not seconds", async () => {
   await agency.getPlaces(wish);
   // The plan asks for 200 ms. The rest is for a busy computer.
   assert.ok(performance.now() - start < 1000);
+});
+
+/* A season with a change day, typed in as a client says it: "June to August
+   only whole weeks, Saturday to Saturday, a week costs six nights". In 2027 the
+   1st of June and the 31st of August are Tuesdays. */
+
+const saidByClient = (more = {}) => [
+  { from: "2027-05-01", until: "2027-05-31", night: 120_00, minNights: 1 },
+  {
+    from: "2027-06-01",
+    until: "2027-08-31",
+    night: 120_00,
+    week: 720_00,
+    changeOn: 6,
+    ...more,
+  },
+  { from: "2027-09-01", until: "2027-10-31", night: 120_00, minNights: 1 },
+];
+const early = { ...noFees, today: "2027-05-01" };
+
+test("a week that reaches over the border of a summer of whole weeks belongs to the summer", () => {
+  const said = house({ seasons: saidByClient() });
+  // The same summer with the dates that the build names.
+  const whole = house({
+    seasons: saidByClient({ from: "2027-05-29", until: "2027-09-03" }),
+  });
+  const get = (place, arrive, leave) =>
+    getOffer(place, { ...four, arrive, leave }, early).cost;
+  // Six nights and not seven, at both ends.
+  assert.equal(get(said, "2027-05-29", "2027-06-05").total, 720_00);
+  assert.equal(get(said, "2027-08-28", "2027-09-04").total, 720_00);
+  // Sunday to Saturday takes the week from everybody else.
+  assert.deepEqual(get(said, "2027-05-30", "2027-06-05"), {
+    ok: false,
+    why: "wrong-day",
+    instead: { arrive: "2027-05-29", leave: "2027-06-05" },
+  });
+
+  // Every day round both borders and every length, worked out again here:
+  // Saturday 29 May to the night of Friday 3 September is the summer.
+  const isSummer = (night) => night >= "2027-05-29" && night <= "2027-09-03";
+  const isSaturday = (day) => new Date(`${day}T12:00Z`).getUTCDay() === 6;
+  let [had, refused] = [0, 0];
+  for (const [first, last] of [
+    ["2027-05-15", "2027-06-13"],
+    ["2027-08-14", "2027-09-13"],
+  ])
+    for (let arrive = first; arrive <= last; arrive = addDays(arrive, 1))
+      for (let count = 1; count <= 16; count++) {
+        const leave = addDays(arrive, count);
+        const where = `${arrive} to ${leave}`;
+        const found = get(said, arrive, leave);
+        assert.deepEqual(get(whole, arrive, leave), found, where);
+        const nights = Array.from({ length: count }, (_, at) =>
+          addDays(arrive, at),
+        );
+        const summer = nights.filter(isSummer).length;
+        const mayCome = !isSummer(arrive) || isSaturday(arrive);
+        const mayGo = !isSummer(nights.at(-1)) || isSaturday(leave);
+        assert.equal(found.ok, mayCome && mayGo, where);
+        if (!found.ok) {
+          refused++;
+          continue;
+        }
+        had++;
+        // Whatever can be had has only whole weeks of the summer in it.
+        assert.equal(summer % 7, 0, where);
+        const total = (summer / 7) * 720_00 + (count - summer) * 120_00;
+        assert.equal(found.total, total, where);
+      }
+  assert.ok(had > 200 && refused > 200, `${had} ${refused}`);
+});
+
+test("between two summers of whole weeks a week belongs to the one it begins in", () => {
+  const week = (from, until, price) => ({
+    ...{ from, until, night: 200_00, week: price, changeOn: 6 },
+  });
+  // The 1st of July 2027 is a Thursday.
+  const place = house({
+    seasons: [
+      week("2027-06-05", "2027-06-30", 900_00),
+      week("2027-07-01", "2027-07-30", 1200_00),
+    ],
+  });
+  const total = (arrive, leave) => cost(place, { arrive, leave }).total;
+  assert.equal(total("2027-06-26", "2027-07-03"), 900_00);
+  assert.equal(total("2027-07-03", "2027-07-10"), 1200_00);
+  assert.equal(total("2027-06-26", "2027-07-10"), 2100_00);
+});
+
+test("nobody said how many nights: one will do, and the build lists it", () => {
+  const place = house({}, { minNights: undefined });
+  assert.equal(
+    cost(place, { arrive: today, leave: addDays(today, 1) }).ok,
+    true,
+  );
 });
 
 /* What fits, and why the others don't. */
@@ -624,6 +729,7 @@ test("the number of houses decides what the site has", () => {
   assert.deepEqual(getShape(places), {
     first: "list",
     hasFilters: false,
+    hasBedrooms: true,
     groups: [{ area: "The valley", count: 11, hasRoad: true }],
   });
   assert.equal(make(15).hasFilters, false);
@@ -656,7 +762,10 @@ test("the houses are complete and can't contradict themselves", () => {
         ({ from, until }, index) =>
           from <= until && (index === 0 || some[index - 1].until < from),
       );
-    assert.ok(isInOrder(seasons) && isInOrder(closed), slug);
+    // One with a change day counts over those beside it.
+    const others = seasons.filter(({ changeOn }) => changeOn === undefined);
+    assert.ok(isInOrder(others) && isInOrder(closed), slug);
+    assert.ok(isInOrder(getSeasons(place)), slug);
     for (const { night, week = 0 } of seasons) assert.ok(week < night * 7);
     const money = [
       ...seasons.flatMap(({ night, week = 1 }) => [night, week]),
@@ -725,12 +834,20 @@ test("the numbers that Germany keeps for films are found", () => {
 /* The pages. */
 
 const install = "../templates/places-to-stay/install";
-const { hasOwnPage } = await import(`${lib}/owned.ts`);
+const { getOwnersWithPage } = await import(`${lib}/owned.ts`);
 const { getManyHouses } =
   await import("../templates/places-to-stay/demos/many-houses.ts");
-const { sayMoney } = await import(`${lib}/words.ts`);
+const { sayExtras, sayMoney } = await import(`${lib}/words.ts`);
 const { getPages } = await import(`${lib}/pages.ts`);
+const { beforeAnswers, firstHouses, firstOwners } = await import(
+  `${lib}/../../demos/first-week.ts`
+);
+const { hasPosition } = await import(`${lib}/photo-positions.ts`);
 const { getHouseChecks } = await import(`${lib}/leftovers.ts`);
+const { exampleNames, exampleWords } = await import(`${lib}/example-names.ts`);
+const { getBusinessData, getLeftovers, getLlmsText } = await import(
+  `${shared}/launch.ts`
+);
 const { trapField } = await import(`${shared}/trap.ts`);
 
 const { NODE_ENV } = process.env;
@@ -748,8 +865,8 @@ const pageNames = {
   side: "SidePage",
   ask: "AskPage",
   answer: "AnswerPage",
-  valley: "ValleyPage",
-  keys: "KeysPage",
+  around: "AroundPage",
+  people: "PeoplePage",
   owner: "OwnerPage",
   "not-found": "NotFoundPage",
   failed: "FailedPage",
@@ -813,8 +930,13 @@ const renderHome = async (one) =>
   pages.HomePage({ ...shown, page: await getData(one), kept: [] });
 const renderPlace = async (slug, one, more = {}) => {
   const [offer] = (await getSome([slug], one)).places;
-  const owner = allOwners.find(({ slug }) => slug === offer.place.owner);
-  return pages.PlacePage({ ...shown, search: one, offer, owner, ...more });
+  return pages.PlacePage({
+    ...shown,
+    search: one,
+    offer,
+    owners: allOwners,
+    ...more,
+  });
 };
 const renderSide = async (slugs, one) =>
   pages.SidePage({ ...shown, search: one, ...(await getSome(slugs, one)) });
@@ -897,8 +1019,8 @@ async function renderAll() {
     }),
     "/imprint": pages.LegalPage({ agency: site, page: site.legal.imprint }),
     "/privacy": pages.LegalPage({ agency: site, page: site.legal.privacy }),
-    "/valley": pages.ValleyPage({ ...shown, owners: allOwners }),
-    "/keys": pages.KeysPage({ ...shown, owners: allOwners }),
+    "/valley": pages.AroundPage({ ...shown, owners: allOwners }),
+    "/keys": pages.PeoplePage({ ...shown, owners: allOwners }),
     "/404": pages.NotFoundPage(shown),
     failed: pages.FailedPage(shown),
   };
@@ -906,7 +1028,7 @@ async function renderAll() {
     all[`/places/${slug}`] = await renderPlace(slug, no);
     all[`/places/${slug} with nights`] = await renderPlace(slug, search());
   }
-  for (const owner of allOwners.filter(hasOwnPage)) {
+  for (const owner of getOwnersWithPage(allOwners)) {
     const { places: houses } = await getSome(
       owner.houses.map(({ slug }) => slug),
       no,
@@ -1128,6 +1250,222 @@ test("the form posts, and no link or answer carries a name or address", async ()
   assert.equal(await post({ email: "hanna" }), "/ask/not-sent");
 });
 
+/* What nobody can avoid, and what somebody can choose. */
+
+const bare = beforeAnswers(site);
+const cabins = firstHouses;
+const lake = createFile({ places: cabins, owners: firstOwners, site: bare });
+
+async function renderBare(agency = bare) {
+  const no = { ...usualParty, page: 1 };
+  const props = { agency, today };
+  const ids = ["cabin-1", "cabin-2"];
+  const owners = (await lake.getOwners()).data;
+  const some = (await lake.getSome(ids, search())).data;
+  const early = (await lake.getSome(ids, no)).data;
+  const place = (offer, one) =>
+    pages.PlacePage({ ...props, search: one, offer, owners });
+  return {
+    home: pages.HomePage({
+      ...props,
+      page: (await lake.getPlaces(no)).data,
+      kept: [],
+    }),
+    found: pages.HomePage({
+      ...props,
+      page: (await lake.getPlaces(search())).data,
+      kept: [],
+    }),
+    place: place(early.places[0], no),
+    "place with nights": place(some.places[0], search()),
+    side: pages.SidePage({ ...props, search: search(), ...some }),
+    ask: pages.AskPage({ ...props, search: search(), ...some, onSend }),
+    around: agency.pages.around && pages.AroundPage({ ...props, owners }),
+    people: agency.pages.people && pages.PeoplePage({ ...props, owners }),
+    sent: pages.AnswerPage({ ...props, answer: { sent: true } }),
+    "not sent": pages.AnswerPage({ ...props, answer: { sent: false } }),
+    failed: pages.FailedPage(props),
+    404: pages.NotFoundPage(props),
+  };
+}
+/** Friday to Monday in May, when any day will do. */
+const may = { arrive: "2027-05-21", leave: "2027-05-24" };
+
+test("everything is only in where nothing can come on top", async () => {
+  const text = async (slug, one) => toText(await renderPlace(slug, one));
+  assert.match(await text("the-smithy", search()), /3 nights, everything in/);
+  const wood = await text("under-the-tooth", search());
+  assert.match(wood, /3 nights, every fee in/);
+  assert.match(
+    wood,
+    /Not in it, and only if you want it:\s+A second load of wood: €25/,
+  );
+  for (const [path, html] of Object.entries(await renderBare()))
+    assert.doesNotMatch(html, /everything in/i, path);
+});
+
+test("an extra says what it comes to for these people, and is in no total", async () => {
+  const say = (per, more = {}) => {
+    const place = house({ extras: [{ name: "Extra", amount: 12_00, per }] });
+    const wish = { adults: 4, children: 2, dogs: 1, ...june, ...more };
+    const offer = getOffer(place, wish, noFees);
+    assert.equal(offer.cost.total, 300_00);
+    return sayExtras(site, [offer])[0];
+  };
+  assert.equal(say("stay"), "Extra: €12");
+  assert.equal(say("person-stay"), "Extra: €72 for six");
+  assert.equal(say("night"), "Extra: €36 for 3 nights");
+  assert.equal(say("person-night"), "Extra: €216 for six, 3 nights");
+  assert.equal(say("dog-stay"), "Extra: €12 for one dog");
+  assert.equal(say("dog-stay", { dogs: 0 }), undefined);
+
+  // On the page of the house, in the question and in the message.
+  const offers = (
+    await lake.getSome(["cabin-1", "cabin-2"], { ...search(), ...may })
+  ).data;
+  const line = "Bed linen, if you don’t bring your own: €48 for four";
+  assert.deepEqual(sayExtras(site, offers.places), [line]);
+  const props = { agency: bare, today, search: search(may) };
+  const house1 = pages.PlacePage({
+    ...props,
+    offer: offers.places[0],
+    owners: firstOwners.map((one) => ({ ...one, houses: [] })),
+  });
+  assert.ok(house1.includes(line));
+  assert.ok(pages.AskPage({ ...props, ...offers, onSend }).includes(line));
+  // Only one of two has it, so it says which.
+  const two = (await api.getSome(["the-smithy", "under-the-tooth"], search()))
+    .data;
+  assert.deepEqual(sayExtras(site, two.places), [
+    "Under the Tooth. A second load of wood: €25",
+  ]);
+});
+
+test("what nobody knows yet is on no page, without a gap where it was", async () => {
+  for (const [path, html] of Object.entries(await renderBare())) {
+    const text = toText(html);
+    assert.doesNotMatch(html, /tel:|mailto:|href=""|<img/, path);
+    assert.doesNotMatch(
+      text,
+      /undefined|null|NaN|\{\w+\}|\bRing\b|\b0 (bed|bath)/,
+      path,
+    );
+    assert.doesNotMatch(text, /€\d+ min|, ,|^\s*,/m, path);
+    assert.equal(html.match(/<h1/g)?.length, 1, path);
+  }
+  const all = await renderBare();
+  assert.match(toText(all.home), /Sleeps \d, dogs welcome/);
+  assert.match(toText(all.home), /We answer in the evening/);
+  assert.doesNotMatch(toText(all.side), /Bedrooms|Bathrooms|Up the road/);
+  assert.match(all.home, /href="\/ask"/);
+
+  const llms = getLlmsText(bare, { intro: "x", pages: [], facts: [] });
+  assert.doesNotMatch(llms, /Phone|Email|Address|undefined/);
+  const data = JSON.parse(
+    JSON.stringify(getBusinessData(bare, { image: "/a" })),
+  );
+  for (const key of [
+    "telephone",
+    "email",
+    "address",
+    "openingHoursSpecification",
+  ])
+    assert.ok(!(key in data), key);
+  const open = getLeftovers(bare, {
+    words: [],
+    checks: getHouseChecks(bare, cabins),
+  })
+    .map(({ text }) => text)
+    .join("\n");
+  for (const what of ["phone", "email", "address", "bedrooms", "bathrooms"])
+    assert.match(
+      open,
+      new RegExp(`Not known yet, so no page says it: ${what}`),
+    );
+  assert.match(open, /legal\.company/);
+  assert.match(open, /how many nights at least/);
+  assert.match(open, /nobody has said how many: Cabin 1/);
+});
+
+test("the build names the two dates that would fit a summer of whole weeks", () => {
+  const asked = getHouseChecks(bare, cabins)
+    .map(({ text }) => text)
+    .filter((text) => text.startsWith("Ask the client"));
+  assert.equal(asked.length, 1);
+  assert.match(asked[0], /2027-06-01 \(Tuesday\) until 2027-08-31 \(Tuesday\)/);
+  assert.match(asked[0], /write from "2027-05-29" until "2027-09-03"/);
+  assert.match(asked[0], /: Cabin 1, Cabin 2, Cabin 3/);
+});
+
+test("one owner of everything has no page and no list of one", async () => {
+  const owners = (await lake.getOwners()).data;
+  assert.deepEqual(getOwnersWithPage(owners), []);
+  assert.doesNotMatch((await renderBare()).people, /owners, /);
+  assert.ok(
+    !getPages(bare, owners).some(({ path }) => path.includes("owners")),
+  );
+});
+
+test("a page that is taken out is linked from nowhere", async () => {
+  const { people, around } = bare.pages;
+  const cases = [
+    [{ around: { ...around, path: "/boat" } }, "/boat", "/keys"],
+    [{ people }, "/keys", "/valley"],
+    [{}, "/", "/keys"],
+  ];
+  const owners = (await lake.getOwners()).data;
+  for (const [pages, has, hasNot] of cases) {
+    const agency = { ...bare, pages };
+    const { home, 404: lost } = await renderBare(agency);
+    assert.ok(home.includes(`href="${has}"`), has);
+    for (const html of [home, lost])
+      assert.ok(!html.includes(`href="${hasNot}"`), hasNot);
+    const paths = getPages(agency, owners).map(({ path }) => path);
+    assert.ok(paths.includes(has) && !paths.includes(hasNot));
+  }
+});
+
+test("without a house's bedrooms nobody can leave houses out by them", async () => {
+  const { data } = await lake.getPlaces(search({ ...may, bedrooms: 4 }));
+  assert.equal(data.total, 6);
+  assert.equal(data.shape.hasBedrooms, false);
+});
+
+test("the names that the build looks for are those of the example", () => {
+  const names = [...places, ...gone].map(({ name }) => name);
+  assert.deepEqual(
+    [...exampleNames].sort(),
+    [agency.name, agency.owner, ...names].sort(),
+  );
+  const text = JSON.stringify([agency, places, owners]);
+  for (const { name } of owners) assert.ok(exampleWords.includes(name), name);
+  for (const word of exampleWords)
+    assert.match(text, new RegExp(`\\b${word}\\b`, "i"), word);
+});
+
+test("a photo that says where it was taken is found", () => {
+  /** What a camera writes in front of a photo, with these fields. */
+  const write = (isLittle, fields) => {
+    const bytes = Buffer.alloc(16 + fields.length * 12);
+    const put = (value, at, size) =>
+      isLittle
+        ? bytes.writeUIntLE(value, at, size)
+        : bytes.writeUIntBE(value, at, size);
+    bytes.write(isLittle ? "II*\0" : "MM\0*", 0, "latin1");
+    put(8, 4, 4);
+    put(fields.length, 8, 2);
+    fields.forEach((field, index) => put(field, 10 + index * 12, 2));
+    return Buffer.concat([Buffer.from("....Exif\0\0", "latin1"), bytes]);
+  };
+  for (const isLittle of [true, false]) {
+    assert.equal(hasPosition(write(isLittle, [0x010f, 0x8825])), true);
+    assert.equal(hasPosition(write(isLittle, [0x010f, 0x8769])), false);
+  }
+  assert.equal(hasPosition(Buffer.from('exif:GPSLatitude="47,3N"')), true);
+  assert.equal(hasPosition(Buffer.from("II*\0")), false);
+  assert.equal(hasPosition(Buffer.alloc(0)), false);
+});
+
 /* The question. */
 
 const { sendQuestion } = await import(`${lib}/send-question.ts`);
@@ -1159,6 +1497,7 @@ test("it posts the houses in order, the nights and who asks, and nothing else", 
     nights: "11 to 14 June, 3 nights",
     ...june,
     people: "4 adults",
+    extras: "Under the Tooth. A second load of wood: €25",
     name: "Hanna Beck",
     email: "hanna@beck.example",
     note: "A bad knee.",

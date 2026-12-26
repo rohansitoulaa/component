@@ -4,26 +4,27 @@ import { useMemo } from "react";
 import { DemoFonts } from "@/gallery/demo-fonts";
 import type { TemplatePreviewProps } from "@/registry/define-template";
 import { getToday } from "@/templates/shared/lib/nights";
+import { beforeAnswers, firstHouses, firstOwners } from "./demos/first-week";
 import { getManyHouses, manyOwners, withManyRoads } from "./demos/many-houses";
 import { headings, text } from "./demos/varnside-fonts";
 import { AreasPage } from "./install/components/site/areas-page";
+import { AroundPage } from "./install/components/site/around-page";
 import { AnswerPage } from "./install/components/site/answer-page";
 import { AskPage } from "./install/components/site/ask-page";
 import { FailedPage } from "./install/components/site/failed-page";
 import { GonePage } from "./install/components/site/gone-page";
 import { HomePage } from "./install/components/site/home-page";
-import { KeysPage } from "./install/components/site/keys-page";
 import { LegalPage } from "./install/components/site/legal-page";
 import { LoadingPage } from "./install/components/site/loading-page";
 import { NotFoundPage } from "./install/components/site/not-found-page";
 import { OwnerPage } from "./install/components/site/owner-page";
+import { PeoplePage } from "./install/components/site/people-page";
 import { PlacePage } from "./install/components/site/place-page";
 import type { Navigate } from "./install/components/site/search-bar";
 import { SidePage } from "./install/components/site/side-page";
-import { ValleyPage } from "./install/components/site/valley-page";
 import { agency as varnside } from "./install/lib/agency";
 import { createAnswers } from "./install/lib/data/file";
-import { hasOwnPage } from "./install/lib/owned";
+import { getOwnersWithPage } from "./install/lib/owned";
 import { owners } from "./install/lib/owners";
 import { gone, places } from "./install/lib/places";
 import {
@@ -52,6 +53,8 @@ const asks: Record<string, string> = {
   one: `${june}&adults=9&places=two-barns`,
   "no-price": "arrive=2028-06-09&leave=2028-06-12&places=the-smithy",
   engine: `${june}&adults=4&${three}`,
+  "first-week":
+    "arrive=2027-05-21&leave=2027-05-24&adults=6&places=cabin-1,cabin-2",
 };
 
 function getExample(state: string, now: string, base: string) {
@@ -61,6 +64,12 @@ function getExample(state: string, now: string, base: string) {
     return {
       agency: withManyRoads(shared, roads),
       houses: { places: getManyHouses(count, roads), owners: manyOwners },
+    };
+  }
+  if (state === "first-week") {
+    return {
+      agency: beforeAnswers(shared),
+      houses: { places: firstHouses, owners: firstOwners },
     };
   }
   const booking = {
@@ -152,8 +161,9 @@ function Page({
       <AnswerPage agency={agency} answer={{ sent: path === "/ask/sent" }} />
     );
   }
-  if (path === "/valley") {
-    return <ValleyPage agency={agency} owners={allOwners.data} />;
+  const { around, people } = agency.pages;
+  if (path === around?.path) {
+    return <AroundPage agency={agency} owners={allOwners.data} />;
   }
   if (path === "/imprint" || path === "/privacy") {
     const { imprint, privacy } = agency.legal;
@@ -164,8 +174,8 @@ function Page({
       />
     );
   }
-  if (path === "/keys") {
-    return <KeysPage agency={agency} owners={allOwners.data} />;
+  if (path === people?.path) {
+    return <PeoplePage agency={agency} owners={allOwners.data} />;
   }
 
   const [, kind, slug] = path.split("/");
@@ -179,7 +189,7 @@ function Page({
           {...shared}
           search={search}
           offer={offer}
-          owner={allOwners.data.find(({ slug }) => slug === offer.place.owner)}
+          owners={allOwners.data}
           navigate={navigate}
         />
       );
@@ -192,10 +202,11 @@ function Page({
     }
   }
   if (kind === "owners") {
-    const owner = allOwners.data.find((one) => one.slug === slug);
+    const owner = getOwnersWithPage(allOwners.data).find(
+      (one) => one.slug === slug,
+    );
     const houses =
       owner &&
-      hasOwnPage(owner) &&
       answers.getSome(
         owner.houses.map(({ slug }) => slug),
         usualParty,

@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { SiteLink } from "@/templates/shared/components/site/site-link";
 import { getClock, to } from "@/templates/shared/lib/site";
 import type { Agency } from "../../lib/agency-type";
@@ -7,6 +8,7 @@ import type { PlaceWithCost, Search } from "../../lib/places-type";
 import { mostKept, toHref, toQuery } from "../../lib/search";
 import {
   fill,
+  sayExtras,
   sayList,
   sayMoney,
   sayNights,
@@ -16,7 +18,8 @@ import {
 } from "../../lib/words";
 import { AskForm } from "./ask-form";
 import { ButtonLink } from "./button-link";
-import { HousePhoto } from "./house-photo";
+import { Extras } from "./extras";
+import { HousePhoto, hasPicture } from "./house-photo";
 import { KeepSync } from "./keep";
 import { PageSection, PageTitle, textLink } from "./page-section";
 import { SiteFrame } from "./site-frame";
@@ -43,7 +46,7 @@ export function AskPage({
   action?: string;
 }) {
   const { copy, phone, locale } = agency;
-  const { ask, why, engine } = copy;
+  const { ask, why, engine, noPhone } = copy;
   const isEngine = agency.booking.kind === "engine";
   const places = all.slice(0, mostKept);
   const leftOut = all.slice(mostKept).map(({ place }) => place);
@@ -77,6 +80,8 @@ export function AskPage({
       ? { place, booking, total: cost.total }
       : [];
   });
+  const hasPictures = fits.some(({ place }) => hasPicture(place));
+  const extras = sayExtras(agency, fits);
   // Said once, unless one of the houses is in another system.
   const notes = new Set(bookings.map(({ booking }) => booking.note));
 
@@ -96,7 +101,10 @@ export function AskPage({
       )}
       <p className="mt-4 text-base md:text-lg">
         {nights && fits.length > 0
-          ? sayStay({ ...search, ...nights })
+          ? sayStay(
+              { ...search, ...nights },
+              fits.map(({ place }) => place),
+            )
           : sayWho(search)}
         {". "}
         <SiteLink href={toRoad} className={textLink}>
@@ -135,11 +143,18 @@ export function AskPage({
             {bookings.map(({ place, booking, total }) => (
               <li
                 key={place.slug}
-                className="grid grid-cols-[5rem_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 py-5 md:grid-cols-[10rem_minmax(0,1fr)_auto] md:gap-x-6"
+                className={cn(
+                  "grid items-start gap-x-4 gap-y-3 py-5 md:gap-x-6",
+                  hasPictures
+                    ? "grid-cols-[5rem_minmax(0,1fr)_auto] md:grid-cols-[10rem_minmax(0,1fr)_auto]"
+                    : "grid-cols-[minmax(0,1fr)_auto]",
+                )}
               >
-                <div className="relative aspect-4/3 overflow-hidden rounded-lg bg-muted [&_img]:absolute [&_img]:size-full [&_img]:object-cover">
-                  <HousePhoto place={place} sizes="160px" />
-                </div>
+                {hasPictures && (
+                  <div className="relative aspect-4/3 overflow-hidden rounded-lg bg-muted [&_img]:absolute [&_img]:size-full [&_img]:object-cover">
+                    <HousePhoto place={place} sizes="160px" />
+                  </div>
+                )}
                 <div className="min-w-0">
                   <h2 className="text-xl leading-tight font-semibold text-balance wrap-anywhere md:text-2xl md:leading-tight">
                     {place.name}
@@ -156,7 +171,12 @@ export function AskPage({
                 <ButtonLink
                   href={booking.href}
                   aria-label={`${booking.label}, ${place.name}`}
-                  className="col-span-3 min-h-11 justify-self-start md:col-span-2 md:col-start-2"
+                  className={cn(
+                    "min-h-11 justify-self-start",
+                    hasPictures
+                      ? "col-span-3 md:col-span-2 md:col-start-2"
+                      : "col-span-2",
+                  )}
                 >
                   {booking.label}
                 </ButtonLink>
@@ -164,11 +184,14 @@ export function AskPage({
             ))}
           </ol>
         )}
+        {bookings.length > 0 && (
+          <Extras title={copy.price.extras} lines={extras} />
+        )}
         {!isEngine && fits.length > 0 && (
           <AskForm
             // Other nights or houses are another question. Another order isn't.
             key={toQuery(search, slugs.toSorted())}
-            words={ask}
+            words={phone ? ask : { ...ask, failed: noPhone.askFailed }}
             phone={phone}
             clock={getClock(agency)}
             privacyHref={
@@ -177,7 +200,8 @@ export function AskPage({
                 : agency.privacyHref
             }
             roadHref={to(agency, "/")}
-            roadLabel={copy.nav.houses}
+            roadLabel={copy.home.menu}
+            privacyLabel={copy.footer.privacy}
             pageHref={toHref(agency, "/ask", search)}
             nights={{ arrive: arrive ?? "", leave: leave ?? "" }}
             party={{
@@ -192,8 +216,9 @@ export function AskPage({
                 "total" in cost
                   ? sayMoney({ locale, currency: agency.currency }, cost.total)
                   : "",
-              photo: <HousePhoto place={place} sizes="160px" />,
+              photo: hasPictures && <HousePhoto place={place} sizes="160px" />,
             }))}
+            extras={<Extras title={copy.price.extras} lines={extras} />}
             leftOut={leftOut.map(({ slug }) => slug)}
             onSend={onSend}
             action={action}

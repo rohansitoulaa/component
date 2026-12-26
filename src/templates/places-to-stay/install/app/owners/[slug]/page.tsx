@@ -5,7 +5,7 @@ import { FailedPage } from "../../../components/site/failed-page";
 import { OwnerPage } from "../../../components/site/owner-page";
 import { agency } from "../../../lib/agency";
 import { api } from "../../../lib/data";
-import { hasOwnPage } from "../../../lib/owned";
+import { getOwnersWithPage } from "../../../lib/owned";
 import { usualParty } from "../../../lib/search";
 import { fill } from "../../../lib/words";
 
@@ -14,8 +14,8 @@ type Props = { params: Promise<{ slug: string }> };
 async function getOwner(slug: string) {
   const owners = await api.getOwners();
   if (!owners.ok) return owners;
-  const owner = owners.data.find((one) => one.slug === slug);
-  return owner && hasOwnPage(owner)
+  const owner = getOwnersWithPage(owners.data).find((one) => one.slug === slug);
+  return owner
     ? { ok: true as const, data: owner }
     : { ok: false as const, problem: "not-found" as const };
 }
@@ -23,7 +23,7 @@ async function getOwner(slug: string) {
 export async function generateStaticParams() {
   const owners = await api.getOwners();
   return owners.ok
-    ? owners.data.filter(hasOwnPage).map(({ slug }) => ({ slug }))
+    ? getOwnersWithPage(owners.data).map(({ slug }) => ({ slug }))
     : [];
 }
 
@@ -53,7 +53,7 @@ export default async function Page({ params }: Props) {
       usualParty,
     ));
   if (!owner.ok || !houses || !houses.ok) {
-    return <FailedPage agency={agency} current="keys" />;
+    return <FailedPage agency={agency} current={agency.pages.people?.path} />;
   }
   return (
     <OwnerPage

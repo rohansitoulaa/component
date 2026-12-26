@@ -7,6 +7,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { cn } from "@/lib/utils";
 import { Alert } from "@/library/alert/alert";
 import { Button, getButtonClass } from "@/library/button/button";
 import { TextArea } from "@/library/text-area/text-area";
@@ -19,11 +20,18 @@ import { trapField } from "@/templates/shared/lib/trap";
 import type { Copy } from "../../lib/agency-type";
 import type { AskAnswer } from "../../lib/ask-answer";
 import type { Nights, Party } from "../../lib/places-type";
+import { labels } from "../../lib/words";
 import { setKept } from "./kept";
 import { textLink } from "./page-section";
 import { useScripts } from "./use-scripts";
 
-type House = { slug: string; name: string; total: string; photo: ReactNode };
+type House = {
+  slug: string;
+  name: string;
+  total: string;
+  /** All of them have one, or none has. */
+  photo: ReactNode;
+};
 type Move = "up" | "down";
 type Status =
   | { kind: "open" | "sending" }
@@ -41,12 +49,14 @@ export function AskForm({
   phone,
   clock,
   privacyHref,
+  privacyLabel,
   roadHref,
   roadLabel,
   pageHref,
   nights,
   party,
   houses,
+  extras,
   leftOut,
   onSend,
   action,
@@ -56,6 +66,7 @@ export function AskForm({
   phone: Site["phone"];
   clock: Clock;
   privacyHref?: string;
+  privacyLabel: string;
   roadHref: string;
   roadLabel: string;
   /** This page with its nights and people, without houses. */
@@ -64,6 +75,8 @@ export function AskForm({
   party: Party;
   /** Those that fit, in the order of the address. */
   houses: House[];
+  /** What can come on top, under the list. */
+  extras: ReactNode;
   /** The slugs that didn't fit in. Without scripts one moves up when there is room. */
   leftOut: string[];
   onSend: (form: FormData) => Promise<AskAnswer>;
@@ -168,7 +181,11 @@ export function AskForm({
     }
     setStatus(
       sent
-        ? { kind: "sent", email, when: getRingBack(clock, now) }
+        ? {
+            kind: "sent",
+            email,
+            when: clock.hours.length > 0 ? getRingBack(clock, now) : "",
+          }
         : { kind: "failed", why },
     );
   }
@@ -186,7 +203,8 @@ export function AskForm({
         <p className="mt-4 text-lg text-pretty wrap-anywhere">
           {words.sent
             .replace("{email}", () => status.email)
-            .replace("{when}", status.when)}
+            // Without hours nobody can say when.
+            .replace(status.when ? "{when}" : " {when}", status.when)}
         </p>
         <ol className="mt-6 list-decimal space-y-2 pl-6 text-lg">
           {inOrder.map(({ slug, name, total }) => (
@@ -211,7 +229,7 @@ export function AskForm({
         ? words.overPage
         : status.why === "changed"
           ? words.changedPage
-          : words.failed.replace("{phone}", phone.label);
+          : words.failed.replace("{phone}", phone?.label ?? "");
 
   return (
     <>
@@ -243,11 +261,18 @@ export function AskForm({
               return (
                 <li
                   key={slug}
-                  className="grid grid-cols-[5rem_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 py-5 md:grid-cols-[10rem_minmax(0,1fr)_auto] md:gap-x-6"
+                  className={cn(
+                    "grid items-start gap-x-4 gap-y-3 py-5 md:gap-x-6",
+                    photo
+                      ? "grid-cols-[5rem_minmax(0,1fr)_auto] md:grid-cols-[10rem_minmax(0,1fr)_auto]"
+                      : "grid-cols-[minmax(0,1fr)_auto]",
+                  )}
                 >
-                  <div className="relative aspect-4/3 overflow-hidden rounded-lg bg-muted md:row-span-2 [&_img]:absolute [&_img]:size-full [&_img]:object-cover">
-                    {photo}
-                  </div>
+                  {photo && (
+                    <div className="relative aspect-4/3 overflow-hidden rounded-lg bg-muted md:row-span-2 [&_img]:absolute [&_img]:size-full [&_img]:object-cover">
+                      {photo}
+                    </div>
+                  )}
                   <div>
                     <h3 className="text-xl leading-tight font-semibold text-balance wrap-anywhere md:text-2xl md:leading-tight">
                       {name}
@@ -265,7 +290,14 @@ export function AskForm({
                     {total}
                   </p>
                   {inOrder.length > 1 && (
-                    <div className="col-span-3 flex flex-wrap gap-2 md:col-span-2 md:col-start-2">
+                    <div
+                      className={cn(
+                        "flex flex-wrap gap-2",
+                        photo
+                          ? "col-span-3 md:col-span-2 md:col-start-2"
+                          : "col-span-2",
+                      )}
+                    >
                       {moves.map((move) =>
                         hasScripts ? (
                           <button
@@ -316,6 +348,7 @@ export function AskForm({
               );
             })}
           </ol>
+          {extras}
           <p role="status" className="sr-only">
             {said}
           </p>
@@ -358,7 +391,7 @@ export function AskForm({
           />
           <div aria-hidden className="sr-only">
             <label>
-              Leave this empty
+              {labels.trap}
               <input
                 data-trap
                 name={trapField}
@@ -394,7 +427,7 @@ export function AskForm({
               <>
                 {" "}
                 <SiteLink href={privacyHref} className={textLink}>
-                  Privacy
+                  {privacyLabel}
                 </SiteLink>
               </>
             )}

@@ -47,7 +47,7 @@ type Files = {
   places: Place[];
   gone?: GoneHouse[];
   owners: Owner[];
-  site: Pick<StaySite, "now" | "timeZone" | "fees">;
+  site: Pick<StaySite, "now" | "timeZone" | "fees" | "usualNights">;
 };
 
 /** What the files answer, at once. The preview asks this one. */
@@ -55,19 +55,30 @@ export function createAnswers({ places, gone = [], owners, site }: Files) {
   const inOrder = sortByRoad(places);
   const shape = getShape(places);
   // Asked each time, because the site runs for longer than a day.
-  const getTerms = (): Terms => ({ today: getToday(site), fees: site.fees });
+  const getTerms = (): Terms => ({
+    today: getToday(site),
+    fees: site.fees,
+    usualNights: site.usualNights,
+  });
 
   return {
     getPlaces({ area: asked, ...rest }: Search): Result<PlacePage> {
       // Anybody can write an address. An area that isn't there is none.
       const area = shape.groups.find((group) => group.area === asked)?.area;
-      const search = { ...rest, ...(area && { area }) };
+      // Where one house doesn't say its bedrooms, nobody can leave houses out by
+      // them: that one would be gone without a word.
+      const search = {
+        ...rest,
+        ...(!shape.hasBedrooms && { bedrooms: undefined }),
+        ...(area && { area }),
+      };
       const { bedrooms = 0, sort } = search;
       const terms = getTerms();
       const offers = inOrder
         .filter(
           (place) =>
-            (!area || place.area === area) && place.bedrooms.length >= bedrooms,
+            (!area || place.area === area) &&
+            (place.bedrooms?.length ?? 0) >= bedrooms,
         )
         .map((place) => getOffer(place, search, terms));
 

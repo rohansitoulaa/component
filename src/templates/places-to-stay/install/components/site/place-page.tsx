@@ -1,14 +1,13 @@
 import type { ReactNode } from "react";
 import { PhotoGallery } from "@/library/photo-gallery/photo-gallery";
 import { RoadStrip } from "@/library/road-list/road-list";
-import { StayCost } from "@/library/stay-cost/stay-cost";
 import { SiteLink } from "@/templates/shared/components/site/site-link";
 import { SitePhoto } from "@/templates/shared/components/site/site-photo";
 import { to } from "@/templates/shared/lib/site";
 import { countNights } from "@/templates/shared/lib/nights";
 import type { Agency } from "../../lib/agency-type";
 import { getBooking } from "../../lib/booking";
-import { hasOwnPage } from "../../lib/owned";
+import { getOwnersWithPage } from "../../lib/owned";
 import type {
   OwnerWithHouses,
   PlaceWithCost,
@@ -17,7 +16,10 @@ import type {
 import { toHref } from "../../lib/search";
 import {
   fill,
+  sayAllIn,
   sayDogs,
+  sayExtraEach,
+  sayExtras,
   sayLength,
   sayMoney,
   sayNights,
@@ -26,6 +28,9 @@ import {
   sayWho,
   sayWhy,
 } from "../../lib/words";
+import { Bill } from "./bill";
+import { Extras } from "./extras";
+import { hasPicture } from "./house-photo";
 import { KeepBox } from "./keep";
 import { PageTitle, textLink } from "./page-section";
 import { manyPhotos, PlacePhotos } from "./place-photos";
@@ -38,17 +43,19 @@ export function PlacePage({
   agency,
   today,
   search,
-  offer: { place, cost },
-  owner,
+  offer,
+  owners,
   navigate,
 }: {
   agency: Agency;
   today: string;
   search: Search;
   offer: PlaceWithCost;
-  owner?: OwnerWithHouses;
+  /** All of them, or none when they can't be read. */
+  owners: OwnerWithHouses[];
   navigate?: Navigate;
 }) {
+  const { place, cost } = offer;
   const { copy, locale, currency } = agency;
   const { place: words } = copy;
   const { slug, name, line, road, area, photos, deposit } = place;
@@ -56,6 +63,10 @@ export function PlacePage({
   const path = `/places/${slug}`;
   const nights = arrive && leave ? { arrive, leave } : undefined;
   const length = nights && sayLength(countNights(nights.arrive, nights.leave));
+  const owner = owners.find((one) => one.slug === place.owner);
+  const hasOwnerPage = owner && getOwnersWithPage(owners).includes(owner);
+  const allIn = sayAllIn([place]);
+  const extras = sayExtras(agency, [offer]);
   const season = "season" in cost ? cost : undefined;
   const stops = agency.onTheWay.filter((stop) => stop.area === area);
   const booking = getBooking(agency, place, search);
@@ -67,7 +78,7 @@ export function PlacePage({
   return (
     <SiteFrame
       agency={agency}
-      current="houses"
+      current="/"
       bar={
         cost.ok && (
           <PriceBar
@@ -77,7 +88,7 @@ export function PlacePage({
                 : "total" in cost && sayMoney(agency, cost.total)
             }
             detail={
-              season ? saySeason(season, search) : `${length}, everything in`
+              season ? saySeason(season, search, place) : `${length}, ${allIn}`
             }
             action={
               season
@@ -93,7 +104,9 @@ export function PlacePage({
         )
       }
     >
-      <PlacePhotos place={place} label={words.allPhotos} />
+      {hasPicture(place) && (
+        <PlacePhotos place={place} label={words.allPhotos} />
+      )}
       <div className="px-4 py-8 md:px-8 md:py-8 xl:px-20">
         <div className="mx-auto grid max-w-7xl gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_1fr]">
           <div>
@@ -125,7 +138,7 @@ export function PlacePage({
                     {sayRange(agency, season)}
                   </span>
                   <span className="mt-1 block text-base text-pretty text-muted-foreground">
-                    {saySeason(season, search)}
+                    {saySeason(season, search, place)}
                   </span>
                 </p>
               )}
@@ -143,19 +156,30 @@ export function PlacePage({
                 words={words}
               />
               {!season && (
-                <StayCost
+                <Bill
                   title={
                     "total" in cost
-                      ? `${length}, everything in`
+                      ? `${length}, ${allIn}`
                       : (length ?? sayWho(search))
                   }
                   {...("total" in cost
                     ? {
                         lines: cost.lines,
                         total: cost.total,
-                        after:
-                          deposit &&
-                          `${fill(words.deposit, { amount: sayMoney(agency, deposit.amount) })} ${deposit.text}`,
+                        totalLabel: copy.price.total,
+                        after: (extras.length > 0 || deposit) && (
+                          <>
+                            <Extras title={copy.price.extras} lines={extras} />
+                            {deposit && (
+                              <p className="mt-4 first:mt-0">
+                                {fill(words.deposit, {
+                                  amount: sayMoney(agency, deposit.amount),
+                                })}{" "}
+                                {deposit.text}
+                              </p>
+                            )}
+                          </>
+                        ),
                         note: booking?.note ?? words.note,
                         action: { label: action.label, href: action.href },
                       }
@@ -183,20 +207,26 @@ export function PlacePage({
             <section>
               <SectionTitle>{words.factsTitle}</SectionTitle>
               <dl className="mt-4 divide-y divide-border border-y border-border text-base md:text-lg">
-                <Fact name={words.bedsLabel}>
-                  {place.bedrooms.map((room) => (
-                    <span key={room.name} className="block">
-                      {room.name}: {room.beds}
-                    </span>
-                  ))}
-                </Fact>
-                <Fact name={words.bathroomsLabel}>
-                  {place.bathrooms.map((room) => (
-                    <span key={room} className="block">
-                      {room}
-                    </span>
-                  ))}
-                </Fact>
+                {place.bedrooms ? (
+                  <Fact name={words.bedsLabel}>
+                    {place.bedrooms.map((room) => (
+                      <span key={room.name} className="block">
+                        {room.name}: {room.beds}
+                      </span>
+                    ))}
+                  </Fact>
+                ) : (
+                  <Fact name={copy.side.rows.sleeps}>{place.sleeps}</Fact>
+                )}
+                {place.bathrooms && (
+                  <Fact name={words.bathroomsLabel}>
+                    {place.bathrooms.map((room) => (
+                      <span key={room} className="block">
+                        {room}
+                      </span>
+                    ))}
+                  </Fact>
+                )}
                 {!place.facts.some((fact) => fact.name === words.dogsLabel) && (
                   <Fact name={words.dogsLabel}>{sayDogs(place.dogs)}</Fact>
                 )}
@@ -207,22 +237,26 @@ export function PlacePage({
                 ))}
                 {place.extras?.map((extra) => (
                   <Fact key={extra.name} name={extra.name}>
-                    {sayMoney(agency, extra.amount)}
+                    {sayExtraEach(agency, extra)}
                   </Fact>
                 ))}
               </dl>
             </section>
-            <section>
-              <SectionTitle>{words.rulesTitle}</SectionTitle>
-              <dl className="mt-4 space-y-6 text-base md:text-lg">
-                {place.rules.map(({ question, answer }) => (
-                  <div key={question}>
-                    <dt className="font-semibold text-pretty">{question}</dt>
-                    <dd className="mt-1 max-w-[60ch] text-pretty">{answer}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
+            {place.rules.length > 0 && (
+              <section>
+                <SectionTitle>{words.rulesTitle}</SectionTitle>
+                <dl className="mt-4 space-y-6 text-base md:text-lg">
+                  {place.rules.map(({ question, answer }) => (
+                    <div key={question}>
+                      <dt className="font-semibold text-pretty">{question}</dt>
+                      <dd className="mt-1 max-w-[60ch] text-pretty">
+                        {answer}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
             {owner && (
               <section>
                 <SectionTitle>{words.ownerTitle}</SectionTitle>
@@ -230,7 +264,7 @@ export function PlacePage({
                   <strong className="font-semibold">{owner.name}.</strong>{" "}
                   {owner.line}
                 </p>
-                {hasOwnPage(owner) && (
+                {hasOwnerPage && (
                   <p className="mt-2 text-base md:text-lg">
                     <SiteLink
                       href={to(agency, `/owners/${owner.slug}`)}

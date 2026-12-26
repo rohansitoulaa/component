@@ -1,15 +1,13 @@
 import { addDays } from "@/templates/shared/lib/nights";
 import { getCost } from "./cost";
 import type { Party, Place, Season, SeasonCost, Terms } from "./places-type";
-import { getSeason } from "./rules";
+import { getFewest, getSeason, getSeasons } from "./rules";
 
 /* What a stay costs before anybody has picked nights. A lowest price of the
    whole year would be one for January beside a photo of June. */
 
 /** Who looks today comes in about four weeks. */
 const daysAhead = 28;
-/** What it is for, unless the house wants more. */
-const usualNights = 3;
 
 /** One summer is one time, also with two prices in it. */
 function getTimes(seasons: Season[]) {
@@ -50,15 +48,15 @@ function getTotals(
 }
 
 /** What these people pay in the coming season, from the least to the most, for
-    three nights or the fewest that the house takes then. */
+    the usual stay of the site or the fewest nights that the house takes then. */
 export function getSeasonPrice(
   place: Place,
   party: Party,
   terms: Terms,
 ): SeasonCost | undefined {
-  const { today } = terms;
+  const { today, usualNights } = terms;
   const [soon, end] = [addDays(today, daysAhead), addDays(today, 365)];
-  const times = getTimes(place.seasons).map((seasons) => ({
+  const times = getTimes(getSeasons(place)).map((seasons) => ({
     seasons,
     from: seasons[0].from > today ? seasons[0].from : today,
     until: seasons[seasons.length - 1].until,
@@ -67,7 +65,7 @@ export function getSeasonPrice(
   // What is nearly over counts only when nothing comes after it.
   const ending = times.filter(({ until }) => until >= today && until < soon);
   for (const { seasons, from, until } of [...coming, ...ending]) {
-    const fewest = Math.min(...seasons.map(({ minNights }) => minNights));
+    const fewest = Math.min(...seasons.map(getFewest));
     // A week more, because the fewest can end on a day when nobody may leave.
     for (let more = 0; more < 7; more++) {
       const nights = Math.max(usualNights, fewest) + more;

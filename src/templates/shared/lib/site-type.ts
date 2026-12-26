@@ -42,7 +42,8 @@ export type Review = {
   source: "made-up" | { where: string; url?: string; allowedOn: string };
 };
 
-/** What every business has. The trade adds the rest. */
+/** What every business has. The trade adds the rest. What nobody knows yet is
+    left out: the pages do without it, and the build lists it. */
 export type Site = {
   /** Only Magpie's preview sets this. */
   base?: string;
@@ -57,9 +58,9 @@ export type Site = {
   url: string;
   /** The closest type at schema.org: RoofingContractor, Plumber, Electrician. A trade without its own, such as a cleaner, takes HomeAndConstructionBusiness. */
   schemaType: string;
-  phone: { label: string; href: `tel:+${string}` };
-  email: string;
-  address: {
+  phone?: { label: string; href: `tel:+${string}` };
+  email?: string;
+  address?: {
     place: string;
     street: string;
     town: string;
@@ -75,12 +76,13 @@ export type Site = {
   currency: string;
   /** As 24-hour HH:MM. Days that aren't in it are closed. */
   /** "17:00" to "02:00" ends in the night after, and "00:00" to "00:00" is all day. */
+  /** Empty for "in the evening" or whatever has no hour. Then `hoursLabel` stands there at any time. */
   hours: { days: Day[]; opens: string; closes: string }[];
   /** Days it is shut all the same: "12-25" every year, "2026-12-24" once. */
   closedOn?: string[];
   hoursLabel: string;
-  /** What to say about who picks up. */
-  answers: {
+  /** What to say about who picks up. Only with `hours`. */
+  answers?: {
     /** In the first HTML, true at any hour. */
     always: string;
     /** {time} is when it closes that day, here and in `openShort`. */
@@ -97,3 +99,7 @@ export type Site = {
   profiles?: string[];
   privacyHref?: string;
 };
+
+/** A business that people ring, so nothing goes without a number and hours. */
+export type ReachableSite = Site &
+  Required<Pick<Site, "phone" | "email" | "address" | "answers">>;

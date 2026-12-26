@@ -14,6 +14,7 @@ export function Filters({
   path,
   search,
   areas,
+  hasBedrooms,
   found,
   words,
   onChange,
@@ -23,6 +24,7 @@ export function Filters({
   search: Search;
   /** With one alone there is nothing to choose. */
   areas: string[];
+  hasBedrooms: boolean;
   /** How many fit now. */
   found: number;
   words: Copy["filters"];
@@ -62,16 +64,20 @@ export function Filters({
                 },
               ]
             : []),
-          {
-            name: "bedrooms",
-            label: words.bedrooms,
-            value: bedrooms ? String(bedrooms) : "",
-            anyLabel: words.any,
-            options: [2, 3, 4, 5].map((count) => ({
-              value: String(count),
-              label: fill(words.atLeast, { count }),
-            })),
-          },
+          ...(hasBedrooms
+            ? [
+                {
+                  name: "bedrooms",
+                  label: words.bedrooms,
+                  value: bedrooms ? String(bedrooms) : "",
+                  anyLabel: words.any,
+                  options: [2, 3, 4, 5].map((count) => ({
+                    value: String(count),
+                    label: fill(words.atLeast, { count }),
+                  })),
+                },
+              ]
+            : []),
         ]}
         onChange={(values) =>
           onChange({

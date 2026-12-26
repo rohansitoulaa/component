@@ -3,17 +3,47 @@ import {
   type Leftover,
 } from "@/templates/shared/lib/find-leftovers";
 import { getLeftovers } from "@/templates/shared/lib/launch";
-import { getToday } from "@/templates/shared/lib/nights";
+import { addDays, getToday } from "@/templates/shared/lib/nights";
 import { agency } from "./agency";
 import type { Agency } from "./agency-type";
+import { exampleNames, exampleWords } from "./example-names";
 import { owners } from "./owners";
-import { places } from "./places";
+import { gone, places } from "./places";
+import { toWholeWeeks } from "./rules";
 import type { Place } from "./places-type";
 import { getSeasonPrice } from "./season-price";
 
+const weekday = (day: string) =>
+  new Date(`${day}T00:00Z`).toLocaleDateString("en-GB", {
+    timeZone: "UTC",
+    weekday: "long",
+  });
+
+/** The houses by what there is to say about them, each text once. */
+function group(houses: Place[], say: (place: Place) => string[]) {
+  const found = new Map<string, string[]>();
+  for (const place of houses)
+    for (const text of new Set(say(place)))
+      found.set(text, [...(found.get(text) ?? []), place.name]);
+  return [...found].map(([text, names]) => `${text}: ${names.join(", ")}`);
+}
+
+/** Seasons in which people change on one day, and that don't start and end on
+    it. The site counts whole weeks, and only the client knows if that is right. */
+const getBorders = (today: string) => (place: Place) =>
+  place.seasons
+    .filter(({ until }) => until >= today)
+    .flatMap((season) => {
+      const { name, from, until } = season;
+      const whole = toWholeWeeks(season);
+      if (whole.from === from && whole.until === until) return [];
+      const day = weekday(whole.from);
+      return `Ask the client: "${name}" goes by whole weeks from ${day} to ${day}, but from ${from} (${weekday(from)}) until ${until} (${weekday(until)}) aren't whole ones. The site counts the weeks at both ends as part of it, ${whole.from} to ${addDays(whole.until, 1)}. If that is right, write from "${whole.from}" until "${whole.until}"`;
+    });
+
 /** What only a site with houses to stay in has to check. */
 export function getHouseChecks(
-  { booking, fees, ...site }: Agency,
+  { booking, fees, usualNights, ...site }: Agency,
   houses: Place[],
 ): Leftover[] {
   const today = getToday(site);
@@ -27,7 +57,7 @@ export function getHouseChecks(
       !getSeasonPrice(
         place,
         { adults: 1, children: 0, dogs: 0 },
-        { today, fees },
+        { today, fees, usualNights },
       ),
   );
   const noPhoto = houses.filter(({ photos }) => photos.length === 0);
@@ -47,15 +77,40 @@ export function getHouseChecks(
         JSON.stringify([place.line, place.facts, place.rules]),
       ),
   );
+  const noMinimum = group(houses, ({ seasons }) =>
+    seasons.flatMap(({ name, until, minNights, changeOn }) =>
+      until >= today && minNights === undefined && changeOn === undefined
+        ? `Nobody has said how many nights at least "${name}", so one will do`
+        : [],
+    ),
+  );
   const legal = findPlaces(site.legal, (text) => /made up/i.test(text));
   const names = (found: Place[]) => found.map(({ name }) => name);
 
   return [
     ...(legal ? [hides(`Made up, in \`legal\`: ${legal}`)] : []),
+    ...(site.legal.company ? [] : [hides("Nobody runs this: legal.company")]),
+    ...group(houses, getBorders(today)).map(hides),
+    ...noMinimum.map(lists),
     ...list(names(noPrice), "No price for the next twelve months"),
-    ...list(names(noPhoto), "No photo yet, so its minutes stand there", lists),
+    ...list(names(noPhoto), "No photo yet, so no page shows one", lists),
     ...list([...new Set(shared)], "One photo for more than one house"),
     ...list(names(onlySaid), "A fee in a sentence that isn't in `fees`"),
+    ...list(
+      names(houses.filter(({ bedrooms }) => !bedrooms)),
+      "Not known yet, so no page says it: bedrooms",
+      lists,
+    ),
+    ...list(
+      names(houses.filter(({ bathrooms }) => !bathrooms)),
+      "Not known yet, so no page says it: bathrooms",
+      lists,
+    ),
+    ...list(
+      names(houses.filter(({ dogs }) => dogs === "yes")),
+      "Dogs can come, and nobody has said how many",
+      lists,
+    ),
     ...(booking.kind === "engine"
       ? [
           lists(
@@ -69,22 +124,16 @@ export function getHouseChecks(
 const site = {
   ...agency,
   places: agency.data === "file" ? places : [],
+  gone: agency.data === "file" ? gone : [],
   owners,
 };
 
 /** What has to go or is missing before this site can go live. */
 export const leftovers = getLeftovers(site, {
   // Take one out if it is really a name of the client's.
-  words: [
-    "Varnside",
-    "The Mill",
-    "Resi",
-    "Lechners",
-    "Burgi",
-    "Under the Tooth",
-    "Weir House",
-    "Last Stop",
-  ],
+  words: exampleNames,
+  // These can be true for the client as well.
+  names: exampleWords,
   checks: getHouseChecks(agency, site.places),
   hasForm: agency.booking.kind === "request",
 });

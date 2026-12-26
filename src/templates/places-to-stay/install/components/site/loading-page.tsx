@@ -25,7 +25,7 @@ export function LoadingPage({
       <noscript>
         <style>{styles}</style>
       </noscript>
-      <SiteFrame agency={agency} current="houses">
+      <SiteFrame agency={agency} current="/">
         <Road
           site={{ base: agency.base, locale: agency.locale }}
           path="/"
@@ -33,6 +33,7 @@ export function LoadingPage({
           today={today}
           isFolded
           pick={agency.copy.home.pick}
+          submitLabel={agency.copy.home.show}
           navigate={navigate}
           lists={[
             {

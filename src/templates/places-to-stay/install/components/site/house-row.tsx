@@ -55,10 +55,10 @@ export function getHouseRow({
             {sayRange(agency, season)}
           </span>
         )}
-        {saySeason(season, search)}
+        {saySeason(season, search, place)}
       </>
     ) : (
-      stay && sayStay(stay)
+      stay && sayStay(stay, [place])
     ),
   };
 }

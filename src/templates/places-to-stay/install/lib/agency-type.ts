@@ -10,22 +10,50 @@ export type OnTheWay = {
   name: string;
   /** A sentence, for the list. Without one it is only on the road lying down. */
   text?: string;
-  /** What the page of the valley says about it. */
+  /** What the page about the place says about it. */
   more: string;
+};
+
+/** A page beside the houses. Everything about it is in this one entry. */
+export type OwnPage = {
+  /** Its address, such as "/valley". One word after the slash. */
+  path: `/${string}`;
+  /** What it is called in the menu. */
+  menu: string;
+  /** For the tab and search results. */
+  metaTitle: string;
+  metaDescription: string;
+  title: string;
+  /** {houses} is how many there are, in words. */
+  paragraphs: string[];
+  photo?: Photo;
+  questionsTitle: string;
+  /** Without any, they aren't on the page. */
+  questions: Question[];
 };
 
 /** Everything that isn't a house or an owner. */
 export type Agency = Site &
   StaySite & {
     onTheWay: OnTheWay[];
-    /** Who runs this, and what happens to what somebody writes. */
-    legal: { company: string; imprint: Legal; privacy: Legal };
-    photos: {
-      /** Beside the title of the first page. */
-      home: Photo;
-      valley: Photo;
-      river: Photo;
-      keys: Photo;
+    /** Who runs this, and what happens to what somebody writes. Without a `company` the footer names nobody. */
+    legal: { company?: string; imprint: Legal; privacy: Legal };
+    /** Beside the title of the first page. Without it the title has the whole width. */
+    homePhoto?: Photo;
+    /** Leave one out, and no page links to it. */
+    pages: {
+      /** Where it is, and how to get there. */
+      around?: OwnPage & {
+        /** Over what you pass on the way. */
+        stopsTitle: string;
+        /** One more thing to tell, with a photo on the other side. */
+        second?: { title: string; paragraphs: string[]; photo?: Photo };
+      };
+      /** Who answers, and with several owners who they are. */
+      people?: OwnPage & {
+        /** Over the owners. {owners} and {houses} are how many. */
+        ownersTitle: string;
+      };
     };
     look: {
       mode: "light" | "dark" | "system";
@@ -43,10 +71,11 @@ export type Legal = {
 
 /** Every sentence that isn't about one house. A {gap} is filled by the page. */
 export type Copy = {
-  nav: { houses: string; valley: string; keys: string };
   /** On the button that rings. */
   ring: string;
   home: {
+    /** What the houses are called in the menu. */
+    menu: string;
     /** {count} houses in words. */
     title: string;
     text: string;
@@ -61,6 +90,8 @@ export type Copy = {
     keepHint: string;
     /** On a phone, on the line that opens the search. */
     pick: string;
+    /** On the button that searches. */
+    show: string;
     /** When no house has the beds: "{house} takes {count}". */
     largest: string;
     /** Above those that don't fit. */
@@ -118,6 +149,12 @@ export type Copy = {
     seeCost: string;
     /** What happens after "Ask". */
     note: string;
+  };
+  price: {
+    /** Before the sum. */
+    total: string;
+    /** Under the sum, over what somebody can choose. */
+    extras: string;
   };
   /** Why a house doesn't fit. */
   why: {
@@ -218,26 +255,6 @@ export type Copy = {
     /** The rules or a price changed while the page was open. */
     changedPage: string;
   };
-  valley: {
-    metaTitle: string;
-    metaDescription: string;
-    title: string;
-    paragraphs: string[];
-    busTitle: string;
-    riverTitle: string;
-    river: string[];
-    questionsTitle: string;
-    questions: Question[];
-  };
-  keys: {
-    metaTitle: string;
-    metaDescription: string;
-    title: string;
-    paragraphs: string[];
-    questionsTitle: string;
-    questions: Question[];
-    ownersTitle: string;
-  };
   owner: { metaDescription: string; housesTitle: string };
   notFound: {
     title: string;
@@ -253,5 +270,12 @@ export type Copy = {
   };
   /** When the houses can't be read. */
   failed: { title: string; text: string };
+  /** Said instead, as long as the site has no number. */
+  noPhone: {
+    failed: string;
+    askFailed: string;
+    /** For the page without scripts. */
+    askFailedPage: string;
+  };
   footer: { join: string; imprint: string; privacy: string };
 };

@@ -21,6 +21,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { after, afterEach } from "node:test";
+import { openChrome } from "../../../scripts/chrome.mjs";
 import "../library.mjs";
 
 const gallery = "http://localhost:3100";
@@ -126,6 +127,8 @@ const slugs = {
   places: [...places, ...gone].map(({ slug }) => slug),
   owners: withPage.map(({ slug }) => slug),
   ask: ["sent", "not-sent", "not-sent-over", "not-sent-changed"],
+  // The pages beside the houses, at the first level.
+  pages: ["valley", "keys"],
 };
 
 /** Every address that the folder of pages makes, with each house and owner. */
@@ -134,10 +137,10 @@ const getAddresses = () =>
     .map((file) => file.replaceAll("\\", "/"))
     .filter((file) => /(^|\/)(page|route)\.tsx?$/.test(file))
     .flatMap((file) => {
-      const [parent, last] = file.split("/").slice(0, -1).slice(-2);
+      const [last, parent] = file.split("/").slice(0, -1).reverse();
       const folder = `/${file.split("/").slice(0, -1).join("/")}`;
       if (!last?.startsWith("[")) return [folder];
-      return slugs[parent].map((slug) => folder.replace(last, slug));
+      return slugs[parent ?? "pages"].map((slug) => folder.replace(last, slug));
     });
 
 const long = "x".repeat(4000);
@@ -164,6 +167,41 @@ const broken = [
   "%E0%A4%A&adults=%",
   `places=${long}&area=${long}`,
 ];
+
+/** A page in Chrome, once everything in it has come. */
+async function openPage(chrome, url, colours = "light") {
+  const { targetId } = await chrome.send("Target.createTarget", {
+    url: "about:blank",
+  });
+  const { sessionId } = await chrome.send("Target.attachToTarget", {
+    targetId,
+    flatten: true,
+  });
+  const send = (method, params) => chrome.send(method, params, sessionId);
+  const run = async (expression) => {
+    const options = { expression, awaitPromise: true, returnByValue: true };
+    return (await send("Runtime.evaluate", options)).result.value;
+  };
+  await send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-color-scheme", value: colours }],
+  });
+  await send("Page.navigate", { url });
+  for (let turn = 0; ; turn++) {
+    const isThere = await run(
+      `location.href !== "about:blank" && document.readyState === "complete"
+        && document.querySelector("h1") !== null`,
+    );
+    if (isThere) break;
+    assert.ok(turn < 200, `${url} doesn't come`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  const close = () => chrome.send("Target.closeTarget", { targetId });
+  return { run, close };
+}
+
+/** The street of a house, its place on a map or how to get in. */
+const tellsWhere =
+  /key ?box|lock ?box|"?(latitude|longitude)"?\s*:|geo:\d|maps\.(google|apple)|openstreetmap/i;
 
 async function read(address) {
   const answer = await fetch(address, { redirect: "manual" });
@@ -208,6 +246,43 @@ test("every address of a fresh install opens, also with parameters that are miss
   assert.doesNotMatch(getLog(), /error|digest|⨯/i);
 });
 
+test("no page asks anybody else for anything, or says where a house stands", async () => {
+  const { address } = await start();
+  const chrome = await openChrome();
+  const [hosts, given, wrong] = [new Set(), [], []];
+  try {
+    for (const one of new Set(getAddresses())) {
+      if (/^\/(ask\/send|llms\.txt)$/.test(one)) continue;
+      const { run, close } = await openPage(chrome, address + one);
+      // To the end of the page, so that what waits for it is asked for too.
+      const found = await run(`new Promise((done) => {
+        scrollTo(0, document.body.scrollHeight);
+        setTimeout(() => done({
+          path: location.pathname,
+          urls: performance.getEntriesByType("resource").map(({ name }) => name),
+          html: document.documentElement.outerHTML,
+        }), 700);
+      })`);
+      if (found.path !== one && one !== "/places") wrong.push(found.path);
+      for (const url of found.urls) {
+        const { host, protocol, pathname } = new URL(url);
+        if (protocol.startsWith("http")) hosts.add(host);
+        if (pathname.endsWith(".js")) given.push(url);
+      }
+      if (tellsWhere.test(found.html)) wrong.push(one);
+      await close();
+    }
+  } finally {
+    await chrome.close();
+  }
+  assert.deepEqual([...hosts], [new URL(address).host]);
+  const scripts = [...new Set(given)];
+  assert.ok(scripts.length > 5, String(scripts.length));
+  for (const url of [...scripts, `${address}/llms.txt`])
+    if (tellsWhere.test((await read(url)).html)) wrong.push(url);
+  assert.deepEqual(wrong, []);
+});
+
 test("a house that was never there is a 404, and one that's gone says so", async () => {
   const { address } = await start();
   for (const one of ["/places/nowhere", "/owners/nowhere", "/ask/yes"])
@@ -216,6 +291,23 @@ test("a house that was never there is a 404, and one that's gone says so", async
   assert.equal(status, 200);
   assert.match(html, /<meta name="robots" content="noindex/);
   assert.ok(html.includes(gone[0].name));
+});
+
+test("a page that isn't there is dark too where everything is", async () => {
+  const { address } = await start();
+  const chrome = await openChrome();
+  try {
+    for (const one of ["/", "/nowhere", "/places/nowhere", "/a/b"]) {
+      const { run, close } = await openPage(chrome, address + one, "dark");
+      const isDark = await run(
+        `document.documentElement.classList.contains("dark")`,
+      );
+      assert.equal(isDark, true, one);
+      await close();
+    }
+  } finally {
+    await chrome.close();
+  }
 });
 
 test("whatever is posted to the question gets an answer and no error", async () => {

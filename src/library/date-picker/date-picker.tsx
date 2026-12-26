@@ -31,10 +31,10 @@ const lines = {
     said: "w-fit max-w-full rounded-lg border border-border bg-popover px-3 py-2 shadow-base",
     calm: "not-group-has-[input:focus]/picker:sr-only",
   },
-  "lg:over": {
-    line: "mt-1.5 min-h-5 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:top-full lg:z-10 lg:min-h-0 lg:noscript:static",
-    said: "lg:w-fit lg:max-w-full lg:rounded-lg lg:border lg:border-border lg:bg-popover lg:px-3 lg:py-2 lg:shadow-base",
-    calm: "lg:not-group-has-[input:focus]/picker:sr-only",
+  "md:over": {
+    line: "mt-1.5 min-h-5 md:pointer-events-none md:absolute md:inset-x-0 md:top-full md:z-10 md:min-h-0 md:noscript:static",
+    said: "md:w-fit md:max-w-full md:rounded-lg md:border md:border-border md:bg-popover md:px-3 md:py-2 md:shadow-base",
+    calm: "md:not-group-has-[input:focus]/picker:sr-only",
   },
 };
 
@@ -122,7 +122,7 @@ export interface DatePickerProps extends Omit<
   hint?: ReactNode;
   /** What's wrong. A new one shakes the field once. */
   error?: string;
-  /** The line for the day in words, the hint and what's wrong. `below` always keeps its room. `over` takes none: it lies over what is below, and only errors stay when nobody is in the field. `lg:over` does that from 1024 pixels up. */
+  /** The line for the day in words, the hint and what's wrong. `below` always keeps its room. `over` takes none: it lies over what is below, and only errors stay when nobody is in the field. `md:over` does that from 768 pixels up. */
   messages?: keyof typeof lines;
   /** Shows a star after the label when `required` is set. Turn it off where `required` comes and goes. */
   requiredMark?: boolean;

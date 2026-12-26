@@ -31,7 +31,7 @@ export default defineComponent({
     "Anything else for the address goes in as hidden inputs between the tags.",
     "Anybody can write an address, so check everything on the server too.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",

@@ -8,6 +8,7 @@ import {
 } from "@/library/stay-search/stay-search";
 import type { Search, Wish } from "../../lib/places-type";
 import { mostPeople, toHref, toQuery } from "../../lib/search";
+import { searchTexts } from "../../lib/words";
 
 /** Goes to an address. Only Magpie's preview has its own. */
 export type Navigate = (
@@ -85,11 +86,10 @@ export function SearchBar({
       maxPeople={mostPeople}
       minDate={today}
       locale={site.locale}
-      texts={
-        pick && isNew
-          ? { noNights: pick, ofYou: () => "", change: "" }
-          : undefined
-      }
+      texts={{
+        ...searchTexts,
+        ...(pick && isNew && { noNights: pick, ofYou: () => "", change: "" }),
+      }}
       submitLabel={submitLabel}
       className={className}
     >

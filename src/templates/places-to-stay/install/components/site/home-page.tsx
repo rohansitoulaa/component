@@ -3,7 +3,6 @@ import { Pagination } from "@/library/pagination/pagination";
 import { RoadList } from "@/library/road-list/road-list";
 import { cn } from "@/lib/utils";
 import { SiteLink } from "@/templates/shared/components/site/site-link";
-import { to } from "@/templates/shared/lib/site";
 import type { Agency } from "../../lib/agency-type";
 import type { PlacePage, PlaceWithCost, Search } from "../../lib/places-type";
 import { toHref, toQuery } from "../../lib/search";
@@ -17,6 +16,7 @@ import {
 } from "../../lib/words";
 import { HomeEnd } from "./home-end";
 import { HomeHero } from "./home-hero";
+import { hasPicture } from "./house-photo";
 import { getHouseRow } from "./house-row";
 import { KeepBar, KeepBox, KeepSync } from "./keep";
 import { textLink } from "./page-section";
@@ -118,6 +118,10 @@ export function HomePage({
           ? { at: stop.minutesUp, text: stop.text }
           : [],
       ),
+      // A row of grey boxes says less than none.
+      size: fits.some(({ place }) => hasPicture(place))
+        ? ("large" as const)
+        : ("small" as const),
       imageSize: "large" as const,
       locale,
       currency,
@@ -161,7 +165,7 @@ export function HomePage({
         ];
 
   return (
-    <SiteFrame agency={agency} current="houses">
+    <SiteFrame agency={agency} current="/">
       <KeepSync slugs={kept} />
       {!isAlone && <HomeHero agency={agency} count={total} />}
       {/* The bar stays at the thumb as long as there are houses. */}
@@ -173,12 +177,14 @@ export function HomePage({
           today={today}
           isFolded
           pick={home.pick}
+          submitLabel={home.show}
           error={search.isOver ? home.over : undefined}
           navigate={navigate}
           filters={
             shape.hasFilters
               ? {
                   areas: shape.groups.map(({ area }) => area),
+                  hasBedrooms: shape.hasBedrooms,
                   found,
                   words: copy.filters,
                 }
@@ -248,7 +254,7 @@ export function HomePage({
       </div>
       <HomeEnd
         agency={agency}
-        other={{ label: copy.nav.keys, href: to(agency, "/keys") }}
+        other={agency.pages.people ?? agency.pages.around}
       />
     </SiteFrame>
   );

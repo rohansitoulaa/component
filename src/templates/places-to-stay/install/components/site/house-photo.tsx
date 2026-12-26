@@ -1,6 +1,10 @@
 import { SitePhoto } from "@/templates/shared/components/site/site-photo";
 import type { Place } from "../../lib/places-type";
 
+/** Whether there is anything to show in a frame. */
+export const hasPicture = ({ photos, road }: Pick<Place, "photos" | "road">) =>
+  photos.length > 0 || road !== undefined;
+
 /** The house from outside. Without a photo its minutes stand there, and never
     another house. The frame is up to whoever shows it. */
 export function HousePhoto({

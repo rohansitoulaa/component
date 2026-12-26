@@ -4,6 +4,7 @@ import type { Agency } from "../../lib/agency-type";
 import type { Owner, PlaceWithCost } from "../../lib/places-type";
 import { usualParty } from "../../lib/search";
 import { fill } from "../../lib/words";
+import { hasPicture } from "./house-photo";
 import { getHouseRow } from "./house-row";
 import { PageTitle } from "./page-section";
 import { SiteFrame } from "./site-frame";
@@ -23,7 +24,7 @@ export function OwnerPage({
 }) {
   const { copy, locale, currency } = agency;
   return (
-    <SiteFrame agency={agency} current="keys" hasBar>
+    <SiteFrame agency={agency} current={agency.pages.people?.path} hasBar>
       <div className="px-4 pt-8 md:px-8 md:pt-12 xl:px-20">
         <div className="mx-auto max-w-7xl">
           <PageTitle>{owner.name}</PageTitle>
@@ -44,6 +45,7 @@ export function OwnerPage({
             first: index === 0,
           }),
         )}
+        size={houses.some(({ place }) => hasPicture(place)) ? "large" : "small"}
         imageSize="large"
         locale={locale}
         currency={currency}

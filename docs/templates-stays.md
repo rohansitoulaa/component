@@ -152,15 +152,21 @@ Six, and the answers to a question. Held back: a blog, offers, an account, a pag
 
 What the bus passes is the road again: `road-list`, small, the four places as dots with a sentence and the houses between them as names that are links. Then the river, `story`, and by car, when the road is closed, the shop and the doctor, `questions`.
 
+Both of these pages are one entry each in `pages` in `lib/agency.ts`, `around` and `people`, with the address, the name in the menu, the sentences, the photo and the questions. Take one out and there is no page, no link and no line in the sitemap.
+
 ### Round every page
 
 The header is the road: one line across the page, the three pages are stops on it, and the one you are at is filled in. All three are always there, also on a phone, so there is no menu to open. The footer starts with the same line and says who runs the site, with an imprint and a privacy page. Both are made up and marked so, and the build lists them.
 
 ### Who has the keys, `/keys`, and an owner, `/owners/burgi`
 
-Resi and what she does when the heating stops at eleven at night. Then the seven owners with their houses. An owner with two houses or more gets a page with the same rows as the road, because the same price has to look the same. No faces: a house, or a door with keys in it.
+Resi and what she does when the heating stops at eleven at night. Then the seven owners with their houses. An owner with two houses or more gets a page with the same rows as the road, because the same price has to look the same. When one owner has all the houses there is no list of owners and no such page. No faces: a house, or a door with keys in it.
 
 ## 5. What it really costs
+
+**A season with a change day goes by whole weeks: a week that begins before it or ends after it belongs to it entirely, with its price and its rules. Between two such seasons it belongs to the one it begins in.** So "June to August" typed in as 1 June to 31 August counts from Saturday 29 May to Saturday 4 September in 2027. `toWholeWeeks` in `rules.ts` is the only place that does it.
+
+**"Everything in" stands only where nothing else can be charged.** A house with extras says "every fee in", and under its total stands "Not in it, and only if you want it:" with what each comes to for these people. An extra has the same units as a fee: a stay, a night, a person, a dog.
 
 **One number, everywhere, from the first list on: what these people pay for these nights.** The lines are on the page of the house.
 
@@ -170,7 +176,13 @@ This is also what the rules ask for. The British [guidance on prices](https://ww
 export type Fee = {
   name: string; // "Cleaning, once"
   amount: Cents;
-  per: "stay" | "night" | "person-night" | "adult-night" | "dog-stay";
+  per:
+    | "stay"
+    | "night"
+    | "person-stay"
+    | "person-night"
+    | "adult-night"
+    | "dog-stay";
 };
 
 /** `amount` is `count` times `each`, so a page can say "3 nights at €148". */
@@ -226,9 +238,9 @@ export function getCost(place: Place, stay: Stay, terms: Terms): Cost;
 ```
 install/
   app/            page.tsx  places/[slug]/  side-by-side/  ask/  ask/[answer]/  ask/send/
-                  valley/  keys/  owners/[slug]/  not-found.tsx  sitemap  robots  llms.txt  icon
+                  [page]/  owners/[slug]/  not-found.tsx  sitemap  robots  llms.txt  icon
   components/site/  home-page  place-page  side-page  ask-page  ask-form  answer-page
-                  valley-page  keys-page  owner-page  house-row  keep  search-bar  site-frame
+                  around-page  people-page  owner-page  house-row  keep  search-bar  site-frame
   lib/
     agency.ts          the site: Resi, the words, the look, fees that count for every house
     places.ts          the eleven houses
@@ -253,8 +265,11 @@ export type Place = {
   /** Without it, the house stands in a plain row. */
   road?: { minutesUp: number; stop: string };
   sleeps: number;
-  bedrooms: { name: string; beds: string }[];
-  dogs: number;
+  /** Without it no page says how many, and nobody can filter by it. */
+  bedrooms?: { name: string; beds: string }[];
+  bathrooms?: string[];
+  /** "yes" when nobody has said how many. */
+  dogs: number | "yes";
   facts: { name: string; text: string }[];
   /** The first is the house from outside. None is allowed, see "No photo yet" in section 9. */
   photos: Photo[];
@@ -263,14 +278,15 @@ export type Place = {
     until: string;
     night: Cents;
     week?: Cents;
-    minNights: number;
+    /** Without it one night will do, or a week with a change day. */
+    minNights?: number;
     /** People arrive and leave on it. 6 is Saturday. Without it, any day. */
     changeOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   }[];
   /** Of this house. Those of every house are in the site's file. */
   fees: Fee[];
   /** To choose, and in no total: a second load of wood. */
-  extras?: { name: string; amount: Cents }[];
+  extras?: Fee[];
   deposit?: { amount: Cents; text: string };
   closed?: { from: string; until: string }[];
   rules: Question[];
@@ -299,7 +315,7 @@ export type Api = {
 
 ## 9. Every state
 
-`states` in `meta.ts`: `ready`, which has no nights, `nights`, `none-fit`, `one`, `no-price`, `no-photo`, `several`, 40 houses on three roads, `many`, `engine`, `loading`, `slow`, `failed`.
+`states` in `meta.ts`: `ready`, which has no nights, `nights`, `none-fit`, `one`, `no-price`, `no-photo`, `first-week`, `several`, 40 houses on three roads, `many`, `engine`, `loading`, `slow`, `failed`.
 
 | State                     | What the visitor sees                                                                                                                                                     | Carried by                 |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
@@ -451,11 +467,13 @@ Besides section 3: `photo-gallery` gets `layout="lead"`, one large and two small
 7. **The look:** theme, fonts.
 8. More than sixty houses: `own.ts`.
 
-**What an agent asks,** all at once, before the first change: Who answers, and how fast really? What does each house cost, by season? Which fees can nobody avoid? What is given back? Which day do people arrive, and how many nights at least? What is odd about each house, what do guests complain about? What order would you show somebody the houses in, driving? Who owns each one, and may their name be on the site? Do the photos show this house, and whose are they? Is there a booking system? What it doesn't know stays in the example's words, where the build finds it.
+**What an agent asks,** all at once, before the first change: Who answers, and how fast really? What does each house cost, by season? Which fees can nobody avoid? What is given back? Which day do people arrive, and how many nights at least? What is odd about each house, what do guests complain about? What order would you show somebody the houses in, driving? Who owns each one, and may their name be on the site? Do the photos show this house, and whose are they? Is there a booking system? What it doesn't know is taken out, and the build lists it.
+
+**What can stay out** until somebody knows it: the phone, the email, the address, the company, every photo, the road, bedrooms, bathrooms, how many dogs, the shortest stay. No page shows a gap. Without a phone every "Ring Resi" is "Ask Resi" and leads to the question. Without hours `hoursLabel` stands alone, "We answer in the evening". Without photos and a road there is no frame on the list, the house, the question or side by side. The state `first-week` shows all of it at once.
 
 **The whole install is opened** by `node --test src/registry/installed/places-to-stay.test.mjs`: every address, also with parameters that are missing or broken, 300 houses from a slow system, and a system that is down. It takes some minutes, so it isn't part of `npm test`.
 
-**The build lists,** besides the usual: words of the example. A house with no price for the next twelve months. The company, the imprint and the privacy page while they are made up. A fee called "cleaning", "tax" or "booking" that is only in a sentence and not in `fees`. A photo used for two houses. A photo with coordinates inside. With an engine, one stay to compare by hand. "Read each house's facts and rules aloud to its owner."
+**The build lists,** besides the usual: words of the example, from `lib/example-names.ts`, which a test compares with the example. A season with a change day that doesn't start and end on it, with the two dates that would. What nobody has said yet. A house with no price for the next twelve months. The company, the imprint and the privacy page while they are made up. A fee called "cleaning", "tax" or "booking" that is only in a sentence and not in `fees`. A photo used for two houses. A photo with coordinates inside. With an engine, one stay to compare by hand. "Read each house's facts and rules aloud to its owner."
 
 ## 14. What must never happen
 

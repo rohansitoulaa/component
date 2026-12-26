@@ -1,5 +1,4 @@
 import { SiteLink } from "@/templates/shared/components/site/site-link";
-import { to } from "@/templates/shared/lib/site";
 import type { Agency } from "../../lib/agency-type";
 import type { Search, Shape } from "../../lib/places-type";
 import { toHref } from "../../lib/search";
@@ -33,7 +32,7 @@ export function AreasPage({
   const { areas, home } = copy;
   const all = groups.reduce((sum, { count }) => sum + count, 0);
   return (
-    <SiteFrame agency={agency} current="houses">
+    <SiteFrame agency={agency} current="/">
       <KeepSync slugs={kept} />
       <HomeHero agency={agency} count={all} />
       <div>
@@ -46,6 +45,7 @@ export function AreasPage({
               today={today}
               isFolded
               pick={home.pick}
+              submitLabel={home.show}
               error={search.isOver ? home.over : undefined}
               navigate={navigate}
             />
@@ -91,7 +91,7 @@ export function AreasPage({
       </div>
       <HomeEnd
         agency={agency}
-        other={{ label: copy.nav.keys, href: to(agency, "/keys") }}
+        other={agency.pages.people ?? agency.pages.around}
       />
     </SiteFrame>
   );

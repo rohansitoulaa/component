@@ -3,6 +3,7 @@ import type {
   Cost,
   CostLine,
   Fee,
+  FeeLine,
   Party,
   Place,
   PlaceWithCost,
@@ -49,22 +50,23 @@ function getNightLines(place: Place, { arrive, leave }: Stay): CostLine[] {
 }
 
 function getFeeLines(
-  place: Place,
+  fees: Fee[],
   { adults, children, dogs }: Party,
   nights: number,
-  { fees }: Terms,
-): CostLine[] {
+): FeeLine[] {
   const counts: Record<Fee["per"], number> = {
     stay: 1,
     night: nights,
+    "person-stay": adults + children,
     "person-night": (adults + children) * nights,
     "adult-night": adults * nights,
     "dog-stay": dogs,
   };
-  return [...place.fees, ...fees]
+  return fees
     .map(({ name, amount: each, per }) => {
       const count = counts[per];
-      return { what: "fee" as const, name, count, each, amount: count * each };
+      const amount = count * each;
+      return { what: "fee" as const, name, per, count, each, amount };
     })
     .filter(({ count }) => count > 0);
 }
@@ -77,14 +79,16 @@ const getSum = (lines: CostLine[]) =>
 export function getCost(place: Place, stay: Stay, terms: Terms): Cost {
   const why = getProblem(place, stay, terms.today);
   if (why) return { ok: false, why };
+  const nights = countNights(stay.arrive, stay.leave);
   const lines = [
     ...getNightLines(place, stay),
-    ...getFeeLines(place, stay, countNights(stay.arrive, stay.leave), terms),
+    ...getFeeLines([...place.fees, ...terms.fees], stay, nights),
   ];
   return {
     ok: true,
     lines,
     total: getSum(lines),
+    extras: getFeeLines(place.extras ?? [], stay, nights),
   };
 }
 

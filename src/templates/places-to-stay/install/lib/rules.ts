@@ -4,6 +4,7 @@ import type {
   Party,
   Place,
   Reason,
+  Season,
   Stay,
   Terms,
   WhyNot,
@@ -16,19 +17,73 @@ import type {
 /** How many days earlier or later, and how many nights more, it offers. */
 const nearBy = 7;
 
-export function getSeason({ seasons }: Pick<Place, "seasons">, night: string) {
-  return seasons.find(({ from, until }) => from <= night && night <= until);
+const getWeekday = (day: string) => new Date(`${day}T00:00Z`).getUTCDay();
+
+/** Every part of a season that isn't in the other one. */
+function cut(season: Season, other: Season): Season[] {
+  const [before, after] = [addDays(other.from, -1), addDays(other.until, 1)];
+  return [
+    { ...season, until: season.until < before ? season.until : before },
+    { ...season, from: season.from > after ? season.from : after },
+  ].filter(({ from, until }) => from <= until);
 }
+
+/**
+ * The first and the last night of a season as they count. Where people change
+ * on one day, a week that begins before the season or ends after it belongs to
+ * it entirely.
+ */
+export function toWholeWeeks(season: Season): Season {
+  const { changeOn, from, until } = season;
+  if (changeOn === undefined) return season;
+  const early = (getWeekday(from) - changeOn + 7) % 7;
+  const late = (changeOn - getWeekday(until) + 6) % 7;
+  return {
+    ...season,
+    from: addDays(from, -early),
+    until: addDays(until, late),
+  };
+}
+
+const known = new WeakMap<Season[], Season[]>();
+
+/** The seasons as they count, none over another. Between two that both change
+    on one day, a week belongs to the one it begins in. */
+export function getSeasons({ seasons }: Pick<Place, "seasons">) {
+  const found = known.get(seasons);
+  if (found) return found;
+  const weekly = seasons.filter(({ changeOn }) => changeOn !== undefined);
+  const others = seasons.filter(({ changeOn }) => changeOn === undefined);
+  const all: Season[] = [];
+  for (const season of [...weekly.map(toWholeWeeks), ...others]) {
+    const rest = all.reduce(
+      (parts, other) => parts.flatMap((part) => cut(part, other)),
+      [season],
+    );
+    all.push(...rest);
+  }
+  all.sort((a, b) => (a.from < b.from ? -1 : 1));
+  known.set(seasons, all);
+  return all;
+}
+
+export function getSeason(place: Pick<Place, "seasons">, night: string) {
+  return getSeasons(place).find(
+    ({ from, until }) => from <= night && night <= until,
+  );
+}
+
+/** What nobody has said is one night, or a week where people change on one day. */
+export const getFewest = ({ minNights, changeOn }: Season) =>
+  minNights ?? (changeOn === undefined ? 1 : 7);
 
 function getPartyProblem(
   place: Place,
   { adults, children, dogs }: Party,
 ): Reason | undefined {
   if (adults + children > place.sleeps) return "too-many-people";
-  if (dogs > place.dogs) return "no-dogs";
+  if (place.dogs !== "yes" && dogs > place.dogs) return "no-dogs";
 }
-
-const getWeekday = (day: string) => new Date(`${day}T00:00Z`).getUTCDay();
 
 function getNightsProblem(
   place: Place,
@@ -52,7 +107,7 @@ function getNightsProblem(
   const isWrong = (day: string, { changeOn } = first) =>
     changeOn !== undefined && getWeekday(day) !== changeOn;
   if (isWrong(arrive)) return "wrong-day";
-  if (count < first.minNights) return "too-short";
+  if (count < getFewest(first)) return "too-short";
   if (isWrong(leave, end)) return "wrong-day";
 }
 
@@ -75,10 +130,8 @@ function getNearest(
   let best: (Nights & { far: number; count: number }) | undefined;
   for (let shift = nearBy; shift >= -nearBy; shift--) {
     const arrive = addDays(stay.arrive, shift);
-    const fewest = Math.max(
-      wanted,
-      getSeason(place, arrive)?.minNights ?? wanted,
-    );
+    const season = getSeason(place, arrive);
+    const fewest = Math.max(wanted, season ? getFewest(season) : wanted);
     for (let count = fewest; count < fewest + nearBy; count++) {
       const far = Math.abs(shift) + count - wanted;
       if (best && (far > best.far || (far === best.far && count >= best.count)))

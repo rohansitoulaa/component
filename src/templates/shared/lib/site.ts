@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { Day, Review, Site } from "./site-type";
+import type { Day, ReachableSite, Review, Site } from "./site-type";
 
 /** The address of a page of this site. */
 export function to({ base = "" }: Pick<Site, "base">, path: string) {
@@ -212,7 +212,10 @@ export function getRingBack(site: Clock, date: Date) {
  * A visitor's number, written like the number of the business, in one piece.
  * One with another count of digits stays as they wrote it.
  */
-export function formatPhone({ label, href }: Site["phone"], number: string) {
+export function formatPhone(
+  { label, href }: ReachableSite["phone"],
+  number: string,
+) {
   const count = label.replaceAll(/\D/g, "").length;
   const code = href.replaceAll(/\D/g, "").slice(0, -count);
   let digits = number.replaceAll(/\D/g, "");

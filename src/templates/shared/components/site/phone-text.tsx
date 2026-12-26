@@ -3,11 +3,13 @@ import type { Site } from "../../lib/site-type";
 /** A sentence in which the number of the business can be pressed. */
 export function PhoneText({
   text,
-  phone: { label, href },
+  phone,
 }: {
   text: string;
   phone: Site["phone"];
 }) {
+  if (!phone?.label) return text;
+  const { label, href } = phone;
   const [before, ...after] = text.split(label);
   if (after.length === 0) return text;
   return (

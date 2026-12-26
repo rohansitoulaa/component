@@ -410,7 +410,7 @@ function Fields({
           locale={locale}
           error={error || undefined}
           // On a phone it would lie on the people and the dogs.
-          messages={stacked ? "below" : "lg:over"}
+          messages={stacked ? "below" : "md:over"}
           texts={{ tooShort: () => text.sameDay }}
         />
       </div>

@@ -26,10 +26,15 @@ export default defineTemplate({
   notes: [
     "The agency and its sentences are in `lib/agency.ts`, the houses in `lib/places.ts`, who they belong to in `lib/owners.ts`.",
     "Every total comes from `getOffer` in `lib/cost.ts`: the list, the page of a house, side by side, the question and what is sent. Never work one out anywhere else, and never show a price for a night on its own.",
-    "A fee that nobody can refuse is in `fees`, of a house or of the site, and so in every total. In a sentence it is a surprise.",
+    "A fee that nobody can refuse is in `fees`, of a house or of the site, and so in every total. In a sentence it is a surprise. What a guest can do without, such as linen or a boat, is in `extras`: it stands under the total with what it comes to for them.",
+    "`changeOn` in a season is the day on which people arrive and leave. A week that begins before the season or ends after it belongs to it entirely, with its price and its rules. If the client’s dates don’t fit, the build names two that do. Ask the client before you take them.",
+    "`phone`, `email`, `address`, `legal.company`, every photo, `road`, `bedrooms`, `bathrooms` and `minNights` can stay out until somebody knows them. No page shows a gap, and the build lists them. Never leave the example’s in.",
+    "`pages` in `lib/agency.ts` has the two pages beside the houses, each with its address and its name in the menu. Take one out and nothing links to it.",
+    "When people answer without fixed hours: `hours: []`, and `hoursLabel` says it, such as “We answer in the evening”.",
+    "Words that belong to the language and not to the business, such as “nights” and “Take out”, are in `lib/words.ts`.",
     "Money is in whole cents: `148_00` is €148.",
     "No page may say that a house is free or taken. Nobody told the site.",
-    "Every photo must be of the client’s own house. In the example the second photo of a house is often another real house that matches. A house without a photo shows how many minutes up the road it is.",
+    "Every photo must be of the client’s own house. In the example the second photo of a house is often another real house that matches. A house without a photo shows how many minutes up the road it is. Without photos and a road there is no frame at all.",
     "No street and no map of the houses, because many of them stand empty in November.",
     "The question posts to `REQUEST_URL`, the address of any service that turns a form into an email. Without it the form works while developing and fails in production, where the guest sees the number to ring. Totals are worked out again before it is sent.",
     "Without a road, take `road` out of the houses. Then there is no line.",
@@ -70,6 +75,7 @@ export default defineTemplate({
     { name: "one", title: "One house fits" },
     { name: "no-price", title: "No price yet" },
     { name: "no-photo", title: "No photo yet" },
+    { name: "first-week", title: "Six cabins, half of it not known yet" },
     { name: "several", title: "40 houses, three roads" },
     { name: "many", title: "300 houses" },
     { name: "engine", title: "With a booking system" },
@@ -85,21 +91,24 @@ export default defineTemplate({
     "lib/site-type.ts",
   ],
   questions: [
-    "Who answers, and how fast really?",
-    "What does each house cost, by season? Which day do people arrive, and how many nights at least?",
-    "Which fees can nobody avoid? What is given back?",
+    "Who answers, when, and how fast really? Which phone number, email and address may be on the site?",
+    "What does each house cost, by season? Which day do people arrive, and how many nights at least? Where only whole weeks go: from which day to which?",
+    "Which fees can nobody avoid? What can a guest take or leave, such as linen, and is it for a stay, a night, a person or a dog? What is given back?",
     "What is odd about each house, and what do guests complain about?",
     "In what order would you show somebody the houses, driving?",
     "Who owns each one, and may their name be on the site?",
     "Do the photos show this house, and whose are they?",
     "Is there a booking system?",
   ],
-  steps: getWebsiteSteps({
-    mainFile: "lib/agency.ts",
-    facts:
-      "Start with one house in `lib/places.ts`, complete with its fees, and look at its page and its total with the owner. Then the others, `lib/owners.ts` and every sentence in `lib/agency.ts`. Never make up a price, a fee or a house.",
-    form: "Set `REQUEST_URL` to the address the question goes to, and send one to yourself. With a booking system, set `booking` to its address instead.",
-  }),
+  steps: [
+    "Before the first change: delete `app/favicon.ico`, the site draws its own icon, and `.prettierrc`, which says no semicolons where these files have them.",
+    ...getWebsiteSteps({
+      mainFile: "lib/agency.ts",
+      facts:
+        "Start with one house in `lib/places.ts`, complete with its fees, and look at its page and its total with the owner. Then the others, `lib/owners.ts` and every sentence in `lib/agency.ts`. Never make up a price, a fee or a house. What nobody could answer is taken out, and the build lists it.",
+      form: "Set `REQUEST_URL` to the address the question goes to, and send one to yourself. With a booking system, set `booking` to its address instead.",
+    }).filter((step) => !step.includes("favicon.ico")),
+  ],
   nextSteps:
-    "Change lib/places.ts and lib/agency.ts, then run npm run build. It lists what is still made up. Delete app/favicon.ico.",
+    "Change lib/places.ts and lib/agency.ts, then run npm run build. It lists what is still made up. Delete app/favicon.ico and .prettierrc.",
 });

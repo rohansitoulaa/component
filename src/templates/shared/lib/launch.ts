@@ -37,7 +37,12 @@ export function getLlmsText(
   >,
   { intro, pages, facts }: { intro: string; pages: Page[]; facts: string[] },
 ) {
-  const { street, town, region, postalCode } = site.address;
+  const { phone, email, address } = site;
+  const line = address && [
+    address.street,
+    address.town,
+    `${address.region} ${address.postalCode}`.trim(),
+  ];
   return `# ${site.name}
 
 > ${site.what}. ${intro}
@@ -49,9 +54,9 @@ ${pages.map((page) => `- [${page.title}](${toAddress(site, page.path)}): ${page.
 ## Facts
 
 ${[
-  `Phone: ${site.phone.label}`,
-  `Email: ${site.email}`,
-  `Address: ${[street, town, `${region} ${postalCode}`.trim()].filter(Boolean).join(", ")}`,
+  ...(phone ? [`Phone: ${phone.label}`] : []),
+  ...(email ? [`Email: ${email}`] : []),
+  ...(line ? [`Address: ${line.filter(Boolean).join(", ")}`] : []),
   `Hours: ${site.hoursLabel}`,
   ...facts,
 ]
@@ -98,23 +103,23 @@ export function getBusinessData(
     ...extra
   }: { image: string; towns?: string[] } & Record<string, unknown>,
 ) {
-  const { street, town, region, postalCode, country } = site.address;
+  const { address } = site;
   return {
     "@context": "https://schema.org",
     "@type": site.schemaType,
     "@id": toId(site),
     name: site.name,
     url: site.url,
-    email: site.email,
+    email: site.email || undefined,
     image: toAddress(site, image),
-    telephone: site.phone.href.replace("tel:", ""),
-    address: {
+    telephone: site.phone?.href.replace("tel:", ""),
+    address: address && {
       "@type": "PostalAddress",
-      streetAddress: street,
-      addressLocality: town,
-      addressRegion: region || undefined,
-      postalCode: postalCode || undefined,
-      addressCountry: country,
+      streetAddress: address.street,
+      addressLocality: address.town,
+      addressRegion: address.region || undefined,
+      postalCode: address.postalCode || undefined,
+      addressCountry: address.country,
     },
     specialOpeningHoursSpecification: site.closedOn
       ?.flatMap(getDates)
@@ -125,14 +130,17 @@ export function getBusinessData(
         opens: "00:00",
         closes: "00:00",
       })),
-    openingHoursSpecification: site.hours.map(({ days, opens, closes }) => ({
-      "@type": "OpeningHoursSpecification",
-      dayOfWeek: days,
-      // The same time twice would say that it is shut.
-      ...(opens === closes
-        ? { opens: "00:00", closes: "23:59" }
-        : { opens, closes }),
-    })),
+    openingHoursSpecification:
+      site.hours.length === 0
+        ? undefined
+        : site.hours.map(({ days, opens, closes }) => ({
+            "@type": "OpeningHoursSpecification",
+            dayOfWeek: days,
+            // The same time twice would say that it is shut.
+            ...(opens === closes
+              ? { opens: "00:00", closes: "23:59" }
+              : { opens, closes }),
+          })),
     areaServed: towns?.map(toCity),
     geo: site.geo && {
       "@type": "GeoCoordinates",
@@ -213,11 +221,11 @@ export function getLeftovers(
   return [
     ...findMadeUp(site),
     ...add(
-      site.address.postalCode === "00000" ? "address.postalCode" : undefined,
+      site.address?.postalCode === "00000" ? "address.postalCode" : undefined,
       "A made-up postal code",
     ),
     ...add(
-      site.address.postalCode === "" ? "address.postalCode" : undefined,
+      site.address?.postalCode === "" ? "address.postalCode" : undefined,
       "No postal code",
     ),
     ...add(
@@ -241,10 +249,16 @@ export function getLeftovers(
     ),
     ...names.flatMap((name) => {
       const places = whereWord(name);
-      const text = `"${name}" is a name in the example, fine if it is the client's: ${places}`;
+      const text = `"${name}" is in the example too, fine if it is true for the client: ${places}`;
       return places ? [{ text, hides: false }] : [];
     }),
     ...checks,
+    ...(["phone", "email", "address"] as const)
+      .filter((key) => !site[key])
+      .map((key) => ({
+        text: `Not known yet, so no page says it: ${key}`,
+        hides: false,
+      })),
     ...(site.privacyHref
       ? []
       : [{ text: "No privacy page: privacyHref", hides: false }]),
@@ -252,7 +266,9 @@ export function getLeftovers(
       ? []
       : [
           {
-            text: "REQUEST_URL isn't set, so the form tells visitors to ring",
+            text: site.phone
+              ? "REQUEST_URL isn't set, so the form tells visitors to ring"
+              : "REQUEST_URL isn't set and there is no number, so nobody gets what the form sends",
             hides: false,
           },
         ]),

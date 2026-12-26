@@ -6,6 +6,7 @@ import type { PlaceWithCost, Search } from "../../lib/places-type";
 import { mostKept, toHref } from "../../lib/search";
 import {
   fill,
+  labels,
   sayDogs,
   sayList,
   sayMinutes,
@@ -17,7 +18,7 @@ import {
   sayWhy,
 } from "../../lib/words";
 import { ButtonLink } from "./button-link";
-import { HousePhoto } from "./house-photo";
+import { HousePhoto, hasPicture } from "./house-photo";
 import { KeepSync } from "./keep";
 import { PageSection, PageTitle, textLink } from "./page-section";
 import { SiteFrame } from "./site-frame";
@@ -69,6 +70,7 @@ export function SidePage({
   );
   // It has a row for every house, also for those that don't mention it.
   facts.delete(side.rows.dogs);
+  const some = (test: (offer: PlaceWithCost) => unknown) => places.some(test);
   const each = (say: (offer: PlaceWithCost) => ReactNode) => places.map(say);
 
   return (
@@ -104,7 +106,7 @@ export function SidePage({
             id: place.slug,
             name: place.name,
             href: toHref(agency, `/places/${place.slug}`, search),
-            image: (
+            image: some(({ place }) => hasPicture(place)) && (
               <HousePhoto
                 first
                 place={place}
@@ -131,7 +133,7 @@ export function SidePage({
                   <>
                     {sayRange(agency, cost)}
                     <span className="block text-base font-normal text-muted-foreground">
-                      {saySeason(cost, search)}
+                      {saySeason(cost, search, place)}
                     </span>
                   </>
                 ) : (
@@ -141,7 +143,8 @@ export function SidePage({
                 ),
               ),
             },
-            {
+            // What nobody has said about any of them has no row.
+            some(({ place }) => place.road) && {
               label: side.rows.minutes,
               values: each(
                 ({ place }) => place.road && sayMinutes(place.road.minutesUp),
@@ -151,13 +154,13 @@ export function SidePage({
               label: side.rows.sleeps,
               values: each(({ place }) => place.sleeps),
             },
-            {
+            some(({ place }) => place.bedrooms) && {
               label: side.rows.bedrooms,
-              values: each(({ place }) => place.bedrooms.length),
+              values: each(({ place }) => place.bedrooms?.length),
             },
-            {
+            some(({ place }) => place.bathrooms) && {
               label: side.rows.bathrooms,
-              values: each(({ place }) => place.bathrooms.length),
+              values: each(({ place }) => place.bathrooms?.length),
             },
             {
               label: side.rows.dogs,
@@ -171,7 +174,10 @@ export function SidePage({
               ),
             })),
             { label: side.rows.odd, values: each(({ place }) => place.line) },
-          ]}
+          ].filter((row) => row !== false)}
+          sameLabel={places.length === 2 ? labels.same.two : labels.same.three}
+          missingLabel={labels.notSaid}
+          removeText={labels.takeOut}
           more={
             places.length < mostKept
               ? { label: side.more, href: toRoad }

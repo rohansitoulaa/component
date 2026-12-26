@@ -11,7 +11,7 @@ export function AnswerPage({
   agency: Agency;
   answer: AskAnswer;
 }) {
-  const { ask } = agency.copy;
+  const { ask, noPhone } = agency.copy;
   const notSent = { over: ask.overPage, changed: ask.changedPage };
   return (
     <SiteFrame agency={agency}>
@@ -20,7 +20,11 @@ export function AnswerPage({
         sent={sent}
         words={{
           sent: ask.sentPage,
-          notSent: why ? notSent[why] : ask.failedPage,
+          notSent: why
+            ? notSent[why]
+            : agency.phone
+              ? ask.failedPage
+              : noPhone.askFailedPage,
         }}
       />
     </SiteFrame>

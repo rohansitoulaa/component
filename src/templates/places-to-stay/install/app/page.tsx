@@ -15,7 +15,7 @@ export async function generateMetadata({ searchParams }: Props) {
   const owners = await api.getOwners();
   return getSearchMetadata(searchParams, {
     path: "/",
-    title: `${agency.name}, ${agency.what.toLowerCase()}`,
+    title: `${agency.name}: ${agency.what}`,
     description: fill(agency.copy.home.metaDescription, {
       count: owners.ok ? countHouses(owners.data) : "The",
     }),

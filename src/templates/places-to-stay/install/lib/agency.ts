@@ -56,6 +56,7 @@ export const agency: Agency = {
 
   data: "file",
   booking: { kind: "request" },
+  usualNights: 3,
   fees: [
     { name: "Visitor tax", amount: 2_00, per: "adult-night" },
     { name: "Dogs, for the stay", amount: 20_00, per: "dog-stay" },
@@ -147,26 +148,108 @@ export const agency: Agency = {
     },
   },
 
-  photos: {
-    home: {
-      src: photo("1772403914001-38a4f07e3f66"),
-      alt: "A narrow road with a wooden fence going up a green valley, two houses far up",
-      focus: "45% 60%",
+  homePhoto: {
+    src: photo("1772403914001-38a4f07e3f66"),
+    alt: "A narrow road with a wooden fence going up a green valley, two houses far up",
+    focus: "45% 60%",
+  },
+
+  // One entry is one page: its address, its name in the menu and all that is on
+  // it. Take one out, and no page links to it.
+  pages: {
+    around: {
+      path: "/valley",
+      menu: "The valley",
+      metaTitle: "The valley, the bus and the river",
+      metaDescription:
+        "How the bus runs, where the tarmac ends, when the shop is open and how cold the river is in June.",
+      title: "One road in, and the same one out",
+      paragraphs: [
+        "It starts behind the station and stops after thirty-four minutes, where the bus needs the whole yard to turn round. In between are {houses} doors, one school without children and a river that you hear before you see it.",
+        "Nobody drives through on the way to somewhere else.",
+      ],
+      photo: {
+        src: photo("1758998075954-3353552b9b87"),
+        alt: "One farm on a very steep green hill, half of it in shade",
+        focus: "50% 40%",
+      },
+      stopsTitle: "What the bus passes",
+      second: {
+        title: "The river is colder than it looks",
+        paragraphs: [
+          "In June it’s nine degrees. Children go in and grown-ups hold the towels. In August it’s the other way round.",
+          "After a storm it’s brown and fast, and then nobody goes in at all.",
+        ],
+        photo: {
+          src: photo("1779649775382-59879b9eff37"),
+          alt: "A fast river between spruces, logs and stones on the bank",
+          focus: "50% 65%",
+        },
+      },
+      questionsTitle: "Before you pack",
+      questions: [
+        {
+          question: "Do we need a car?",
+          answer:
+            "No. The bus passes every door, from six in the morning until eight at night. With a car you can stop where you like, and there’s room beside every house except Last Stop.",
+          promise: true,
+        },
+        {
+          question: "Is the road ever closed?",
+          answer:
+            "On a few mornings in winter, until the plough has been. Resi writes to you the evening before if it looks like one.",
+          promise: true,
+        },
+        {
+          question: "Where do we buy food?",
+          answer:
+            "In the shop at the station, until seven, and not on Sundays. Above that there’s nothing, so buy the milk before you get on the bus.",
+        },
+        {
+          question: "And if somebody is ill?",
+          answer:
+            "The doctor is above the bakery on weekday mornings. For anything that can’t wait, ring 112. The number of your house is on the inside of the door, and they know them.",
+        },
+      ],
     },
-    valley: {
-      src: photo("1758998075954-3353552b9b87"),
-      alt: "One farm on a very steep green hill, half of it in shade",
-      focus: "50% 40%",
-    },
-    river: {
-      src: photo("1779649775382-59879b9eff37"),
-      alt: "A fast river between spruces, logs and stones on the bank",
-      focus: "50% 65%",
-    },
-    keys: {
-      src: photo("1685537710889-84750d9fec12"),
-      alt: "A bunch of keys in the worn metal lock of a dark wooden door",
-      focus: "60% 78%",
+    people: {
+      path: "/keys",
+      menu: "Who has the keys",
+      metaTitle: "Resi has the keys",
+      metaDescription:
+        "Who answers, who lets you in, and what happens when the heating stops at eleven at night.",
+      title: "Resi has {houses} keys on one ring",
+      paragraphs: [
+        "She isn’t the owner of anything up here. The {owners} others gave her the keys, because she was the one who was always home.",
+        "She answers the phone, writes back, makes the beds with her nephew and stands at the bus stop when you come. The owners pay her for it, and it’s in the price you see.",
+      ],
+      photo: {
+        src: photo("1685537710889-84750d9fec12"),
+        alt: "A bunch of keys in the worn metal lock of a dark wooden door",
+        focus: "60% 78%",
+      },
+      questionsTitle: "When something goes wrong",
+      questions: [
+        {
+          question: "The heating stops at eleven at night. And now?",
+          answer:
+            "Ring her. If you’re sleeping in one of the houses, she picks up at night too. She comes with a torch, and she knows which stove needs a kick.",
+          promise: true,
+        },
+        {
+          question: "We’ve missed the bus up.",
+          answer:
+            "After eight there isn’t another one. Ring before you get to the station, and somebody comes down with a car.",
+          promise: true,
+        },
+        {
+          question: "We’ve broken something.",
+          answer:
+            "Say so, and that’s mostly it. A glass is a glass. For a window you pay what the new one costs.",
+          promise: true,
+        },
+      ],
+      ownersTitle: "{owners} owners, {houses} houses",
     },
   },
 
@@ -176,13 +259,9 @@ export const agency: Agency = {
   },
 
   copy: {
-    nav: {
-      houses: "The houses",
-      valley: "The valley",
-      keys: "Who has the keys",
-    },
     ring: "Ring Resi",
     home: {
+      menu: "The houses",
       title: "{count} houses up one road",
       text: "The bus starts at the station, passes every door and turns round at the top. Resi has all the keys.",
       metaDescription:
@@ -196,6 +275,7 @@ export const agency: Agency = {
       range: "{from} to {to} of {all}",
       keepHint: "Keep up to three and see them side by side.",
       pick: "Pick nights and people",
+      show: "Show houses",
       largest: "The most is {count}, in {house}.",
       others: {
         many: "{count} that don’t, and why",
@@ -244,6 +324,10 @@ export const agency: Agency = {
       change: "Change",
       seeCost: "See what it costs",
       note: "Resi looks in the book and writes back. Nothing is booked and nothing is paid before that.",
+    },
+    price: {
+      total: "All of it",
+      extras: "Not in it, and only if you want it:",
     },
     why: {
       tooMany: "{count} people at most.",
@@ -342,79 +426,6 @@ export const agency: Agency = {
       changedPage:
         "That didn’t send. One of the houses can’t be had for those nights any more, so go back to the road and look again.",
     },
-    valley: {
-      metaTitle: "The valley, the bus and the river",
-      metaDescription:
-        "How the bus runs, where the tarmac ends, when the shop is open and how cold the river is in June.",
-      title: "One road in, and the same one out",
-      paragraphs: [
-        "It starts behind the station and stops after thirty-four minutes, where the bus needs the whole yard to turn round. In between are {houses} doors, one school without children and a river that you hear before you see it.",
-        "Nobody drives through on the way to somewhere else.",
-      ],
-      busTitle: "What the bus passes",
-      riverTitle: "The river is colder than it looks",
-      river: [
-        "In June it’s nine degrees. Children go in and grown-ups hold the towels. In August it’s the other way round.",
-        "After a storm it’s brown and fast, and then nobody goes in at all.",
-      ],
-      questionsTitle: "Before you pack",
-      questions: [
-        {
-          question: "Do we need a car?",
-          answer:
-            "No. The bus passes every door, from six in the morning until eight at night. With a car you can stop where you like, and there’s room beside every house except Last Stop.",
-          promise: true,
-        },
-        {
-          question: "Is the road ever closed?",
-          answer:
-            "On a few mornings in winter, until the plough has been. Resi writes to you the evening before if it looks like one.",
-          promise: true,
-        },
-        {
-          question: "Where do we buy food?",
-          answer:
-            "In the shop at the station, until seven, and not on Sundays. Above that there’s nothing, so buy the milk before you get on the bus.",
-        },
-        {
-          question: "And if somebody is ill?",
-          answer:
-            "The doctor is above the bakery on weekday mornings. For anything that can’t wait, ring 112. The number of your house is on the inside of the door, and they know them.",
-        },
-      ],
-    },
-    keys: {
-      metaTitle: "Resi has the keys",
-      metaDescription:
-        "Who answers, who lets you in, and what happens when the heating stops at eleven at night.",
-      title: "Resi has {houses} keys on one ring",
-      paragraphs: [
-        "She isn’t the owner of anything up here. The {owners} others gave her the keys, because she was the one who was always home.",
-        "She answers the phone, writes back, makes the beds with her nephew and stands at the bus stop when you come. The owners pay her for it, and it’s in the price you see.",
-      ],
-      questionsTitle: "When something goes wrong",
-      questions: [
-        {
-          question: "The heating stops at eleven at night. And now?",
-          answer:
-            "Ring her. If you’re sleeping in one of the houses, she picks up at night too. She comes with a torch, and she knows which stove needs a kick.",
-          promise: true,
-        },
-        {
-          question: "We’ve missed the bus up.",
-          answer:
-            "After eight there isn’t another one. Ring before you get to the station, and somebody comes down with a car.",
-          promise: true,
-        },
-        {
-          question: "We’ve broken something.",
-          answer:
-            "Say so, and that’s mostly it. A glass is a glass. For a window you pay what the new one costs.",
-          promise: true,
-        },
-      ],
-      ownersTitle: "{owners} owners, {houses} houses",
-    },
     owner: {
       metaDescription:
         "{name} has {count} houses on this road. Every price is for the whole stay, with cleaning and visitor tax in it.",
@@ -433,6 +444,13 @@ export const agency: Agency = {
     failed: {
       title: "The houses didn’t come through.",
       text: "Resi has them all in her head. Ring {phone}.",
+    },
+    noPhone: {
+      failed: "Try again in a while.",
+      askFailed:
+        "That didn’t send. Everything is still here, so try again in a while.",
+      askFailedPage:
+        "That didn’t send. Go back, where everything is still filled in, and try again in a while.",
     },
     footer: {
       join: "A house up here that stands empty? Ring Resi.",

@@ -1,6 +1,7 @@
 import { SiteLink } from "@/templates/shared/components/site/site-link";
 import { to } from "@/templates/shared/lib/site";
 import type { Agency } from "../../lib/agency-type";
+import { labels } from "../../lib/words";
 import type { MenuLink } from "./site-header";
 
 const link =
@@ -27,24 +28,31 @@ export function SiteFooter({
           <p className="max-w-[24ch] text-xl leading-snug font-semibold text-pretty">
             {join}
           </p>
-          <nav aria-label="Footer">
+          <nav aria-label={labels.footer}>
             <ul className="flex flex-wrap gap-x-6 md:justify-end">
-              {[...links, phone, { label: email, href: `mailto:${email}` }].map(
-                ({ label, href }) => (
-                  <li key={href}>
-                    <SiteLink href={href} className={link}>
-                      {label}
-                    </SiteLink>
-                  </li>
-                ),
-              )}
+              {[
+                ...links,
+                ...(phone ? [phone] : []),
+                ...(email ? [{ label: email, href: `mailto:${email}` }] : []),
+              ].map(({ label, href }) => (
+                <li key={href}>
+                  <SiteLink href={href} className={link}>
+                    {label}
+                  </SiteLink>
+                </li>
+              ))}
             </ul>
           </nav>
         </div>
         <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 text-sm text-muted-foreground">
           <p className="text-pretty">
-            {legal.company}, {address.street}, {address.postalCode}{" "}
-            {address.town}
+            {[
+              legal.company,
+              address?.street,
+              address && `${address.postalCode} ${address.town}`.trim(),
+            ]
+              .filter(Boolean)
+              .join(", ")}
           </p>
           <ul className="flex gap-x-6">
             {small.map(({ label, href }) => (

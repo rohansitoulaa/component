@@ -117,7 +117,15 @@ export const places: Place[] = [
         christmas: 150_00,
       },
       3,
-      { minNights: 7, changeOn: 6, week: 910_00 },
+      // From Saturday to Saturday, so its summer starts on one and ends the
+      // day before one. It counts over the spring and autumn beside it.
+      {
+        from: "2027-05-29",
+        until: "2027-09-03",
+        minNights: 7,
+        changeOn: 6,
+        week: 910_00,
+      },
     ),
     fees: [{ name: "Cleaning, once", amount: 70_00, per: "stay" }],
     rules: houseRules,
@@ -419,7 +427,7 @@ export const places: Place[] = [
       3,
     ),
     fees: [{ name: "Cleaning, once", amount: 75_00, per: "stay" }],
-    extras: [{ name: "A second load of wood", amount: 25_00 }],
+    extras: [{ name: "A second load of wood", amount: 25_00, per: "stay" }],
     rules: [...houseRules, quiet],
   },
   {

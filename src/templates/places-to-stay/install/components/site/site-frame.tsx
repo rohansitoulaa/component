@@ -3,11 +3,9 @@ import { SkipLink } from "@/templates/shared/components/site/skip-link";
 import { ThumbBar } from "@/templates/shared/components/site/thumb-bar";
 import { to } from "@/templates/shared/lib/site";
 import type { Agency } from "../../lib/agency-type";
+import { getOwnPages } from "../../lib/own-pages";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
-
-const paths = { houses: "/", valley: "/valley", keys: "/keys" } as const;
-export type MenuPage = keyof typeof paths;
 
 /** What is round every page. */
 export function SiteFrame({
@@ -18,8 +16,8 @@ export function SiteFrame({
   children,
 }: {
   agency: Agency;
-  /** The page it is, when it is one of those in the menu. */
-  current?: MenuPage;
+  /** The address of the page, when it is one of those in the menu. */
+  current?: string;
   /** Two buttons at the thumb, for a page without its own. */
   hasBar?: boolean;
   /** Its own bar. It comes after the footer, so there is room below the last
@@ -28,10 +26,13 @@ export function SiteFrame({
   children: ReactNode;
 }) {
   const { phone, copy } = agency;
-  const links = (Object.keys(paths) as MenuPage[]).map((page) => ({
-    label: copy.nav[page],
-    href: to(agency, paths[page]),
-    current: page === current,
+  const links = [
+    { path: "/", menu: copy.home.menu },
+    ...getOwnPages(agency),
+  ].map(({ path, menu }) => ({
+    label: menu,
+    href: to(agency, path),
+    current: path === current,
   }));
 
   return (
@@ -43,12 +44,12 @@ export function SiteFrame({
       </main>
       <SiteFooter agency={agency} links={links} />
       {bar}
-      {hasBar && (
+      {hasBar && phone && (
         // What gets the focus scrolls to above the bar and not under it.
         <div className="max-lg:[html:has(&)]:scroll-pb-24">
           <ThumbBar
             call={{ label: copy.ring, href: phone.href }}
-            action={{ label: copy.nav.houses, href: to(agency, "/") }}
+            action={{ label: copy.home.menu, href: to(agency, "/") }}
           />
         </div>
       )}

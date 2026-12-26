@@ -33,7 +33,7 @@ export default defineComponent({
     "On a phone the calendar comes up from the bottom edge.",
     "Without scripts it is the browser's own date field. That one can't refuse closed days, so check them on the server too.",
   ],
-  version: "1.1.0",
+  version: "1.1.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

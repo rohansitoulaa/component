@@ -42,7 +42,7 @@ export default async function Page({ params, searchParams }: Props) {
     api.getSome([slug], search),
     api.getOwners(),
   ]);
-  if (!found.ok) return <FailedPage agency={agency} current="houses" />;
+  if (!found.ok) return <FailedPage agency={agency} current="/" />;
   const [offer] = found.data.places;
   if (!offer) {
     const gone = await api.getGone(slug);
@@ -55,12 +55,8 @@ export default async function Page({ params, searchParams }: Props) {
       today={today}
       search={search}
       offer={offer}
-      // The house is worth showing without its owner.
-      owner={
-        owners.ok
-          ? owners.data.find((owner) => owner.slug === offer.place.owner)
-          : undefined
-      }
+      // The house is worth showing without them.
+      owners={owners.ok ? owners.data : []}
     />
   );
 }

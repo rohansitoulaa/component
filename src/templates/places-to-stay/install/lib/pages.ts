@@ -1,6 +1,7 @@
 import type { Page } from "@/templates/shared/lib/launch";
 import type { Agency } from "./agency-type";
-import { countHouses, hasOwnPage } from "./owned";
+import { getOwnPages } from "./own-pages";
+import { countHouses, getOwnersWithPage } from "./owned";
 import type { OwnerWithHouses } from "./places-type";
 import { isLarge } from "./shape";
 import { fill } from "./words";
@@ -33,7 +34,7 @@ export function getPages(agency: Agency, owners: OwnerWithHouses[]): Page[] {
         description: line,
       })),
     ),
-    ...owners.filter(hasOwnPage).map(({ slug, name, houses }) => ({
+    ...getOwnersWithPage(owners).map(({ slug, name, houses }) => ({
       path: `/owners/${slug}`,
       title: name,
       description: fill(copy.owner.metaDescription, {
@@ -41,15 +42,10 @@ export function getPages(agency: Agency, owners: OwnerWithHouses[]): Page[] {
         count: houses.length,
       }),
     })),
-    {
-      path: "/valley",
-      title: copy.valley.metaTitle,
-      description: copy.valley.metaDescription,
-    },
-    {
-      path: "/keys",
-      title: copy.keys.metaTitle,
-      description: copy.keys.metaDescription,
-    },
+    ...getOwnPages(agency).map(({ path, metaTitle, metaDescription }) => ({
+      path,
+      title: metaTitle,
+      description: metaDescription,
+    })),
   ];
 }

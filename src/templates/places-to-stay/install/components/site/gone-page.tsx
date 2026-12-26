@@ -17,9 +17,9 @@ export function GonePage({
   gone: GonePlace;
 }) {
   const { copy, phone } = agency;
-  const { gone, notFound, nav } = copy;
+  const { gone, notFound, home } = copy;
   return (
-    <SiteFrame agency={agency} current="houses">
+    <SiteFrame agency={agency} current="/">
       <NotFound
         title={gone.title.replace("{house}", () => name)}
         placesTitle={
@@ -35,7 +35,7 @@ export function GonePage({
             text: line,
             href: toHref(agency, `/places/${slug}`, search),
           })),
-          { label: nav.houses, href: toHref(agency, "/", search) },
+          { label: home.menu, href: toHref(agency, "/", search) },
         ]}
         phoneText={notFound.phoneText}
         phone={phone}

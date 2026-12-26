@@ -1,7 +1,9 @@
 import type { OwnerWithHouses } from "./places-type";
 
-/** One house is no list. Its own page already says whose it is. */
-export const hasOwnPage = ({ houses }: OwnerWithHouses) => houses.length > 1;
+/** Those with a page of their own. One house is no list, and the houses of
+    somebody who owns all of them are the first page already. */
+export const getOwnersWithPage = (owners: OwnerWithHouses[]) =>
+  owners.length > 1 ? owners.filter(({ houses }) => houses.length > 1) : [];
 
 export const countHouses = (owners: OwnerWithHouses[]) =>
   owners.reduce((sum, { houses }) => sum + houses.length, 0);

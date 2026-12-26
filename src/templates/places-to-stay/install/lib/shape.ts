@@ -11,12 +11,15 @@ export const isLarge = (count: number) => count > mostOnOnePage;
  * What the site is made of, by the houses that are there. Nobody sets anything
  * for it. The areas come in the order in which they first stand in the data.
  */
-export function getShape(places: Pick<Place, "area" | "road">[]): Shape {
+export function getShape(
+  places: Pick<Place, "area" | "road" | "bedrooms">[],
+): Shape {
   const areas = [...new Set(places.map(({ area }) => area))];
   const large = isLarge(places.length);
   return {
     first: large ? "areas" : "list",
     hasFilters: places.length > mostToRead,
+    hasBedrooms: places.every(({ bedrooms }) => bedrooms),
     ...(large && { perPage: 24 }),
     groups: areas.map((area) => {
       const inside = places.filter((place) => place.area === area);

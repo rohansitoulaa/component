@@ -1,8 +1,18 @@
 import { addDays, countNights } from "@/templates/shared/lib/nights";
 import { formatPrice } from "@/templates/shared/lib/site";
+import type { StayCostLine } from "@/library/stay-cost/stay-cost";
 import type { Agency } from "./agency-type";
-import type { Place, SeasonCost, Stay, WhyNot, Wish } from "./places-type";
-import { getSeason } from "./rules";
+import type {
+  Fee,
+  FeeLine,
+  Place,
+  PlaceWithCost,
+  SeasonCost,
+  Stay,
+  WhyNot,
+  Wish,
+} from "./places-type";
+import { getFewest, getSeason } from "./rules";
 
 /* Numbers, nights and reasons as somebody would say them. For a site in another
    language, this is the file to change besides the two with the sentences. */
@@ -104,27 +114,156 @@ export function sayWho(
   return `${who} and ${dogs === 1 ? "a dog" : `${say(dogs)} dogs`}`;
 }
 
-export const sayDogs = (dogs: number) =>
-  dogs === 0 ? "No dogs" : dogs === 1 ? "One dog" : `Up to ${dogs} dogs`;
+export function sayDogs(dogs: Place["dogs"]) {
+  if (dogs === "yes") return "Dogs welcome";
+  if (dogs === 0) return "No dogs";
+  return dogs === 1 ? "One dog" : `Up to ${dogs} dogs`;
+}
 
 /** The facts in a row: "Sleeps 6, 3 bedrooms, 1 bathroom, one dog". */
-export function sayFacts({ sleeps, bedrooms, bathrooms, dogs }: Place) {
+export function sayFacts({
+  sleeps,
+  bedrooms = [],
+  bathrooms = [],
+  dogs,
+}: Place) {
   const count = (rooms: unknown[], one: string) =>
-    `${rooms.length} ${one}${rooms.length === 1 ? "" : "s"}`;
-  return `Sleeps ${sleeps}, ${count(bedrooms, "bedroom")}, ${count(bathrooms, "bathroom")}, ${sayDogs(dogs).toLowerCase()}`;
+    rooms.length === 0
+      ? []
+      : `${rooms.length} ${one}${rooms.length === 1 ? "" : "s"}`;
+  return [
+    `Sleeps ${sleeps}`,
+    count(bedrooms, "bedroom"),
+    count(bathrooms, "bathroom"),
+    sayDogs(dogs).toLowerCase(),
+  ]
+    .flat()
+    .join(", ");
 }
 
 export const sayMinutes = (minutes: number) =>
   minutes === 1 ? "1 minute" : `${minutes} minutes`;
 
+/** After every total. "Everything" only where nothing can come on top. */
+export const sayAllIn = (places: Pick<Place, "extras">[]) =>
+  places.some(({ extras = [] }) => extras.length > 0)
+    ? "every fee in"
+    : "everything in";
+
 /** What stands at a total: "3 nights, 4 of you, everything in". */
-export const sayStay = (stay: Stay) =>
-  `${sayLength(countNights(stay.arrive, stay.leave))}, ${sayWho(stay)}, everything in`;
+export const sayStay = (stay: Stay, places: Pick<Place, "extras">[]) =>
+  `${sayLength(countNights(stay.arrive, stay.leave))}, ${sayWho(stay)}, ${sayAllIn(places)}`;
 
 /** The same while nobody has picked nights: "3 nights this summer, 2 of you,
     everything in". */
-export const saySeason = ({ nights, season }: SeasonCost, wish: Wish) =>
-  `${sayLength(nights)} ${season}, ${sayWho(wish)}, everything in`;
+export const saySeason = (
+  { nights, season }: SeasonCost,
+  wish: Wish,
+  place: Pick<Place, "extras">,
+) => `${sayLength(nights)} ${season}, ${sayWho(wish)}, ${sayAllIn([place])}`;
+
+/** What the search says beside its button. */
+export const searchTexts = {
+  nights: "Arrive and leave",
+  arrive: "Arrive",
+  leave: "Leave",
+  people: "People",
+  adults: "Adults",
+  children: "Children",
+  dogs: "Dogs",
+  howMany: "How many",
+  done: "Done",
+  to: "to",
+  changeTitle: "Your stay",
+  noArrive: "Pick the day you arrive.",
+  noLeave: "Pick the day you leave.",
+  sameDay: "Leave a day later, or more.",
+  tooMany: (most: number) => `${most} people at most.`,
+  failed: "That didn’t go through. Try again.",
+  countPeople: (adults: number, children: number) =>
+    sayParty({ adults, children, dogs: 0 }),
+  countDogs: (dogs: number) => sayParty({ adults: 0, children: 0, dogs }),
+  ofYou: (people: number) => sayWho({ adults: people, children: 0, dogs: 0 }),
+};
+
+/** What is on no page as a sentence, or only heard. */
+export const labels = {
+  menu: "Main",
+  footer: "Footer",
+  /** Over a field that only a bot fills in. */
+  trap: "Leave this empty",
+  /** Side by side. */
+  takeOut: "Take out",
+  same: { two: "The same in both", three: "The same in all three" },
+  notSaid: "Not said",
+  /** Under the first number on the road, and said for each of them. */
+  minutes: "min",
+  sayMinutesUp: (minutes: number) => `${sayMinutes(minutes)} up`,
+};
+
+/** One line of the sum: "3 nights at €148", "Visitor tax, 12 × €2". */
+export function sayCostLine(line: StayCostLine, each: string) {
+  const { what, count } = line;
+  if (what === "fee") {
+    return count === 1 ? line.name : `${line.name}, ${count} × ${each}`;
+  }
+  return `${count} ${count === 1 ? what : `${what}s`} at ${each}`;
+}
+
+/** What an extra costs before anybody has picked nights: "€12 a person". */
+export function sayExtraEach(
+  site: Pick<Agency, "locale" | "currency">,
+  { amount, per }: Fee,
+) {
+  const units: Record<Fee["per"], string> = {
+    stay: "",
+    night: " for each night",
+    "person-stay": " a person",
+    "person-night": " a person for each night",
+    "adult-night": " an adult for each night",
+    "dog-stay": " a dog",
+  };
+  return sayMoney(site, amount) + units[per];
+}
+
+/** What an extra comes to: "Bed linen, if you don't bring your own: €72 for
+    six". */
+function sayExtra(
+  site: Pick<Agency, "locale" | "currency">,
+  { name, per, count, amount }: FeeLine,
+  { adults, children, arrive, leave }: Stay,
+) {
+  const people = sayCount(adults + children);
+  const nights = sayLength(countNights(arrive, leave));
+  const units: Record<Fee["per"], string> = {
+    stay: "",
+    night: ` for ${nights}`,
+    "person-stay": ` for ${people}`,
+    "person-night": ` for ${people}, ${nights}`,
+    "adult-night": ` for ${sayCount(adults)}, ${nights}`,
+    "dog-stay": ` for ${count === 1 ? "one dog" : `${sayCount(count)} dogs`}`,
+  };
+  return `${name}: ${sayMoney(site, amount)}${units[per]}`;
+}
+
+/** What can come on top of these totals, each once, and with the names of its
+    houses where not all of them have it. */
+export function sayExtras(
+  site: Pick<Agency, "locale" | "currency">,
+  offers: PlaceWithCost[],
+) {
+  const found = new Map<string, string[]>();
+  for (const { place, stay, cost } of offers) {
+    if (!stay || !("total" in cost)) continue;
+    for (const extra of cost.extras) {
+      const text = sayExtra(site, extra, stay);
+      found.set(text, [...(found.get(text) ?? []), place.name]);
+    }
+  }
+  return [...found].map(([text, names]) =>
+    names.length === offers.length ? text : `${sayList(names)}. ${text}`,
+  );
+}
 
 /** "€358", or "€358 to €402" when not every stay costs the same. */
 export const sayRange = (
@@ -149,12 +288,12 @@ export function sayWhy(
     return fill(words.tooMany, { count: place.sleeps });
   }
   if (why === "no-dogs") {
-    return place.dogs === 0
-      ? words.noDogs
-      : fill(words.fewerDogs, { count: place.dogs });
+    return place.dogs
+      ? fill(words.fewerDogs, { count: place.dogs })
+      : words.noDogs;
   }
   if (why === "too-short" && season) {
-    return fill(words.tooShort, { count: season.minNights });
+    return fill(words.tooShort, { count: getFewest(season) });
   }
   if (why === "wrong-day") {
     // The day can be the one of the season they leave in.

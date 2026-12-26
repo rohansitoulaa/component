@@ -7,7 +7,7 @@ import { agency } from "./agency";
 import type { AskAnswer } from "./ask-answer";
 import { api } from "./data/index";
 import { readPlaces, readSearch } from "./search";
-import { sayLength, sayMoney, sayNights, sayParty } from "./words";
+import { sayExtras, sayLength, sayMoney, sayNights, sayParty } from "./words";
 
 const isEmail = (text: string) =>
   text.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(text);
@@ -66,6 +66,8 @@ export async function sendQuestion(form: FormData): Promise<AskAnswer> {
     arrive,
     leave,
     people: sayParty(wish),
+    // Not in the totals. Whoever wants it says so in the note.
+    extras: sayExtras(agency, places).join("\n"),
     name,
     email,
     note,

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { NotFoundPage } from "../components/site/not-found-page";
+import { SetMode } from "../components/site/set-mode";
 import { agency } from "../lib/agency";
 
 export const metadata: Metadata = {
@@ -7,5 +8,10 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <NotFoundPage agency={agency} />;
+  return (
+    <>
+      <SetMode mode={agency.look.mode} />
+      <NotFoundPage agency={agency} />
+    </>
+  );
 }

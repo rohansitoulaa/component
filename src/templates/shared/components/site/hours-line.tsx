@@ -9,13 +9,14 @@ import { useNow } from "./use-now";
 export function HoursLine({
   clock,
   hoursLabel,
-  answers: { openShort, closedShort },
+  answers,
   isTight = false,
   className,
 }: {
   clock: Clock;
   hoursLabel: string;
-  answers: Pick<Site["answers"], "openShort" | "closedShort">;
+  /** Without them the hours stand there at any time. */
+  answers?: Pick<NonNullable<Site["answers"]>, "openShort" | "closedShort">;
   /**
    * For a row with other things in it. The hours are often the longest of the
    * three, so they only take room where there are no scripts.
@@ -24,6 +25,10 @@ export function HoursLine({
   className?: string;
 }) {
   const now = useNow(clock.now);
+  if (!answers || clock.hours.length === 0) {
+    return <span className={className}>{hoursLabel}</span>;
+  }
+  const { openShort, closedShort } = answers;
   const open = now ? fillTime(openShort, clock, now) : openShort;
   const label = !now ? hoursLabel : isOpen(clock, now) ? open : closedShort;
 

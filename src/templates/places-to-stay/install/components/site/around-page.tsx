@@ -10,7 +10,7 @@ import { fill } from "../../lib/words";
 import { HomeEnd } from "./home-end";
 import { SiteFrame } from "./site-frame";
 
-export function ValleyPage({
+export function AroundPage({
   agency,
   owners,
 }: {
@@ -20,23 +20,26 @@ export function ValleyPage({
   const houses = owners.flatMap((owner) => owner.houses);
   /** The roads that something is on besides houses. */
   const areas = [...new Set(agency.onTheWay.map(({ area }) => area))];
-  const { photos, copy } = agency;
-  const { valley } = copy;
+  const { around } = agency.pages;
+  if (!around) return null;
+  const { stopsTitle, second } = around;
   return (
-    <SiteFrame agency={agency} current="valley" hasBar>
+    <SiteFrame agency={agency} current={around.path} hasBar>
       <Story
         headingLevel={1}
-        title={valley.title}
-        paragraphs={valley.paragraphs.map((text) =>
+        title={around.title}
+        paragraphs={around.paragraphs.map((text) =>
           fill(text, { houses: houses.length }),
         )}
         lead
         image={
-          <SitePhoto
-            first
-            photo={photos.valley}
-            sizes="(min-width: 768px) 50vw, 100vw"
-          />
+          around.photo && (
+            <SitePhoto
+              first
+              photo={around.photo}
+              sizes="(min-width: 768px) 50vw, 100vw"
+            />
+          )
         }
       />
       {areas.map((area) => (
@@ -44,9 +47,7 @@ export function ValleyPage({
           key={area}
           size="small"
           className="bg-muted"
-          title={
-            areas.length > 1 ? `${valley.busTitle}, ${area}` : valley.busTitle
-          }
+          title={areas.length > 1 ? `${stopsTitle}, ${area}` : stopsTitle}
           items={houses.flatMap(({ slug, name, road, ...house }) =>
             road && house.area === area
               ? {
@@ -76,28 +77,34 @@ export function ValleyPage({
           linkComponent={SiteLink}
         />
       ))}
-      <Story
-        headingLevel={2}
-        title={valley.riverTitle}
-        paragraphs={valley.river}
-        imageSide="start"
-        image={
-          <SitePhoto
-            photo={photos.river}
-            sizes="(min-width: 768px) 50vw, 100vw"
-          />
-        }
-      />
-      <Questions
-        headingLevel={2}
-        title={valley.questionsTitle}
-        items={valley.questions}
-        firstOpen
-        tone="muted"
-      />
+      {second && (
+        <Story
+          headingLevel={2}
+          title={second.title}
+          paragraphs={second.paragraphs}
+          imageSide="start"
+          image={
+            second.photo && (
+              <SitePhoto
+                photo={second.photo}
+                sizes="(min-width: 768px) 50vw, 100vw"
+              />
+            )
+          }
+        />
+      )}
+      {around.questions.length > 0 && (
+        <Questions
+          headingLevel={2}
+          title={around.questionsTitle}
+          items={around.questions}
+          firstOpen
+          tone="muted"
+        />
+      )}
       <HomeEnd
         agency={agency}
-        other={{ label: copy.nav.houses, href: to(agency, "/") }}
+        other={{ path: "/", menu: agency.copy.home.menu }}
       />
     </SiteFrame>
   );

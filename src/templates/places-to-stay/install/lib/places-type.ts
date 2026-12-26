@@ -7,13 +7,20 @@ import type { Photo, Question, Site } from "@/templates/shared/lib/site-type";
 /** Whole cents: €148 is 148_00. A sum of cents is never off by one. */
 export type Cents = number;
 
-/** What nobody can refuse. It is in every total from the first list on. */
+/** Among the `fees` it is what nobody can refuse, and in every total from the
+    first list on. Among the `extras` somebody can choose it, and it is in none. */
 export type Fee = {
   /** As the guest reads it: "Cleaning, once". */
   name: string;
   amount: Cents;
   /** What it is paid for. "adult-night" is the visitor tax in most places. */
-  per: "stay" | "night" | "person-night" | "adult-night" | "dog-stay";
+  per:
+    | "stay"
+    | "night"
+    | "person-stay"
+    | "person-night"
+    | "adult-night"
+    | "dog-stay";
 };
 
 /** A time in the year with its own price and rules. */
@@ -26,9 +33,9 @@ export type Season = {
   night: Cents;
   /** For seven nights in a row that are all in this season. */
   week?: Cents;
-  /** For whoever arrives in it. */
-  minNights: number;
-  /** The one day on which people arrive and leave. 6 is Saturday, 0 is Sunday. Without it, any day. */
+  /** For whoever arrives in it. Without it any number will do, and the build says that nobody has said. */
+  minNights?: number;
+  /** The one day on which people arrive and leave. 6 is Saturday, 0 is Sunday. Without it, any day. With it, a week that begins before the season or ends after it belongs to it entirely, with its price and its rules. */
   changeOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
 };
 
@@ -46,20 +53,21 @@ export type Place = {
   road?: { minutesUp: number; stop: string };
   /** Beds for people, children too. */
   sleeps: number;
-  bedrooms: { name: string; beds: string }[];
-  /** Where each one is and what is in it: "Upstairs, with a bath". */
-  bathrooms: string[];
-  /** The most dogs. 0 is none. */
-  dogs: number;
+  /** Without it, no page says anything about rooms and beds. */
+  bedrooms?: { name: string; beds: string }[];
+  /** Where each one is and what is in it: "Upstairs, with a bath". Without it, no page says anything. */
+  bathrooms?: string[];
+  /** The most dogs, and 0 is none. "yes" when nobody has said how many. */
+  dogs: number | "yes";
   facts: { name: string; text: string }[];
-  /** The first is the house from outside. Without any, its minutes stand there, and never a photo of another house. */
+  /** The first is the house from outside. Without any, its minutes up the road stand there, or nothing, and never a photo of another house. */
   photos: Photo[];
-  /** In their order, none over another. A night in none of them has no price yet. */
+  /** In their order. One with a change day counts over the others, and otherwise none may lie over another. A night in none of them has no price yet. */
   seasons: Season[];
   /** What this house costs on top. The fees for every house are in the site's file. */
   fees: Fee[];
-  /** What somebody can choose. It is on the page of the house, in no total, and never picked already. */
-  extras?: { name: string; amount: Cents }[];
+  /** What somebody can choose, never picked already. It stands under the total with what it comes to for these people. */
+  extras?: Fee[];
   /** Held back and returned, so it is under the total and not in it. */
   deposit?: { amount: Cents; text: string };
   /** The first night and the last one of each time it is shut. */
@@ -104,6 +112,8 @@ export type StaySite = Pick<
   booking: Booking;
   /** On top of every house, such as a visitor tax. */
   fees: Fee[];
+  /** The stay that a price is for while nobody has picked nights. A house that wants more nights than this gets its own fewest. */
+  usualNights: number;
 };
 
 /* Who comes, and when. */
@@ -125,14 +135,14 @@ export type Search = Wish & {
   isOver?: true;
 };
 
-/** Today at the houses, and the fees that all of them have. */
-export type Terms = { today: string; fees: Fee[] };
+/** Today at the houses, and what the site says for all of them. */
+export type Terms = { today: string } & Pick<StaySite, "fees" | "usualNights">;
 
 /* What it costs. */
 
 /** `amount` is always `count` times `each`. */
 export type CostLine = { count: number; each: Cents; amount: Cents } & (
-  { what: "night" | "week" } | { what: "fee"; name: string }
+  { what: "night" | "week" } | { what: "fee"; name: string; per: Fee["per"] }
 );
 
 export type Reason =
@@ -141,9 +151,12 @@ export type Reason =
 /** Why these people can't have these nights, and nights near by that work. */
 export type WhyNot = { why: Reason; instead?: Nights };
 
-/** Every line and their sum, or why there is none. */
+export type FeeLine = Extract<CostLine, { what: "fee" }>;
+
+/** Every line and their sum, or why there is none. The `extras` aren't in it. */
 export type Cost =
-  { ok: true; lines: CostLine[]; total: Cents } | ({ ok: false } & WhyNot);
+  | { ok: true; lines: CostLine[]; total: Cents; extras: FeeLine[] }
+  | ({ ok: false } & WhyNot);
 
 /** What the coming season costs. Both ends are stays that the rules let through. */
 export type SeasonCost = {
@@ -177,6 +190,8 @@ export type Shape = {
   /** What the first page is: the houses, or the search and the areas. */
   first: "list" | "areas";
   hasFilters: boolean;
+  /** Whether every house says how many bedrooms it has. */
+  hasBedrooms: boolean;
   /** Without it, all of them are on one page. */
   perPage?: number;
   /** In the order they are shown. */

@@ -32,7 +32,7 @@ export function Houses(props: Props) {
 
 async function Found({ asked: { today, search, slugs }, isList }: Props) {
   const page = await api.getPlaces(search);
-  if (!page.ok) return <FailedPage agency={agency} current="houses" />;
+  if (!page.ok) return <FailedPage agency={agency} current="/" />;
   const shared = { agency, today, kept: slugs.slice(0, mostKept) };
   return page.data.shape.first === "areas" && !isList && !isAsked(search) ? (
     <AreasPage {...shared} search={search} shape={page.data.shape} />
