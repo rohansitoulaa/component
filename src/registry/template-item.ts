@@ -234,7 +234,7 @@ export async function getTemplateMarkdown(template: TemplateEntry) {
     ...(questions.length > 0
       ? [
           "## Ask first",
-          "All at once, before the first change. What nobody can answer stays as it is in the example, where the build finds it.",
+          "All at once, before the first change. What nobody can answer is taken out where the notes say it can be. Anything else stays as it is in the example. The build finds much of that and not all, so write down what is still open.",
           questions
             .map((question, index) => `${index + 1}. ${question}`)
             .join("\n"),
