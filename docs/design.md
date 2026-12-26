@@ -9,6 +9,7 @@ How the 29 page sections in Magpie look, what they say and how to build them. Ph
 - [3. The 29 sections](#3-the-29-sections)
 - [4. What the gallery needs](#4-what-the-gallery-needs)
 - [5. Build order](#5-build-order)
+- [6. Eight parts for an app](#6-eight-parts-for-an-app)
 
 ## 1. What makes it look designed
 
@@ -685,3 +686,275 @@ The gallery part of section 4 comes first, with `header-simple` as its test. Aft
 | 7     | `hero-motion`, `testimonials`, `contact-map`, `contact-booking`, `header-fullscreen` | The hardest ones, once the parts are proven                               |
 
 After each batch, put its sections on one test page in order. If two neighbours have the same heading and the same block under it, change one.
+
+## 6. Eight parts for an app
+
+Written on 2026-12-26 for dashboards where a business talks to its customers: calls, texts, bookings, jobs. The rules "For all of them" in section 3 apply. Numbers go on from [templates-stays.md](templates-stays.md).
+
+**The idea:** the sweep is up a ladder with black hands, so the assistant takes the call. Every part has to answer the same two questions without a click: who said this, a person or a machine, and did it really go out?
+
+### The list, and what changed
+
+| No. | Part             | Where it goes | Why it isn't there yet                                                                     |
+| --- | ---------------- | ------------- | ------------------------------------------------------------------------------------------ |
+| 46  | `message-thread` | Sections, App | `history` is one column of what a team did. This has two sides and a customer who reads it |
+| 47  | `message-box`    | Sections, App | `text-area` is a field in a form. It knows nothing of files, drafts or being offline       |
+| 48  | `call-player`    | Sections, App | `player-card` is a record that turns, for music. It has no words to read                   |
+| 49  | `week-calendar`  | Sections, App | `date-picker` asks for a day. This shows what is on it                                     |
+| 50  | `sortable-list`  | Data          | `table` sorts by a column. Here the order is the content                                   |
+| 51  | `board`          | Sections, App | Nothing moves a thing from one state to the next                                           |
+| 52  | `line-chart`     | Data          | `bar-chart` compares one stretch with the one before it, not two at the same time of year  |
+| 53  | `step-form`      | Sections, App | `steps` is for reading, `checkout` is one page about paying                                |
+
+- **`call-player`, not `call-row`.** A row with a name, a length and a time is `inbox-list` or `table`. The player and its words are what's missing. In a thread a call is one line that opens it.
+- **`step-form`, not `stepper`.** `steps` and `number-stepper` exist, and "stepper" finds the wrong one. It stays as a tag.
+- **Next after these: `opening-hours`**, a week of hours with breaks and holidays to fill in. An assistant that books needs it, and `settings-form` can carry it with `time-picker` until then.
+
+### Smeech, the business in all eight
+
+Chimney sweeps in Clinkerby, an invented town. A web search on 2026-12-26 found no sweep called Smeech and no place or company called Clinkerby. One search each, so look again before it is used outside a demo.
+
+- **People:** Hattie Smeech runs it and writes the texts. Wilf, her father, and Tariq go out with the brushes.
+- **The assistant** answers when nobody can. It is called "the assistant", has no human name and no face, and says what it is in its first sentence.
+- **Voice:** dry and quick, typed with a clean thumb. Prices and times come first, the joke after.
+- **Facts:** 01632 960284, hattie@smeech.example. Monday to Friday 8 to 17, Saturday 8 to 12, Sunday closed. A sweep is £65 a flue and takes an hour. With a nest it is £120 and two hours. Pounds, 24-hour times.
+- **It is always Tuesday 5 October 2027, 10:20.** `now` is a prop everywhere.
+- **The story:** Imogen Rudd, 07700 900318, rang on Monday at 19:42. Something scratches in her chimney. The assistant booked Thursday at 9. Then sticks fell into the grate, and Hattie saw a jackdaw's nest in the photo. All eight parts show a piece of this.
+- **Sounds like:** "Wilf brings the sheets, you move the rug." "It's an old nest, nobody's home." "He'll be black by ten."
+
+The data goes in `src/lib/smeech.ts`, like `shop.ts`: only demos import it, and it is never installed.
+
+### Two rules for all eight
+
+**What a machine wrote**
+
+- Three writers: `person`, `assistant` and `automatic` (a fixed text such as a reminder). The type is required and has no default, so nobody forgets it and passes a machine off as a colleague.
+- **The word says it, on every single message**: "Assistant, 19:46". It isn't dropped when several follow each other. The look supports it: people have a filled bubble, the assistant an outlined one on the page's ground. No sparkle, no gradient, no colour of its own.
+- A draft that a person sent says both: "Written by the assistant, sent by Hattie". With a changed word: "Written by the assistant, changed and sent by Hattie".
+- Screen readers hear who wrote it before the text. Copying a conversation takes the names along.
+- A transcript is a machine's work too, whoever spoke. It says so under it.
+- A summary, a booking or a moved card from the assistant has the same word in its details.
+
+**What went out**
+
+| State       | It means                                                      | Words                                                                |
+| ----------- | ------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `waiting`   | Still in this browser, because it is offline                  | "Not sent yet. It goes when you're back online." and "Don't send it" |
+| `sending`   | Handed to the server, no answer                               | "Sending"                                                            |
+| `sent`      | The service that carries texts has taken it                   | "Sent"                                                               |
+| `delivered` | That service has said it arrived                              | "Delivered"                                                          |
+| `returned`  | It went out, and word came back that it didn't arrive         | "Sent, but it didn't arrive."                                        |
+| `failed`    | It certainly didn't go out                                    | "Not sent." with the reason, and "Send it again"                     |
+| `unknown`   | No answer came, so it may be with the customer, or it may not | "We don't know if this went out." and "Check"                        |
+
+- Without a `state` nothing is said. The part never guesses, and "Sent" never comes from a click, only from the app's answer.
+- A timeout is `unknown`, not `failed`. Sending again then could text the customer twice, so the button asks the server instead. A new try carries the same id, as in `history`.
+- "Read" isn't there: a text message can't know it.
+- The same goes for the rest: a card is in its new column with "Saving" until the server agrees, and an answer in a form is "Kept" once it is.
+
+### What good apps do
+
+Read on 2026-12-26, none used with an account. Google Messages, Visa and Datawrapper only as extracts in a search, the others on their own pages.
+
+- [Google Messages](https://support.google.com/messages/answer/9487020?hl=en) keeps sending, sent and delivered apart, but as ticks, and leaves them out for SMS. We take the difference and use words.
+- [Twilio](https://www.twilio.com/docs/messaging/guides/outbound-message-status-in-status-callbacks) has `sent` or `failed`, then `delivered` or `undelivered`. That is where our states come from.
+- [Intercom](https://www.intercom.com/help/en/articles/6955446-ai-features-available-in-the-inbox) puts AI text in front of a person to take, undo or change before it is sent. We keep who wrote it after sending as well.
+- [Quo](https://www.quo.com/features/call-transcriptions) has a transcript by speaker with times, and a search that jumps to the place.
+- [Square Appointments](https://squareup.com/help/us/en/article/8442-set-up-calendar-view-filters-for-appointments) sets staff side by side or together, and shows called-off visits only when asked.
+- [Atlassian](https://atlassian.design/components/pragmatic-drag-and-drop/accessibility-guidelines/) gives everything that can be dragged a menu with the same results, says what moved from where to where, and puts the focus back on the button.
+- [Visa](https://design.visa.com/data-visualization/charts/line-chart/) doesn't join a line over a missing value. [Datawrapper](https://www.datawrapper.de/docs/how-to-create-a-line-chart) can name lines at their ends instead of in a legend.
+- [GOV.UK](https://design-system.service.gov.uk/patterns/question-pages/) wants a way back at the top, "Continue" on the button, and the browser's Back to work. On its [last page](https://design-system.service.gov.uk/patterns/check-answers/) every answer has a "Change" that returns there.
+
+### The eight
+
+#### 46. `message-thread`, in Sections, App
+
+One conversation with one customer, oldest first. You see at a glance who talked, and what never arrived.
+
+- **Copy:** "Imogen Rudd". Monday: "She rang. The assistant answered, 2 min 46." with "Listen or read". Assistant, 19:46: "Hello Imogen, this is the assistant at Smeech. Thursday 7 October at 9 is yours. Wilf brings the sheets, you move the rug." Imogen, 20:03: "Thank you. There are sticks in the grate now. Is that a nest?" with `grate.jpg`. Assistant, 20:04: "It could be. I can't tell from a photo, so I've asked Hattie. She'll write tomorrow." Today, note, 08:12: "That's a jackdaw's. Wilf, take the long rods and two hours." Hattie, 08:15: "It's an old nest, nobody's home. It takes two hours, not one, and costs £120 instead of £65. Still all right for Thursday?" Imogen, 09:58: "Yes please. The dog will want to help." Hattie, not sent: "Let him. He'll be black by ten."
+- **Structure:** heading, then an `<ol>` for each day under the day's name. Customer on the left on `secondary`, the business on the right: people on `primary`, the assistant outlined with `input`. Name, time and state stand under the bubble in 14. A call or a booking is one quiet line without a bubble.
+- **A note for the team** is as wide as the thread, on `muted` with a dashed border, and ends with "Only your team sees this." It is on neither side, because it goes to nobody. Not on `mark`: that is only for what nobody has dealt with.
+- **375:** bubbles up to 85% wide. **Wide:** up to 70%, and the thread at most 680, also when the page has more room.
+- **States:** the seven above, loading (grey bubbles on both sides), empty ("Nobody has written yet."), older ones loading, older ones failed, closed ("Imogen has asked for no more texts.") in place of the box.
+- **Which states show:** "Sent" and "Delivered" only under the last message of ours. Anything that went wrong stays under its own message until it is solved.
+- **New messages:** if you're at the end, it stays at the end. If you're reading further up, nothing jumps and a button says "2 new below". Older ones load above without moving what you read. Safari has no scroll anchoring, so measure it.
+- **Props:** `title`, `headingLevel`, `customerName`, `entries [{ id, kind: message/note/event, from: customer/business, writer { kind, name }, sentBy, wasChanged, text, files [{ name, href, kind, size, alt }], time, dateTime, day, state, reason, action }]`, `onRetry(id)`, `onCheck(id)`, `onCancel(id)`, `onOlder`, `hasOlder`, `loading`, `closedText`, `emptyText`, `children` (the box), `labels`.
+- **Keyboard and screen reader:** the scrolling area can be focused and has a name. Files, links and "Send it again" are the only stops. New messages from the customer are read out once, from a quiet live region of their own. Older ones and our own aren't. The focus never moves by itself.
+- **Motion:** only a message that arrives while you watch: 8 up and into view, 160ms, so the eye finds it. What you send stands there at once, because you do it all day. Reduced motion: opacity only. No typing dots, unless the app really knows that somebody is typing.
+- **Extreme data:** one word; 4,000 characters (folded at 12 lines with "Show all of it"); an address without a space; Arabic beside English (`dir="auto"`); 2,000 messages (`content-visibility` for each day, 50 at a time); no name, only a number; a file that is gone; two messages in the same minute; the clocks going back.
+- **Options:** `story` select (as told, only the assistant, one word), `state` select with the seven, `loading`.
+- **Not for:** a team's log on a record (`history`), a list of conversations (`inbox-list`), a chat with an AI model that writes while you wait.
+- **Tags:** chat, conversation, sms, text messages, support inbox, chat bubbles, internal note, ai messages, delivery status.
+
+#### 47. `message-box`, in Sections, App
+
+The box under it. It says who will read this before you type a word.
+
+- **Copy:** "Text to Imogen" and "Note for the team" above the field. Button "Send" or "Add the note". A draft: "The assistant wrote this. Read it before it goes." with "Clear", and in the field "Thursday at 9 it is, two hours, £120. Please leave the fire out from Wednesday night."
+- **Structure:** one border around everything: the two readers, the draft's line, the field, the files, then "Add a file" and the button. With a note chosen, the border is dashed and the ground `muted`, the same as the note in the thread.
+- **375:** the two readers have a row of their own, and the button only says "Send". In the sketch "Send to Imogen" beside three others ran over the edge. Sticks to the bottom with `env(safe-area-inset-bottom)`, text at 16 so iOS doesn't zoom. **Wide:** the same, at most 680.
+- **The field** grows from 1 to 8 lines, then scrolls. Its focus is the border from grey to the text's colour. No ring.
+- **Each reader has a text of its own.** Changing over never carries words along. After a note it stays on notes, so the next remark doesn't go to the customer by habit.
+- **Sending:** it hands over `{ id, to, text, files, draftId, wasChanged }` and is empty at once, so you can go on. The app puts the message into the thread. If `onSend` fails before the app has taken it, the words come back into the field, before anything typed since.
+- **A draft** never sends itself and has no countdown. It never replaces what somebody typed: then a line offers it, "The assistant has a suggestion", with "Put it in". It stops being the assistant's only when the field was empty in between.
+- **Offline:** the button says "Send when online", and the message waits in the thread, not in the box. With `keepsWaiting` false it adds "Keep this page open." After ten minutes the app should ask before it sends: the visit may be over.
+- **Files:** button, paste, or dropped on the box. Each has a name, a size, progress and a way out. A file that is too big is refused before sending, with the limit in the sentence. The button waits for uploads and says "Waiting for grate.jpg".
+- **States:** empty (button there, a press puts the cursor in the field), typing, draft, offline, uploading, a file failed, not allowed to write ("Only Hattie can text customers."), over the limit.
+- **Props:** `recipientName`, `value`, `onValueChange`, `reader: customer/team`, `onReaderChange`, `allowNotes`, `draft { id, text }`, `onDraftClear`, `onSend`, `onUpload`, `accept`, `maxFileSize`, `offline`, `keepsWaiting`, `sendWith: ctrl-enter/enter`, `getLengthText`, `maxLength`, `closedText`, `action`, `labels`.
+- **`getLengthText`** gets the text and gives back a line such as "This goes as 3 texts." How texts are counted depends on the service, so the app does it.
+- **Keyboard and screen reader:** Ctrl and Enter sends, as in `history`, because a text can't be taken back. `sendWith="enter"` turns it round, and Shift and Enter is a new line. On touch, Enter is always a new line. Never during IME input. The readers are a radio group, and the field's name changes with them: "Text to Imogen".
+- **Motion:** none on send, none on growing. The button takes 0.97 on press.
+- **Extreme data:** 5,000 pasted characters, line breaks and links kept, 20 files, a file name of 200 characters, an empty file, a name of 60 characters in the button's row, a draft arriving while you type, a double press.
+- **Options:** `draft`, `offline`, `fails`, `sendWith`.
+- **Not for:** bold, lists and pictures in the text, comments on a page (`history` has its own field), one long form field (`text-area`).
+- **Tags:** composer, chat input, reply box, message input, attachments, ai draft, suggested reply, internal note.
+
+#### 48. `call-player`, in Sections, App
+
+A recorded call you can read faster than you can hear it. Press a line and you're there.
+
+- **Copy:** "Call from Imogen Rudd". "Monday 4 October, 19:42. Answered by the assistant." 0:00 Assistant: "Smeech, chimney sweeps. I'm the assistant, not a person, and this call is recorded. How can I help?" 0:09 Imogen: "Oh. Hello. Something is scratching in my chimney." 0:15 "Is a fire lit at the moment?" 0:18 "No, not since April." 0:22 "Good. Please leave it out until someone has looked. Is it one chimney or more?" 0:31 "One. The front room. It's the house with the green door on Tarn Lane." 0:42 "Wilf can come on Thursday at 9. A sweep is £65 and takes an hour." 0:53 "Thursday's fine." Length 2:46. Under it: "A machine wrote this down. Listen when it matters."
+- **Remember it by:** the bar is the conversation. Two thin rows, one for each voice, with a block wherever somebody spoke. You see that the assistant asked and Imogen told, and where the long silence was. It comes from the transcript's times, so it is true. A waveform would need the sound's real data, so there is none unless somebody has it.
+- **Structure:** play button 44, the two rows, time and length, speed. Then the lines: time, name, words. What the assistant said is outlined on the bar, what people said is filled, as in the thread.
+- **375:** the player sticks to the top while the lines scroll. The bar is 44 high to the finger. **Wide:** the same in a column of 5 beside the thread, or at most 680 alone.
+- **States:** not loaded (the sound comes on the first press, never before), loading, playing, paused, over, no recording ("There's no recording of this call." and the words stay), no transcript (one plain bar), transcript on its way, the sound is gone, may not be heard ("Hattie can listen to recordings."), still ringing.
+- **Lines follow the sound** while you let them. Scroll by hand and they stop following, and "Back to where it is" appears. Words the machine wasn't sure of have a dotted line under them and "unclear" for screen readers.
+- **Search** in the lines from 20 of them on, with `search-field`: the count, and Enter for the next one.
+- **Props:** `title`, `headingLevel`, `description`, `src`, `duration`, `speakers [{ id, name, kind: person/assistant }]`, `lines [{ id, start, end, speaker, text, unclear }]`, `summary` (with its writer), `defaultTime`, `onTimeChange`, `speeds`, `downloadHref`, `noSoundText`, `loading`, `labels`.
+- **Keyboard and screen reader:** the bar is one slider, 5 seconds with the arrows, 30 with Page Up and Down, and says "0:31 of 2:46, Imogen speaking". Every line's time is a button: "Play from 0:31". Space plays only on the play button, so it doesn't take the page's scrolling. The line being spoken has `aria-current`, and nothing reads the words out over the sound.
+- **Motion:** the mark on the bar moves with the sound, straight. The ground of the current line changes in 150ms. Scrolling to it is smooth, and a jump with reduced motion.
+- **Extreme data:** 3 seconds, 3 hours, one speaker, six speakers (two rows stay: ours and theirs), two at once, lines without an end, a length that differs from the sound's own, 1,500 lines, a transcript in another language than the page (`lang`).
+- **The demo has no voices.** It makes a quiet hum in the browser, one tone for each speaker at the right times, and the notes say so. A real recording of an invented person would have to be acted.
+- **Not for:** music (`player-card`), video, a list of calls (`inbox-list`, `table`).
+- **Tags:** call recording, transcript, audio player, voicemail, phone call, playback speed, ai receptionist, conversation.
+
+#### 49. `week-calendar`, in Sections, App
+
+Who is where this week, and what is still free. It is for looking and opening, not for pushing visits around.
+
+- **Copy:** "4 to 10 October", "Before", "Today", "After". Tuesday: Ogilvy 8:30 Wilf, Bakery Quay St 9:00 to 11:00 Tariq, Devane and Marsh 11:00, "Tarn Lane 2, a price" 11:30 Hattie, Fenn 14:00 "Called off". Thursday: Imogen Rudd 9:00 to 11:00 Wilf, Strand 9:00 Tariq. Sunday "Closed".
+- **Structure:** hours down the side, 56 an hour, a column for each day, bookings as `card` with a border: name, time, person. Closed hours are `muted` with the word in them. Now is one line with the time on it, only in today's column.
+- **Hours shown** are the opening hours, and more only when something lies outside them. Closed days are 48 wide with the word upright beside the date.
+- **375:** one day. Seven days as buttons above, each with its number of bookings for screen readers. Swiping isn't used: it fights the page and the browser's Back. **From 1024:** the week, by the part's own width. **Between:** three days.
+- **At the same time:** side by side in equal parts, the longest first. Two in a week, three in one day or where a column has 200. The rest is one button, "2 more", that opens the day. The sketch showed why: three in a week of seven left "Dev..." and "Quo...".
+- **People aren't colours.** The name stands in the booking. `people` with a choice above shows one of them.
+- **States:** a normal one, over (quieter text), now, called off (struck through, dashed, and the words), not confirmed ("Waiting for a yes"), from the assistant ("The assistant booked it" in the details, and on the block when there's room), loading (grey blocks), a day without anything ("Nothing on Friday."), failed to load (the old week stays, with the time it is from).
+- **Props:** `title`, `headingLevel`, `week` (its first day), `onWeekChange`, `day`, `onDayChange`, `bookings [{ id, title, start, end, person, detail, state, bookedBy, href }]`, `renderDetails`, `hours [{ day, from, to }]`, `closedDays [{ date, reason }]`, `now`, `people`, `onAdd(day, time)`, `firstDay`, `locale`, `loading`, `error`, `labels`.
+- **Times are plain text**, "2027-10-07T09:00", in the business's own time, as in `date-picker`. A browser in another country shows the same 9:00. When the clocks go back, the doubled hour is drawn once and the time in the booking is right.
+- **Keyboard and screen reader:** each day is a heading with a list in the order of time, so it reads as a diary and not as a grid. Bookings are links or open a `popover`. Free time is no stop: one "Add a booking" for each day does that, with a time field. "Imogen Rudd, 9:00 to 11:00, Wilf, a nest."
+- **Motion:** none between weeks and days. The popover grows from its booking in 160ms.
+- **Extreme data:** 0 and 200 bookings, 5 minutes (24 high, one line), over midnight (shown on both days), all day (a row on top), an end before its start (said in development, drawn as 30 minutes), a business open all night, eight people at 9:00, names of 80 characters.
+- **Left out for now:** dragging a visit to another time. The customer has to hear of it, so it belongs in a form that says who gets a text.
+- **Not for:** choosing a date (`date-picker`), booking as a customer (`contact-booking`), a month.
+- **Tags:** calendar, week view, schedule, appointments, bookings, agenda, day view, staff calendar, timetable.
+
+#### 50. `sortable-list`, in Data
+
+A short list where the order decides something, and says what.
+
+- **Copy:** "Who the phone tries first". "1 Hattie, mobile", "2 Wilf, mobile", "3 Tariq, van", "4 The office, Clinkerby". Under it, fixed: "If nobody picks up, the assistant answers after 20 seconds."
+- **Structure:** an `<ol>` with numbers, because here they mean something. Row: handle, number, name, detail, and room for a switch or a button. Lines between the rows, no box.
+- **375:** rows at least 56, the handle 44 on the left. Only the handle drags, so a finger anywhere else scrolls. **Wide:** the same.
+- **The handle is also a button.** Press it: "To the top", "Up", "Down", "To the end". Drag it: the row lifts with a shadow and the others make room.
+- **Saving:** the new order shows at once with "Saving", then "Saved". If it fails, the order goes back and says "That didn't save. Tariq is third again." with "Try again".
+- **States:** at rest, held, moved, saving, failed, a row that can't move (a lock and why), one row (no handles), empty, loading.
+- **Props:** `label`, `items [{ id, name, detail, end, locked }]`, `onOrderChange(ids, moved)` that may return a promise, `numbered`, `after` (the fixed line), `disabled`, `emptyText`, `labels`.
+- **Also exports `useMoving`**, the hook behind it: lists of ids, what is held, where it would land, scrolling at the edges, saying it aloud, going back. It is written for several lists from the start, because `board` uses it.
+- **Keyboard and screen reader:** Enter or Space opens the menu. Alt with the arrows moves the row at once and keeps the focus on it. Every move is read out: "Tariq, now second of four." Escape while dragging puts it back.
+- **Motion:** the held row follows the finger one to one. The others step aside in 200ms with `cubic-bezier(0.77,0,0.175,1)`. Let go, and it settles in its place with a spring without bounce and the finger's speed. By key or menu: at once, no motion. Reduced motion: the others jump.
+- **Holding on:** pointer capture, a second finger is ignored, and near the edge the page scrolls, faster the closer you are.
+- **Extreme data:** 1, 2 and 100 rows, rows of different heights, a name on four lines, the list changing on the server while a row is held (the drag ends and the row stays with its id), zoomed to 200%.
+- **Without scripts** it is a list in its order, without handles.
+- **Not for:** rows ordered by a value (`table`), moving between groups (`board`), more than about 100.
+- **Tags:** reorder, drag and drop, drag handle, priority, rank, order, call order, sort list.
+
+#### 51. `board`, in Sections, App
+
+Jobs in the columns they are really in. Moving a card says what is true now, it doesn't do it.
+
+- **Copy:** "Asked": Corbin, "Smoke comes back into the room"; Tarn Lane 2, "Hattie looks at 11:30". "Price sent": Fell, "New cowl", £140; Reading Room, "Two flues", £130. "Booked": Imogen Rudd, "Jackdaw's nest, Thursday 9:00", £120; Strand, "Thursday 9:00", £65; The Plough, "Three flues, Wednesday 8:00", £195. "Swept": Pask, £65; St Bride's hall, "Two flues", £130. "Paid": Lowther, £65. Sums £270, £380, £195 and £65.
+- **Structure:** column: name, count, sum, then cards. Card: name as a link, one line, amount, and "Move". No chips, no bars of colour, no faces. Columns have no box, only cards do.
+- **375:** one column at a time, with the names above as a row to scroll and their counts. Moving goes through "Move", which opens a `drawer` with the columns. Holding a card for 300ms also lifts it, within its column. **From 768:** columns of at least 240 side by side. More than fit scroll inside the board, and the next one looks in from the edge.
+- **"Move"** lists the columns by name, the current one ticked, then "To the top" and "To the end". Choosing is the action, there's no button after it.
+- **The server has the last word.** The card is there at once with "Saving". `onMove` may refuse with a reason, and the card goes back: "Fell stays in Price sent. There's no date yet."
+- **If a move sends something**, the column says so before: `effect` "Imogen gets a text" stands on the column while a card is over it, and in the menu. It is never a surprise.
+- **States:** held, over a column that takes it, over one that doesn't (words, not only grey), saving, refused, empty column ("Nothing here."), full column, loading, somebody else moved it ("Wilf moved this just now."), moved by the assistant (its word on the card until it is opened).
+- **Props:** `title`, `headingLevel`, `columns [{ id, name, total, effect, accepts, emptyText }]`, `cards [{ id, column, name, href, detail, amount, movedBy, locked }]`, `onMove(id, to, index)`, `order: free/fixed` (fixed when the app sorts), `column` and `onColumnChange` for the phone, `renderCard`, `onMore(column)`, `loading`, `labels`.
+- **Keyboard and screen reader:** each column is a heading and a list. "Move" is named after its card: "Move Imogen Rudd". Afterwards the focus is on the same button in its new column, and one sentence says "Imogen Rudd, from Booked to Swept, first of three."
+- **Motion:** as in `sortable-list`, through `useMoving`. A refused card goes back in 200ms, so you see where to. By key or menu: at once. No tilt while held.
+- **Extreme data:** 1 and 9 columns, 0 and 400 cards in one (50 at a time), a name without a space, a missing amount (nothing, not £0), a sum the app doesn't know because not all are loaded ("£380 so far"), two people at one card.
+- **Not for:** order inside one list (`sortable-list`), comparing figures (`table`), steps nobody moves by hand (`history`).
+- **Tags:** kanban, board, pipeline, crm, deals, jobs, drag and drop, columns, stages, trello.
+
+#### 52. `line-chart`, in Data
+
+This autumn on last autumn. One sentence says it, the lines show it.
+
+- **Copy:** "Calls a week". "The phone rang 47 times last week. In the same week last autumn it was 38." Lines "This autumn" and "Last autumn". One remark on the week of 12 October 2026: "First frost". Names, week numbers and a table as in `bar-chart`.
+- **Figures**, by week from 2 August. Last autumn: 9, 11, 10, 14, 18, 22, 27, 31, 38, 44, 61, 58, 52, 47, 41, 36, 30, 27, 22, 15. This autumn: 8, 12, 13, none, 21, 26, 33, 39, 47, then 14 so far.
+- **Structure:** the same as `bar-chart`: heading, sentence, value line, chart, "Show as a table". Same props where they mean the same, so one can take the other's place. Three quiet lines across, no box, no area under the line, no smoothing.
+- **Two lines and no more.** Now is 2 thick in `primary`. The other is 1.5 in `muted-foreground`. Their names stand at their ends in the text colour, so there's no legend and colour isn't the only sign. Names that would touch move apart. Below 640 the names stand above the chart with a piece of their line.
+- **375:** 180 high, a name under every fourth or fifth point. **Wide:** 240, as many as fit.
+- **A gap is a gap.** `null` breaks the line, and the value line says "Week of 23 August, no figure". One point alone between gaps is a dot.
+- **Not over yet:** `partialFrom` draws the last piece dashed with an open dot and "so far", so a Tuesday doesn't look like a crash.
+- **From zero** unless `baseline="auto"`, for things like a room's temperature. Then the lowest figure stands at the foot, and the sentence should say so.
+- **One scale.** Calls and pounds are two charts.
+- **States:** loading (as in `bar-chart`), loading again (dimmed), empty, all zero, one point, one line, failed.
+- **Props:** `title`, `headingLevel`, `summary`, `labels [{ label, longLabel }]`, `lines [{ name, values }]` (one or two), `partialFrom`, `remarks [{ at, text }]` (two at most), `baseline`, `format`, `locale`, `loading`, `emptyText`, `words`.
+- **Keyboard and screen reader:** one stop, arrows go from point to point, Home and End to the ends, as in `bar-chart`. Each says both values: "Week of 27 September, 47 calls, last autumn 38." All of it is in the table.
+- **Mouse and finger:** the nearest week across the whole height, one thin line and two dots. The words stay in the value line above, where no finger covers them.
+- **Motion:** none. People come to read a figure, and a line that draws itself makes them wait.
+- **Extreme data:** 1, 2 and 730 points (one for each pixel is enough, the highest and lowest stay), all the same value, below zero, 0.0003 and 40 million, one line shorter than the other, nothing but gaps, a remark at the very edge.
+- **Not for:** things without an order in time, three or more lines, parts of a whole, one figure (`stat-card`).
+- **Tags:** line graph, trend, time series, analytics, over time, compare periods, year over year.
+
+#### 53. `step-form`, in Sections, App
+
+A long form in short pieces. You can go back, and what you wrote is still there.
+
+- **Copy:** "A new booking". "Who is it?", "Which chimney?", "When?", "Read it back". Third step: "Thursday 7 October, 9:00, Wilf, two hours". Last button "Book Thursday at 9". Done: "Thursday at 9 is booked. Imogen hasn't had a text yet." with "Write to Imogen".
+- **Structure:** "Back" at the top, "Step 2 of 4" with the names of the steps, the question as the heading, its fields, "Continue". The steps' names are a plain list, the ones behind you are buttons, the ones ahead are only words. No circles joined by lines.
+- **375:** "Step 2 of 4" and the question, the names folded behind it. The button at full width at the end of the fields, not stuck over the keyboard. **Wide:** the names on columns 1 to 3, the step on 5 to 10, at most 560.
+- **It forgets nothing.** All steps stay in the page and the others are `hidden`, so fields keep what they hold, whoever's they are. The browser's Back goes one step back. Leaving with something unsaved asks once.
+- **Beyond the page** only if the app does it: `onKeep` gets the answers at each "Continue", and only its answer brings "Kept. You can finish this later." Nothing is written into the browser's storage by itself: it is a customer's address on a shared computer.
+- **The last step** lists every answer with "Change". Changing one leads back here, not through all the steps again. An empty voluntary answer says "Not given".
+- **Checking:** at "Continue" and only this step. The error stands at its field, and the focus goes to the first one. The server's answer at the end can name a field, and the form opens the step it is in.
+- **Steps that depend on answers:** "How many flues?" with one fire skips the next step. Then it says "Step 2" without "of 4", until the number is sure.
+- **States:** a step, checking ("Looking at Thursday"), errors, keeping, couldn't keep ("Not kept. It's still on this page."), sending, failed (everything stays), no answer ("We don't know if this was booked." and "Check"), done, taken up again later.
+- **Props:** `title`, `headingLevel`, `steps [{ id, name, heading, content, check, summary, skip }]`, `step`, `onStepChange`, `values`, `onKeep`, `onSend`, `submitLabel`, `reviewHeading`, `done`, `action`, `labels`.
+- **Keyboard and screen reader:** Enter in a field is "Continue", in a text area a new line. On a new step the focus goes to its heading, which reads "Step 3 of 4, When?". The step you're on has `aria-current="step"`.
+- **Motion:** none between steps: whoever books twenty a day waits twenty times. Buttons take 0.97 on press.
+- **Extreme data:** 2 and 12 steps, a step higher than the screen, names on two lines, a double press on the last button (one booking, one id), Back in the middle of sending, a session that ran out (the answers stay, sign in, go on), a value that no longer exists when it is taken up again.
+- **Without scripts** all steps stand under each other as one form with one button.
+- **Uses:** `button`, `alert`. The demo also `text-field`, `radio-group`, `number-stepper`, `date-picker`, `time-picker`.
+- **Not for:** fewer than six fields (one form), paying (`checkout`), settings (`settings-form`), explaining an order (`steps`).
+- **Tags:** stepper, wizard, multi step form, onboarding, intake, form steps, progress, review answers.
+
+### Who builds what
+
+**First `message-thread`.** It decides how the assistant looks and what the seven states say, and five of the others repeat it. Look at it at 375 and 1440 before anything else starts.
+
+| Developer | In this order                                               | Why together                                                            |
+| --------- | ----------------------------------------------------------- | ----------------------------------------------------------------------- |
+| A         | `message-thread`, `message-box`, `call-player`, `step-form` | One conversation, one set of states, one way of handling an id          |
+| B         | `line-chart`, `week-calendar`, `sortable-list`, `board`     | The chart needs nothing from A. `board` needs `useMoving` from the list |
+
+B can begin with `line-chart` while A builds the thread. Each part is a folder of its own, so the two never write in the same one.
+
+**Files both would touch, and who does**
+
+- `src/lib/smeech.ts`: A writes all of it first, from this section. After that B only reads it.
+- `src/registry/pictures.json` and `public/previews/`: the previews are made once, by one of them, when both are done.
+- `scripts/previews.mjs`: only if a picture needs a click first, in that same go.
+- Tests: A in `app-talk.test.mjs`, B in `app-work.test.mjs`. `sections-app.test.mjs` stays as it is.
+- `bar-chart`, `history` and `date-picker` are read, not changed. If `line-chart` needs the same helper as `bar-chart`, it has its own copy: each part is one file that gets installed.
+- No category, theme colour or package is new.
+
+**Check on a real phone:** the drag in 50 and 51, the box over the keyboard in 47, the sound in 48. A browser window made narrow shows none of these.
+
+### Sentences no part may ever say
+
+- "Sent", "Booked", "Saved" or "Kept" before the server has said so.
+- "Hattie" under something the assistant wrote and nobody read.
+- "Read by Imogen", "Imogen is typing", or a mood somebody guessed from her words.
+- A zero, a total or an empty list when the figures only failed to load.
