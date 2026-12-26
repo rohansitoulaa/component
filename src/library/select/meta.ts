@@ -9,7 +9,6 @@ export default defineComponent({
     "select",
     "dropdown",
     "drop down",
-    "combobox",
     "listbox",
     "menu",
     "picker",
@@ -23,7 +22,7 @@ export default defineComponent({
   ],
   whenNotToUse: [
     "Two to four choices with room to show them. Use Radio Group.",
-    "Long lists people need to search.",
+    "Long lists people need to search. Use Combobox.",
     "A menu of actions. This one holds a value.",
   ],
   notes: [
@@ -31,7 +30,7 @@ export default defineComponent({
     "Built on Base UI, which the installer adds.",
     "With a name set it works in a form, required and reset included.",
   ],
-  version: "1.0.2",
+  version: "1.0.3",
   added: "2026-12-25",
   updated: "2026-12-26",
   options: {

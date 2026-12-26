@@ -1,0 +1,474 @@
+/* Opens Chrome, so it isn't part of `npm test`:
+   node --test src/registry/browser/*.test.mjs */
+import assert from "node:assert/strict";
+import test from "node:test";
+import { bundle } from "../bundle.mjs";
+import {
+  click,
+  expect,
+  openPages,
+  run,
+  send,
+  settle,
+  show,
+  wait,
+} from "./page.mjs";
+
+const code = bundle(`
+  import { useState } from "react";
+  import { createRoot, hydrateRoot } from "react-dom/client";
+  import { renderToString } from "react-dom/server.browser";
+  import { Combobox } from "@/library/combobox/combobox";
+  import { DatePicker } from "@/library/date-picker/date-picker";
+  import { Rating } from "@/library/rating/rating";
+  import { TimePicker } from "@/library/time-picker/time-picker";
+
+  const told = (window.told = []);
+  const tell = (...values) => told.push(values);
+  const names = ["Aber", "Bree", "São Tomé", "Saltreath", "Salthouse"];
+  const towns = names.map((label) => ({ value: label.toLowerCase(), label }));
+  const many = Array.from({ length: 2000 }, (_, index) =>
+    ({ value: "v" + index, label: "Customer " + index }));
+  window.asked = {};
+  const ask = (query) => new Promise((resolve, reject) => {
+    window.asked[query] = {
+      resolve: (...labels) => resolve(labels.map((label) => ({ value: label, label }))),
+      reject,
+    };
+  });
+
+  const cases = {
+    date: () => <DatePicker label="Day" name="day" locale="en-GB" today="2027-06-08"
+      min="2027-06-08" max="2028-05-31" isClosed={(day) => day === "2027-06-21"}
+      onValueChange={tell} hint="Any day" />,
+    american: () => <DatePicker label="Day" name="day" locale="en-US" today="2027-06-08" />,
+    range: () => <DatePicker range label="Stay" name="from" endName="until" locale="en-GB"
+      today="2027-06-08" onValueChange={tell} />,
+    kept: () => {
+      const [day, setDay] = useState("2027-06-18");
+      window.set = setDay;
+      return <DatePicker label="Day" name="day" locale="en-GB" today="2027-06-08"
+        value={day} onValueChange={setDay} />;
+    },
+    early: () => <DatePicker label="Day" name="day" today="2027-06-08" />,
+    towns: () => <Combobox label="Town" name="town" options={towns} onValueChange={tell} />,
+    several: () => <Combobox multiple allowNew label="Towns" name="town" options={towns}
+      defaultValue={["aber", "bree"]} />,
+    server: () => <Combobox label="Town" name="town" loadOptions={ask} />,
+    many: () => <Combobox label="Customer" name="town" options={many} />,
+    time: () => <TimePicker label="Time" name="time" locale="en-GB" min="09:00" max="12:00"
+      isTaken={(time) => time === "10:00"} onValueChange={tell} />,
+    evening: () => <TimePicker label="Time" name="time" locale="en-US" min="17:00" max="23:00" />,
+    rating: () => <Rating label="Stay" name="stars" />,
+  };
+  const Page = ({ name }) => {
+    const Case = cases[name];
+    return <form id="form" onSubmit={(event) => {
+      event.preventDefault();
+      window.sent = JSON.stringify([...new FormData(event.target)]);
+    }}><button type="button" id="before">Before</button><Case />
+      <button id="send">Send</button><button type="reset" id="reset">Reset</button></form>;
+  };
+  let root;
+  const makeRoom = () => {
+    document.body.innerHTML = "<div id=root style='padding:20px;width:360px'></div>";
+    return document.getElementById("root");
+  };
+  window.show = (name) => {
+    told.length = 0;
+    root = createRoot(makeRoom());
+    root.render(<Page name={name} />);
+  };
+  window.showEarly = () => {
+    makeRoom().innerHTML = renderToString(<Page name="early" />);
+  };
+  window.hydrate = () => hydrateRoot(document.getElementById("root"), <Page name="early" />);
+  window.data = () => JSON.stringify([...new FormData(document.getElementById("form"))]);
+`);
+
+openPages(code, ["combobox", "date-picker", "rating", "time-picker"]);
+
+const codes = {
+  ArrowDown: 40,
+  ArrowUp: 38,
+  ArrowLeft: 37,
+  ArrowRight: 39,
+  Home: 36,
+  End: 35,
+  PageUp: 33,
+  PageDown: 34,
+  Tab: 9,
+  Escape: 27,
+  Enter: 13,
+  Backspace: 8,
+  " ": 32,
+};
+/** One key after the other, with "Shift+" before one that needs it. */
+async function press(...keys) {
+  for (const each of keys) {
+    const key = each.replace("Shift+", "");
+    const event = {
+      key,
+      code: key === " " ? "Space" : key,
+      windowsVirtualKeyCode: codes[key],
+      modifiers: key === each ? 0 : 8,
+    };
+    const text = { Enter: "\r", " ": " " }[key];
+    await send("Input.dispatchKeyEvent", {
+      type: text ? "keyDown" : "rawKeyDown",
+      text,
+      ...event,
+    });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+  }
+}
+const type = (text) => send("Input.insertText", { text });
+const field = `document.querySelector("[role=combobox]")`;
+const focused = `document.activeElement.dataset.day ?? document.activeElement.getAttribute("aria-label") ?? document.activeElement.id`;
+const isOpen = `!!document.querySelector(":popover-open")`;
+const active = `document.getElementById(${field}.getAttribute("aria-activedescendant"))?.textContent ?? ""`;
+const rows = `[...document.querySelectorAll("[role=option]")].map((row) => row.textContent).join()`;
+const message = `document.querySelector("[aria-live]").textContent`;
+const told = "JSON.stringify(told)";
+const day = (value) => `document.querySelector('[data-day="${value}"]')`;
+const button = (name) =>
+  `document.querySelector('button[aria-label="${name}"]')`;
+
+test("date: typed, written out, and sent", async () => {
+  await show("date");
+  await run(`${field}.focus()`);
+  await type("18/6/27");
+  await expect(message, "Fri 18 June 2027", "written out while typing");
+  await expect("data()", `[["day","2027-06-18"]]`, "in the form");
+  await press("Tab");
+  await expect(`${field}.value`, "18/06/2027", "written properly afterwards");
+  await expect(focused, "Open the calendar", "the button comes next");
+});
+
+test("date: what is wrong is said after typing, and holds the form back", async () => {
+  await show("date");
+  await run(`${field}.focus()`);
+  await type("31/6/2027");
+  await expect(message, "Any day", "not while typing");
+  await press("Enter");
+  await expect(message, "That isn’t a day. Try 08/06/2027.", "with Enter");
+  assert.equal(await run("window.sent"), undefined, "nothing is sent");
+  await run(`${field}.select()`);
+  await type("21/6/2027");
+  await press("Tab");
+  await expect(message, "Mon 21 June 2027 is closed.", "a closed day");
+  await run(`${field}.focus(); ${field}.select()`);
+  await type("1/6/2027");
+  await press("Tab");
+  await expect(
+    message,
+    "The first day you can pick is Tue 8 June 2027.",
+    "too early",
+  );
+  await expect("data()", `[["day",""]]`, "none of them is in the form");
+});
+
+test("date: the calendar with keys only", async () => {
+  await show("date");
+  await run(`${field}.focus()`);
+  await press("ArrowDown");
+  await expect(focused, "2027-06-08", "it opens on today");
+  const walk = [
+    ["ArrowRight", "2027-06-09"],
+    ["ArrowDown", "2027-06-16"],
+    ["Home", "2027-06-14"],
+    ["End", "2027-06-20"],
+    ["PageDown", "2027-07-20"],
+    ["Shift+PageDown", "2028-05-31"],
+    ["PageUp", "2028-04-30"],
+    ["Shift+PageUp", "2027-06-08"],
+    ["ArrowUp", "2027-06-08"],
+    ["ArrowLeft", "2027-06-08"],
+  ];
+  for (const [key, wanted] of walk) {
+    await press(key);
+    await expect(focused, wanted, key);
+  }
+  await press("ArrowRight", "Enter");
+  await expect(isOpen, false, "Enter picks and closes");
+  await expect(focused, "Open the calendar", "the focus is back");
+  await expect(message, "Wed 9 June 2027", "written out");
+  await press("Enter");
+  await expect(focused, "2027-06-09", "it opens again on the day");
+  await press("Escape");
+  await expect(isOpen, false, "Escape closes");
+  await expect(focused, "Open the calendar", "and the focus is back again");
+});
+
+test("date: a closed day can be reached but not picked", async () => {
+  await show("date");
+  await click(button("Open the calendar"));
+  await settle(day("2027-06-21"));
+  await click(day("2027-06-21"));
+  await wait(100);
+  assert.equal(await run(isOpen), true);
+  assert.equal(await run(told), "[]");
+  assert.match(
+    await run(`${day("2027-06-21")}.getAttribute("aria-label")`),
+    /closed/,
+  );
+});
+
+test("date: in American order", async () => {
+  await show("american");
+  await run(`${field}.focus()`);
+  await type("5/6/2027");
+  await expect(message, "Thu May 6, 2027", "month first");
+});
+
+test("date: a day that was typed before the scripts came is read in the visitor's order", async () => {
+  await run("showEarly()");
+  await run(
+    `Object.defineProperty(navigator, "language", { value: "en-US" }); 0`,
+  );
+  await run(`${field}.focus()`);
+  await type("5/6/2027");
+  await run("hydrate(); 0");
+  await expect("data()", `[["day","2027-05-06"]]`, "6 May");
+  await expect(`${field}.value`, "5/6/2027", "still as typed");
+});
+
+test("date: a parent's new day takes the place of what was typed", async () => {
+  await show("kept");
+  await run(`${field}.focus(); ${field}.select()`);
+  await type("nonsense");
+  await expect("data()", `[["day",""]]`, "no day");
+  await run(`set("2027-07-01")`);
+  await expect(`${field}.value`, "01/07/2027", "the parent's day");
+});
+
+test("range: two presses, and a first day after the last starts over", async () => {
+  await show("range");
+  await click(button("Open the calendar"));
+  await click(day("2027-06-20"));
+  await expect(
+    `document.querySelector("[popover] [role=status]").textContent`,
+    "Sun 20 June 2027. Now the last day.",
+    "what comes next",
+  );
+  await click(day("2027-06-18"));
+  await expect(isOpen, true, "still open");
+  await click(day("2027-06-22"));
+  await expect(isOpen, false, "done");
+  await expect(
+    "data()",
+    `[["from","2027-06-18"],["until","2027-06-22"]]`,
+    "both",
+  );
+  await expect(message, "Fri 18 June 2027 to Tue 22 June 2027", "written out");
+});
+
+test("range: typed backwards", async () => {
+  await show("range");
+  await run(`${field}.focus()`);
+  await type("20/6/2027");
+  await press("Tab");
+  await type("18/6/2027");
+  await press("Tab");
+  await expect(message, "The last day is before the first.", "said");
+  await expect(
+    "data()",
+    `[["from","2027-06-20"],["until",""]]`,
+    "only the first",
+  );
+  await click("document.getElementById('reset')");
+  await expect("data()", `[["from",""],["until",""]]`, "reset");
+  await expect(`${field}.value`, "", "the field too");
+});
+
+test("combobox: found, chosen and sent with keys only", async () => {
+  await show("towns");
+  await run(`${field}.focus()`);
+  await type("sao");
+  await expect(rows, "São Tomé", "without the accent");
+  await expect(active, "São Tomé", "the first one is ready");
+  await press("Enter");
+  await expect(`${field}.value`, "São Tomé", "chosen");
+  await expect(isOpen, false, "closed");
+  await expect("data()", `[["town","são tomé"]]`, "in the form");
+  assert.equal(
+    await run("window.sent"),
+    undefined,
+    "Enter didn't send the form",
+  );
+  await press("ArrowDown");
+  await expect(active, "São Tomé", "opens on the choice");
+  await press("ArrowDown", "Escape");
+  await expect(isOpen, false, "Escape closes");
+  await expect(`${field}.value`, "São Tomé", "and keeps the choice");
+  await press("Enter");
+  await expect("window.sent", `[["town","são tomé"]]`, "now Enter sends");
+});
+
+test("combobox: a name typed in full counts, another is not sent", async () => {
+  await show("towns");
+  await run(`${field}.focus()`);
+  await type("bree");
+  await press("Escape", "Tab");
+  await expect("data()", `[["town","bree"]]`, "the whole name");
+  await run(`${field}.focus(); ${field}.select()`);
+  await type("Nowhere");
+  await expect(
+    `document.querySelector("[role=listbox]").textContent`,
+    "Nothing found",
+    "nothing",
+  );
+  await press("Tab");
+  await expect(message, "Choose one from the list.", "said");
+  await expect("data()", "[]", "nothing in the form");
+  await expect(`${field}.value`, "Nowhere", "what was typed stays");
+});
+
+test("combobox: several, with a new one, and the focus stays inside", async () => {
+  await show("several");
+  await run(`${field}.focus()`);
+  await type("Porthkerry");
+  await expect(active, "", "adding is not chosen by itself");
+  await press("ArrowDown", "Enter");
+  await expect(
+    "data()",
+    `[["town","aber"],["town","bree"],["town","Porthkerry"]]`,
+    "added",
+  );
+  await press("Escape", "Backspace");
+  await expect(
+    "data()",
+    `[["town","aber"],["town","bree"]]`,
+    "Backspace takes the last",
+  );
+  await run(`${button("Remove Bree")}.focus()`);
+  await press("Enter");
+  await expect(focused, "Remove Aber", "the neighbour");
+  await press("Enter");
+  await expect(`document.activeElement === ${field}`, true, "the field");
+  await click("document.getElementById('reset')");
+  await expect("data()", `[["town","aber"],["town","bree"]]`, "reset");
+});
+
+test("combobox: a late answer never replaces a newer one", async () => {
+  await show("server");
+  await run(`${field}.focus()`);
+  await type("s");
+  await expect(`"s" in asked`, true, "asks for s");
+  await type("a");
+  await expect(`"sa" in asked`, true, "asks for sa");
+  await run(`asked.sa.resolve("Saltreath")`);
+  await expect(rows, "Saltreath", "the newer answer");
+  await run(`asked.s.resolve("Skye", "Selby")`);
+  await wait(150);
+  assert.equal(await run(rows), "Saltreath");
+});
+
+test("combobox: a list that doesn't load can be asked for again", async () => {
+  await show("server");
+  await run(`${field}.focus()`);
+  await type("x");
+  await expect(`"x" in asked`, true, "asks");
+  await run(`asked.x.reject(new Error("offline")); delete asked.x`);
+  await expect(
+    `document.querySelector("[role=listbox]").textContent`,
+    "The list didn’t load.Try again",
+    "said",
+  );
+  await press("ArrowDown", "Enter");
+  await expect(`"x" in asked`, true, "asks again");
+  await run(`asked.x.resolve("Exmouth")`);
+  await expect(rows, "Exmouth", "there it is");
+});
+
+test("combobox: 2,000 options stay quick", async () => {
+  await show("many");
+  await click(field);
+  await expect(
+    `document.querySelectorAll("[role=option]").length`,
+    60,
+    "only the first rows",
+  );
+  const time = await run(`(async () => {
+    const input = ${field};
+    input.focus();
+    const times = [];
+    for (const letter of "customer 19") {
+      const start = performance.now();
+      document.execCommand("insertText", false, letter);
+      input.offsetHeight;
+      await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+      times.push(performance.now() - start);
+    }
+    return Math.max(...times);
+  })()`);
+  assert.ok(time < 150, `${time} ms for one letter`);
+  await expect(active, "Customer 19", "the first match");
+  await run(`document.querySelector("[role=listbox]").scrollTo(0, 1e6)`);
+  await expect(
+    `document.querySelectorAll("[role=option]").length > 60`,
+    true,
+    "more rows",
+  );
+});
+
+test("time: typed, chosen and refused", async () => {
+  await show("time");
+  await run(`${field}.focus()`);
+  await type("930");
+  await expect("data()", `[["time","09:30"]]`, "read");
+  await press("Enter");
+  await expect(`${field}.value`, "09:30", "written properly");
+  await expect(isOpen, false, "closed");
+  await press("ArrowDown", "ArrowDown");
+  await expect(active, "10:30", "the taken one is passed over");
+  await press("Enter");
+  await expect("data()", `[["time","10:30"]]`, "chosen");
+  for (const [typed, wanted] of [
+    ["10", "10:00 is taken."],
+    ["9:40", "Choose 09:30 or 10:00 instead."],
+    ["13", "Choose a time from 09:00 to 12:00."],
+    ["later", "That isn’t a time. Try 09:00."],
+  ]) {
+    await run(`${field}.focus(); ${field}.select()`);
+    await type(typed);
+    await press("Tab");
+    await expect(message, wanted, typed);
+    await expect("data()", `[["time",""]]`, `${typed} isn't sent`);
+  }
+});
+
+test("time: without PM it is the evening when only that is open", async () => {
+  await show("evening");
+  await run(`${field}.focus()`);
+  await type("7");
+  await press("Tab");
+  await expect("data()", `[["time","19:00"]]`, "seven in the evening");
+  await expect(`${field}.value.replace(/\\s/, " ")`, "7:00 PM", "and says so");
+});
+
+test("rating: arrow keys, clearing and reset", async () => {
+  await show("rating");
+  await run(`document.getElementById("before").focus()`);
+  await press("Tab", " ");
+  await expect("data()", `[["stars","1"]]`, "Space gives one");
+  await press("ArrowRight", "ArrowRight");
+  await expect("data()", `[["stars","3"]]`, "arrows give more");
+  await press("Tab");
+  await expect(
+    `document.activeElement.textContent`,
+    "Clear",
+    "Tab leaves the stars",
+  );
+  await press("Enter");
+  await expect("data()", "[]", "cleared");
+  await expect(
+    `document.activeElement.type`,
+    "radio",
+    "the focus is on the stars",
+  );
+  await click(`document.querySelectorAll("[type=radio]")[3].parentElement`);
+  await expect("data()", `[["stars","4"]]`, "pressed");
+  await click("document.getElementById('reset')");
+  await expect("data()", "[]", "reset");
+});

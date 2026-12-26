@@ -16,7 +16,7 @@ const first = {
   "map contact": "contact-map",
   "service area": "contact-map",
   "hotel booking": "contact-booking",
-  "date range": "contact-booking",
+  "date range": "date-picker",
 };
 for (const [query, name] of Object.entries(first)) {
   test(`"${query}" finds ${name} first`, () => {

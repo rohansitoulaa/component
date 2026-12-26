@@ -18,7 +18,7 @@ const first = {
   "food card": "menu-item-card",
   "dish with extras": "menu-item-card",
   "book an appointment": "booking-card",
-  "pick a time slot": "booking-card",
+  "pick a time slot": "time-picker",
   "table reservation": "booking-card",
   "before and after": "before-after-card",
   "compare two photos": "before-after-card",

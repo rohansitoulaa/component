@@ -35,6 +35,17 @@ const first = {
   "colour picker": "color-picker",
   "color picker": "color-picker",
   hex: "color-picker",
+  "date picker": "date-picker",
+  "date range": "date-picker",
+  "check in": "date-picker",
+  birthday: "date-picker",
+  "time picker": "time-picker",
+  "opening hours": "time-picker",
+  combobox: "combobox",
+  autocomplete: "combobox",
+  "searchable select": "combobox",
+  "find a customer": "combobox",
+  "star rating": "rating",
 };
 
 for (const [query, name] of Object.entries(first)) {
@@ -54,21 +65,25 @@ test("a yes or no question finds Checkbox and Switch", () => {
   }
 });
 
-test("Inputs has the thirteen", () => {
+test("Inputs has the seventeen", () => {
   assert.deepEqual(namesIn("Inputs").toSorted(), [
     "checkbox",
     "code-input",
     "color-picker",
+    "combobox",
+    "date-picker",
     "file-upload",
     "number-stepper",
     "password-field",
     "radio-group",
+    "rating",
     "search-field",
     "select",
     "slider",
     "tag-input",
     "text-area",
     "text-field",
+    "time-picker",
   ]);
 });
 
