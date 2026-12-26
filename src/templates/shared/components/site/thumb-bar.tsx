@@ -12,6 +12,18 @@ export function ThumbBar({
   /** What does the same in the page, as a selector. */
   others?: string;
 }) {
+  const isAlone = useAlone(others);
+  return (
+    <CallBar
+      {...props}
+      after={isAlone ? 0 : Infinity}
+      linkComponent={SiteLink}
+    />
+  );
+}
+
+/** Whether none of these is on the screen. */
+export function useAlone(others: string) {
   const [isAlone, setIsAlone] = useState(false);
 
   // After every render, because a link can bring other buttons.
@@ -38,12 +50,5 @@ export function ThumbBar({
     }
     return () => observer.disconnect();
   });
-
-  return (
-    <CallBar
-      {...props}
-      after={isAlone ? 0 : Infinity}
-      linkComponent={SiteLink}
-    />
-  );
+  return isAlone;
 }

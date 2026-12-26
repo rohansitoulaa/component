@@ -15,10 +15,10 @@ export function PlacePhotos({ place, label }: { place: Place; label: string }) {
   const frame =
     "relative overflow-hidden bg-muted max-md:aspect-4/3 md:rounded-xl [&_img]:object-cover";
   return (
-    <div className="md:px-8 md:pt-6 xl:px-20">
+    <div className="md:px-8 md:pt-4 xl:px-20">
       <div
         className={cn(
-          "relative mx-auto grid max-w-7xl gap-1 md:h-[min(34rem,60svh)] md:gap-3",
+          "relative mx-auto grid max-w-7xl gap-1 md:h-[min(26.25rem,50svh)] md:gap-3",
           small.length > 0 && "grid-cols-2 md:grid-cols-[2fr_1fr]",
           small.length > 1 && "md:grid-rows-2",
         )}

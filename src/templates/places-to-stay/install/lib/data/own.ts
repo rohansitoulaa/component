@@ -17,6 +17,7 @@ async function notBuilt() {
 export const own: Api = {
   getPlaces: notBuilt,
   getPlace: notBuilt,
+  getGone: notBuilt,
   getSome: notBuilt,
   getOwners: notBuilt,
 };

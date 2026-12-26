@@ -10,12 +10,12 @@ export const owners: Owner[] = [
   {
     slug: "burgi",
     name: "Burgi",
-    line: "She was born in the room at the top of Under the Tooth. She lives at the Smithy now.",
+    line: "She was born in the room at the top of Under the Tooth. She lives over the station shop now.",
   },
   {
     slug: "ilse",
     name: "Ilse",
-    line: "She drove the bus for nineteen years and bought the house where it turns round.",
+    line: "She drove the bus for nineteen years and bought the house where it turns round. She lives in town, where none starts at ten to six.",
   },
   {
     slug: "toni",
@@ -30,7 +30,7 @@ export const owners: Owner[] = [
   {
     slug: "sepp",
     name: "Sepp",
-    line: "He clears the path to Sunny Side himself, before seven.",
+    line: "He drives up and clears the path to Sunny Side himself, before seven.",
   },
   {
     slug: "moni",

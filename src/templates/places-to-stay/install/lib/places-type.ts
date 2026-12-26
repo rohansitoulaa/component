@@ -18,6 +18,8 @@ export type Fee = {
 
 /** A time in the year with its own price and rules. */
 export type Season = {
+  /** As it stands after "3 nights": "this summer". Two prices with one name, one after the other, are one summer. */
+  name: string;
   /** The first night and the last one, as YYYY-MM-DD. */
   from: string;
   until: string;
@@ -45,6 +47,8 @@ export type Place = {
   /** Beds for people, children too. */
   sleeps: number;
   bedrooms: { name: string; beds: string }[];
+  /** Where each one is and what is in it: "Upstairs, with a bath". */
+  bathrooms: string[];
   /** The most dogs. 0 is none. */
   dogs: number;
   facts: { name: string; text: string }[];
@@ -65,6 +69,18 @@ export type Place = {
   bookingAddress?: BookingAddress;
 };
 
+/** A house that isn't let any more. Its address still leads somewhere. */
+export type GoneHouse = Pick<Place, "slug" | "name" | "area"> & {
+  /** How far up it was. Without it, no other house is next to it. */
+  minutesUp?: number;
+};
+
+export type GonePlace = {
+  name: string;
+  /** The one before it on the road and the one after. */
+  near: Pick<Place, "slug" | "name" | "line">[];
+};
+
 /** Who a house belongs to. Their number and email have no place here: questions go to the one who has the keys. */
 export type Owner = {
   slug: string;
@@ -75,7 +91,7 @@ export type Owner = {
 
 /** With all their houses, in the order of the road. */
 export type OwnerWithHouses = Owner & {
-  houses: Pick<Place, "slug" | "name" | "line">[];
+  houses: Pick<Place, "slug" | "name" | "line" | "area" | "road">[];
 };
 
 /** What the sums and the data need to know about the site. */
@@ -129,12 +145,24 @@ export type WhyNot = { why: Reason; instead?: Nights };
 export type Cost =
   { ok: true; lines: CostLine[]; total: Cents } | ({ ok: false } & WhyNot);
 
+/** What the coming season costs. Both ends are stays that the rules let through. */
+export type SeasonCost = {
+  ok: true;
+  /** The `name` of the season. */
+  season: string;
+  nights: number;
+  least: Cents;
+  /** The same as `least` when every stay costs the same. */
+  most: Cents;
+};
+
 /** One house for one wish. Every page gets its price from here. */
 export type PlaceWithCost = {
   place: Place;
-  /** What the total is for. Without nights in the wish it is the cheapest stay of the next twelve months. */
+  /** The nights that were asked for, if they can be had. */
   stay?: Stay;
-  cost: Cost;
+  /** Without nights it is what the coming season costs. */
+  cost: Cost | SeasonCost;
 };
 
 /* What the site asks its data. */
@@ -158,10 +186,12 @@ export type Shape = {
 export type PlacePage = {
   /** What was really asked: a page after the last one is the last one. */
   search: Search;
-  /** The houses that fit, one page of them. */
+  /** The houses that fit, as far as they are on this page. */
   fits: PlaceWithCost[];
-  /** All the others, each with its reason. */
+  /** The others, each with its reason. They come after the last one that fits. */
   others: PlaceWithCost[];
+  /** The one with the most beds, when beds are all that is missing everywhere. */
+  largest?: Pick<Place, "name" | "sleeps">;
   /** How many fit. */
   found: number;
   /** How many there are in this area, with this many bedrooms. */

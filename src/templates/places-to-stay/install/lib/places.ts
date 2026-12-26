@@ -1,4 +1,4 @@
-import type { Place, Season } from "./places-type";
+import type { GoneHouse, Place, Season } from "./places-type";
 
 /* The eleven houses of Varnside, from the station up. All of it is made up.
    For other houses replace everything here, one house first with its fees, and
@@ -7,15 +7,25 @@ import type { Place, Season } from "./places-type";
 const photo = (id: string) =>
   `https://images.unsplash.com/photo-${id}?w=2000&q=75&auto=format&fit=crop`;
 
+/** Take a house out of the list below and put it here, and whoever has its
+    address in an old email still gets to the two next to it. */
+export const gone: GoneHouse[] = [
+  { slug: "the-mill", name: "The Mill", area: "The valley", minutesUp: 12 },
+];
+
 /** The times of the year in this valley. Resi hasn't set June 2028 yet. */
 const year = {
-  winter2027: { from: "2027-01-07", until: "2027-03-31" },
-  spring2027: { from: "2027-04-01", until: "2027-05-31" },
-  summer: { from: "2027-06-01", until: "2027-08-31" },
-  autumn: { from: "2027-09-01", until: "2027-11-30" },
-  christmas: { from: "2027-12-01", until: "2028-01-06" },
-  winter: { from: "2028-01-07", until: "2028-03-31" },
-  spring: { from: "2028-04-01", until: "2028-05-31" },
+  winter2027: { name: "in winter", from: "2027-01-07", until: "2027-03-31" },
+  spring2027: { name: "in spring", from: "2027-04-01", until: "2027-05-31" },
+  summer: { name: "this summer", from: "2027-06-01", until: "2027-08-31" },
+  autumn: { name: "in autumn", from: "2027-09-01", until: "2027-11-30" },
+  christmas: {
+    name: "over Christmas",
+    from: "2027-12-01",
+    until: "2028-01-06",
+  },
+  winter: { name: "in winter", from: "2028-01-07", until: "2028-03-31" },
+  spring: { name: "in spring", from: "2028-04-01", until: "2028-05-31" },
 };
 
 /** One price for each time. `inSummer` is what else is different then. */
@@ -58,6 +68,11 @@ const quiet = {
   answer: "Quiet after ten, sound carries across the river.",
 };
 
+const linen = {
+  name: "Sheets and towels",
+  text: "There when you come, and in the price",
+};
+
 export const places: Place[] = [
   {
     slug: "weir-house",
@@ -72,8 +87,10 @@ export const places: Place[] = [
       { name: "Upstairs, back", beds: "One double" },
       { name: "Under the roof", beds: "Two singles" },
     ],
+    bathrooms: ["Upstairs, with a shower"],
     dogs: 1,
     facts: [
+      linen,
       { name: "Heat", text: "A wood stove and radiators" },
       { name: "Signal", text: "Good in the whole house" },
       { name: "From the bus", text: "20 steps, all flat" },
@@ -117,8 +134,10 @@ export const places: Place[] = [
       { name: "Beside the kitchen", beds: "One double" },
       { name: "Upstairs", beds: "Two singles" },
     ],
+    bathrooms: ["Behind the kitchen, with a shower"],
     dogs: 1,
     facts: [
+      linen,
       { name: "Heat", text: "A stove in the forge, radiators upstairs" },
       { name: "Signal", text: "Good by the window" },
       { name: "From the bus", text: "9 steps" },
@@ -163,8 +182,10 @@ export const places: Place[] = [
       { name: "Upstairs, back", beds: "Two singles" },
       { name: "Under the roof", beds: "Two singles" },
     ],
+    bathrooms: ["Downstairs, with a shower", "Upstairs, with a bath"],
     dogs: 2,
     facts: [
+      linen,
       { name: "Heat", text: "A tiled stove. Wood is in the price" },
       { name: "Signal", text: "Good outside, poor inside" },
       { name: "From the bus", text: "31 steps" },
@@ -210,8 +231,10 @@ export const places: Place[] = [
       { name: "Upstairs, river side", beds: "Two singles" },
       { name: "Upstairs, road side", beds: "One single" },
     ],
+    bathrooms: ["Downstairs, with a bath"],
     dogs: 0,
     facts: [
+      linen,
       { name: "Heat", text: "Radiators" },
       { name: "Signal", text: "Good in the whole house" },
       { name: "From the bus", text: "14 steps" },
@@ -261,8 +284,10 @@ export const places: Place[] = [
     road: { minutesUp: 14, stop: "Sawmill" },
     sleeps: 2,
     bedrooms: [{ name: "The room", beds: "One double" }],
+    bathrooms: ["Beside the door, with a shower"],
     dogs: 1,
     facts: [
+      linen,
       { name: "Heat", text: "One stove, warm in ten minutes" },
       { name: "Signal", text: "On the balcony" },
       { name: "From the bus", text: "62 steps, steep at the end" },
@@ -306,8 +331,13 @@ export const places: Place[] = [
       { name: "Small classroom", beds: "Two singles" },
       { name: "Under the roof", beds: "Two singles" },
     ],
+    bathrooms: [
+      "Beside the small classroom, with a shower",
+      "Under the roof, with a shower",
+    ],
     dogs: 1,
     facts: [
+      linen,
       { name: "Heat", text: "One large stove. The bedrooms stay cool" },
       { name: "Signal", text: "In the yard" },
       { name: "From the bus", text: "The bus stops at the door" },
@@ -352,8 +382,10 @@ export const places: Place[] = [
       { name: "Top, left", beds: "Two singles" },
       { name: "Top, right", beds: "One single" },
     ],
+    bathrooms: ["Downstairs, with a shower", "Upstairs, with a bath"],
     dogs: 2,
     facts: [
+      linen,
       { name: "Heat", text: "A tiled stove. Wood is in the price" },
       { name: "Signal", text: "At the gate, not inside. The house has wifi" },
       { name: "From the bus", text: "48 steps" },
@@ -402,8 +434,10 @@ export const places: Place[] = [
       { name: "Downstairs", beds: "One double" },
       { name: "Upstairs", beds: "Two singles" },
     ],
+    bathrooms: ["Downstairs, with a shower"],
     dogs: 1,
     facts: [
+      linen,
       { name: "Heat", text: "Radiators and a stove" },
       { name: "Signal", text: "Good in the whole house" },
       { name: "From the bus", text: "Eleven minutes on foot, all uphill" },
@@ -450,8 +484,10 @@ export const places: Place[] = [
       { name: "Upstairs, middle", beds: "Two singles" },
       { name: "Upstairs, back", beds: "Two singles" },
     ],
+    bathrooms: ["Ground floor, with a shower", "Upstairs, with a bath"],
     dogs: 2,
     facts: [
+      linen,
       { name: "Heat", text: "A stove in each barn" },
       { name: "Signal", text: "None. The nearest is at the bus stop" },
       { name: "From the bus", text: "25 steps, across the meadow" },
@@ -488,8 +524,10 @@ export const places: Place[] = [
     road: { minutesUp: 31, stop: "End of the tarmac" },
     sleeps: 2,
     bedrooms: [{ name: "The bedroom", beds: "One double" }],
+    bathrooms: ["Behind the stove, with a shower"],
     dogs: 1,
     facts: [
+      linen,
       { name: "Heat", text: "A wood stove, and nothing else" },
       { name: "Signal", text: "None" },
       { name: "From the bus", text: "Four minutes on foot" },
@@ -537,8 +575,10 @@ export const places: Place[] = [
       { name: "Front, over the road", beds: "One double" },
       { name: "Back", beds: "Two singles" },
     ],
+    bathrooms: ["Upstairs, with a bath"],
     dogs: 1,
     facts: [
+      linen,
       { name: "Heat", text: "Radiators" },
       { name: "Signal", text: "By the front window" },
       { name: "From the bus", text: "3 steps" },

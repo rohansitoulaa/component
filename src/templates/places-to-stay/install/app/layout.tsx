@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   robots: isReady ? undefined : { index: false },
 };
 
-/** Made again every day, because a lowest price is one of the next months. */
+/** Made again every day, because the season that comes is another one some day. */
 export const revalidate = 86400;
 
 const { mode } = agency.look;

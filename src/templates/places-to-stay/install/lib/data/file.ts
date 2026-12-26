@@ -1,6 +1,8 @@
 import { getToday } from "@/templates/shared/lib/nights";
 import { getOffer } from "../cost";
 import type {
+  GoneHouse,
+  GonePlace,
   Owner,
   OwnerWithHouses,
   Place,
@@ -33,7 +35,7 @@ function sortBy(sort: Search["sort"], offers: PlaceWithCost[]) {
     return offers.toSorted((a, b) => b.place.sleeps - a.place.sleeps);
   if (sort === "price") {
     const total = ({ cost }: PlaceWithCost) =>
-      cost.ok ? cost.total : Infinity;
+      "total" in cost ? cost.total : Infinity;
     return offers.toSorted((a, b) =>
       total(a) === total(b) ? 0 : total(a) - total(b),
     );
@@ -43,12 +45,13 @@ function sortBy(sort: Search["sort"], offers: PlaceWithCost[]) {
 
 type Files = {
   places: Place[];
+  gone?: GoneHouse[];
   owners: Owner[];
   site: Pick<StaySite, "now" | "timeZone" | "fees">;
 };
 
 /** What the files answer, at once. The preview asks this one. */
-export function createAnswers({ places, owners, site }: Files) {
+export function createAnswers({ places, gone = [], owners, site }: Files) {
   const inOrder = sortByRoad(places);
   const shape = getShape(places);
   // Asked each time, because the site runs for longer than a day.
@@ -72,15 +75,26 @@ export function createAnswers({ places, owners, site }: Files) {
       const isFit = ({ cost }: PlaceWithCost) =>
         cost.ok || (!search.arrive && cost.why === "no-price-yet");
       const fits = sortBy(sort, offers.filter(isFit));
-      const { perPage = Math.max(fits.length, 1) } = shape;
-      const pages = Math.max(Math.ceil(fits.length / perPage), 1);
+      const others = offers.filter((offer) => !isFit(offer));
+      const isTooSmall = others.every(
+        ({ cost }) => !cost.ok && cost.why === "too-many-people",
+      );
+      const [largest] = isTooSmall ? sortBy("beds", others) : [];
+      // The pages go on through those that don't fit, so none is left out.
+      const { perPage = Math.max(offers.length, 1) } = shape;
+      const pages = Math.max(Math.ceil(offers.length / perPage), 1);
       const page = Math.min(search.page, pages);
+      const [start, end] = [(page - 1) * perPage, page * perPage];
+      const after = (at: number) => Math.max(at - fits.length, 0);
       return {
         ok: true,
         data: {
           search: { ...search, page },
-          fits: fits.slice((page - 1) * perPage, page * perPage),
-          others: offers.filter((offer) => !isFit(offer)),
+          fits: fits.slice(start, end),
+          others: others.slice(after(start), after(end)),
+          ...(largest && {
+            largest: { name: largest.place.name, sleeps: largest.place.sleeps },
+          }),
           found: fits.length,
           total: offers.length,
           pages,
@@ -94,6 +108,23 @@ export function createAnswers({ places, owners, site }: Files) {
       return place
         ? { ok: true, data: place }
         : { ok: false, problem: "not-found" };
+    },
+
+    getGone(slug: string): Result<GonePlace> {
+      const house = gone.find((one) => one.slug === slug);
+      if (!house) return { ok: false, problem: "not-found" };
+      const { name, area, minutesUp } = house;
+      const road = inOrder.filter((place) => place.area === area && place.road);
+      const before = road.findLast(
+        (place) => place.road && place.road.minutesUp <= (minutesUp ?? -1),
+      );
+      const next = road.find(
+        (place) => place.road && place.road.minutesUp > (minutesUp ?? Infinity),
+      );
+      const near = [before, next].flatMap((place) =>
+        place ? { slug: place.slug, name: place.name, line: place.line } : [],
+      );
+      return { ok: true, data: { name, near } };
     },
 
     getSome(
@@ -118,7 +149,13 @@ export function createAnswers({ places, owners, site }: Files) {
           ...owner,
           houses: inOrder.flatMap((place) =>
             place.owner === owner.slug
-              ? { slug: place.slug, name: place.name, line: place.line }
+              ? {
+                  slug: place.slug,
+                  name: place.name,
+                  line: place.line,
+                  area: place.area,
+                  road: place.road,
+                }
               : [],
           ),
         })),
@@ -133,6 +170,7 @@ export function createFile(files: Files): Api {
   return {
     getPlaces: async (search) => answers.getPlaces(search),
     getPlace: async (slug) => answers.getPlace(slug),
+    getGone: async (slug) => answers.getGone(slug),
     getSome: async (slugs, wish) => answers.getSome(slugs, wish),
     getOwners: async () => answers.getOwners(),
   };

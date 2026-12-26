@@ -1,7 +1,7 @@
 import { addDays, countNights } from "@/templates/shared/lib/nights";
 import { formatPrice } from "@/templates/shared/lib/site";
 import type { Agency } from "./agency-type";
-import type { Place, Stay, WhyNot, Wish } from "./places-type";
+import type { Place, SeasonCost, Stay, WhyNot, Wish } from "./places-type";
 import { getSeason } from "./rules";
 
 /* Numbers, nights and reasons as somebody would say them. For a site in another
@@ -17,6 +17,12 @@ export const sayCount = (count: number) => numbers[count] ?? `${count}`;
 
 const startSentence = (text: string) =>
   text.slice(0, 1).toUpperCase() + text.slice(1);
+
+/** "Weir House, The Smithy and Last Stop". */
+export const sayList = (names: string[]) =>
+  names.length < 2
+    ? names.join("")
+    : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 
 /** Fills the gaps of a sentence. A number becomes a word, large at the start. */
 export function fill(text: string, gaps: Record<string, string | number>) {
@@ -101,23 +107,33 @@ export function sayWho(
 export const sayDogs = (dogs: number) =>
   dogs === 0 ? "No dogs" : dogs === 1 ? "One dog" : `Up to ${dogs} dogs`;
 
-/** The facts in a row: "Sleeps 6, 3 bedrooms, one dog". */
-export function sayFacts({ sleeps, bedrooms, dogs }: Place) {
-  const rooms =
-    bedrooms.length === 1 ? "1 bedroom" : `${bedrooms.length} bedrooms`;
-  return `Sleeps ${sleeps}, ${rooms}, ${sayDogs(dogs).toLowerCase()}`;
+/** The facts in a row: "Sleeps 6, 3 bedrooms, 1 bathroom, one dog". */
+export function sayFacts({ sleeps, bedrooms, bathrooms, dogs }: Place) {
+  const count = (rooms: unknown[], one: string) =>
+    `${rooms.length} ${one}${rooms.length === 1 ? "" : "s"}`;
+  return `Sleeps ${sleeps}, ${count(bedrooms, "bedroom")}, ${count(bathrooms, "bathroom")}, ${sayDogs(dogs).toLowerCase()}`;
 }
 
 export const sayMinutes = (minutes: number) =>
   minutes === 1 ? "1 minute" : `${minutes} minutes`;
 
-/** What stands at a price: "3 nights, 4 of you, everything in". While nobody
-    has picked nights it says when, because a "from" is for those nights. */
-export function sayStay(stay: Stay, when?: { today: string }) {
-  const nights = sayLength(countNights(stay.arrive, stay.leave));
-  const month = when ? ` in ${sayMonth(stay.arrive, when.today)}` : "";
-  return `${nights}${month}, ${sayWho(stay)}, everything in`;
-}
+/** What stands at a total: "3 nights, 4 of you, everything in". */
+export const sayStay = (stay: Stay) =>
+  `${sayLength(countNights(stay.arrive, stay.leave))}, ${sayWho(stay)}, everything in`;
+
+/** The same while nobody has picked nights: "3 nights this summer, 2 of you,
+    everything in". */
+export const saySeason = ({ nights, season }: SeasonCost, wish: Wish) =>
+  `${sayLength(nights)} ${season}, ${sayWho(wish)}, everything in`;
+
+/** "€358", or "€358 to €402" when not every stay costs the same. */
+export const sayRange = (
+  site: Pick<Agency, "locale" | "currency">,
+  { least, most }: SeasonCost,
+) =>
+  least === most
+    ? sayMoney(site, least)
+    : `${sayMoney(site, least)} to ${sayMoney(site, most)}`;
 
 /** Why a house doesn't fit, in one sentence. */
 export function sayWhy(

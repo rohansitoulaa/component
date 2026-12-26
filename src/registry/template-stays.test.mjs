@@ -13,13 +13,14 @@ const shared = "../templates/shared/lib";
 const { addDays, countNights, getToday } = await import(`${shared}/nights.ts`);
 const { fillAddress } = await import(`${shared}/hand-over.ts`);
 const { findMadeUp } = await import(`${shared}/find-leftovers.ts`);
-const { getCheapest, getCost, getOffer } = await import(`${lib}/cost.ts`);
+const { getCost, getOffer } = await import(`${lib}/cost.ts`);
+const { getSeasonPrice } = await import(`${lib}/season-price.ts`);
 const { getWhyNot } = await import(`${lib}/rules.ts`);
 const { getShape } = await import(`${lib}/shape.ts`);
 const { readPlaces, readSearch, toHref, toQuery, usualParty } = await import(
   `${lib}/search.ts`
 );
-const { places } = await import(`${lib}/places.ts`);
+const { gone, places } = await import(`${lib}/places.ts`);
 const { owners } = await import(`${lib}/owners.ts`);
 const { agency } = await import(`${lib}/agency.ts`);
 const { createFile } = await import(`${lib}/data/file.ts`);
@@ -205,71 +206,59 @@ test("there is never a total for nights that can't be had", () => {
   );
 });
 
-test('"from" is a whole stay with everything in, that somebody can ask for', () => {
-  const two = { adults: 2, children: 0, dogs: 0 };
-  const from = getCheapest(find("the-smithy"), two, terms);
-  // January: three nights at 62 are 186. Cleaning 55, and 2 x 3 x 2 tax is 12.
-  // 186 + 55 + 12 = 253.
-  assert.equal(from.total, 253_00);
-  assert.equal(from.stay.arrive.slice(0, 7), "2028-01");
-  assert.equal(countNights(from.stay.arrive, from.stay.leave), 3);
-
-  for (const place of places) {
-    const found = getCheapest(place, two, terms);
-    assert.ok(found, place.slug);
-    assert.equal(getWhyNot(place, found.stay, terms), undefined, place.slug);
-    assert.equal(getCost(place, found.stay, terms).total, found.total);
-    assert.ok(found.stay.arrive < addDays(today, 366));
-  }
+test("without nights a house says what the coming season costs, from real stays", () => {
+  const price = (place, more = {}, on = today) =>
+    getSeasonPrice(place, { ...four, ...more }, { ...terms, today: on });
+  // Three nights in June: 288 + 55 + 24, as for the dates of the example.
+  assert.deepEqual(price(find("the-smithy")), {
+    ok: true,
+    season: "this summer",
+    nights: 3,
+    least: 367_00,
+    most: 367_00,
+  });
+  // Seven, from Saturday to Saturday, is the least that Weir House takes.
+  assert.equal(price(find("weir-house")).nights, 7);
+  // In the last days of a summer nobody comes for that one any more.
+  assert.equal(price(find("the-smithy"), {}, "2027-08-20").season, "in autumn");
+  // Two prices with one name are one summer, with a least and a most.
+  const seasons = [
+    { from: "2027-06-01", until: "2027-06-30", night: 100_00 },
+    { from: "2027-07-01", until: "2027-08-31", night: 130_00 },
+  ].map((season) => ({ ...season, name: "this summer", minNights: 3 }));
+  const summer = getSeasonPrice(house({ seasons }), four, noFees);
+  assert.deepEqual([summer.least, summer.most], [300_00, 390_00]);
 });
 
-test('"from" is as low as trying every day and length', () => {
-  const two = { adults: 2, children: 0, dogs: 0 };
-  const lowest = (place) => {
-    let low = Infinity;
-    for (let day = 0; day < 366; day++) {
-      for (let count = 1; count <= 21; count++) {
-        const arrive = addDays(today, day);
-        const stay = { ...two, arrive, leave: addDays(arrive, count) };
-        const found = getCost(place, stay, terms);
-        if (found.ok) low = Math.min(low, found.total);
+test("every price of a season is one that somebody can ask for", () => {
+  for (const place of places)
+    for (const on of ["2027-05-20", "2027-08-20", "2027-11-10", "2028-01-20"]) {
+      const party = { adults: 2, children: 0, dogs: 0 };
+      const { season, nights, least, most } = getSeasonPrice(place, party, {
+        ...terms,
+        today: on,
+      });
+      const totals = [];
+      for (const { name, from, until } of place.seasons) {
+        if (name !== season || until < on) continue;
+        for (
+          let arrive = from > on ? from : on;
+          addDays(arrive, nights - 1) <= until;
+          arrive = addDays(arrive, 1)
+        ) {
+          const stay = { ...party, arrive, leave: addDays(arrive, nights) };
+          const found = getCost(place, stay, { ...terms, today: on });
+          if (found.ok) totals.push(found.total);
+        }
       }
+      assert.ok(totals.includes(least), `${place.slug} ${on}`);
+      assert.ok(totals.includes(most), `${place.slug} ${on}`);
     }
-    return low;
-  };
-  // A week for less than its five nights, and a season that is hard to get into.
-  const odd = [
-    house({}, { minNights: 5, week: 400_00 }),
-    house({
-      seasons: [
-        { from: today, until: "2027-07-04", night: 90_00, minNights: 2 },
-        { from: "2027-07-05", until: "2027-07-08", night: 10_00, minNights: 6 },
-        { from: "2027-07-09", until: "2028-07-01", night: 80_00, minNights: 2 },
-      ],
-      closed: [{ from: "2027-08-01", until: "2027-12-24" }],
-    }),
-  ];
-  // Shut for all but a few days here and there, in a season with one weekday.
-  odd.push(
-    house(
-      {
-        closed: [
-          { from: "2027-06-01", until: "2027-09-10" },
-          { from: "2027-09-19", until: "2028-02-04" },
-        ],
-      },
-      { changeOn: 6, minNights: 7, week: 500_00 },
-    ),
-  );
-  for (const place of [...places, ...odd]) {
-    const { total } = getCheapest(place, two, terms);
-    assert.equal(total, lowest(place), place.slug);
-  }
 });
 
 test("a house without a price for a year has no price, and isn't left out", () => {
   const place = house({ seasons: [] });
-  assert.equal(getCheapest(place, four, terms), undefined);
+  assert.equal(getSeasonPrice(place, four, terms), undefined);
   assert.deepEqual(getOffer(place, { ...four }, terms).cost, {
     ok: false,
     why: "no-price-yet",
@@ -397,7 +386,7 @@ test("nights that are offered always work, for the same people", () => {
 
 /* The data. */
 
-const api = createFile({ places, owners, site });
+const api = createFile({ places, gone, owners, site });
 const names = (some) => some.map(({ place }) => place.slug);
 
 test("the search of the example: seven in the order of the road, four not", async () => {
@@ -436,7 +425,7 @@ test("no house is left out, and each has one total everywhere", async () => {
     const some = await api.getSome(slugs, one);
     assert.deepEqual(some.data.places, listed);
     for (const { place, stay, cost } of data.fits) {
-      if (!cost.ok) continue;
+      if (!("total" in cost)) continue;
       const sum = cost.lines.reduce((all, { amount }) => all + amount, 0);
       assert.equal(sum, cost.total);
       for (const { count, each, amount } of cost.lines)
@@ -484,6 +473,31 @@ test("order, filters and pages", async () => {
   assert.equal(lake.found, 100);
   assert.equal(lake.total, 100);
   assert.equal(names((await page({ page: 6 })).fits)[0], "house-61");
+});
+
+test("the pages go on through those that don't fit, so none is left out", async () => {
+  const many = getManyHouses(300, 6);
+  const agency = createFile({ places: many, owners, site });
+  const seen = [];
+  const first = (await agency.getPlaces(search({ adults: 5 }))).data;
+  for (let page = 1; page <= first.pages; page++) {
+    const { data } = await agency.getPlaces(search({ adults: 5, page }));
+    seen.push(...names(data.fits), ...names(data.others));
+  }
+  assert.equal(seen.length, 300);
+  assert.equal(new Set(seen).size, 300);
+});
+
+test("a house that's gone names the two beside it", async () => {
+  const { data } = await api.getGone("the-mill");
+  assert.equal(data.name, "The Mill");
+  // It stood at twelve minutes, between eleven and fourteen.
+  assert.deepEqual(
+    data.near.map(({ slug }) => slug),
+    ["green-shutters", "tonis-balcony"],
+  );
+  assert.equal((await api.getGone("never-there")).ok, false);
+  assert.equal((await api.getGone("the-smithy")).ok, false);
 });
 
 test("some houses come in the order asked for, and one that's gone is named", async () => {
@@ -711,7 +725,9 @@ test("the numbers that Germany keeps for films are found", () => {
 /* The pages. */
 
 const install = "../templates/places-to-stay/install";
-const { countHouses, hasOwnPage } = await import(`${lib}/owned.ts`);
+const { hasOwnPage } = await import(`${lib}/owned.ts`);
+const { getManyHouses } =
+  await import("../templates/places-to-stay/demos/many-houses.ts");
 const { sayMoney } = await import(`${lib}/words.ts`);
 const { getPages } = await import(`${lib}/pages.ts`);
 const { getHouseChecks } = await import(`${lib}/leftovers.ts`);
@@ -737,6 +753,10 @@ const pageNames = {
   owner: "OwnerPage",
   "not-found": "NotFoundPage",
   failed: "FailedPage",
+  areas: "AreasPage",
+  gone: "GonePage",
+  loading: "LoadingPage",
+  legal: "LegalPage",
 };
 const code = bundle(
   `
@@ -798,18 +818,30 @@ const renderPlace = async (slug, one, more = {}) => {
 };
 const renderSide = async (slugs, one) =>
   pages.SidePage({ ...shown, search: one, ...(await getSome(slugs, one)) });
-const renderAsk = async (slugs, one) =>
+const renderAsk = async (slugs, one, more = {}) =>
   pages.AskPage({
     ...shown,
     search: one,
     ...(await getSome(slugs, one)),
     onSend,
     action: "/ask/send",
+    ...more,
   });
+const engine = {
+  ...site,
+  booking: {
+    kind: "engine",
+    address: "https://book.example/varnside",
+    withNights:
+      "https://book.example/varnside?from={arrive}&to={leave}&guests={guests}",
+  },
+};
 
 /** Every page in every state that an address can bring about. */
 async function renderAll() {
   const no = { ...usualParty, page: 1 };
+  const large = createFile({ places: getManyHouses(300, 6), owners, site });
+  const many = (await large.getPlaces(no)).data;
   const three = ["the-smithy", "under-the-tooth", "last-stop"];
   const all = {
     "/": await renderHome(no),
@@ -838,7 +870,34 @@ async function renderAll() {
       ...shown,
       answer: { sent: false, why: "changed" },
     }),
-    "/valley": pages.ValleyPage({ ...shown, houses: countHouses(allOwners) }),
+    "/ask four": await renderAsk([...three, "two-barns"], search()),
+    "/side-by-side four": await renderSide([...three, "two-barns"], search()),
+    "/ engine": pages.HomePage({
+      ...shown,
+      agency: engine,
+      page: await getData(search()),
+      kept: [],
+    }),
+    "/ask engine": await renderAsk(three, search(), { agency: engine }),
+    "/places/last-stop engine": await renderPlace("last-stop", search(), {
+      agency: engine,
+    }),
+    "/ many": pages.AreasPage({
+      ...shown,
+      search: no,
+      shape: many.shape,
+      kept: [],
+    }),
+    "/places": pages.HomePage({ ...shown, page: many, kept: [] }),
+    "/ loading": pages.LoadingPage({ ...shown, search: no }),
+    "/places/the-mill": pages.GonePage({
+      ...shown,
+      search: search(),
+      gone: (await api.getGone("the-mill")).data,
+    }),
+    "/imprint": pages.LegalPage({ agency: site, page: site.legal.imprint }),
+    "/privacy": pages.LegalPage({ agency: site, page: site.legal.privacy }),
+    "/valley": pages.ValleyPage({ ...shown, owners: allOwners }),
     "/keys": pages.KeysPage({ ...shown, owners: allOwners }),
     "/404": pages.NotFoundPage(shown),
     failed: pages.FailedPage(shown),
@@ -862,11 +921,11 @@ const claims =
 
 test("no page says that a house is free or taken, has stars or hurries anybody", async () => {
   for (const [path, html] of Object.entries(await renderAll())) {
-    // Rooms on the left side of a house, and water that never stops.
-    const text = toText(html).replaceAll(
-      /(ground floor|upstairs|top), left/gi,
-      "",
-    );
+    // Rooms on the left side of a house, and the button to a booking system,
+    // which does know the nights.
+    const text = toText(html)
+      .replaceAll(/(ground floor|upstairs|top), left/gi, "")
+      .replaceAll(path.includes("engine") ? "See if it’s free" : /$^/g, "");
     assert.doesNotMatch(text, claims, path);
     assert.doesNotMatch(html, /aggregateRating|reviewRating|"offers"/, path);
   }
@@ -876,7 +935,10 @@ test("only nothing is booked, wherever booking is named", async () => {
   for (const [path, html] of Object.entries(await renderAll())) {
     const rest = toText(html)
       .replaceAll("You haven’t booked anything yet", "")
-      .replaceAll(/Nothing is booked|looks? in the book\b/g, "");
+      .replaceAll(
+        /Nothing is booked|looks? in the book\b|opens the book\b/g,
+        "",
+      );
     assert.doesNotMatch(
       rest,
       /\b(book(ed|ing)?|reserv\w*|confirm\w*)\b/i,
@@ -934,6 +996,59 @@ test("one price: in the list, on the house, side by side, in the question and in
     compared++;
   }
   assert.ok(compared > 50, `${compared} searches`);
+});
+
+test("without nights the season stands at the price, and nobody can ask yet", async () => {
+  const no = { ...usualParty, page: 1 };
+  const all = {
+    list: await renderHome(no),
+    house: await renderPlace("the-smithy", no),
+  };
+  for (const html of Object.values(all)) {
+    assert.match(html, /€355/);
+    assert.match(html, /3 nights this summer, 2 of you, everything in/);
+    assert.doesNotMatch(toText(html), /\bfrom €/);
+  }
+  assert.match(all.house, /href="#nights"[^>]*>Pick nights/);
+  assert.doesNotMatch(all.house, /href="\/ask/);
+});
+
+test("a fourth house is named on the page that has no room for it", async () => {
+  const four = ["the-smithy", "under-the-tooth", "last-stop", "two-barns"];
+  for (const render of [renderAsk, renderSide]) {
+    const text = toText(await render(four, search()));
+    assert.match(
+      text,
+      /Three is all that fits, so Two Barns isn’t with them\./,
+    );
+  }
+  const html = await renderAsk(four, search());
+  assert.match(
+    html,
+    /name="places"[^>]*value="the-smithy,under-the-tooth,last-stop"/,
+  );
+  assert.doesNotMatch(
+    toText(await renderAsk(four.slice(0, 3), search())),
+    /all that fits/,
+  );
+});
+
+test("the box to keep a house is called what it says", async () => {
+  const html = await renderHome({ ...usualParty, page: 1 });
+  assert.match(html, /<input[^>]*aria-label="Keep Weir House"/);
+});
+
+test("with a booking system every button goes there with the nights, and nothing is sent", async () => {
+  const html = await renderAsk(["the-smithy", "last-stop"], search(), {
+    agency: engine,
+  });
+  const links = [...html.matchAll(/href="(https:\/\/book[^"]*)"/g)];
+  assert.equal(links.length, 2);
+  for (const [, href] of links)
+    assert.match(href, /from=2027-06-11&amp;to=2027-06-14&amp;guests=4/);
+  assert.doesNotMatch(html, /<form/);
+  // The prices are the ones of the list.
+  assert.match(html, /€367/);
 });
 
 test("no price is for a night, except in the sum", async () => {
@@ -1107,16 +1222,21 @@ test("the pages in meta.ts are pages of the site", async () => {
   for (const { path } of meta.demos[0].pages) {
     if (path === "/404") continue;
     const [bare] = path.split("?");
-    assert.ok([...paths, "/side-by-side", "/ask"].includes(bare), path);
+    const old = gone.map(({ slug }) => `/places/${slug}`);
+    const hidden = ["/side-by-side", "/ask", "/imprint", "/privacy", ...old];
+    assert.ok([...paths, ...hidden].includes(bare), path);
   }
 });
 
 test("the build lists what a house still lacks", () => {
+  const empty = { title: "Privacy", parts: [] };
+  const real = { company: "A real one", imprint: empty, privacy: empty };
   const list = (houses, more) =>
-    getHouseChecks({ ...site, ...more }, houses)
+    getHouseChecks({ ...site, legal: real, ...more }, houses)
       .map(({ text }) => text)
       .join("\n");
   assert.equal(list(places), "");
+  assert.match(list(places, { legal: site.legal }), /Made up, in `legal`/);
   const [first, second] = places;
   assert.match(
     list([first, { ...second, photos: first.photos }]),

@@ -1,12 +1,10 @@
 import type { ReactNode } from "react";
-import { FooterColumns } from "@/library/footer-columns/footer-columns";
-import { HeaderSimple } from "@/library/header-simple/header-simple";
-import { HoursLine } from "@/templates/shared/components/site/hours-line";
-import { SiteLink } from "@/templates/shared/components/site/site-link";
 import { SkipLink } from "@/templates/shared/components/site/skip-link";
 import { ThumbBar } from "@/templates/shared/components/site/thumb-bar";
-import { getClock, to } from "@/templates/shared/lib/site";
+import { to } from "@/templates/shared/lib/site";
 import type { Agency } from "../../lib/agency-type";
+import { SiteFooter } from "./site-footer";
+import { SiteHeader } from "./site-header";
 
 const paths = { houses: "/", valley: "/valley", keys: "/keys" } as const;
 export type MenuPage = keyof typeof paths;
@@ -16,6 +14,7 @@ export function SiteFrame({
   agency,
   current,
   hasBar = false,
+  bar,
   children,
 }: {
   agency: Agency;
@@ -23,9 +22,12 @@ export function SiteFrame({
   current?: MenuPage;
   /** Two buttons at the thumb, for a page without its own. */
   hasBar?: boolean;
+  /** Its own bar. It comes after the footer, so there is room below the last
+      line of the page. */
+  bar?: ReactNode;
   children: ReactNode;
 }) {
-  const { name, phone, email, hoursLabel, answers, copy } = agency;
+  const { phone, copy } = agency;
   const links = (Object.keys(paths) as MenuPage[]).map((page) => ({
     label: copy.nav[page],
     href: to(agency, paths[page]),
@@ -35,45 +37,20 @@ export function SiteFrame({
   return (
     <>
       <SkipLink />
-      <HeaderSimple
-        logo={name}
-        homeHref={to(agency, "/")}
-        links={links}
-        phone={phone}
-        linksAlign="end"
-        sticky={false}
-        hoursLabel={
-          <HoursLine
-            clock={getClock(agency)}
-            hoursLabel={hoursLabel}
-            answers={answers}
-            isTight
-            className="lg:justify-items-end"
-          />
-        }
-        linkComponent={SiteLink}
-      />
+      <SiteHeader agency={agency} links={links} />
       <main id="content" tabIndex={-1} className="outline-none">
         {children}
       </main>
-      <FooterColumns
-        logo={name}
-        homeHref={to(agency, "/")}
-        address={copy.footer.join}
-        groups={[
-          { title: copy.footer.road, links },
-          {
-            title: copy.footer.ask,
-            links: [phone, { label: email, href: `mailto:${email}` }],
-          },
-        ]}
-        linkComponent={SiteLink}
-      />
+      <SiteFooter agency={agency} links={links} />
+      {bar}
       {hasBar && (
-        <ThumbBar
-          call={{ label: copy.ring, href: phone.href }}
-          action={{ label: copy.nav.houses, href: to(agency, "/") }}
-        />
+        // What gets the focus scrolls to above the bar and not under it.
+        <div className="max-lg:[html:has(&)]:scroll-pb-24">
+          <ThumbBar
+            call={{ label: copy.ring, href: phone.href }}
+            action={{ label: copy.nav.houses, href: to(agency, "/") }}
+          />
+        </div>
       )}
     </>
   );

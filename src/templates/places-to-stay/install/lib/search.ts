@@ -44,7 +44,7 @@ export function readSearch(
     dogs: getCount("dogs", 0, mostDogs) ?? 0,
     ...(area && { area }),
     ...(bedrooms && { bedrooms }),
-    // Without nights each "from" is for other nights, so no order of prices.
+    // Without nights one price is for three nights and another for seven.
     ...(sort === "price" && hasNights && { sort }),
     ...(sort === "beds" && { sort }),
     page: getCount("page", 1, 9999) ?? 1,
@@ -54,15 +54,24 @@ export function readSearch(
 /** The most houses to put side by side, and to ask for in one message. */
 export const mostKept = 3;
 
+/** The most that a page still names when it leaves some out. */
+export const mostNamed = 12;
+
 /** The houses in an address, by their slugs: "?places=a,b" or, from a form with
-    checkboxes, "?places=a&places=b". */
-export function readPlaces(value: string | string[] | undefined) {
+    checkboxes, "?places=a&places=b". Such a form can't stop anybody at three. */
+export function readPlaces(
+  value: string | string[] | undefined,
+  most = mostKept,
+) {
   const slugs = [value ?? []]
     .flat()
     .flatMap((part) => part.split(","))
     .filter((slug) => /^[a-z\d][a-z\d-]{0,79}$/.test(slug));
-  return [...new Set(slugs)].slice(0, mostKept);
+  return [...new Set(slugs)].slice(0, most);
 }
+
+/** Whether somebody wants the list, and not the first page of a large site. */
+export const isAsked = (search: Search) => toQuery(search) !== "";
 
 /** The same search as an address, without what goes without saying. */
 export function toQuery(

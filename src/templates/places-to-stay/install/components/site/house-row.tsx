@@ -2,7 +2,13 @@ import type { RoadListItem } from "@/library/road-list/road-list";
 import type { Agency } from "../../lib/agency-type";
 import type { PlaceWithCost, Search } from "../../lib/places-type";
 import { toHref } from "../../lib/search";
-import { sayFacts, sayStay, sayWhy } from "../../lib/words";
+import {
+  sayFacts,
+  sayRange,
+  saySeason,
+  sayStay,
+  sayWhy,
+} from "../../lib/words";
 import { HousePhoto } from "./house-photo";
 
 /** A house as a row on the road, with one whole price and what it is for. */
@@ -20,7 +26,8 @@ export function getHouseRow({
   /** Its photo is on the first screen. */
   first: boolean;
 }): RoadListItem {
-  const hasNights = Boolean(search.arrive);
+  const season = "season" in cost ? cost : undefined;
+  const isOne = season?.least === season?.most;
   return {
     id: place.slug,
     // By price or beds it isn't the order of the road, so there is no line.
@@ -34,13 +41,24 @@ export function getHouseRow({
         <HousePhoto
           first={first}
           place={place}
-          sizes="(min-width: 1024px) 340px, (min-width: 768px) 40vw, 100vw"
+          sizes="(min-width: 1280px) 420px, (min-width: 1024px) 340px, (min-width: 768px) 40vw, 100vw"
         />
       ) : undefined,
-    price: cost.ok ? cost.total : undefined,
-    from: !hasNights,
-    priceDetail: !cost.ok
-      ? sayWhy(agency, place, search, cost, today)
-      : stay && sayStay(stay, hasNights ? undefined : { today }),
+    price:
+      "total" in cost ? cost.total : isOne && season ? season.least : undefined,
+    priceDetail: !cost.ok ? (
+      sayWhy(agency, place, search, cost, today)
+    ) : season ? (
+      <>
+        {!isOne && (
+          <span className="block text-2xl leading-9 font-semibold text-foreground tabular-nums">
+            {sayRange(agency, season)}
+          </span>
+        )}
+        {saySeason(season, search)}
+      </>
+    ) : (
+      stay && sayStay(stay)
+    ),
   };
 }

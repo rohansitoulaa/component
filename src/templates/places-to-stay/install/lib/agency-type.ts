@@ -1,9 +1,4 @@
-import type {
-  Photo,
-  Question,
-  Site,
-  Step,
-} from "@/templates/shared/lib/site-type";
+import type { Photo, Question, Site } from "@/templates/shared/lib/site-type";
 import type { StaySite } from "./places-type";
 
 /** Something you pass on the road that isn't a house. */
@@ -15,12 +10,16 @@ export type OnTheWay = {
   name: string;
   /** A sentence, for the list. Without one it is only on the road lying down. */
   text?: string;
+  /** What the page of the valley says about it. */
+  more: string;
 };
 
 /** Everything that isn't a house or an owner. */
 export type Agency = Site &
   StaySite & {
     onTheWay: OnTheWay[];
+    /** Who runs this, and what happens to what somebody writes. */
+    legal: { company: string; imprint: Legal; privacy: Legal };
     photos: {
       /** Beside the title of the first page. */
       home: Photo;
@@ -36,6 +35,12 @@ export type Agency = Site &
     copy: Copy;
   };
 
+/** A page with nothing but titles and paragraphs. */
+export type Legal = {
+  title: string;
+  parts: { title: string; paragraphs: string[] }[];
+};
+
 /** Every sentence that isn't about one house. A {gap} is filled by the page. */
 export type Copy = {
   nav: { houses: string; valley: string; keys: string };
@@ -50,6 +55,12 @@ export type Copy = {
     all: string;
     /** After a search: how many take these people. */
     fits: { many: string; one: string; none: string };
+    /** On a page of many: "{from} to {to} of {all}". */
+    range: string;
+    /** Beside the order: what "Keep" is for. */
+    keepHint: string;
+    /** On a phone, on the line that opens the search. */
+    pick: string;
     /** When no house has the beds: "{house} takes {count}". */
     largest: string;
     /** Above those that don't fit. */
@@ -61,22 +72,48 @@ export type Copy = {
     over: string;
     endTitle: string;
     endText: string;
+    /** While the houses are on their way. */
+    loading: string;
+  };
+  /** From sixteen houses on. */
+  filters: {
+    area: string;
+    bedrooms: string;
+    /** "{count} or more". */
+    atLeast: string;
+    any: string;
+    /** The button on a phone, and what it says with some chosen. */
+    open: string;
+    chosen: string;
+    show: string;
+    clear: string;
+    /** How many the list shows now: "{count} houses". */
+    result: { many: string; one: string };
+  };
+  /** The first page from 61 houses on. */
+  areas: {
+    title: string;
+    count: { many: string; one: string };
+    /** The link to all of them, and the title of that page. */
+    all: string;
+    metaDescription: string;
   };
   place: {
     here: string;
     allPhotos: string;
     factsTitle: string;
     bedsLabel: string;
+    bathroomsLabel: string;
     dogsLabel: string;
     rulesTitle: string;
     ownerTitle: string;
     ownerBoth: string;
     ownerAll: string;
-    /** Over the cheapest stay, while nobody has picked nights. */
-    example: string;
     deposit: string;
     ask: string;
     pickNights: string;
+    /** Opens the search again. */
+    change: string;
     /** On the search of one house. */
     seeCost: string;
     /** What happens after "Ask". */
@@ -100,8 +137,22 @@ export type Copy = {
     kept: string;
     bar: { one: string; many: string };
     full: string;
+    /** By keyboard, from a kept house to the bar. */
+    toBar: string;
     compare: string;
     askNow: string;
+  };
+  /** Said instead of asking, when `booking` is a booking system. */
+  engine: {
+    /** On the button that opens it. It is the one page that knows. */
+    open: string;
+    /** On the way to /ask with the kept houses. */
+    askNow: string;
+    /** The title there. {nights} is "11 to 14 June". */
+    title: string;
+    note: string;
+    /** For one that can't be given the nights. */
+    noteNoNights: string;
   };
   side: {
     title: string;
@@ -115,6 +166,7 @@ export type Copy = {
       minutes: string;
       sleeps: string;
       bedrooms: string;
+      bathrooms: string;
       dogs: string;
       odd: string;
     };
@@ -134,6 +186,8 @@ export type Copy = {
     moved: string;
     /** Houses in the address that aren't there any more. */
     gone: { one: string; many: string };
+    /** More than three in the address, which happens without scripts. */
+    leftOut: { one: string; many: string };
     notThese: string;
     change: string;
     name: string;
@@ -141,6 +195,7 @@ export type Copy = {
     note: string;
     noteHint: string;
     nameMissing: string;
+    emailMissing: string;
     emailWrong: string;
     send: string;
     /** Under the button. */
@@ -169,7 +224,6 @@ export type Copy = {
     title: string;
     paragraphs: string[];
     busTitle: string;
-    bus: Step[];
     riverTitle: string;
     river: string[];
     questionsTitle: string;
@@ -191,7 +245,13 @@ export type Copy = {
     placesTitle: string;
     phoneText: string;
   };
+  /** A house that isn't let any more. */
+  gone: {
+    title: string;
+    /** Above the ones next to it: one or two. */
+    near: { one: string; many: string };
+  };
   /** When the houses can't be read. */
   failed: { title: string; text: string };
-  footer: { road: string; ask: string; join: string };
+  footer: { join: string; imprint: string; privacy: string };
 };

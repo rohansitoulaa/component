@@ -1,5 +1,4 @@
-import { FailedPage } from "../components/site/failed-page";
-import { HomePage } from "../components/site/home-page";
+import { Houses } from "../components/site/houses";
 import { agency } from "../lib/agency";
 import { api } from "../lib/data";
 import { countHouses } from "../lib/owned";
@@ -24,10 +23,5 @@ export async function generateMetadata({ searchParams }: Props) {
 }
 
 export default async function Page({ searchParams }: Props) {
-  const { today, search, slugs } = await readPage(searchParams);
-  const page = await api.getPlaces(search);
-  if (!page.ok) return <FailedPage agency={agency} current="houses" />;
-  return (
-    <HomePage agency={agency} today={today} page={page.data} kept={slugs} />
-  );
+  return <Houses asked={await readPage(searchParams)} />;
 }

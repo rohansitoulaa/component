@@ -4,17 +4,20 @@ import type { Place, Shape } from "./places-type";
 const mostToRead = 15;
 const mostOnOnePage = 60;
 
+/** Whether the first page is the search and the areas, and the list has its own. */
+export const isLarge = (count: number) => count > mostOnOnePage;
+
 /**
  * What the site is made of, by the houses that are there. Nobody sets anything
  * for it. The areas come in the order in which they first stand in the data.
  */
 export function getShape(places: Pick<Place, "area" | "road">[]): Shape {
   const areas = [...new Set(places.map(({ area }) => area))];
-  const isLarge = places.length > mostOnOnePage;
+  const large = isLarge(places.length);
   return {
-    first: isLarge ? "areas" : "list",
+    first: large ? "areas" : "list",
     hasFilters: places.length > mostToRead,
-    ...(isLarge && { perPage: 24 }),
+    ...(large && { perPage: 24 }),
     groups: areas.map((area) => {
       const inside = places.filter((place) => place.area === area);
       // One house alone on a road is no order.

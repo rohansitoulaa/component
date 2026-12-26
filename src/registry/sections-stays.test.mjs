@@ -83,6 +83,22 @@ test("without a number on every house there is no line and the order stays", () 
   assert.doesNotMatch(html, /River/);
 });
 
+test("the pictures of a road can be wider on a wide screen, also while it loads", () => {
+  const items = [
+    { id: "a", at: 1, name: "A" },
+    { id: "b", at: 2, name: "B" },
+  ];
+  const make = (props) =>
+    render("RoadList", { title: "Road", items, ...props });
+  assert.doesNotMatch(make(), /xl:grid-cols/);
+  for (const loading of [false, true])
+    assert.match(make({ imageSize: "large", loading }), /xl:grid-cols/);
+  assert.doesNotMatch(
+    make({ imageSize: "large", size: "small" }),
+    /xl:grid-cols/,
+  );
+});
+
 test("a price is shown as given, and what has none says why", () => {
   const html = read(
     render("RoadList", {

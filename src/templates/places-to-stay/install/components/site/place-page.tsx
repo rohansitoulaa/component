@@ -4,9 +4,10 @@ import { RoadStrip } from "@/library/road-list/road-list";
 import { StayCost } from "@/library/stay-cost/stay-cost";
 import { SiteLink } from "@/templates/shared/components/site/site-link";
 import { SitePhoto } from "@/templates/shared/components/site/site-photo";
-import { ThumbBar } from "@/templates/shared/components/site/thumb-bar";
 import { to } from "@/templates/shared/lib/site";
+import { countNights } from "@/templates/shared/lib/nights";
 import type { Agency } from "../../lib/agency-type";
+import { getBooking } from "../../lib/booking";
 import { hasOwnPage } from "../../lib/owned";
 import type {
   OwnerWithHouses,
@@ -17,22 +18,27 @@ import { toHref } from "../../lib/search";
 import {
   fill,
   sayDogs,
+  sayLength,
   sayMoney,
   sayNights,
+  sayRange,
+  saySeason,
   sayWho,
   sayWhy,
 } from "../../lib/words";
 import { KeepBox } from "./keep";
 import { PageTitle, textLink } from "./page-section";
 import { manyPhotos, PlacePhotos } from "./place-photos";
-import { NightsBar, type Navigate } from "./search-bar";
+import { NightsFold } from "./nights-fold";
+import { PriceBar } from "./price-bar";
+import type { Navigate } from "./search-bar";
 import { SiteFrame } from "./site-frame";
 
 export function PlacePage({
   agency,
   today,
   search,
-  offer: { place, stay, cost },
+  offer: { place, cost },
   owner,
   navigate,
 }: {
@@ -48,19 +54,47 @@ export function PlacePage({
   const { slug, name, line, road, area, photos, deposit } = place;
   const { arrive, leave } = search;
   const path = `/places/${slug}`;
-  // Without nights in the search it is the cheapest stay.
-  const nights = stay ?? (arrive && leave ? { arrive, leave } : undefined);
+  const nights = arrive && leave ? { arrive, leave } : undefined;
+  const length = nights && sayLength(countNights(nights.arrive, nights.leave));
+  const season = "season" in cost ? cost : undefined;
   const stops = agency.onTheWay.filter((stop) => stop.area === area);
-  const action = !cost.ok
-    ? undefined
-    : arrive
-      ? { label: words.ask, href: toHref(agency, "/ask", search, [slug]) }
-      : { label: words.pickNights, href: "#nights" };
+  const booking = getBooking(agency, place, search);
+  const action = booking ?? {
+    label: words.ask,
+    href: toHref(agency, "/ask", search, [slug]),
+  };
 
   return (
-    <SiteFrame agency={agency} current="houses">
+    <SiteFrame
+      agency={agency}
+      current="houses"
+      bar={
+        cost.ok && (
+          <PriceBar
+            price={
+              season
+                ? sayRange(agency, season)
+                : "total" in cost && sayMoney(agency, cost.total)
+            }
+            detail={
+              season ? saySeason(season, search) : `${length}, everything in`
+            }
+            action={
+              season
+                ? { label: words.pickNights, href: "#nights" }
+                : {
+                    label: booking?.label ?? copy.keep.askNow,
+                    href: action.href,
+                  }
+            }
+            // The cost on the screen says the same and more.
+            others="[data-cost] section a, #nights summary, #nights button[type=submit]"
+          />
+        )
+      }
+    >
       <PlacePhotos place={place} label={words.allPhotos} />
-      <div className="px-4 py-8 md:px-8 md:py-12 xl:px-20">
+      <div className="px-4 py-8 md:px-8 md:py-8 xl:px-20">
         <div className="mx-auto grid max-w-7xl gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_1fr]">
           <div>
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
@@ -85,52 +119,63 @@ export function PlacePage({
 
           <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
             <div data-cost className="flex flex-col gap-4 lg:sticky lg:top-6">
-              <div id="nights" className="scroll-mt-6">
-                <NightsBar
-                  site={{ base: agency.base, locale }}
-                  path={path}
-                  search={search}
-                  today={today}
-                  isFolded={false}
-                  error={search.isOver ? copy.home.over : undefined}
-                  submitLabel={copy.place.seeCost}
-                  navigate={navigate}
-                  className="md:grid-cols-2 lg:grid-cols-2"
-                />
-              </div>
-              <StayCost
-                title={
-                  nights
-                    ? `${sayNights(nights, today)}, ${sayWho(search)}`
-                    : sayWho(search)
+              {season && (
+                <p>
+                  <span className="block text-3xl font-semibold tabular-nums">
+                    {sayRange(agency, season)}
+                  </span>
+                  <span className="mt-1 block text-base text-pretty text-muted-foreground">
+                    {saySeason(season, search)}
+                  </span>
+                </p>
+              )}
+              <NightsFold
+                site={{ base: agency.base, locale }}
+                path={path}
+                search={search}
+                today={today}
+                error={search.isOver ? copy.home.over : undefined}
+                submitLabel={words.seeCost}
+                navigate={navigate}
+                summary={
+                  nights && `${sayNights(nights, today)}, ${sayWho(search)}`
                 }
-                description={!arrive && cost.ok && words.example}
-                {...(cost.ok
-                  ? {
-                      lines: cost.lines,
-                      total: cost.total,
-                      after:
-                        deposit &&
-                        `${fill(words.deposit, { amount: sayMoney(agency, deposit.amount) })} ${deposit.text}`,
-                      note: arrive && words.note,
-                    }
-                  : {
-                      problem: sayWhy(agency, place, search, cost, today),
-                      suggestion: cost.instead && {
-                        label: fill(copy.why.try, {
-                          nights: sayNights(cost.instead, today),
-                        }),
-                        href: toHref(agency, path, {
-                          ...search,
-                          ...cost.instead,
-                        }),
-                      },
-                    })}
-                action={action}
-                locale={locale}
-                currency={currency}
-                linkComponent={SiteLink}
+                words={words}
               />
+              {!season && (
+                <StayCost
+                  title={
+                    "total" in cost
+                      ? `${length}, everything in`
+                      : (length ?? sayWho(search))
+                  }
+                  {...("total" in cost
+                    ? {
+                        lines: cost.lines,
+                        total: cost.total,
+                        after:
+                          deposit &&
+                          `${fill(words.deposit, { amount: sayMoney(agency, deposit.amount) })} ${deposit.text}`,
+                        note: booking?.note ?? words.note,
+                        action: { label: action.label, href: action.href },
+                      }
+                    : !cost.ok && {
+                        problem: sayWhy(agency, place, search, cost, today),
+                        suggestion: cost.instead && {
+                          label: fill(copy.why.try, {
+                            nights: sayNights(cost.instead, today),
+                          }),
+                          href: toHref(agency, path, {
+                            ...search,
+                            ...cost.instead,
+                          }),
+                        },
+                      })}
+                  locale={locale}
+                  currency={currency}
+                  linkComponent={SiteLink}
+                />
+              )}
             </div>
           </div>
 
@@ -142,6 +187,13 @@ export function PlacePage({
                   {place.bedrooms.map((room) => (
                     <span key={room.name} className="block">
                       {room.name}: {room.beds}
+                    </span>
+                  ))}
+                </Fact>
+                <Fact name={words.bathroomsLabel}>
+                  {place.bathrooms.map((room) => (
+                    <span key={room} className="block">
+                      {room}
                     </span>
                   ))}
                 </Fact>
@@ -211,18 +263,6 @@ export function PlacePage({
             width: 4,
             height: 3,
           }))}
-        />
-      )}
-      {action && cost.ok && (
-        <ThumbBar
-          call={{
-            label: arrive
-              ? `${copy.keep.askNow}, ${sayMoney(agency, cost.total)}`
-              : words.pickNights,
-            href: action.href,
-          }}
-          // The cost on the screen says the same and more.
-          others="[data-cost] section a, #nights button[type=submit]"
         />
       )}
     </SiteFrame>

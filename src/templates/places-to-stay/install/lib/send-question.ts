@@ -52,7 +52,7 @@ export async function sendQuestion(form: FormData): Promise<AskAnswer> {
   if (!found.ok) return { sent: false };
   const { places, gone } = found.data;
   const houses = places.flatMap(({ place, cost }, index) =>
-    cost.ok
+    "total" in cost
       ? `${index + 1}. ${place.name}, ${sayMoney(agency, cost.total)}`
       : [],
   );

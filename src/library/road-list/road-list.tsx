@@ -60,6 +60,8 @@ export interface RoadListProps extends Omit<
   getAtText?: (at: number, atLabel?: string) => string;
   /** With pictures, or short rows without any. */
   size?: "large" | "small";
+  /** How wide the pictures get on a wide screen: 340 or 420 pixels. */
+  imageSize?: "medium" | "large";
   /** New rows are on their way. Those there are dimmed, and if there are none, grey ones stand in. */
   loading?: boolean;
   /** Before a price that is where it starts. */
@@ -71,6 +73,12 @@ export interface RoadListProps extends Omit<
   /** The link element, such as Next's `Link`. */
   linkComponent?: ElementType;
 }
+
+const columns = {
+  medium: "lg:grid-cols-[21.25rem_minmax(0,1fr)]",
+  large:
+    "lg:grid-cols-[21.25rem_minmax(0,1fr)] xl:grid-cols-[26.25rem_minmax(0,1fr)]",
+};
 
 type Row = { item?: RoadListItem; place?: RoadListPlace };
 
@@ -99,6 +107,7 @@ export function RoadList({
   getAtText = (at, atLabel) =>
     atLabel ?? `${at} ${at === 1 ? "minute" : "minutes"} up`,
   size = "large",
+  imageSize = "medium",
   loading = false,
   fromLabel = "from",
   currency = "EUR",
@@ -149,7 +158,9 @@ export function RoadList({
             {aside && <div className="min-w-0 text-base">{aside}</div>}
           </div>
         )}
-        {loading && items.length === 0 && <Waiting large={large} />}
+        {loading && items.length === 0 && (
+          <Waiting large={large} columns={columns[imageSize]} />
+        )}
         {rows.length > 0 && (
           <ol
             // Safari leaves out lists without marks, and this one has an order.
@@ -228,9 +239,7 @@ export function RoadList({
                             ? "md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-x-6 lg:gap-x-8"
                             : "gap-x-8 md:flex md:justify-between",
                           alone && "md:grid-cols-2",
-                          large &&
-                            !alone &&
-                            "lg:grid-cols-[21.25rem_minmax(0,1fr)]",
+                          large && !alone && columns[imageSize],
                         )}
                       >
                         {large && (
@@ -399,7 +408,7 @@ function Stop({
 }
 
 /** As tall as the rows that will come. */
-function Waiting({ large }: { large: boolean }) {
+function Waiting({ large, columns }: { large: boolean; columns: string }) {
   return (
     <div aria-hidden className="space-y-8">
       {[0, 1, 2].map((row) => (
@@ -408,7 +417,8 @@ function Waiting({ large }: { large: boolean }) {
           className={cn(
             "ps-14 lg:ps-16",
             large &&
-              "md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-x-6 lg:grid-cols-[21.25rem_minmax(0,1fr)] lg:gap-x-8",
+              "md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-x-6 lg:gap-x-8",
+            large && columns,
           )}
         >
           {large && <div className="aspect-16/10 rounded-xl bg-muted" />}

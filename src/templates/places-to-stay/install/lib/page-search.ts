@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getToday } from "@/templates/shared/lib/nights";
 import { getMetadata } from "@/templates/shared/lib/site";
 import { agency } from "./agency";
-import { readPlaces, readSearch } from "./search";
+import { mostNamed, readPlaces, readSearch } from "./search";
 
 export type PageSearch = Promise<Record<string, string | string[] | undefined>>;
 
@@ -14,7 +14,8 @@ export async function readPage(searchParams: PageSearch) {
   return {
     today,
     search: readSearch(params, { today }),
-    slugs: readPlaces(params.places),
+    /** Up to twelve. A page that shows three says which ones it leaves out. */
+    slugs: readPlaces(params.places, mostNamed),
   };
 }
 

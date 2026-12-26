@@ -1,12 +1,15 @@
-import type { Leftover } from "@/templates/shared/lib/find-leftovers";
+import {
+  findPlaces,
+  type Leftover,
+} from "@/templates/shared/lib/find-leftovers";
 import { getLeftovers } from "@/templates/shared/lib/launch";
 import { getToday } from "@/templates/shared/lib/nights";
 import { agency } from "./agency";
 import type { Agency } from "./agency-type";
-import { getCheapest } from "./cost";
 import { owners } from "./owners";
 import { places } from "./places";
 import type { Place } from "./places-type";
+import { getSeasonPrice } from "./season-price";
 
 /** What only a site with houses to stay in has to check. */
 export function getHouseChecks(
@@ -21,7 +24,11 @@ export function getHouseChecks(
 
   const noPrice = houses.filter(
     (place) =>
-      !getCheapest(place, { adults: 1, children: 0, dogs: 0 }, { today, fees }),
+      !getSeasonPrice(
+        place,
+        { adults: 1, children: 0, dogs: 0 },
+        { today, fees },
+      ),
   );
   const noPhoto = houses.filter(({ photos }) => photos.length === 0);
   const owned = houses.flatMap(({ name, photos }) =>
@@ -40,9 +47,11 @@ export function getHouseChecks(
         JSON.stringify([place.line, place.facts, place.rules]),
       ),
   );
+  const legal = findPlaces(site.legal, (text) => /made up/i.test(text));
   const names = (found: Place[]) => found.map(({ name }) => name);
 
   return [
+    ...(legal ? [hides(`Made up, in \`legal\`: ${legal}`)] : []),
     ...list(names(noPrice), "No price for the next twelve months"),
     ...list(names(noPhoto), "No photo yet, so its minutes stand there", lists),
     ...list([...new Set(shared)], "One photo for more than one house"),
@@ -68,6 +77,7 @@ export const leftovers = getLeftovers(site, {
   // Take one out if it is really a name of the client's.
   words: [
     "Varnside",
+    "The Mill",
     "Resi",
     "Lechners",
     "Burgi",

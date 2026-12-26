@@ -47,6 +47,7 @@ export function AskForm({
   nights,
   party,
   houses,
+  leftOut,
   onSend,
   action,
   children,
@@ -63,6 +64,8 @@ export function AskForm({
   party: Party;
   /** Those that fit, in the order of the address. */
   houses: House[];
+  /** The slugs that didn't fit in. Without scripts one moves up when there is room. */
+  leftOut: string[];
   onSend: (form: FormData) => Promise<AskAnswer>;
   action?: string;
   /** What stands over the form. Once it is sent, the answer does. */
@@ -101,7 +104,7 @@ export function AskForm({
     return order.with(at, order[to]).with(to, slug);
   };
   const getHref = (slugs: string[]) =>
-    `${pageHref}${pageHref.includes("?") ? "&" : "?"}places=${slugs.join(",")}`;
+    `${pageHref}${pageHref.includes("?") ? "&" : "?"}places=${[...slugs, ...leftOut].join(",")}`;
 
   /** The address is what gets sent to somebody, so it has the new order too. */
   function change(slugs: string[], focus: string) {
@@ -135,9 +138,11 @@ export function AskForm({
     );
     const wrong = {
       name: name ? undefined : words.nameMissing,
-      email: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)
-        ? undefined
-        : words.emailWrong,
+      email: !email
+        ? words.emailMissing
+        : /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)
+          ? undefined
+          : words.emailWrong,
     };
     setErrors(wrong);
     const first = wrong.name ? "name" : wrong.email ? "email" : undefined;
@@ -388,9 +393,9 @@ export function AskForm({
             {privacyHref && (
               <>
                 {" "}
-                <a href={privacyHref} className={textLink}>
+                <SiteLink href={privacyHref} className={textLink}>
                   Privacy
-                </a>
+                </SiteLink>
               </>
             )}
           </p>

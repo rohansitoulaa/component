@@ -7,10 +7,12 @@ import { mostKept, toHref } from "../../lib/search";
 import {
   fill,
   sayDogs,
+  sayList,
   sayMinutes,
   sayMoney,
   sayNights,
-  sayStay,
+  sayRange,
+  saySeason,
   sayWho,
   sayWhy,
 } from "../../lib/words";
@@ -25,13 +27,13 @@ export function SidePage({
   agency,
   today,
   search,
-  places,
+  places: all,
   gone,
 }: {
   agency: Agency;
   today: string;
   search: Search;
-  /** In the order of the address. */
+  /** In the order of the address. Only three of them fit. */
   places: PlaceWithCost[];
   /** What the address names and nobody lets any more. */
   gone: string[];
@@ -39,7 +41,11 @@ export function SidePage({
   const { copy } = agency;
   const { side, ask } = copy;
   const { arrive, leave } = search;
+  const places = all.slice(0, mostKept);
+  const leftOut = all.slice(mostKept).map(({ place }) => place);
   const slugs = places.map(({ place }) => place.slug);
+  // They go along, so one moves up as soon as another is taken out.
+  const allSlugs = all.map(({ place }) => place.slug);
   const toRoad = toHref(agency, "/", search, slugs);
 
   if (places.length === 0) {
@@ -84,6 +90,13 @@ export function SidePage({
               })
             : side.text}
         </p>
+        {leftOut.length > 0 && (
+          <p className="mt-2 max-w-[60ch] text-lg font-medium text-pretty">
+            {fill(leftOut.length === 1 ? ask.leftOut.one : ask.leftOut.many, {
+              houses: sayList(leftOut.map(({ name }) => name)),
+            })}
+          </p>
+        )}
         <SideBySide
           className="mt-10"
           aria-label={side.title}
@@ -102,7 +115,7 @@ export function SidePage({
               agency,
               "/side-by-side",
               search,
-              slugs.filter((slug) => slug !== place.slug),
+              allSlugs.filter((slug) => slug !== place.slug),
             ),
           }))}
           rows={[
@@ -111,16 +124,15 @@ export function SidePage({
               strong: true,
               // It is never folded away, also when all of them cost the same.
               same: false,
-              values: each(({ place, stay, cost }) =>
-                cost.ok ? (
+              values: each(({ place, cost }) =>
+                "total" in cost ? (
+                  sayMoney(agency, cost.total)
+                ) : cost.ok ? (
                   <>
-                    {!arrive && "from "}
-                    {sayMoney(agency, cost.total)}
-                    {!arrive && stay && (
-                      <span className="block text-base font-normal text-muted-foreground">
-                        {sayStay(stay, { today })}
-                      </span>
-                    )}
+                    {sayRange(agency, cost)}
+                    <span className="block text-base font-normal text-muted-foreground">
+                      {saySeason(cost, search)}
+                    </span>
                   </>
                 ) : (
                   <span className="text-base font-normal">
@@ -144,6 +156,10 @@ export function SidePage({
               values: each(({ place }) => place.bedrooms.length),
             },
             {
+              label: side.rows.bathrooms,
+              values: each(({ place }) => place.bathrooms.length),
+            },
+            {
               label: side.rows.dogs,
               values: each(({ place }) => sayDogs(place.dogs)),
             },
@@ -163,14 +179,16 @@ export function SidePage({
           }
           actions={
             <ButtonLink
-              href={arrive ? toHref(agency, "/ask", search, slugs) : toRoad}
+              href={arrive ? toHref(agency, "/ask", search, allSlugs) : toRoad}
               size="lg"
             >
               {!arrive
                 ? copy.place.pickNights
-                : places.length === 1
-                  ? copy.keep.askNow
-                  : side.ask}
+                : agency.booking.kind === "engine"
+                  ? copy.engine.askNow
+                  : places.length === 1
+                    ? copy.keep.askNow
+                    : side.ask}
             </ButtonLink>
           }
           linkComponent={SiteLink}

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { FailedPage } from "../../../components/site/failed-page";
+import { GonePage } from "../../../components/site/gone-page";
 import { PlacePage } from "../../../components/site/place-page";
 import { agency } from "../../../lib/agency";
 import { api } from "../../../lib/data";
@@ -14,7 +15,16 @@ type Props = { params: Promise<{ slug: string }>; searchParams: PageSearch };
 export async function generateMetadata({ params, searchParams }: Props) {
   const { slug } = await params;
   const place = await api.getPlace(slug);
-  if (!place.ok) return {};
+  if (!place.ok) {
+    const gone = await api.getGone(slug);
+    // It answers, but no search engine should show it.
+    return gone.ok
+      ? {
+          title: `${gone.data.name} | ${agency.name}`,
+          robots: { index: false },
+        }
+      : {};
+  }
   const { name, line } = place.data;
   return getSearchMetadata(searchParams, {
     path: `/places/${slug}`,
@@ -34,7 +44,11 @@ export default async function Page({ params, searchParams }: Props) {
   ]);
   if (!found.ok) return <FailedPage agency={agency} current="houses" />;
   const [offer] = found.data.places;
-  if (!offer) notFound();
+  if (!offer) {
+    const gone = await api.getGone(slug);
+    if (!gone.ok) notFound();
+    return <GonePage agency={agency} search={search} gone={gone.data} />;
+  }
   return (
     <PlacePage
       agency={agency}

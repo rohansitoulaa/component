@@ -44,6 +44,7 @@ export function OwnerPage({
             first: index === 0,
           }),
         )}
+        imageSize="large"
         locale={locale}
         currency={currency}
         linkComponent={SiteLink}

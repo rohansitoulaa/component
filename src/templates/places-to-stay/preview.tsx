@@ -4,29 +4,82 @@ import { useMemo } from "react";
 import { DemoFonts } from "@/gallery/demo-fonts";
 import type { TemplatePreviewProps } from "@/registry/define-template";
 import { getToday } from "@/templates/shared/lib/nights";
+import { getManyHouses, manyOwners, withManyRoads } from "./demos/many-houses";
 import { headings, text } from "./demos/varnside-fonts";
+import { AreasPage } from "./install/components/site/areas-page";
 import { AnswerPage } from "./install/components/site/answer-page";
 import { AskPage } from "./install/components/site/ask-page";
 import { FailedPage } from "./install/components/site/failed-page";
+import { GonePage } from "./install/components/site/gone-page";
 import { HomePage } from "./install/components/site/home-page";
 import { KeysPage } from "./install/components/site/keys-page";
+import { LegalPage } from "./install/components/site/legal-page";
+import { LoadingPage } from "./install/components/site/loading-page";
 import { NotFoundPage } from "./install/components/site/not-found-page";
 import { OwnerPage } from "./install/components/site/owner-page";
 import { PlacePage } from "./install/components/site/place-page";
+import type { Navigate } from "./install/components/site/search-bar";
 import { SidePage } from "./install/components/site/side-page";
 import { ValleyPage } from "./install/components/site/valley-page";
 import { agency as varnside } from "./install/lib/agency";
 import { createAnswers } from "./install/lib/data/file";
-import { countHouses, hasOwnPage } from "./install/lib/owned";
+import { hasOwnPage } from "./install/lib/owned";
 import { owners } from "./install/lib/owners";
-import { places } from "./install/lib/places";
-import { readPlaces, readSearch, usualParty } from "./install/lib/search";
+import { gone, places } from "./install/lib/places";
+import {
+  isAsked,
+  mostKept,
+  mostNamed,
+  readPlaces,
+  readSearch,
+  usualParty,
+} from "./install/lib/search";
 import meta from "./meta";
 
 /** Nothing leaves the browser. */
 async function pretendToSend() {
   await new Promise((done) => setTimeout(done, 1000));
   return { sent: true };
+}
+
+const june = "arrive=2027-06-11&leave=2027-06-14";
+const three = "places=the-smithy,under-the-tooth,last-stop";
+
+/** What the address asks for in a state, unless it asks for something itself. */
+const asks: Record<string, string> = {
+  nights: `${june}&adults=4&${three}`,
+  "none-fit": `${june}&adults=12&${three}`,
+  one: `${june}&adults=9&places=two-barns`,
+  "no-price": "arrive=2028-06-09&leave=2028-06-12&places=the-smithy",
+  engine: `${june}&adults=4&${three}`,
+};
+
+function getExample(state: string, now: string, base: string) {
+  const shared = { ...varnside, now, base };
+  if (state === "several" || state === "many") {
+    const [count, roads] = state === "many" ? [300, 6] : [40, 3];
+    return {
+      agency: withManyRoads(shared, roads),
+      houses: { places: getManyHouses(count, roads), owners: manyOwners },
+    };
+  }
+  const booking = {
+    kind: "engine" as const,
+    address: "https://book.example/varnside",
+    withNights:
+      "https://book.example/varnside?from={arrive}&to={leave}&guests={guests}",
+  };
+  return {
+    agency: state === "engine" ? { ...shared, booking } : shared,
+    houses: {
+      owners,
+      gone,
+      places:
+        state === "no-photo"
+          ? places.map((place) => ({ ...place, photos: [] }))
+          : places,
+    },
+  };
 }
 
 /** The pages in Magpie, at the paths in meta.ts. */
@@ -42,37 +95,51 @@ export default function Preview(props: TemplatePreviewProps) {
 function Page({
   path,
   base,
-  search: address,
-  navigate,
+  search: given,
+  state = "ready",
+  navigate: go,
   // The seasons are of one year, so it is a Thursday in May unless the address
   // says otherwise.
   now = meta.demos[0].now,
 }: TemplatePreviewProps) {
-  const agency = useMemo(() => ({ ...varnside, base, now }), [base, now]);
-  const answers = useMemo(
-    () => createAnswers({ places, owners, site: agency }),
-    [agency],
+  const { agency, answers } = useMemo(() => {
+    const { agency, houses } = getExample(state, now, base);
+    return { agency, answers: createAnswers({ ...houses, site: agency }) };
+  }, [state, now, base]);
+  const isGiven = ["arrive", "adults", "places"].some((name) =>
+    new URLSearchParams(given).has(name),
   );
-  const asked = new URLSearchParams(address);
+  const asked = new URLSearchParams(isGiven ? given : (asks[state] ?? given));
   const today = getToday(agency);
   const search = readSearch(Object.fromEntries(asked), { today });
-  const slugs = readPlaces(asked.getAll("places"));
+  const slugs = readPlaces(asked.getAll("places"), mostNamed);
   const shared = { agency, today };
+  const navigate: Navigate = async (href, options) => {
+    if (state === "slow") await new Promise((done) => setTimeout(done, 3000));
+    go(href, options);
+  };
+  const failed = <FailedPage agency={agency} />;
 
   const allOwners = answers.getOwners();
-  if (!allOwners.ok) return <FailedPage agency={agency} />;
+  if (!allOwners.ok) return failed;
 
-  if (path === "/") {
+  if (path === "/" || path === "/places") {
+    if (state === "loading") {
+      return <LoadingPage {...shared} search={search} navigate={navigate} />;
+    }
     const page = answers.getPlaces(search);
-    return page.ok ? (
-      <HomePage {...shared} page={page.data} kept={slugs} navigate={navigate} />
+    if (!page.ok || state === "failed") return failed;
+    const { shape } = page.data;
+    const props = { ...shared, kept: slugs.slice(0, mostKept), navigate };
+    return shape.first === "areas" && path === "/" && !isAsked(search) ? (
+      <AreasPage {...props} search={search} shape={shape} />
     ) : (
-      <FailedPage agency={agency} current="houses" />
+      <HomePage {...props} page={page.data} />
     );
   }
   if (path === "/side-by-side" || path === "/ask") {
     const found = answers.getSome(slugs, search);
-    if (!found.ok) return <FailedPage agency={agency} />;
+    if (!found.ok || state === "failed") return failed;
     const props = { ...shared, search, ...found.data };
     return path === "/ask" ? (
       <AskPage {...props} onSend={pretendToSend} />
@@ -86,7 +153,16 @@ function Page({
     );
   }
   if (path === "/valley") {
-    return <ValleyPage agency={agency} houses={countHouses(allOwners.data)} />;
+    return <ValleyPage agency={agency} owners={allOwners.data} />;
+  }
+  if (path === "/imprint" || path === "/privacy") {
+    const { imprint, privacy } = agency.legal;
+    return (
+      <LegalPage
+        agency={agency}
+        page={path === "/imprint" ? imprint : privacy}
+      />
+    );
   }
   if (path === "/keys") {
     return <KeysPage agency={agency} owners={allOwners.data} />;
@@ -94,6 +170,7 @@ function Page({
 
   const [, kind, slug] = path.split("/");
   if (kind === "places") {
+    if (state === "failed") return failed;
     const found = answers.getSome([slug], search);
     const offer = found.ok ? found.data.places[0] : undefined;
     if (offer) {
@@ -106,6 +183,12 @@ function Page({
           navigate={navigate}
         />
       );
+    }
+  }
+  if (kind === "places") {
+    const old = answers.getGone(slug);
+    if (old.ok) {
+      return <GonePage agency={agency} search={search} gone={old.data} />;
     }
   }
   if (kind === "owners") {

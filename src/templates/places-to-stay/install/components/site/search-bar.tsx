@@ -7,10 +7,13 @@ import {
   type StaySearchValue,
 } from "@/library/stay-search/stay-search";
 import type { Search, Wish } from "../../lib/places-type";
-import { mostPeople, toHref } from "../../lib/search";
+import { mostPeople, toHref, toQuery } from "../../lib/search";
 
 /** Goes to an address. Only Magpie's preview has its own. */
-export type Navigate = (href: string) => void;
+export type Navigate = (
+  href: string,
+  options?: { scroll?: boolean },
+) => void | Promise<void>;
 
 type Props = {
   site: { base?: string; locale: string };
@@ -21,6 +24,8 @@ type Props = {
   today: string;
   /** On a phone, one line that opens the fields. */
   isFolded: boolean;
+  /** What that line says while nobody has picked anything. */
+  pick?: string;
   navigate?: Navigate;
 } & Pick<
   ComponentProps<typeof StaySearch>,
@@ -36,15 +41,18 @@ export function useSearch({
 }: Pick<Props, "site" | "path" | "search" | "navigate">) {
   const router = useRouter();
   const [isLoading, startTransition] = useTransition();
+  const open = (next: Wish & Partial<Search>, options?: { scroll?: boolean }) =>
+    startTransition(() =>
+      (navigate ?? router.push)(toHref(site, path, next), options),
+    );
   const go = ({ arrive, leave, ...party }: StaySearchValue) => {
     const wish: Wish = {
       ...party,
       ...(arrive && leave && { arrive, leave }),
     };
-    const href = toHref(site, path, { ...wish, area, bedrooms, sort });
-    startTransition(() => (navigate ?? router.push)(href));
+    open({ ...wish, area, bedrooms, sort });
   };
-  return { go, isLoading };
+  return { go, open, isLoading };
 }
 
 export function SearchBar({
@@ -53,6 +61,7 @@ export function SearchBar({
   search,
   today,
   isFolded,
+  pick,
   isLoading,
   onSearch,
   error,
@@ -64,6 +73,7 @@ export function SearchBar({
 }) {
   const { arrive, leave, adults, children, dogs } = search;
   const { area, bedrooms, sort } = search;
+  const isNew = toQuery({ arrive, leave, adults, children, dogs }) === "";
   return (
     <StaySearch
       action={toHref(site, path)}
@@ -75,6 +85,11 @@ export function SearchBar({
       maxPeople={mostPeople}
       minDate={today}
       locale={site.locale}
+      texts={
+        pick && isNew
+          ? { noNights: pick, ofYou: () => "", change: "" }
+          : undefined
+      }
       submitLabel={submitLabel}
       className={className}
     >

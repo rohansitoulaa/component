@@ -554,10 +554,10 @@
     }
   },
   "road-list": {
-    "state": "17e043498f7f",
-    "light": "road-list-light-ac948d782853.webp",
+    "state": "14ac372211ab",
+    "light": "road-list-light-15623f770680.webp",
     "height": 750,
-    "dark": "road-list-dark-8a42bf898a88.webp",
+    "dark": "road-list-dark-229ddfb1aed3.webp",
     "heights": {
       "fine": { "phone": 1993, "tablet": 1096, "desktop": 1306 },
       "coarse": { "phone": 1993, "tablet": 1096, "desktop": 1306 }
@@ -584,9 +584,9 @@
     }
   },
   "places-to-stay": {
-    "state": "5f588f40de97",
-    "light": "places-to-stay-light-ab83ac48d346.webp",
+    "state": "c6c00b100a8f",
+    "light": "places-to-stay-light-89ea8798a25f.webp",
     "height": 750,
-    "dark": "places-to-stay-dark-7b0df8e2b485.webp"
+    "dark": "places-to-stay-dark-a805fd4674bd.webp"
   }
 }

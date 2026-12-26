@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { getButtonClass } from "@/library/button/button";
 import { cn } from "@/lib/utils";
 import { SiteLink } from "@/templates/shared/components/site/site-link";
-import type { Copy } from "../../lib/agency-type";
+import type { Agency, Copy } from "../../lib/agency-type";
 import type { Wish } from "../../lib/places-type";
 import { toHref, toQuery } from "../../lib/search";
 import { fill } from "../../lib/words";
@@ -12,6 +12,7 @@ import { changeKept, setKept, useKept } from "./kept";
 import { useScripts } from "./use-scripts";
 
 const formId = "keep";
+const barId = "kept";
 
 /** What the address says wins over what the tab still knows. */
 export function KeepSync({ slugs }: { slugs: string[] }) {
@@ -29,6 +30,7 @@ export function KeepBox({
   words,
   first,
   onlyKept = false,
+  hasBar = false,
 }: {
   slug: string;
   name: string;
@@ -37,11 +39,14 @@ export function KeepBox({
   first: string[];
   /** For a house that doesn't fit: it can only be taken out. */
   onlyKept?: boolean;
+  /** What to do with it is at the end of this page. */
+  hasBar?: boolean;
 }) {
+  const hasScripts = useScripts();
   const { kept } = useKept(first);
   const isKept = kept.includes(slug);
   if (onlyKept && !isKept) return null;
-  return (
+  const box = (
     <label
       className={getButtonClass({
         variant: "outline",
@@ -52,11 +57,13 @@ export function KeepBox({
       <input
         type="checkbox"
         name="places"
+        // One text, because two parts are read out without a space.
+        aria-label={`${words.keep} ${name}`}
         value={slug}
         form={formId}
         checked={isKept}
         onChange={() => changeKept(slug)}
-        className="size-4 cursor-pointer accent-primary outline-none"
+        className="size-4 scroll-my-6 cursor-pointer accent-primary outline-none"
       />
       <span aria-hidden className="grid">
         {/* As wide as the longer word, so nothing moves. */}
@@ -72,31 +79,54 @@ export function KeepBox({
           </span>
         ))}
       </span>
-      <span className="sr-only">
-        {words.keep} {name}
-      </span>
     </label>
+  );
+  if (!hasBar) return box;
+  return (
+    <div className="relative">
+      {box}
+      {isKept && hasScripts && (
+        // By keyboard the bar would be behind every house that follows.
+        <a
+          href={`#${barId}`}
+          onClick={(event) => {
+            const [first] = document.querySelectorAll<HTMLElement>(
+              `#${barId} a`,
+            );
+            if (!first) return;
+            event.preventDefault();
+            first.focus();
+          }}
+          className="pointer-events-none absolute start-0 top-full md:start-auto md:end-0 z-10 mt-2 rounded-lg bg-primary px-4 py-3 font-semibold whitespace-nowrap text-primary-foreground opacity-0 focus:pointer-events-auto focus:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {words.toBar}
+        </a>
+      )}
+    </div>
   );
 }
 
 /** What to do with the houses put aside, at the thumb while the list is there. */
 export function KeepBar({
-  site,
+  agency: site,
   wish,
-  words,
   first,
+  hasForm = true,
 }: {
-  site: { base?: string };
+  agency: Pick<Agency, "base" | "booking" | "copy">;
   wish: Wish;
-  words: Copy["keep"];
   first: string[];
+  /** Whether there are houses to tick on this page. */
+  hasForm?: boolean;
 }) {
+  const { keep: words, engine } = site.copy;
   const hasScripts = useScripts();
   const { kept, isFull } = useKept(first);
   const { arrive, leave, adults, children, dogs } = wish;
   const asked = { arrive, leave, adults, children, dogs };
 
   if (!hasScripts) {
+    if (!hasForm) return null;
     return (
       <form
         id={formId}
@@ -122,7 +152,7 @@ export function KeepBar({
     : fill(isOne ? words.bar.one : words.bar.many, { count: kept.length });
   const toAsk = {
     href: toHref(site, "/ask", asked, kept),
-    label: words.askNow,
+    label: site.booking.kind === "engine" ? engine.askNow : words.askNow,
   };
   const toSide = {
     href: toHref(site, "/side-by-side", asked, kept),
@@ -131,7 +161,15 @@ export function KeepBar({
   const [main, other] = isOne ? [toAsk] : [toSide, toAsk];
 
   return (
-    <div className="pointer-events-none sticky bottom-0 z-20 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-8 xl:px-20">
+    <div
+      id={barId}
+      className={cn(
+        "pointer-events-none sticky bottom-0 z-20 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-8 xl:px-20",
+        // What gets the focus scrolls to above the bar and not under it.
+        kept.length > 0 &&
+          "[html:has(&)]:scroll-pb-44 sm:[html:has(&)]:scroll-pb-28",
+      )}
+    >
       <p role="status" className="sr-only">
         {kept.length > 0 && line}
       </p>

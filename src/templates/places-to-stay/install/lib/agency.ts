@@ -19,10 +19,10 @@ export const agency: Agency = {
   // Of the one who has the keys. No page says where a house stands.
   address: {
     place: "The yellow door by the station",
-    street: "The yellow door by the station",
+    street: "Station Road 1",
     town: "Varnside",
     region: "",
-    postalCode: "",
+    postalCode: "00000",
     country: "",
   },
   timeZone: "Europe/Berlin",
@@ -67,21 +67,85 @@ export const agency: Agency = {
       minutesUp: 0,
       name: "Station",
       text: "Station, shop, bakery until noon.",
+      more: "The bus waits for the train. The shop is opposite, and the bakery is open until noon.",
     },
     {
       area: "The valley",
       minutesUp: 19,
       name: "Swimming place",
       text: "The swimming place. Cold until July.",
+      more: "Say so when you get on, it isn’t a stop with a sign.",
     },
     {
       area: "The valley",
       minutesUp: 29,
       name: "End of the tarmac",
       text: "The tarmac ends.",
+      more: "From here it’s gravel. The driver slows down, and so does everybody’s phone.",
     },
-    { area: "The valley", minutesUp: 34, name: "The bus turns round" },
+    {
+      area: "The valley",
+      minutesUp: 34,
+      name: "The bus turns round",
+      more: "The driver has ten minutes and a flask. Then it all goes down again.",
+    },
   ],
+
+  privacyHref: "/privacy",
+  legal: {
+    company: "Varnside Houses, a made up company",
+    imprint: {
+      title: "Imprint",
+      parts: [
+        {
+          title: "Who runs this site",
+          paragraphs: [
+            "Varnside Houses, a made up company",
+            "Station Road 1, 00000 Varnside",
+            "Represented by Resi, whose last name is made up too",
+          ],
+        },
+        {
+          title: "Where to reach us",
+          paragraphs: ["+49 89 99998 114", "hi@varnside.example"],
+        },
+        {
+          title: "Register and tax number",
+          paragraphs: ["Both would be made up, so neither is here."],
+        },
+      ],
+    },
+    privacy: {
+      title: "Privacy",
+      parts: [
+        {
+          title: "When you ask for a house",
+          paragraphs: [
+            "Your name, your email address, the nights, the people and your note go to Resi by email. She uses them to answer you.",
+            "She deletes them when the season is over. That is made up, so agree on a real time.",
+          ],
+        },
+        {
+          title: "When you keep a house",
+          paragraphs: [
+            "Your browser remembers up to three houses until you close the tab. Nobody else gets to know which ones.",
+          ],
+        },
+        {
+          title: "When you only look",
+          paragraphs: [
+            "There are no cookies, and nobody counts you. The company that runs the server is made up too, and a real one keeps your address on the internet for some days.",
+          ],
+        },
+        {
+          title: "What you can ask for",
+          paragraphs: [
+            "Write to hi@varnside.example to see what is kept about you, to have it put right or deleted. You can also complain to the authority for data protection.",
+          ],
+        },
+      ],
+    },
+  },
 
   photos: {
     home: {
@@ -129,6 +193,9 @@ export const agency: Agency = {
         one: "One takes {who}",
         none: "Not one takes {who} for these nights",
       },
+      range: "{from} to {to} of {all}",
+      keepHint: "Keep up to three and see them side by side.",
+      pick: "Pick nights and people",
       largest: "The most is {count}, in {house}.",
       others: {
         many: "{count} that don’t, and why",
@@ -138,24 +205,43 @@ export const agency: Agency = {
       byPrice: "Lowest price",
       byBeds: "Most beds",
       over: "Those nights are over. Pick new ones.",
-      endTitle: "Not sure?",
-      endText:
-        "Say who’s coming and what you can’t stand. Resi has slept in all of them.",
+      endTitle: "Resi has slept in all of them.",
+      endText: "Say who’s coming and what you can’t stand.",
+      loading: "Looking along the road",
+    },
+    filters: {
+      area: "Road",
+      bedrooms: "Bedrooms",
+      atLeast: "{count} or more",
+      any: "Any",
+      open: "Filter",
+      chosen: "Filter, {count} chosen",
+      show: "Show",
+      clear: "Clear",
+      result: { many: "{count} houses", one: "One house" },
+    },
+    areas: {
+      title: "Which road?",
+      count: { many: "{count} houses", one: "One house" },
+      all: "All {count} houses",
+      metaDescription:
+        "All {count} houses, road by road. Every price is for the whole stay, with cleaning and visitor tax in it.",
     },
     place: {
       here: "Here",
       allPhotos: "All {count} photos",
       factsTitle: "What’s in it, and what isn’t",
       bedsLabel: "Beds",
+      bathroomsLabel: "Bathrooms",
       dogsLabel: "Dogs",
       rulesTitle: "Before you come",
       ownerTitle: "Whose it is",
       ownerBoth: "Both houses",
       ownerAll: "All {count} houses",
-      example: "The cheapest nights in the next twelve months.",
       deposit: "{amount} deposit.",
       ask: "Ask for these nights",
       pickNights: "Pick nights",
+      change: "Change",
       seeCost: "See what it costs",
       note: "Resi looks in the book and writes back. Nothing is booked and nothing is paid before that.",
     },
@@ -175,8 +261,17 @@ export const agency: Agency = {
       kept: "Kept",
       bar: { one: "One kept", many: "{count} kept" },
       full: "Three is all that fits. Take one out.",
+      toBar: "Go to what you kept",
       compare: "Side by side",
       askNow: "Ask Resi",
+    },
+    engine: {
+      open: "See if it’s free",
+      askNow: "Look in the book",
+      title: "Look up {nights}",
+      note: "This opens the book, which knows the nights that are gone.",
+      noteNoNights:
+        "This opens the book, which knows the nights that are gone. Pick yours there once more.",
     },
     side: {
       title: "Side by side",
@@ -190,6 +285,7 @@ export const agency: Agency = {
         minutes: "Up the road",
         sleeps: "Sleeps",
         bedrooms: "Bedrooms",
+        bathrooms: "Bathrooms",
         dogs: "Dogs",
         odd: "What’s odd",
       },
@@ -212,6 +308,10 @@ export const agency: Agency = {
         one: "One house in this link isn’t let any more.",
         many: "{count} houses in this link aren’t let any more.",
       },
+      leftOut: {
+        one: "Three is all that fits, so {houses} isn’t with them.",
+        many: "Three is all that fits, so {houses} aren’t with them.",
+      },
       notThese: "Not for these nights",
       change: "Change nights or people",
       name: "Your name",
@@ -219,6 +319,7 @@ export const agency: Agency = {
       note: "Anything Resi should know",
       noteHint: "A baby, a bad knee, a bus that comes late.",
       nameMissing: "Resi needs a name to write to.",
+      emailMissing: "Resi writes back by email, so she needs yours.",
       emailWrong: "Something is missing in this address.",
       send: "Ask Resi",
       after: "Nothing is booked and nothing is paid. Resi writes back first.",
@@ -251,28 +352,6 @@ export const agency: Agency = {
         "Nobody drives through on the way to somewhere else.",
       ],
       busTitle: "What the bus passes",
-      bus: [
-        {
-          when: "0 min",
-          title: "Station",
-          text: "The bus waits for the train. The shop is opposite, and the bakery is open until noon.",
-        },
-        {
-          when: "19 min",
-          title: "Swimming place",
-          text: "Say so when you get on, it isn’t a stop with a sign.",
-        },
-        {
-          when: "29 min",
-          title: "End of the tarmac",
-          text: "From here it’s gravel. The driver slows down, and so does everybody’s phone.",
-        },
-        {
-          when: "34 min",
-          title: "The top",
-          text: "The driver has ten minutes and a flask. Then it all goes down again.",
-        },
-      ],
       riverTitle: "The river is colder than it looks",
       river: [
         "In June it’s nine degrees. Children go in and grown-ups hold the towels. In August it’s the other way round.",
@@ -347,14 +426,18 @@ export const agency: Agency = {
       placesTitle: "Where it does",
       phoneText: "Or ask Resi, who knows them all:",
     },
+    gone: {
+      title: "{house} isn’t let any more.",
+      near: { one: "The one next to it is", many: "The two next to it are" },
+    },
     failed: {
       title: "The houses didn’t come through.",
       text: "Resi has them all in her head. Ring {phone}.",
     },
     footer: {
-      road: "Up the road",
-      ask: "Resi",
       join: "A house up here that stands empty? Ring Resi.",
+      imprint: "Imprint",
+      privacy: "Privacy",
     },
   },
 };

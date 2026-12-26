@@ -102,6 +102,7 @@ export default function Demo({
   line,
   strip,
   size,
+  imageSize,
 }: DemoProps<typeof meta>) {
   const shown = houses.slice(0, items);
   const last = shown[shown.length - 1];
@@ -123,6 +124,7 @@ export default function Demo({
       )}
       <RoadList
         size={size}
+        imageSize={imageSize}
         title={`${words[items - 1]} four of you`}
         between={between.filter(({ at }) => at < last.at)}
         items={shown.map(
@@ -140,7 +142,7 @@ export default function Demo({
                 alt={alt}
                 fill
                 loading={index < 2 ? "eager" : "lazy"}
-                sizes="(min-width: 1024px) 340px, (min-width: 768px) 40vw, 90vw"
+                sizes="(min-width: 1280px) 420px, (min-width: 1024px) 340px, (min-width: 768px) 40vw, 90vw"
                 className={focus}
               />
             ),

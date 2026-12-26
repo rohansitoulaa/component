@@ -105,33 +105,34 @@ Six, and the answers to a question. Held back: a blog, offers, an account, a pag
 
 | Part               | Content                                                                                                                                                                                                                                                                                          |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Top                | `h1` "Eleven houses up one road". "The bus leaves the station, passes every door and turns round at the last one. Resi has all the keys." Beside it the valley, 240 high                                                                                                                         |
-| `stay-search`, new | Arrive, Leave, People (adults and children), Dogs. "Show houses"                                                                                                                                                                                                                                 |
-| `road-list`, new   | Without nights: "All eleven, from the station up", and each price is "from". With nights: "Seven take four of you". Between the houses, small: 0 "Station, shop, bakery until noon." 19 "The swimming place. Cold until July." 29 "The tarmac ends."                                             |
+| Top                | `h1` "Eleven houses up one road". "The bus leaves the station, passes every door and turns round at the last one. Resi has all the keys." Beside it the valley, 240 high, and not on a phone, so the first house is on its first screen                                                          |
+| `stay-search`, new | Arrive, Leave, People (adults and children), Dogs. "Show houses". On a phone one line until somebody opens it: "Pick nights and people"                                                                                                                                                          |
+| `road-list`, new   | Without nights: "All eleven, from the station up", and each price is what the coming season costs. With nights: "Seven take four of you". Between the houses, small: 0 "Station, shop, bakery until noon." 19 "The swimming place. Cold until July." 29 "The tarmac ends."                       |
 | Under it           | "Four that don't, and why." Rows without a photo. Weir House: "Saturday to Saturday until September. Try 12 to 19 June." Trough House: "Four nights at least. Try 11 to 15 June." Toni's Balcony and Behind the Wood: "Two people." Each reason is a link with those nights, where there are any |
-| End                | "Not sure?" "Say who's coming and what you can't stand. Resi has slept in all of them." Phone                                                                                                                                                                                                    |
+| End                | "Resi has slept in all of them." "Say who's coming and what you can't stand." Phone. No larger than the other titles                                                                                                                                                                             |
 
-- **1440:** the line with the minutes on the left, then photo 340 by 210, words, and the price at the far end. After a search the valley photo goes and "Seven take four of you" is the `h1`, so there is room for a second and part of a third house on the first screen.
+- **1440:** the line with the minutes on the left, then photo 340 wide, 420 from 1280 on, words, and the price at the far end. After a search the valley photo goes and "Seven take four of you" is the `h1`, so there is room for a second and part of a third house on the first screen.
 - **375:** the line stays, 34 from the edge. Photo, name, what is odd, facts, price. After a search the fields fold into one button: "11 to 14 June, 4 of you". No photo at the top.
 - **Order:** the road. Two links beside the title change it to "Lowest price" or "Most beds", so it also works without scripts. Then the line goes, because the order isn't the road any more.
-- **"Keep"** on every row, up to three. Then a bar at the bottom: "Two kept", "Ask Resi", "Side by side". The fourth time it says "Three is all that fits. Take one out."
+- **"Keep"** on every row, up to three. Then a bar at the bottom: "Two kept", "Ask Resi", "Side by side". The fourth time it says "Three is all that fits. Take one out." Beside the order stands what it is for: "Keep up to three and see them side by side." By keyboard a link right after a kept box leads to the bar. Without scripts a fourth can be ticked, and `/ask` and `/side-by-side` say which one had no room.
 
 ### One house, `/places/under-the-tooth`
 
 **Came for:** what is it really like, and what does it cost. **First:** the house from outside, then what is odd.
 
-| Part              | Content                                                                                                                                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Photos            | One large and two small. From four on, "All 4 photos" opens `photo-gallery`; with two there is one small one, with one it is alone. On a phone `photo-carousel` from edge to edge                      |
-| Title             | "Under the Tooth". "The Tooth is the mountain behind it, and the sun is gone from the garden by five. The stairs to the two top rooms are steep, with a rail on each side."                            |
-| `RoadStrip`, new  | The road lying down: station, swimming place, "Here, 21 min up", last stop                                                                                                                             |
-| Facts, a `<dl>`   | Beds by room, heat, dogs, signal, steps from the bus to the door, washing, what isn't there ("No dishwasher")                                                                                          |
-| Rules             | `questions`, all open: arrive from 16:00, leave by 10:00, "Quiet after ten, sound carries across the river.", cancelling                                                                               |
-| Who it belongs to | "Burgi was born in the room at the top. She lives at the Smithy now." With two or more houses a link to them                                                                                           |
-| `stay-cost`, new  | Beside it at 1440 and it stays in view: the nights, every line, "All of it €543", "Ask for these nights". "Resi looks in the book and writes back. Nothing is booked and nothing is paid before that." |
+| Part              | Content                                                                                                                                                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Photos            | One large and two small. From four on, "All 4 photos" opens `photo-gallery`; with two there is one small one, with one it is alone. On a phone `photo-carousel` from edge to edge                                                         |
+| Title             | "Under the Tooth". "The Tooth is the mountain behind it, and the sun is gone from the garden by five. The stairs to the two top rooms are steep, with a rail on each side."                                                               |
+| `RoadStrip`, new  | The road lying down: station, swimming place, "Here, 21 min up", last stop                                                                                                                                                                |
+| Facts, a `<dl>`   | Beds by room, bathrooms, sheets and towels, heat, dogs, signal, steps from the bus to the door, washing, what isn't there ("No dishwasher")                                                                                               |
+| Rules             | `questions`, all open: arrive from 16:00, leave by 10:00, "Quiet after ten, sound carries across the river.", cancelling                                                                                                                  |
+| Who it belongs to | "Burgi was born in the room at the top. She lives over the station shop now." Never in a house that is let whole With two or more houses a link to them                                                                                   |
+| `stay-cost`, new  | Beside it at 1440 and it stays in view: the nights in one line with "Change", under it every line, "All of it €543", "Ask for these nights". "Resi looks in the book and writes back. Nothing is booked and nothing is paid before that." |
 
-- **375:** photo, title, road, facts, cost, rules, owner. A bar at the thumb has the total and "Ask". It goes when the cost is in view.
-- Without nights the button is "Pick nights" and the lines show the cheapest stay as an example, with its days.
+- **375:** photo, title, road, facts, cost, rules, owner. A bar at the thumb has the total as text and "Ask Resi" as its button, because asking costs nothing. It goes when the cost is in view.
+- **1440 by 900:** the total is on the first screen, so the photos are 420 high.
+- Without nights there are no lines. What the coming season costs stands there, and "Pick nights" opens the search.
 - Nights that don't fit: the reason, the nearest nights that do, and no button that fails.
 
 ### Side by side, `/side-by-side?places=the-smithy,last-stop`
@@ -149,7 +150,11 @@ Six, and the answers to a question. Held back: a blog, offers, an account, a pag
 
 ### The valley, `/valley`
 
-The bus with a link to its real timetable, by car and when the road is closed, the shop, the river, the doctor. `steps`, `story`, `questions`.
+What the bus passes is the road again: `road-list`, small, the four places as dots with a sentence and the houses between them as names that are links. Then the river, `story`, and by car, when the road is closed, the shop and the doctor, `questions`.
+
+### Round every page
+
+The header is the road: one line across the page, the three pages are stops on it, and the one you are at is filled in. All three are always there, also on a phone, so there is no menu to open. The footer starts with the same line and says who runs the site, with an imprint and a privacy page. Both are made up and marked so, and the build lists them.
 
 ### Who has the keys, `/keys`, and an owner, `/owners/burgi`
 
@@ -182,11 +187,11 @@ export function getCost(place: Place, stay: Stay, terms: Terms): Cost;
 ```
 
 - **`terms` are today and the fees of the site.** The tax and the dog cost the same in all eleven houses, so they are in `agency.ts` and no house can lack them. `getCost` asks the rules first: nights that can't be had have a reason and never a sum.
-- **`getOffer(place, wish, terms)` is what pages call.** It answers with the total, with "from" when there are no nights, or with the reason.
+- **`getOffer(place, wish, terms)` is what pages call.** It answers with the total, with what the coming season costs when there are no nights, or with the reason.
 - **Under the Tooth:** 3 × €148 = €444, cleaning €75, tax 4 × 3 × €2 = €24. All of it €543.
 - The seven in the list: Smithy 367, Green Shutters 438, Schoolhouse 490, Under the Tooth 543, Sunny Side 456, Two Barns 764, Last Stop 411.
 - **Prices go by night,** so a stay over two seasons adds up both. A `week` price counts for every full seven nights inside its season.
-- **Without nights** it is "from €253 for 3 nights, 2 of you", which is the Smithy in January at €62 a night, the cheapest stay that somebody could really ask for in the next twelve months, with everything in. `getCheapest` tries the days and passes them through the same rules. Of two that cost the same it is the earlier one. Never "from €96 a night".
+- **Without nights** it is "€355, 3 nights this summer, 2 of you, everything in", or "€300 to €390" when not every stay costs the same. A lowest price of the year would be one for January beside a photo of June. `getSeasonPrice` takes the season that comes, for somebody who comes in four weeks or later, and tries every arrival in it, for three nights or the fewest the house takes. Both ends are stays that the rules let through. The word is the `name` of the season, so two prices called "this summer" are one summer. Weir House shows seven nights, so these prices can't be put in order.
 - **A dog** is in the total as soon as it is in the search.
 - **A deposit** stands under the total: "And €200 held back, returned within a week." It isn't in the sum.
 - **Something to choose**, such as a second load of wood, is on the page of the house with its price, never picked already.
@@ -286,29 +291,29 @@ export type Api = {
 };
 ```
 
-- **The default is the file.** The valley, the keys and the owners are built once. `/`, a house, `/side-by-side` and `/ask` are made when asked for: they take a search from the address, and "from" is about the next twelve months, counted from today.
+- **The default is the file.** The valley, the keys and the owners are built once. `/`, a house, `/side-by-side` and `/ask` are made when asked for: they take a search from the address, and which season comes is counted from today.
 - **`own.ts`** is there for an agency. It throws nothing, answers with `failed`, and never falls back to the file.
-- **The address** is `?arrive=2027-06-11&leave=2027-06-14&adults=4&children=0&dogs=0&area=&bedrooms=&sort=price&page=2`. `readSearch` drops what can't be right, as `readStay` does. `sort=price` needs nights: each "from" is for other nights, so they can't be compared. No name and no email is ever in it.
+- **The address** is `?arrive=2027-06-11&leave=2027-06-14&adults=4&children=0&dogs=0&area=&bedrooms=&sort=price&page=2`. `readSearch` drops what can't be right, as `readStay` does. `sort=price` needs nights: one price is for three and another for seven, so they can't be compared. No name and no email is ever in it.
 - **Children count for beds and not for the tax.** Babies are a sentence in the message.
 - **Kept houses** are slugs in `sessionStorage`, gone with the tab. `/side-by-side` has them in the address.
 
 ## 9. Every state
 
-`states` in `meta.ts`: `ready`, `no-nights`, `none-fit`, `one`, `many`, `no-price`, `loading`, `failed`, `slow`.
+`states` in `meta.ts`: `ready`, which has no nights, `nights`, `none-fit`, `one`, `no-price`, `no-photo`, `several`, 40 houses on three roads, `many`, `engine`, `loading`, `slow`, `failed`.
 
-| State                     | What the visitor sees                                                                                                                | Carried by                 |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
-| None fits                 | "Not one takes twelve of you for these nights." When beds are all that is missing: "The most is ten, in Two Barns." Then all reasons | `road-list`, `why-not`     |
-| Only the nights are wrong | "Not from a Friday." The reasons, each with nights that work                                                                         | `why-not`                  |
-| One fits                  | "One takes nine of you." The row, larger                                                                                             | `road-list`                |
-| Very many                 | 300: 24 a page, "25 to 48 of 212", names of 60 letters, prices with five digits                                                      | `pagination`, `filter-bar` |
-| Days that are over        | An old link: "Those nights are over. Pick new ones." People and dogs stay                                                            | `stay-search`              |
-| No photo yet              | The minutes, large, on `muted`. Never somebody else's house                                                                          | `road-list`                |
-| Loading                   | Rows stay and are dimmed. The first time grey rows of the same height. The search can be used at once                                | `skeleton`                 |
-| The system is down        | "The houses didn't come through. Resi has them all in her head." The number to ring                                                  | `alert`                    |
-| A house that's gone       | "The Mill isn't let any more." The two next to it on the road, if it is known where it was                                           | `not-found`                |
-| Sending failed            | Everything stays in the fields, and the number                                                                                       | `ask-page`                 |
-| No scripts                | Search, order and asking work as plain forms. "Keep" isn't there, checkboxes and one button "Side by side" are                       | `<form>`                   |
+| State                     | What the visitor sees                                                                                                                                                     | Carried by                 |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| None fits                 | "Not one takes twelve of you for these nights." When beds are all that is missing: "The most is ten, in Two Barns." Then all reasons                                      | `road-list`, `why-not`     |
+| Only the nights are wrong | "Not from a Friday." The reasons, each with nights that work                                                                                                              | `why-not`                  |
+| One fits                  | "One takes nine of you." The row, larger                                                                                                                                  | `road-list`                |
+| Very many                 | 300: 24 a page, "25 to 48 of 212", names of 60 letters, prices with five digits                                                                                           | `pagination`, `filter-bar` |
+| Days that are over        | An old link: "Those nights are over. Pick new ones." People and dogs stay                                                                                                 | `stay-search`              |
+| No photo yet              | The minutes, large, on `muted`. Never somebody else's house                                                                                                               | `road-list`                |
+| Loading                   | Rows stay and are dimmed. The first time grey rows of the same height. The search can be used at once. Only with another system: the houses of the file are there at once | `skeleton`                 |
+| The system is down        | "The houses didn't come through. Resi has them all in her head." The number to ring                                                                                       | `alert`                    |
+| A house that's gone       | "The Mill isn't let any more." The two next to it on the road, if it is known where it was. It answers 200 with `noindex`, a house nobody knows is a 404                  | `not-found`                |
+| Sending failed            | Everything stays in the fields, and the number                                                                                                                            | `ask-page`                 |
+| No scripts                | Search, order and asking work as plain forms. "Keep" isn't there, checkboxes and one button "Side by side" are                                                            | `<form>`                   |
 
 ## 10. The look
 
@@ -352,7 +357,7 @@ Lowest contrast on background, card, popover, secondary, muted, accent and mark,
 
 - Headings are Funnel Display at 600, at 38 on a phone and 64 at 1440. Everything else is Geist. The hotel plan names Funnel Display for its second hotel, which isn't built. That one takes another.
 - **Remember it by:** the line. It is the same line in the list, on a house and on the 404, where it ends: "The road stops here."
-- **Motion:** a stop fills when the mouse or the focus is on its row, 150 ms. A house that is kept drops into the bar once, 200 ms. The line doesn't draw itself.
+- **Motion:** a stop fills when the mouse or the focus is on its row, 150 ms. A house that is kept drops into the bar once, 200 ms. The line doesn't draw itself. In the header the ring of a page fills the same way.
 
 ## 11. Photos
 
@@ -404,7 +409,7 @@ Things in the order you pass them, on one line.
 - **Row:** minutes, stop, photo 16:10, name, line, facts, price, one action. **Between:** a dot and a sentence. **`RoadStrip`:** the same line lying down, one stop marked.
 - **375:** the line stays at the edge, everything else is one under the other. The strip shows both ends and the marked stop.
 - **States:** 1 to 60 rows, no photo, no price, no numbers (then no line), two stops at one number, long names. Labels that would touch on the strip: only the marked one stays, the rest are in the list for screen readers.
-- **Props:** `title`, `headingLevel`, `description`, `aside`, `items [{ id, at, atLabel, name, href, text, detail, image, price, from, priceDetail, action }]`, `between [{ at, atLabel, text }]`, `size` (`small` has no pictures, for the ones that don't fit), `loading`, `unit`, `currency`, `locale`, `linkComponent`. `RoadStrip`: `at`, `label`, `stops [{ at, label }]`, `unit`, `atUnit`.
+- **Props:** `title`, `headingLevel`, `description`, `aside`, `items [{ id, at, atLabel, name, href, text, detail, image, price, from, priceDetail, action }]`, `between [{ at, atLabel, text }]`, `size` (`small` has no pictures, for the ones that don't fit), `imageSize` (340 or 420 wide from 1280 on), `loading`, `unit`, `currency`, `locale`, `linkComponent`. `RoadStrip`: `at`, `label`, `stops [{ at, label }]`, `unit`, `atUnit`.
 - **The line** goes from the first stop to the last. Without `at` on every item there is none, and the order is the one given.
 - **Watch:** an `<ol>`. Screen readers hear "21 minutes up". The name is the link. Rows are as far apart as their content, not as the minutes, and nothing says otherwise.
 - Also good for a walk with stops, a day by the hour, stations of a tour.
@@ -448,14 +453,16 @@ Besides section 3: `photo-gallery` gets `layout="lead"`, one large and two small
 
 **What an agent asks,** all at once, before the first change: Who answers, and how fast really? What does each house cost, by season? Which fees can nobody avoid? What is given back? Which day do people arrive, and how many nights at least? What is odd about each house, what do guests complain about? What order would you show somebody the houses in, driving? Who owns each one, and may their name be on the site? Do the photos show this house, and whose are they? Is there a booking system? What it doesn't know stays in the example's words, where the build finds it.
 
-**The build lists,** besides the usual: words of the example. A house with no price for the next twelve months. A fee called "cleaning", "tax" or "booking" that is only in a sentence and not in `fees`. A photo used for two houses. A photo with coordinates inside. With an engine, one stay to compare by hand. "Read each house's facts and rules aloud to its owner."
+**The whole install is opened** by `node --test src/registry/installed/places-to-stay.test.mjs`: every address, also with parameters that are missing or broken, 300 houses from a slow system, and a system that is down. It takes some minutes, so it isn't part of `npm test`.
+
+**The build lists,** besides the usual: words of the example. A house with no price for the next twelve months. The company, the imprint and the privacy page while they are made up. A fee called "cleaning", "tax" or "booking" that is only in a sentence and not in `fees`. A photo used for two houses. A photo with coordinates inside. With an engine, one stay to compare by hand. "Read each house's facts and rules aloud to its owner."
 
 ## 14. What must never happen
 
 | Never                                     | The test                                                                                                                                                                                                                            |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **A price that grows**                    | For 200 searches the total in the list, on the page, side by side, on `/ask` and in the posted form is the same, to the cent                                                                                                        |
-| **A price without its fees**              | No text on any page matches a price "a night" outside `stay-cost`. Every "from" belongs to a stay that `getWhyNot` lets through                                                                                                     |
+| **A price without its fees**              | No text on any page matches a price "a night" outside `stay-cost`. Both ends of a season's price belong to stays that `getWhyNot` lets through                                                                                      |
 | **"Free" from somebody who doesn't know** | A search through all HTML, scripts and answers for free, available, left, last, popular, booked, in every state. Allowed are the list in `leftovers.ts`, such as "smoke-free" and the name "Last Stop", and the button to an engine |
 | **Stars**                                 | No component gets `rating`. No `aggregateRating` in the page's data                                                                                                                                                                 |
 | **Pressure**                              | No countdown, no "was", no number of people looking. The same search as above                                                                                                                                                       |
