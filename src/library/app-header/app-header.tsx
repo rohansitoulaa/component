@@ -22,8 +22,8 @@ export interface AppHeaderProps extends Omit<
   ComponentProps<"header">,
   "title" | "children"
 > {
-  /** What this page is. */
-  title: ReactNode;
+  /** What this page is. Leave it out when the part below has the heading. */
+  title?: ReactNode;
   /** The heading's level on the page. */
   headingLevel?: 1 | 2;
   /** A line under the title with something the title can't say. */
@@ -170,7 +170,7 @@ export function AppHeader({
               <button
                 type="button"
                 aria-label={`${accountLabel}, ${account.name}`}
-                className="-me-1 grid size-11 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-full transition-[scale] duration-(--duration) ease-(--ease) select-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-ring motion-safe:active:scale-[0.97] md:me-0"
+                className="-me-1 grid size-11 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-full transition-[scale] duration-(--duration) ease-(--ease) select-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-ring motion-safe:active:scale-[0.97] motion-reduce:transition-none md:me-0"
               >
                 <Avatar aria-hidden name={account.name} src={account.image} />
               </button>
@@ -185,23 +185,25 @@ export function AppHeader({
       >
         {status && <div className="px-4 py-1.5 md:px-8">{status}</div>}
       </div>
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 bg-background px-4 pt-6 pb-4 text-foreground md:px-8 md:pt-8 md:pb-6">
-        <div className="min-w-0">
-          <Heading className="text-2xl font-semibold tracking-[-0.02em] text-balance wrap-anywhere md:text-3xl">
-            {title}
-          </Heading>
-          {detail && (
-            <p className="mt-1 text-pretty wrap-anywhere text-muted-foreground">
-              {detail}
-            </p>
+      {title && (
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 bg-background px-4 pt-6 pb-4 text-foreground md:px-8 md:pt-8 md:pb-6">
+          <div className="min-w-0">
+            <Heading className="text-2xl font-semibold tracking-[-0.02em] text-balance wrap-anywhere md:text-3xl">
+              {title}
+            </Heading>
+            {detail && (
+              <p className="mt-1 text-pretty wrap-anywhere text-muted-foreground">
+                {detail}
+              </p>
+            )}
+          </div>
+          {actions && (
+            <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:w-full max-sm:*:grow">
+              {actions}
+            </div>
           )}
         </div>
-        {actions && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:w-full max-sm:*:grow">
-            {actions}
-          </div>
-        )}
-      </div>
+      )}
     </>
   );
 }

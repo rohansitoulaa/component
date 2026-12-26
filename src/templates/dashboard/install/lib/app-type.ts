@@ -1,17 +1,21 @@
-import type { Counts, NoteKind, NoteQuery } from "./data/types";
+import type { Counts, NoteKind, NoteQuery, Role } from "./data/types";
+import type { PlaceRight } from "./may";
 
 export type MenuItem = {
   label: string;
   /** A path in the app, or an address such as "mailto:help@example.com". */
   href: string;
-  icon: "night" | "notes" | "fix" | "help";
+  icon: "night" | "notes" | "fix" | "people" | "week" | "settings" | "help";
+  /** Leaves it out for whoever may not. The door still checks. */
+  right?: PlaceRight;
   /** Shows how many there are, and what screen readers hear after it. */
   count?: { of: keyof Counts; label: string };
 };
 
 export type App = {
   name: string;
-  /** The team or the place it is for. It stands over the menu. */
+  /** The team or the place it is for. It stands over the menu until the data
+      says who is there and where. */
   place: string;
   /** Such as "America/Los_Angeles". Every time in the app is the time there. */
   timeZone: string;
@@ -32,6 +36,8 @@ export type App = {
       done?: { label: string; undo: string; said: string; undone: string };
     }
   >;
+  /** What somebody is here, and what the one who lets them in reads about it. */
+  roles: Record<Role, { label: string; choice: string }>;
   statuses: Record<NonNullable<NoteQuery["status"]>, string>;
   /** The rows of the list on one page. */
   perPage: number;

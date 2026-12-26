@@ -30,7 +30,7 @@ export default defineComponent({
     "getSearchHref gives the search a last line that leads to a page with everything, for what the browser doesn't have.",
     "The people and places are made up.",
   ],
-  version: "1.1.0",
+  version: "1.2.0",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",

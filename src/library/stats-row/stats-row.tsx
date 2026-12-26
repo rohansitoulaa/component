@@ -9,6 +9,7 @@ import { StatCard, type StatCardProps } from "@/library/stat-card/stat-card";
 export type StatsRowItem = Pick<
   StatCardProps,
   | "value"
+  | "missingText"
   | "format"
   | "change"
   | "changeLabel"

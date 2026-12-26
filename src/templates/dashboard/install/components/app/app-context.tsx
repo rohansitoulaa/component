@@ -1,9 +1,25 @@
 "use client";
 
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { Button, getButtonClass } from "@/library/button/button";
+import { Dialog } from "@/library/dialog/dialog";
 import type { NoteFormState } from "../../lib/changes";
-import type { HistoryItem, Me, NoteChange, Result } from "../../lib/data/types";
+import type {
+  HistoryItem,
+  Me,
+  NoteChange,
+  Result,
+  SettingsValues,
+} from "../../lib/data/types";
 import { toast } from "@/library/toast/toast";
+import { saySlow } from "./say-slow";
+import { useConnection } from "./use-connection";
 
 /** Everything the pages can do. The app puts the server's actions in here. */
 export type Actions = {
@@ -12,8 +28,13 @@ export type Actions = {
   change(id: string, change: NoteChange): Promise<Result<void>>;
   throwAway(ids: string[]): Promise<Result<void>>;
   bringBack(ids: string[]): Promise<Result<void>>;
+  deleteThrownAway(count: number): Promise<Result<void>>;
+  saveSettings(group: string, values: SettingsValues): Promise<Result<void>>;
+  invite(email: string, role: string): Promise<Result<void>>;
   /** Leads to the new note, or gives back what was wrong. */
   sendNote(state: NoteFormState, form: FormData): Promise<NoteFormState>;
+  /** Only with a login service. */
+  signOut?(): Promise<Result<void>>;
 };
 
 export type Go = (
@@ -21,7 +42,7 @@ export type Go = (
   options?: { replace?: boolean; scroll?: boolean },
 ) => void;
 
-export type AppValue = {
+type AppValue = {
   /** Who is signed in. */
   me: Me;
   actions: Actions;
@@ -35,46 +56,108 @@ export type AppValue = {
   base: string;
 };
 
-const Context = createContext<AppValue | null>(null);
+type Given = AppValue & {
+  /** Resolves at once, or when the connection is back. */
+  whenOnline: () => Promise<void>;
+  /** Opens the window that says so. */
+  onSignedOut: () => void;
+};
 
-/** An action that never got to the server is an answer like any other. */
-function catchAll<Given extends unknown[], T>(
-  act: (...given: Given) => Promise<Result<T>>,
-) {
-  return async (...given: Given): Promise<Result<T>> => {
-    try {
-      return await act(...given);
-    } catch {
-      return { ok: false, problem: "failed" };
-    }
-  };
-}
+const Context = createContext<Given | null>(null);
+/** By itself, because it changes, and nothing but one line has to follow. */
+const OnlineContext = createContext(true);
 
 export function AppProvider({
   value,
+  isOnline: given,
   children,
 }: {
   value: AppValue;
+  /** The browser says it, unless something else has to. */
+  isOnline?: boolean;
   children: ReactNode;
 }) {
+  const { isOnline, whenOnline, checkOnline } = useConnection(given);
+  const [isSignedOut, setIsSignedOut] = useState(false);
+
   // The same object until something in it changes. A new one would draw a page
   // again that is still waiting for its scripts, and empty its fields.
-  const given = useMemo((): AppValue => {
+  const all = useMemo((): Given => {
     const { actions } = value;
+
+    /** An action that never got to the server is an answer like any other. */
+    function wrap<Sent extends unknown[], T>(
+      act: (...sent: Sent) => Promise<Result<T>>,
+      { isSlowSaid = false, canWait = true } = {},
+    ) {
+      return async (...sent: Sent): Promise<Result<T>> => {
+        if (!canWait && !checkOnline()) {
+          return { ok: false, problem: "offline" };
+        }
+        await whenOnline();
+        try {
+          const acting = act(...sent);
+          const result = await (isSlowSaid ? saySlow(acting) : acting);
+          if (!result.ok && result.problem === "signed-out")
+            setIsSignedOut(true);
+          return result;
+        } catch {
+          return { ok: false, problem: "failed" };
+        }
+      };
+    }
+
     return {
       ...value,
+      whenOnline,
+      onSignedOut: () => setIsSignedOut(true),
       actions: {
-        markRead: catchAll(actions.markRead),
-        addAnswer: catchAll(actions.addAnswer),
-        change: catchAll(actions.change),
-        throwAway: catchAll(actions.throwAway),
-        bringBack: catchAll(actions.bringBack),
-        // As it is, or its form wouldn't work before the scripts have loaded.
-        sendNote: actions.sendNote,
+        ...actions,
+        markRead: wrap(actions.markRead),
+        addAnswer: wrap(actions.addAnswer),
+        change: wrap(actions.change, { isSlowSaid: true }),
+        throwAway: wrap(actions.throwAway, {
+          isSlowSaid: true,
+          canWait: false,
+        }),
+        bringBack: wrap(actions.bringBack, { isSlowSaid: true }),
+        deleteThrownAway: wrap(actions.deleteThrownAway, { canWait: false }),
+        saveSettings: wrap(actions.saveSettings),
+        invite: wrap(actions.invite),
+        // `sendNote` as it is, or its form wouldn't work before the scripts
+        // have loaded.
       },
     };
-  }, [value]);
-  return <Context value={given}>{children}</Context>;
+  }, [value, whenOnline, checkOnline]);
+
+  return (
+    <Context value={all}>
+      <OnlineContext value={isOnline}>{children}</OnlineContext>
+      <Dialog
+        open={isSignedOut}
+        onOpenChange={setIsSignedOut}
+        dismissible={false}
+        size="sm"
+        title="You’ve been signed out."
+        description="What you wrote is still here."
+        actions={
+          <>
+            {/* This page can't know that it worked in the other tab. */}
+            <Button variant="outline" data-close>
+              I’m back in
+            </Button>
+            <a
+              href={`${value.base}/sign-in`}
+              target="_blank"
+              className={getButtonClass()}
+            >
+              Sign in
+            </a>
+          </>
+        }
+      />
+    </Context>
+  );
 }
 
 export function useApp() {
@@ -82,6 +165,8 @@ export function useApp() {
   if (!value) throw new Error("This belongs inside AppFrame.");
   return { ...value, to: (path: string) => value.base + path };
 }
+
+export const useIsOnline = () => useContext(OnlineContext);
 
 /** Says why something wasn't saved, and what is still the way it was. */
 export function sayProblem(
@@ -99,7 +184,11 @@ export function sayProblem(
       toast.error(still, { description: "That isn’t yours to change." });
       break;
     case "signed-out":
-      toast.error(still, { description: "You’ve been signed out." });
+      // The window over the page says why.
+      toast.error(still);
+      break;
+    case "offline":
+      toast.error(still, { description: "There’s no connection." });
       break;
     default:
       toast.error(still, {

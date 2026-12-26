@@ -12,6 +12,7 @@ import {
   keepSettings,
   type SiteMessage,
 } from "@/registry/preview";
+import { followLinks, isInside } from "./follow-links";
 import { frameStyles } from "./frame-styles";
 import type { Mode } from "./mode";
 
@@ -28,10 +29,6 @@ const previews: Record<
 
 function setMode(mode: Mode) {
   document.documentElement.dataset.mode = mode;
-}
-
-function isInside(base: string, path: string) {
-  return path === base || path.startsWith(`${base}/`);
 }
 
 /** A page of a template. Its links lead to its other pages, and nowhere else. */
@@ -115,25 +112,7 @@ export function TemplatePreview({
       { signal },
     );
 
-    // Caught on the way down, before the router's own link can act on it.
-    function follow(event: MouseEvent) {
-      if (!(event.target instanceof Element)) return;
-      const href = event.target.closest("a[href]")?.getAttribute("href") ?? "";
-      if (href === "" || href.startsWith("#")) return;
-      const { pathname } = new URL(href, window.location.origin);
-      const stays = isInside(base, pathname);
-      if (stays && event.type === "click") {
-        const { ctrlKey, metaKey, shiftKey } = event;
-        if (ctrlKey || metaKey || shiftKey) return;
-        event.preventDefault();
-        navigate(href);
-      } else if (!stays) {
-        event.preventDefault();
-      }
-    }
-    const options = { signal, capture: true };
-    document.addEventListener("click", follow, options);
-    document.addEventListener("auxclick", follow, options);
+    followLinks(base, navigate, signal);
     return () => controller.abort();
   }, [base, name, navigate]);
 

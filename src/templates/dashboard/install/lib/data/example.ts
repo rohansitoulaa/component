@@ -1,5 +1,6 @@
 import { app } from "../app";
-import { addDays, getLocalTime, getNight } from "../dates";
+import { addDays, getLocalTime, getMonday, getNight } from "../dates";
+import { may } from "../may";
 import { getFirstName, splitWords } from "../words";
 import type { Api } from "./api";
 import type {
@@ -9,15 +10,19 @@ import type {
   NoteRow,
   Person,
   PersonId,
+  PersonPage,
   PersonRef,
+  Place,
   Result,
+  Settings,
 } from "./types";
+import { countWeek } from "./week";
 
 /* The only place with made-up data. Nothing in it is left to chance, so the
    pictures and the tests are always the same. Delete this file once your own
    data is there. */
 
-const people: Person[] = [
+const team: Person[] = [
   {
     id: "p1",
     name: "Odile Marchetti",
@@ -70,6 +75,8 @@ type Entry = {
   by?: PersonId;
   text: string;
   isSystem?: boolean;
+  /** They marked it as done with it. */
+  isClosing?: boolean;
 };
 type Kept = Note & { entries: Entry[] };
 
@@ -190,7 +197,11 @@ function makeOldNotes(): Kept[] {
       const writtenAt = at(day, time);
       // The last mixer and the last drain are still waiting.
       const isOpen = number === 60 || number === 62;
-      const isMixer = title.includes("mixer");
+      const thing = title.includes("mixer")
+        ? "The mixer"
+        : title.includes("Oven one")
+          ? "Oven one"
+          : undefined;
       number += 1;
       const readAt = `${addDays(day, 1)}T05:40-07:00`;
       const doer = forWhom === by ? "p4" : (forWhom ?? "p4");
@@ -201,8 +212,8 @@ function makeOldNotes(): Kept[] {
         kind,
         status: isOpen ? "open" : "done",
         urgent: false,
-        thing: isOpen && isMixer ? "The mixer" : undefined,
-        next: isOpen && isMixer ? "Reyes looks at it on Friday" : undefined,
+        thing,
+        next: isOpen && thing ? "Reyes looks at it on Friday" : undefined,
         by,
         for: forWhom === by ? undefined : forWhom,
         writtenAt,
@@ -218,8 +229,9 @@ function makeOldNotes(): Kept[] {
                   id: `${id}-1`,
                   at: `${addDays(day, 1)}T10:20-07:00`,
                   by: doer,
-                  text: `${getFirstName(findPerson(doer).name)} ${app.kinds[kind].done?.said}`,
+                  text: `${getFirstName(findIn(team, doer).name)} ${app.kinds[kind].done?.said}`,
                   isSystem: true,
+                  isClosing: true,
                 },
               ],
       };
@@ -341,6 +353,7 @@ function makeFirstNotes(): Kept[] {
         by: "p3",
         text: `Reyes ${app.kinds.broken.done?.said}`,
         isSystem: true,
+        isClosing: true,
       },
     ],
   });
@@ -362,16 +375,106 @@ function makeFirstNotes(): Kept[] {
   ];
 }
 
-const findPerson = (id: PersonId) =>
+const findIn = (people: Person[], id: PersonId) =>
   people.find((person) => person.id === id) as Person;
 
-function toRef(id: PersonId): PersonRef {
-  const { name, phone } = findPerson(id);
-  return { id, name, phone };
+/* For the worst day: more of everything than anybody will ever have. */
+
+const firstNames =
+  "Ada Bram Chioma Dario Esme Farid Greta Hugo Ines Jonas Kavya Lena Mateo Nadia Omar Petra Quentin Rosa Sami Tilda".split(
+    " ",
+  );
+const lastNames =
+  "Abbot Brandt Castillo Dogan Eriksen Falk Gupta Haddad Ivers Jansen Kowalski Lindqvist".split(
+    " ",
+  );
+const longName = "Maximiliane Alexandra Theodora von Hohenlohe-Schillingsfürst";
+const longTitle =
+  "The delivery came to the wrong door again and the driver left all of it in the rain, so the flour is wet at the bottom, the sugar is one block, and somebody has to ring them before they send the next one.";
+
+function makeCrowd(): Person[] {
+  return Array.from({ length: 235 }, (_, index) => ({
+    id: `p${6 + index}`,
+    name:
+      index === 0
+        ? longName
+        : `${firstNames[index % firstNames.length]} ${lastNames[Math.floor(index / firstNames.length)]}`,
+    role: "member",
+    does: ["Mornings", "Evenings", "Nights", "Deliveries"][index % 4],
+  }));
 }
 
+/** 12,328 more, thirty a night back from May, and 115 in the last one. */
+function makeCrowdedNotes(): Kept[] {
+  return Array.from({ length: 12_328 }, (_, index): Kept => {
+    const isLast = index >= 12_213;
+    const back = Math.ceil((12_213 - index) / 30);
+    const day = isLast ? lastNight : addDays(firstNight, -back);
+    const [kind, title, text] = sentences[index % sentences.length];
+    const minute = String(index % 60).padStart(2, "0");
+    return {
+      id: `m${index + 1}`,
+      title,
+      text,
+      kind,
+      status: kind !== "to-know" && index % 900 === 0 ? "open" : "done",
+      urgent: false,
+      by: `p${1 + (index % 240)}`,
+      writtenAt: at(day, `${18 + (index % 5)}:${minute}`),
+      readBy: isLast
+        ? []
+        : [{ person: "p2", at: `${addDays(day, 1)}T05:40-07:00` }],
+      entries: [],
+    };
+  }).toSorted((a, b) => Date.parse(a.writtenAt) - Date.parse(b.writtenAt));
+}
+
+/** How full it is. The gallery and the tests show all of them. */
+export type Fullness =
+  | "normal"
+  /** Nobody has ever written anything, and nobody else is there. */
+  | "first"
+  /** Nobody wrote anything in the last night. */
+  | "quiet"
+  /** All of it is read. */
+  | "done"
+  /** Thousands of notes, and words that are far too long. */
+  | "much";
+
+function makeNotes(fullness: Fullness): Kept[] {
+  if (fullness === "first") return [];
+  const old = [...makeFirstNotes(), ...makeOldNotes()];
+  if (fullness === "quiet") return old;
+  const last = makeLastNight();
+  if (fullness === "done") {
+    const unread = last.filter(({ readBy }) => readBy.length === 0);
+    unread.forEach((note, index) => {
+      note.readBy = [
+        { person: "p2", at: at(lastNight, index < 2 ? "05:56" : "05:57") },
+      ];
+    });
+  }
+  if (fullness !== "much") return [...old, ...last];
+  for (const note of last) {
+    if (note.id === "n316") note.by = "p6";
+    if (note.id === "n317") note.title = longTitle;
+    if (note.id === "n314")
+      note.text = `They sent this: https://alderstreet.example/${"orders".repeat(20)}`;
+  }
+  const crowded = makeCrowdedNotes();
+  return [
+    ...crowded.filter(({ writtenAt }) => writtenAt < firstNight),
+    ...old,
+    ...crowded.filter(({ writtenAt }) => writtenAt >= firstNight),
+    ...last,
+  ].toSorted((a, b) => Date.parse(a.writtenAt) - Date.parse(b.writtenAt));
+}
+
+const inOrder = new Intl.Collator("en");
 const done = { ok: true, data: undefined } as const;
-const no = <const T extends "not-found" | "read-only" | "invalid">(
+const no = <
+  const T extends "not-allowed" | "not-found" | "read-only" | "invalid",
+>(
   problem: T,
 ) => ({ ok: false, problem }) as const;
 
@@ -384,21 +487,43 @@ export type Example = {
 
 export function createExample({
   isReadOnly = false,
-  meId = "p2",
+  fullness = "normal",
+  meId = fullness === "first" ? "p1" : "p2",
 }: {
   /** On a live address nobody may write in it, because everybody sees it. */
   isReadOnly?: boolean;
+  fullness?: Fullness;
   /** Who is signed in. */
   meId?: PersonId;
 } = {}): Example {
   // The newest first, which is how every list wants them.
-  const notes = [
-    ...makeFirstNotes(),
-    ...makeOldNotes(),
-    ...makeLastNight(),
-  ].reverse();
+  const notes = makeNotes(fullness).reverse();
+  // Its own copies, because the settings change them.
+  const people = [...team, ...(fullness === "much" ? makeCrowd() : [])]
+    .filter(({ id }) => fullness !== "first" || id === meId)
+    .map((person) => ({ ...person }));
+  const byId = new Map(people.map((person) => [person.id, person]));
+  const findPerson = (id: PersonId) => byId.get(id) as Person;
+  const toRef = (id: PersonId): PersonRef => {
+    const { name, phone } = findPerson(id);
+    return { id, name, phone };
+  };
   const me = findPerson(meId);
-  let minutes = 0;
+  const place: Omit<Place, "owner"> = {
+    name: app.place,
+    nightEndsAt: "06:00",
+  };
+  /** What a new place still needs. */
+  const isReady = { hasSomebody: false, hasNight: false };
+  const own: Omit<Settings, "place"> = {
+    you: {
+      name: me.name,
+      phone: me.phone ?? "",
+      email: `${getFirstName(me.name).toLowerCase()}@alderstreet.example`,
+    },
+    night: { broken: true, questions: false, from: "05:00" },
+  };
+  let minutes = fullness === "done" ? 3 : 0;
   let count = 0;
 
   /** The clock stands still while people read, and goes on a minute with each change. */
@@ -413,7 +538,7 @@ export function createExample({
   };
 
   const find = (id: string) => notes.find((note) => note.id === id);
-  const nightOf = ({ writtenAt }: Note) =>
+  const nightOf = ({ writtenAt }: Pick<Note, "writtenAt">) =>
     getNight(getLocalTime(app.timeZone, writtenAt), app.dayStartsAt);
 
   function toRow({ entries, readBy, ...note }: Kept): NoteRow {
@@ -431,22 +556,78 @@ export function createExample({
     };
   }
 
-  function matches(note: Kept, { q, kind, status, by }: Partial<NoteQuery>) {
-    if ((status === "thrown-away") !== (note.thrownAwayAt !== undefined))
-      return false;
-    if (status && status !== "thrown-away" && note.status !== status)
-      return false;
-    if (kind && note.kind !== kind) return false;
-    if (by && note.by !== by) return false;
-    if (!q) return true;
-    const words = `${note.title} ${note.text}`.toLowerCase();
-    return q
-      .toLowerCase()
-      .split(/\s+/)
-      .every((word) => words.includes(word));
+  /** What matches, and how many each choice would show. Each note is looked at once. */
+  function search({ q, kind, status, by }: Partial<NoteQuery>) {
+    const words = q?.toLowerCase().split(/\s+/) ?? [];
+    const found: Kept[] = [];
+    const counts = {
+      kind: { broken: 0, "to-do": 0, "to-know": 0 },
+      status: { open: 0, done: 0, "thrown-away": 0 },
+      by: Object.fromEntries(people.map(({ id }) => [id, 0])),
+    };
+    for (const note of notes) {
+      const is = note.thrownAwayAt ? "thrown-away" : note.status;
+      // What was thrown away only shows when it is asked for.
+      const hasStatus = status ? is === status : is !== "thrown-away";
+      const hasKind = !kind || note.kind === kind;
+      const hasBy = !by || note.by === by;
+      if (Number(hasStatus) + Number(hasKind) + Number(hasBy) < 2) continue;
+      if (words.length > 0) {
+        const text = `${note.title} ${note.text}`.toLowerCase();
+        if (!words.every((word) => text.includes(word))) continue;
+      }
+      if (hasStatus && hasBy) counts.kind[note.kind] += 1;
+      if (hasKind && hasBy) counts.status[is] += 1;
+      if (hasKind && hasStatus) counts.by[note.by] += 1;
+      if (hasKind && hasStatus && hasBy) found.push(note);
+    }
+    return { found, counts };
   }
-  const countWith = (query: Partial<NoteQuery>) =>
-    notes.filter((note) => matches(note, query)).length;
+  const isStillBroken = ({ kind, status, thrownAwayAt }: Note) =>
+    kind === "broken" && status === "open" && !thrownAwayAt;
+
+  /** With their hours today, seen from now. */
+  function withToday(person: Person): Person {
+    const shift = shifts.find((each) => each.person === person.id);
+    if (!shift) return person;
+    const { from, until } = shift;
+    const time = getNow().slice(11, 16);
+    return {
+      ...person,
+      today: { from, until, isOn: time >= from && time < until },
+    };
+  }
+
+  /** What somebody did with a note. */
+  function getDone(note: Kept, id: PersonId): PersonPage["lately"] {
+    const { title } = note;
+    const about = { note: { id: note.id, title } };
+    return [
+      ...(note.by === id
+        ? [
+            {
+              ...about,
+              id: note.id,
+              at: note.writtenAt,
+              did: "wrote" as const,
+              words: note.text || undefined,
+            },
+          ]
+        : []),
+      ...note.entries
+        .filter(
+          ({ by, isSystem, isClosing }) =>
+            by === id && (!isSystem || isClosing),
+        )
+        .map((entry) => ({
+          ...about,
+          id: entry.id,
+          at: entry.at,
+          did: entry.isSystem ? ("closed" as const) : ("answered" as const),
+          words: entry.isSystem ? undefined : entry.text,
+        })),
+    ];
+  }
 
   function write<T>(work: () => Result<T>): Result<T> {
     return isReadOnly ? no("read-only") : work();
@@ -460,12 +641,63 @@ export function createExample({
   }
 
   return {
-    getMe: () => ({ ok: true, data: me }),
+    getMe: () => ({
+      ok: true,
+      data: { ...me, place: { ...place, owner: toRef("p1") } },
+    }),
 
-    getPeople: () => ({ ok: true, data: people }),
+    getPeople: () => ({ ok: true, data: people.map(withToday) }),
+
+    getPerson: (id) => {
+      const person = byId.get(id);
+      if (!person) return no("not-found");
+      const there = notes.filter((note) => !note.thrownAwayAt);
+      return {
+        ok: true,
+        data: {
+          person: withToday(person),
+          open: there
+            .filter((note) => note.for === id && note.status === "open")
+            .map(toRow),
+          lately: there
+            .flatMap((note) => getDone(note, id))
+            .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+            .slice(0, 20),
+        },
+      };
+    },
+
+    getWeek: (monday) => {
+      if (!may(me, "see-week")) return no("not-allowed");
+      const now = getNow();
+      const running = getMonday(nightOf({ writtenAt: now }));
+      return {
+        ok: true,
+        data: countWeek(
+          notes,
+          // A week that hasn't begun has nothing to show.
+          monday && monday < running ? monday : running,
+          { ...app, ...place, now },
+        ),
+      };
+    },
+
+    getSettings: () => ({
+      ok: true,
+      data: {
+        ...own,
+        place: may(me, "change-place")
+          ? {
+              ...place,
+              thrownAway: notes.filter(({ thrownAwayAt }) => thrownAwayAt)
+                .length,
+            }
+          : undefined,
+      },
+    }),
 
     getCounts: () => {
-      const night = nightOf({ writtenAt: getNow() } as Note);
+      const night = nightOf({ writtenAt: getNow() });
       return {
         ok: true,
         data: {
@@ -475,77 +707,54 @@ export function createExample({
               !note.thrownAwayAt &&
               toRow(note).readAt === undefined,
           ).length,
-          broken: countWith({ kind: "broken", status: "open" }),
+          broken: notes.filter(isStillBroken).length,
         },
       };
     },
 
     getToday: () => {
-      const night = nightOf({ writtenAt: getNow() } as Note);
+      const night = nightOf({ writtenAt: getNow() });
       const there = notes.filter((note) => !note.thrownAwayAt);
       return {
         ok: true,
         data: {
           night,
           notes: there.filter((note) => nightOf(note) === night).map(toRow),
-          broken: there
-            .filter(
-              ({ kind, status }) => kind === "broken" && status === "open",
-            )
-            .map(toRow),
-          on: shifts.map(({ person, ...times }) => ({
-            person: toRef(person),
-            ...times,
-          })),
+          broken: there.filter(isStillBroken).map(toRow),
+          on: shifts
+            .filter(({ person }) => byId.has(person))
+            .map(({ person, ...times }) => ({
+              person: toRef(person),
+              ...times,
+            })),
+          nightPerson: toRef("p1"),
+          start: notes.length === 0 ? { ...isReady } : undefined,
         },
       };
     },
 
     getNotes: (asked) => {
-      const known = people.some(({ id }) => id === asked.by);
-      const { kind, status, by, ...query } = {
-        ...asked,
-        by: known ? asked.by : undefined,
-      };
-      const found = notes.filter((note) =>
-        matches(note, { ...query, kind, status, by }),
-      );
+      const known = asked.by !== undefined && byId.has(asked.by);
+      const query = { ...asked, by: known ? asked.by : undefined };
+      const { found, counts } = search(query);
       const { perPage } = app;
       const pages = Math.max(Math.ceil(found.length / perPage), 1);
       const page = Math.min(query.page, pages);
       if (query.sort === "written") found.reverse();
       if (query.sort.endsWith("title")) {
-        found.sort((a, b) => a.title.localeCompare(b.title, "en"));
+        found.sort((a, b) => inOrder.compare(a.title, b.title));
         if (query.sort === "-title") found.reverse();
       }
-      const { q } = query;
       return {
         ok: true,
         data: {
-          query: { ...query, kind, status, by, page },
+          query: { ...query, page },
           notes: found.slice((page - 1) * perPage, page * perPage).map(toRow),
           found: found.length,
-          total: countWith({}),
+          total: notes.filter(({ thrownAwayAt }) => !thrownAwayAt).length,
           pages,
           perPage,
-          counts: {
-            kind: {
-              broken: countWith({ q, status, by, kind: "broken" }),
-              "to-do": countWith({ q, status, by, kind: "to-do" }),
-              "to-know": countWith({ q, status, by, kind: "to-know" }),
-            },
-            status: {
-              open: countWith({ q, kind, by, status: "open" }),
-              done: countWith({ q, kind, by, status: "done" }),
-              "thrown-away": countWith({ q, kind, by, status: "thrown-away" }),
-            },
-            by: Object.fromEntries(
-              people.map(({ id }) => [
-                id,
-                countWith({ q, kind, status, by: id }),
-              ]),
-            ),
-          },
+          counts,
           people: people.map(({ id }) => toRef(id)),
         },
       };
@@ -608,8 +817,7 @@ export function createExample({
 
     addNote: ({ words, kind, urgent, for: forWhom }) =>
       write(() => {
-        if (forWhom && !people.some(({ id }) => id === forWhom))
-          return no("invalid");
+        if (forWhom && !byId.has(forWhom)) return no("invalid");
         count += 1;
         const id = `n${318 + count}`;
         notes.unshift({
@@ -652,16 +860,16 @@ export function createExample({
       write(() => {
         const note = find(id);
         if (!note) return no("not-found");
-        if (forWhom && !people.some((person) => person.id === forWhom))
-          return no("invalid");
+        if (forWhom && !byId.has(forWhom)) return no("invalid");
         const at = tick();
         const name = getFirstName(me.name);
-        const say = (text: string) =>
+        const say = (text: string, isClosing = false) =>
           addEntry(note, {
             at,
             by: me.id,
             text: `${name} ${text}`,
             isSystem: true,
+            isClosing,
           });
         if (words !== undefined) {
           Object.assign(note, splitWords(words));
@@ -683,7 +891,8 @@ export function createExample({
         if (status && status !== note.status) {
           note.status = status;
           const words = app.kinds[note.kind].done;
-          if (words) say(status === "done" ? words.said : words.undone);
+          const isDone = status === "done";
+          if (words) say(isDone ? words.said : words.undone, isDone);
         }
         return done;
       }),
@@ -701,6 +910,37 @@ export function createExample({
     bringBack: (ids) =>
       write(() => {
         for (const id of ids) delete find(id)?.thrownAwayAt;
+        return done;
+      }),
+
+    deleteThrownAway: (count) =>
+      write(() => {
+        const kept = notes.filter(({ thrownAwayAt }) => !thrownAwayAt);
+        // More have been thrown away since, and nobody asked about those.
+        if (notes.length - kept.length !== count) return no("invalid");
+        notes.splice(0, notes.length, ...kept);
+        return done;
+      }),
+
+    saveSettings: (change) =>
+      write(() => {
+        if (change.you) {
+          own.you = change.you;
+          const { name, phone } = change.you;
+          Object.assign(me, { name, phone: phone || undefined });
+        }
+        if (change.night) own.night = change.night;
+        if (change.place) {
+          Object.assign(place, change.place);
+          isReady.hasNight = true;
+        }
+        return done;
+      }),
+
+    // Nobody is written to. The page says so.
+    invite: () =>
+      write(() => {
+        isReady.hasSomebody = true;
         return done;
       }),
   };

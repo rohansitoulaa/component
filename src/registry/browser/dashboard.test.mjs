@@ -13,35 +13,61 @@ const code = bundle(
   import { AppFrame } from "@/templates/dashboard/install/components/app/app-frame";
   import { NewNotePage } from "@/templates/dashboard/install/components/app/note-form";
   import { NotePage } from "@/templates/dashboard/install/components/app/note-page";
+  import { followLinks } from "@/gallery/follow-links";
   import { createExample } from "@/templates/dashboard/install/lib/data/example";
-  const example = createExample();
+  import { PeoplePage } from "@/templates/dashboard/install/components/app/people-page";
+  import { SettingsPage } from "@/templates/dashboard/install/components/app/settings-page";
+  import { WeekPage } from "@/templates/dashboard/install/components/app/week-page";
+  import { createChanges } from "@/templates/dashboard/install/lib/changes";
+  import { toApi } from "@/templates/dashboard/install/lib/data/example";
+  const example = createExample({ meId: window.meId ?? "p2" });
+  const changes = createChanges(toApi(example));
   const answer = (name) => async (...given) => {
     (window.asked ??= []).push(name);
     await new Promise((done) => setTimeout(done, 30));
     if (window.mode === "breaks") throw new TypeError("Failed to fetch");
+    if (window.mode === "slow") await new Promise((done) => setTimeout(done, 1400));
     if (window.mode === "fails") return { ok: false, problem: "failed" };
-    return window.show === "new" ? {} : example[name](...given);
+    if (window.mode === "out") return { ok: false, problem: "signed-out" };
+    return window.show === "new" ? {} : changes[name](...given);
   };
   const actions = Object.fromEntries(
-    ["markRead", "addAnswer", "change", "throwAway", "bringBack", "sendNote"]
+    ["markRead", "addAnswer", "change", "throwAway", "bringBack", "sendNote",
+      "deleteThrownAway", "saveSettings", "invite"]
       .map((name) => [name, answer(name)]));
   function Page() {
     const [, setCount] = useState(0);
     window.redraw = () => setCount((count) => count + 1);
+    if (window.show === "people") return <PeoplePage result={example.getPeople()} />;
+    if (window.show === "settings") return <SettingsPage result={example.getSettings()} />;
+    if (window.show === "week") return <WeekPage result={example.getWeek()} />;
     return window.show === "new"
       ? <NewNotePage result={example.getPeople()} />
       : <NotePage result={example.getNote("n318")} />;
   }
+  // As in the gallery, where its own listener sends every link on.
+  window.startInGallery = () => {
+    window.showBase = "/site/dashboard";
+    // This page has no address of its own.
+    document.head.append(Object.assign(document.createElement("base"), { href: "http://localhost/" }));
+    followLinks(window.showBase, (href) => { (window.went ??= []).push(href); },
+      new AbortController().signal);
+    window.start("new");
+  };
+  window.setOffline = (isOffline) => { window.isOffline = isOffline; window.draw(); };
   window.start = (show) => {
     window.show = show;
     document.body.innerHTML = "<div></div>";
-    createRoot(document.body.firstChild).render(
+    const root = createRoot(document.body.firstChild);
+    window.draw = () => root.render(
       <AppFrame me={example.getMe().data} counts={example.getCounts()}
-        actions={actions} canThrowAway
+        actions={actions} canThrowAway base={window.showBase}
+        isOnline={window.isOffline ? false : undefined}
         go={(href) => { window.wentTo = href; }}>
         <Page />
       </AppFrame>
     );
+    window.draw();
   };
 `,
   {
@@ -77,6 +103,9 @@ const type = (text) => send("Input.insertText", { text });
 const words = "The scale is off.\\nBy four grams.";
 const button = (text) =>
   `[...document.querySelectorAll("button, a")].find((each) =>
+    each.textContent.trim() === "${text}" && each.checkVisibility())`;
+const item = (text) =>
+  `[...document.querySelectorAll("[role=menuitem]")].find((each) =>
     each.textContent.trim() === "${text}" && each.checkVisibility())`;
 const typed = "document.querySelector('textarea').value";
 const question = "document.querySelector('dialog:modal h2')?.textContent";
@@ -170,4 +199,147 @@ test("an answer that failed keeps its words and says so", async () => {
   const last = "[...document.querySelectorAll('main ol li')].at(-1).innerText";
   await expect(`${last}.includes("didn’t get through")`, true, "it says");
   assert.match(await run(last), /Rang him\./);
+});
+
+test("in the gallery a link asks too, and the other links still lead on", async () => {
+  await run("startInGallery()");
+  await expect("document.activeElement.name", "words", "the field waits");
+  const link = `document.querySelector("aside a[href$='/today']")`;
+  await click(link);
+  await expect(
+    "JSON.stringify(window.went)",
+    '["/site/dashboard/today"]',
+    "it",
+  );
+  await click("document.querySelector('textarea')");
+  await type("Rang him.");
+  await click(link);
+  await expect(question, "Leave without saving?", "a link");
+  assert.equal(await run("window.went.length"), 1);
+});
+
+/** Draws all of it again with another connection. */
+const setOffline = (isOffline) => run(`window.setOffline(${isOffline})`);
+
+test("without a connection a change waits, and goes when it is back", async () => {
+  await run("window.meId = 'p2'; start('note')");
+  await expect("window.asked?.join()", "markRead", "it is read");
+  await setOffline(true);
+  await expect(
+    "[...document.querySelectorAll('main [role=status]')].map((each) => each.textContent).join('')",
+    "No connection. You can read what’s here. What you write waits until it’s back.",
+    "the line",
+  );
+  await click(button("It’s fixed"));
+  await wait(150);
+  assert.equal(
+    await run("window.asked?.join()"),
+    "markRead",
+    "nothing was sent",
+  );
+  await expect(`Boolean(${button("Not fixed yet")})`, true, "it shows at once");
+  await setOffline(false);
+  await expect("window.asked?.join()", "markRead,change", "it was sent once");
+});
+
+test("nothing is thrown away without a connection", async () => {
+  await run("start('note')");
+  await setOffline(true);
+  await click("document.querySelector('[aria-label=More]')");
+  await expect(`Boolean(${item("Throw away")})`, true, "the menu");
+  await click(item("Throw away"));
+  await expect(
+    `(${toast}).includes("There’s no connection.")`,
+    true,
+    "it says why",
+  );
+  await setOffline(false);
+  await wait(100);
+  assert.equal(await run("window.asked?.includes('throwAway')"), false);
+});
+
+test("words that wait for the connection are sent after it", async () => {
+  await write();
+  await setOffline(true);
+  await click(button("Leave it for the morning"));
+  await wait(150);
+  assert.equal(await run("window.asked?.length ?? 0"), 0);
+  assert.equal(await run(typed), words.replace("\\n", "\n"));
+  await setOffline(false);
+  await expect("window.asked?.join()", "sendNote", "it was sent");
+});
+
+test("signed out meanwhile, a window says so and the words stay", async () => {
+  await run("window.mode = 'out'");
+  await write();
+  await click(button("Leave it for the morning"));
+  await expect(question, "You’ve been signed out.", "it says so");
+  await send("Input.dispatchKeyEvent", {
+    type: "rawKeyDown",
+    key: "Escape",
+    windowsVirtualKeyCode: 27,
+  });
+  await wait(300);
+  assert.equal(await run(question), "You’ve been signed out.", "it stays");
+  assert.deepEqual(
+    await run(`(() => { const link = ${button("Sign in")};
+      return [link.getAttribute("href"), link.target]; })()`),
+    ["/sign-in", "_blank"],
+  );
+  await click(button("I’m back in"));
+  await expect(question, undefined, "it closes");
+  assert.equal(await run(typed), words.replace("\\n", "\n"));
+});
+
+test("saving that takes long says so, and stops saying it", async () => {
+  await run("start('note')");
+  await expect("window.asked?.join()", "markRead", "it is read");
+  await run("window.mode = 'slow'");
+  await click(button("It’s fixed"));
+  await wait(300);
+  assert.equal(await run(toast), "", "not in the first second");
+  await expect(`(${toast}).includes("Saving")`, true, "after it");
+  await expect(`(${toast}).includes("Freezer two is fixed")`, true, "saved");
+});
+
+test("settings that aren't saved ask before they go", async () => {
+  await run("start('settings')");
+  const name = "document.querySelector('input[name=name]')";
+  await expect(`${name}?.value`, "Marcus Bell", "the settings");
+  await click(name);
+  await type("a");
+  await click(`document.querySelector("aside a[href='/today']")`);
+  await expect(question, "Leave without saving?", "it asks");
+  await click(button("Keep writing"));
+  await expect(question, undefined, "it closes");
+  await click(button("Save"));
+  await expect("window.asked?.join()", "saveSettings", "it was sent");
+  await expect(
+    "document.querySelector('form').textContent.includes('Saved')",
+    true,
+    "it says so",
+  );
+  await click(`document.querySelector("aside a[href='/today']")`);
+  await expect("window.wentTo", "/today", "nothing asks any more");
+});
+
+test("the week before is a link, and the figures wait for it", async () => {
+  await run("start('week')");
+  await expect(`Boolean(${button("Week before")})`, true, "the week");
+  assert.equal(await run(`Boolean(${button("Week after")})`), false);
+  await click(button("Week before"));
+  await expect("window.wentTo", "/week?week=2027-05-31", "it leads there");
+});
+
+test("a search for people stays out of the address", async () => {
+  await run("start('people')");
+  await click("document.querySelector('main input[type=search]')");
+  await type("repairs");
+  const rows = "document.querySelectorAll('main tbody tr').length";
+  await expect(rows, 1, "what they do");
+  await type(" nobody");
+  await expect(`Boolean(${button("Show all 5")})`, true, "none");
+  await click(button("Show all 5"));
+  await expect(rows, 5, "all of them");
+  assert.equal(await run("location.href.includes('repairs')"), false);
 });

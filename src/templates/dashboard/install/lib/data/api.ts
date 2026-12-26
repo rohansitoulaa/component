@@ -8,8 +8,14 @@ import type {
   NoteQuery,
   NoteWithHistory,
   Person,
+  PersonId,
+  PersonPage,
   Result,
+  Role,
+  Settings,
+  SettingsChange,
   Today,
+  Week,
 } from "./types";
 
 /** Every question and every change. Whatever has the data answers these. */
@@ -20,6 +26,10 @@ export type Api = {
   getNotes(query: NoteQuery): Promise<Result<NotePage>>;
   getNote(id: string): Promise<Result<NoteWithHistory>>;
   getPeople(): Promise<Result<Person[]>>;
+  getPerson(id: PersonId): Promise<Result<PersonPage>>;
+  /** The week that begins on this Monday, or the one that is running. */
+  getWeek(monday?: string): Promise<Result<Week>>;
+  getSettings(): Promise<Result<Settings>>;
 
   addNote(note: NewNote): Promise<Result<{ id: string }>>;
   addAnswer(id: string, text: string): Promise<Result<HistoryItem>>;
@@ -29,4 +39,8 @@ export type Api = {
   throwAway(ids: string[]): Promise<Result<void>>;
   /** Until this is built, "Throw away" isn't on any page. */
   bringBack(ids: string[]): Promise<Result<void>>;
+  /** For good. Only if there are still as many as the person was told. */
+  deleteThrownAway(count: number): Promise<Result<void>>;
+  saveSettings(change: SettingsChange): Promise<Result<void>>;
+  invite(email: string, role: Exclude<Role, "owner">): Promise<Result<void>>;
 };

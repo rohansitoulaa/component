@@ -85,6 +85,8 @@ export function Pagination({
         ((event: MouseEvent) => {
           // A new tab or window is up to the browser.
           if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+          // Somebody else has dealt with it, such as a page that asks first.
+          if (event.defaultPrevented) return;
           event.preventDefault();
           if (target !== open) onPageChange(target);
         }),

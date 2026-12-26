@@ -36,6 +36,7 @@ import { getChoices } from "./note-form";
 import { getDay, getNightName, getPeople, getTime } from "./note-words";
 import { PageProblem } from "./page-problem";
 import { RingLink } from "./ring-link";
+import { linkClass } from "./styles";
 
 export function NotePage({ result }: { result?: Result<NoteWithHistory> }) {
   if (!result) return <Waiting />;
@@ -115,13 +116,15 @@ function OneNote(data: NoteWithHistory) {
   }, [id, isUnread, markRead]);
 
   const entries = history.map(toEntry);
-  if (isUnread && !readFailed) {
+  if (isUnread) {
     // It has its line from the start, so nothing moves when it is saved.
     entries.push(
       toEntry({
         id: `${id}-read-${me.id}`,
         at: now,
-        text: `${getFirstName(me.name)} read it.`,
+        text: readFailed
+          ? "It didn’t get through that you read it."
+          : `${getFirstName(me.name)} read it.`,
         isSystem: true,
       }),
     );
@@ -342,14 +345,17 @@ function OneNote(data: NoteWithHistory) {
               {formatDay(getDay(note.writtenAt), { short: true })},{" "}
               {getTime(note.writtenAt)} by {getFirstName(note.by.name)}
             </Detail>
-            {note.readBy.length > 0 && (
-              <Detail label="Read by">
+            {/* There from the start, so nothing moves once this one counts. */}
+            <Detail label="Read by">
+              {note.readBy.length > 0 ? (
                 <AvatarGroup
                   size="sm"
                   people={note.readBy.map(({ person }) => person)}
                 />
-              </Detail>
-            )}
+              ) : (
+                "Nobody yet"
+              )}
+            </Detail>
           </>
         }
         before={
@@ -361,7 +367,7 @@ function OneNote(data: NoteWithHistory) {
                   <li key={other.id} className="py-3">
                     <SiteLink
                       href={to(`/notes/${other.id}`)}
-                      className="relative rounded-sm font-medium wrap-anywhere underline decoration-border underline-offset-4 transition-colors duration-(--duration) ease-(--ease) hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-reduce:duration-150 pointer-coarse:after:absolute pointer-coarse:after:-inset-x-2 pointer-coarse:after:-inset-y-2.5"
+                      className={linkClass}
                     >
                       {formatDate(getDay(other.writtenAt))}
                     </SiteLink>
@@ -480,16 +486,21 @@ function Waiting() {
     <>
       <PageHeader
         title={<Skeleton label="Loading">Freezer two is up again.</Skeleton>}
-        detail={<Skeleton>Third time since October.</Skeleton>}
+        detail={
+          <Skeleton>
+            Third time since October. It was the same both times before.
+          </Skeleton>
+        }
+        actions={<Skeleton shape="block" className="h-11 md:h-10 md:w-56" />}
       />
       <Layout
         first={
           <>
             <Detail label="For" isStacked>
-              <Skeleton lines={1} />
+              <Skeleton shape="block" className="h-11 max-w-52 md:h-9" />
             </Detail>
             <Detail label="Status" isStacked>
-              <Skeleton lines={1} />
+              <Skeleton shape="block" className="h-11 max-w-52 md:h-9" />
             </Detail>
           </>
         }

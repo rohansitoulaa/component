@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  createContext,
-  useContext,
-  useRef,
-  useState,
-  useTransition,
-  type ComponentProps,
-} from "react";
+import { useRef, useState, useTransition } from "react";
 import { Button, getButtonClass } from "@/library/button/button";
 import { EmptyState } from "@/library/empty-state/empty-state";
 import { FilterBar } from "@/library/filter-bar/filter-bar";
@@ -37,6 +30,7 @@ import {
   getPeople,
 } from "./note-words";
 import { PageProblem } from "./page-problem";
+import { saySlow } from "./say-slow";
 
 const kinds = ["broken", "to-do", "to-know"] as const;
 const statuses = ["open", "done", "thrown-away"] as const;
@@ -49,6 +43,7 @@ export function NotesPage({
   /** Shows the rows of before while other ones come. */
   isLate?: boolean;
 }) {
+  const { me } = useApp();
   if (result && !result.ok)
     return <PageProblem title="All notes" problem={result.problem} />;
   return (
@@ -57,36 +52,15 @@ export function NotesPage({
         title="All notes"
         detail={
           result ? (
-            `${result.data.total.toLocaleString("en")} at ${app.place}.`
+            result.data.total > 0 &&
+            `${result.data.total.toLocaleString("en")} at ${me.place.name}.`
           ) : (
-            <Skeleton>72 at {app.place}.</Skeleton>
+            <Skeleton>72 at {me.place.name}.</Skeleton>
           )
         }
       />
       {result ? <Notes page={result.data} isLate={isLate} /> : <Waiting />}
     </>
-  );
-}
-
-const Go = createContext<(href: string) => void>(() => {});
-
-/** A link to another page of the list. The rows stay until the new ones are there. */
-function PageLink({
-  href,
-  ...props
-}: Omit<ComponentProps<typeof SiteLink>, "href"> & { href?: string }) {
-  const go = useContext(Go);
-  // Before the first page there is none to go to.
-  if (href === undefined) return <a {...props} />;
-  return (
-    <SiteLink
-      {...props}
-      href={href}
-      onNavigate={(event) => {
-        event.preventDefault();
-        go(href);
-      }}
-    />
   );
 }
 
@@ -96,13 +70,13 @@ const columns: TableColumn<NoteRow>[] = [
   {
     key: "by",
     header: "By",
-    width: "6rem",
+    width: "7rem",
     cell: ({ by }) => getFirstName(by.name),
   },
   {
     key: "for",
     header: "For",
-    width: "6rem",
+    width: "7rem",
     cell: ({ for: forWhom }) => forWhom && getFirstName(forWhom.name),
   },
   {
@@ -148,7 +122,7 @@ function Notes({ page, isLate }: { page: NotePage; isLate: boolean }) {
 
   async function markRead(which: string[]) {
     forget();
-    const result = await actions.markRead(which);
+    const result = await saySlow(actions.markRead(which));
     if (result.ok)
       toast(`${countFigures(which.length, "note")} marked as read.`);
     else sayProblem(result, "Nothing was marked.", () => markRead(which));
@@ -180,10 +154,14 @@ function Notes({ page, isLate }: { page: NotePage; isLate: boolean }) {
     direction: query.sort.startsWith("-") ? "descending" : "ascending",
   };
 
+  // Nobody has written anything yet, so there is nothing to look through.
+  if (page.total === 0 && isAnything(query)) return <Nothing page={page} />;
+
   return (
     <div className="max-w-[79rem] pb-10 md:pb-16">
       <FilterBar
         action={to("/notes")}
+        clearHref={to("/notes")}
         aria-label="Filter the notes"
         search={{ name: "q", label: "Search notes", value: query.q }}
         filters={[
@@ -225,114 +203,108 @@ function Notes({ page, isLate }: { page: NotePage; isLate: boolean }) {
         }}
         resultLabel={countFigures(found, "note")}
       />
-      <Go
-        value={(href) => {
-          setChosen([]);
-          startTransition(() => go(href));
-        }}
+      <p
+        ref={line}
+        tabIndex={-1}
+        className="px-4 pt-1 pb-3 text-sm text-muted-foreground outline-none md:px-8"
       >
-        <p
-          ref={line}
-          tabIndex={-1}
-          className="px-4 pt-1 pb-3 text-sm text-muted-foreground outline-none md:px-8"
-        >
-          {notes.length > 0 &&
-            (pages > 1
-              ? `${first.toLocaleString("en")} to ${(first + notes.length - 1).toLocaleString("en")} of ${found.toLocaleString("en")}`
-              : countFigures(found, "note"))}
-        </p>
-        {notes.length === 0 ? (
-          <Nothing page={page} onShow={show} />
-        ) : (
-          <>
-            <div
-              aria-busy={isWaiting || undefined}
-              className={`transition-opacity duration-150 md:hidden ${isWaiting ? "opacity-60 delay-150" : ""}`}
-            >
-              <InboxList
-                label="Notes"
-                hideLabel
-                look="dot"
-                items={notes.map((note) => ({
-                  id: note.id,
-                  title: note.title,
-                  time: formatDate(getDay(note.writtenAt), { short: true }),
-                  dateTime: note.writtenAt,
-                  detail: `${getKindAndStatus(note)}. ${getPeople(note, me.id)}`,
-                  href: to(`/notes/${note.id}`),
-                  isRead: note.readAt !== undefined,
-                }))}
-                linkComponent={SiteLink}
-                className="py-0"
-              />
-            </div>
-            <div className="px-8 max-md:hidden">
-              <Table
-                label="Notes"
-                density="compact"
-                columns={columns.map((column) =>
-                  column.key === "title"
+        {notes.length > 0 &&
+          (pages > 1
+            ? `${first.toLocaleString("en")} to ${(first + notes.length - 1).toLocaleString("en")} of ${found.toLocaleString("en")}`
+            : countFigures(found, "note"))}
+      </p>
+      {notes.length === 0 ? (
+        <Nothing page={page} onShow={show} />
+      ) : (
+        <>
+          <div
+            aria-busy={isWaiting || undefined}
+            className={`transition-opacity duration-150 md:hidden ${isWaiting ? "opacity-60 delay-150" : ""}`}
+          >
+            <InboxList
+              label="Notes"
+              hideLabel
+              look="dot"
+              items={notes.map((note) => ({
+                id: note.id,
+                title: note.title,
+                time: formatDate(getDay(note.writtenAt), { short: true }),
+                dateTime: note.writtenAt,
+                detail: `${getKindAndStatus(note)}. ${getPeople(note, me.id)}`,
+                href: to(`/notes/${note.id}`),
+                isRead: note.readAt !== undefined,
+              }))}
+              linkComponent={SiteLink}
+              className="py-0"
+            />
+          </div>
+          <div className="px-8 max-md:hidden">
+            <Table
+              label="Notes"
+              density="compact"
+              columns={columns.map((column) =>
+                column.key === "title"
+                  ? {
+                      ...column,
+                      cell: (note: NoteRow) => (
+                        <Title note={note} href={to(`/notes/${note.id}`)} />
+                      ),
+                    }
+                  : column.key === "written"
                     ? {
                         ...column,
                         cell: (note: NoteRow) => (
-                          <Title note={note} href={to(`/notes/${note.id}`)} />
+                          <time dateTime={note.writtenAt}>
+                            {formatWritten(note.writtenAt, night)}
+                          </time>
                         ),
                       }
-                    : column.key === "written"
-                      ? {
-                          ...column,
-                          cell: (note: NoteRow) => (
-                            <time dateTime={note.writtenAt}>
-                              {formatWritten(note.writtenAt, night)}
-                            </time>
-                          ),
-                        }
-                      : column,
-                )}
-                rows={notes}
-                getRowId={({ id }) => id}
-                getRowLabel={({ title }) => title}
-                state={isWaiting ? "loading" : "ready"}
-                sortRows={false}
-                sort={sort}
-                onSortChange={({ key, direction }) =>
-                  show(
-                    {
-                      sort: `${direction === "descending" ? "-" : ""}${key === "title" ? "title" : "written"}`,
-                    },
-                    { scroll: false },
-                  )
-                }
-                selected={ids}
-                onSelectedChange={setChosen}
-                chosenActions={(which) => (
-                  <>
-                    <Button size="sm" onClick={() => markRead(which)}>
-                      Mark as read
+                    : column,
+              )}
+              rows={notes}
+              getRowId={({ id }) => id}
+              getRowLabel={({ title }) => title}
+              state={isWaiting ? "loading" : "ready"}
+              sortRows={false}
+              sort={sort}
+              onSortChange={({ key, direction }) =>
+                show(
+                  {
+                    sort: `${direction === "descending" ? "-" : ""}${key === "title" ? "title" : "written"}`,
+                  },
+                  { scroll: false },
+                )
+              }
+              selected={ids}
+              onSelectedChange={setChosen}
+              chosenActions={(which) => (
+                <>
+                  <Button size="sm" onClick={() => markRead(which)}>
+                    Mark as read
+                  </Button>
+                  {mayThrowAway && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => throwAway(which)}
+                    >
+                      Throw away
                     </Button>
-                    {mayThrowAway && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => throwAway(which)}
-                      >
-                        Throw away
-                      </Button>
-                    )}
-                  </>
-                )}
-              />
-            </div>
-            <Pagination
-              className="mt-6 px-4 md:px-8"
-              page={query.page}
-              pages={pages}
-              getHref={(number) => to(getNotesPath({ ...query, page: number }))}
-              linkComponent={PageLink}
+                  )}
+                </>
+              )}
             />
-          </>
-        )}
-      </Go>
+          </div>
+          <Pagination
+            className="mt-6 px-4 md:px-8"
+            page={query.page}
+            pages={pages}
+            getHref={(number) => to(getNotesPath({ ...query, page: number }))}
+            onPageChange={(number) => show({ page: number })}
+            linkComponent={SiteLink}
+          />
+        </>
+      )}
     </div>
   );
 }
@@ -356,24 +328,31 @@ function Title({ note, href }: { note: NoteRow; href: string }) {
   );
 }
 
+/** Without any filter. */
+const isAnything = ({ q, kind, status, by }: NoteQuery) =>
+  !q && !kind && !status && !by;
+
 /** Names what was asked for, and takes the last of it away. */
 function Nothing({
   page: { query, total, people },
   onShow,
 }: {
   page: NotePage;
-  onShow: (next: Partial<NoteQuery>) => void;
+  /** Takes a filter away. There is none when there are no notes at all. */
+  onShow?: (next: Partial<NoteQuery>) => void;
 }) {
   const { to } = useApp();
   const { q, kind, status, by } = query;
-  const isAll = !q && !kind && !status && !by;
-  if (isAll) {
+  if (!onShow || isAnything(query)) {
     return (
       <EmptyState
         headingLevel={2}
         title="Nothing yet. The first note goes here."
         action={
-          <SiteLink href={to("/notes/new")} className={getButtonClass()}>
+          <SiteLink
+            href={to("/notes/new")}
+            className={getButtonClass({ className: "max-md:h-11" })}
+          >
             Leave a note
           </SiteLink>
         }
@@ -461,6 +440,9 @@ function Waiting() {
           getRowId={({ id }) => id}
           state="loading"
           loadingRows={app.perPage}
+          // Holds the place of the boxes in front of the rows.
+          selected={[]}
+          onSelectedChange={() => {}}
         />
       </div>
     </div>

@@ -286,7 +286,11 @@ export function History({
                 event.preventDefault();
                 add();
               }}
-              className="mt-6 flex flex-col items-start gap-3"
+              className={cn(
+                "mt-6 flex flex-col items-start gap-3",
+                // It has nowhere to go without them.
+                !action && "noscript:hidden",
+              )}
             >
               <TextArea
                 ref={field}
@@ -304,10 +308,7 @@ export function History({
                 type="submit"
                 // Before that it would post to this page, and the words be lost.
                 disabled={!ready && !action}
-                className={cn(
-                  "pointer-coarse:h-11",
-                  !action && "noscript:hidden",
-                )}
+                className="pointer-coarse:h-11"
               >
                 {addLabel}
               </Button>

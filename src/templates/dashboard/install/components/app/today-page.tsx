@@ -2,26 +2,97 @@
 
 import { useState, type ReactNode } from "react";
 import { getButtonClass } from "@/library/button/button";
+import { EmptyState } from "@/library/empty-state/empty-state";
 import { InboxList } from "@/library/inbox-list/inbox-list";
 import { Skeleton } from "@/library/skeleton/skeleton";
 import { SiteLink } from "@/templates/shared/components/site/site-link";
 import type { NoteRow, Result, Today } from "../../lib/data/types";
 import { formatDay } from "../../lib/dates";
+import { may } from "../../lib/may";
+import { getNotesPath } from "../../lib/query";
 import { capitalize, countWords, getFirstName, inWords } from "../../lib/words";
 import { sayProblem, useApp } from "./app-context";
 import { PageHeader } from "./app-frame";
 import { getDetail, getTime } from "./note-words";
 import { PageProblem } from "./page-problem";
 import { RingLink } from "./ring-link";
+import { saySlow } from "./say-slow";
+import { linkClass } from "./styles";
 
 /** More than this isn't read at five to six in the morning. */
 const maxUnread = 8;
+const maxBroken = 6;
 
 export function TodayPage({ result }: { result?: Result<Today> }) {
   if (!result) return <Waiting />;
   if (!result.ok)
     return <PageProblem title="Last night" problem={result.problem} />;
-  return <Night today={result.data} />;
+  const { start } = result.data;
+  return start ? <Start {...start} /> : <Night today={result.data} />;
+}
+
+/** What somebody sees who has just begun: one thing to do, and two for later. */
+function Start({ hasSomebody, hasNight }: NonNullable<Today["start"]>) {
+  const { me, to } = useApp();
+  const steps = [
+    ...(may(me, "invite")
+      ? [{ label: "Let somebody in", href: "/people", isDone: hasSomebody }]
+      : []),
+    ...(may(me, "change-place")
+      ? [
+          {
+            label: "Say when your night ends",
+            href: "/settings",
+            isDone: hasNight,
+          },
+        ]
+      : []),
+  ];
+  return (
+    <>
+      <PageHeader />
+      <div className="mx-auto max-w-md px-4 pt-6 pb-16 md:pt-16">
+        <EmptyState
+          headingLevel={1}
+          title="Leave the first note."
+          description="Somebody reads it tonight before the lights are on."
+          action={
+            <SiteLink
+              href={to("/notes/new")}
+              className={getButtonClass({ className: "max-md:h-11" })}
+            >
+              Write a note
+            </SiteLink>
+          }
+        />
+        {steps.some(({ isDone }) => !isDone) && (
+          <ul className="divide-y divide-border border-y border-border">
+            {steps.map(({ label, href, isDone }) => (
+              <li key={label} className="flex min-h-13 items-center gap-3 py-3">
+                <svg
+                  aria-hidden
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className={`size-5 shrink-0 ${isDone ? "text-primary" : "text-input"}`}
+                >
+                  <circle cx="10" cy="10" r="7.5" />
+                  {isDone && <path d="m6.8 10.2 2.2 2.2 4.2-4.6" />}
+                </svg>
+                <SiteLink href={to(href)} className={linkClass}>
+                  {isDone && <span className="sr-only">Done. </span>}
+                  {label}
+                </SiteLink>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </>
+  );
 }
 
 const isWaiting = (note: NoteRow) => note.urgent && note.status === "open";
@@ -46,7 +117,11 @@ function getOrder(notes: NoteRow[]) {
   };
 }
 
-function Night({ today: { night, notes, broken, on } }: { today: Today }) {
+function Night({
+  today: { night, notes, broken, on, nightPerson },
+}: {
+  today: Today;
+}) {
   const { me, actions, to } = useApp();
   const [order] = useState(() => getOrder(notes));
   /** Pressed here, before the server has said so. */
@@ -66,7 +141,7 @@ function Night({ today: { night, notes, broken, on } }: { today: Today }) {
 
   async function read(id: string) {
     setPressed((all) => [...all, id]);
-    const result = await actions.markRead([id]);
+    const result = await saySlow(actions.markRead([id]));
     if (result.ok) return;
     setPressed((all) => all.filter((each) => each !== id));
     // The row says that it wasn't saved. This says why.
@@ -98,13 +173,15 @@ function Night({ today: { night, notes, broken, on } }: { today: Today }) {
             : `${capitalize(inWords(unread))} you haven’t read`
       }
       detail={
-        notes.length === 0 ? "It was quiet, or the tablet is flat." : detail
+        notes.length === 0
+          ? `It was quiet, or the tablet is flat.${nightPerson && nightPerson.id !== me.id ? ` ${getFirstName(nightPerson.name)} was on.` : ""}`
+          : detail
       }
       aside={
         <>
           {broken.length > 0 && (
             <Short title="Still broken">
-              {broken.map(({ id, title, thing, next }) => (
+              {broken.slice(0, maxBroken).map(({ id, title, thing, next }) => (
                 <li key={id} className="py-3">
                   <SiteLink href={to(`/notes/${id}`)} className={linkClass}>
                     {thing ?? title}
@@ -116,6 +193,23 @@ function Night({ today: { night, notes, broken, on } }: { today: Today }) {
                   )}
                 </li>
               ))}
+              {broken.length > maxBroken && (
+                <li className="py-3">
+                  <SiteLink
+                    href={to(
+                      getNotesPath({
+                        kind: "broken",
+                        status: "open",
+                        sort: "-written",
+                        page: 1,
+                      }),
+                    )}
+                    className={linkClass}
+                  >
+                    All {broken.length.toLocaleString("en")}
+                  </SiteLink>
+                </li>
+              )}
             </Short>
           )}
           {on.length > 0 && (
@@ -138,6 +232,11 @@ function Night({ today: { night, notes, broken, on } }: { today: Today }) {
         </>
       }
     >
+      {notes.length === 0 && (
+        <div className="px-4 empty:hidden md:px-8">
+          <RingLink person={nightPerson} meId={me.id} className="max-md:h-11" />
+        </div>
+      )}
       {shown.length > 0 && (
         <InboxList
           label="From the night"
@@ -190,9 +289,6 @@ function Night({ today: { night, notes, broken, on } }: { today: Today }) {
     </Layout>
   );
 }
-
-const linkClass =
-  "relative rounded-sm font-medium wrap-anywhere underline decoration-border underline-offset-4 transition-colors duration-(--duration) ease-(--ease) hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-reduce:duration-150 pointer-coarse:after:absolute pointer-coarse:after:-inset-x-2 pointer-coarse:after:-inset-y-2.5";
 
 /** The list, and two short ones beside it. On a phone they come after it. */
 function Layout({
@@ -261,15 +357,30 @@ function Waiting() {
   return (
     <Layout
       title={<Skeleton label="Loading">Four you haven’t read</Skeleton>}
-      detail={<Skeleton>Sunday 13 June, five notes.</Skeleton>}
+      detail={
+        <Skeleton>Sunday 13 June, five notes. Something can’t wait.</Skeleton>
+      }
       aside={
-        <Short title="On today">
-          {["one", "two"].map((key) => (
-            <li key={key} className="py-3">
-              <Skeleton lines={1} />
-            </li>
-          ))}
-        </Short>
+        // Under the list its place isn't known before the notes are there.
+        <div className="grid gap-y-8 max-xl:hidden">
+          <Short title="Still broken">
+            {["one", "two"].map((key) => (
+              <li key={key} className="py-3">
+                <Skeleton>Something</Skeleton>
+                <p className="text-sm">
+                  <Skeleton>What happens next</Skeleton>
+                </p>
+              </li>
+            ))}
+          </Short>
+          <Short title="On today">
+            {["one", "two"].map((key) => (
+              <li key={key} className="py-3">
+                <Skeleton>Somebody</Skeleton>
+              </li>
+            ))}
+          </Short>
+        </div>
       }
     >
       <InboxList

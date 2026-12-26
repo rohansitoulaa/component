@@ -34,7 +34,7 @@ export default defineComponent({
     "Once a row is read, give its detail the time, such as “You read it at 05:56.” Keep that to one line, and nothing moves.",
     "The people and places are made up.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",

@@ -8,7 +8,7 @@ export interface EmptyStateProps extends Omit<
   /** What goes here, said as the thing to do: "Add the first plant". */
   title: ReactNode;
   /** The heading's level on the page. */
-  headingLevel?: 2 | 3 | 4 | 5 | 6;
+  headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
   /** One sentence that makes the first step smaller. */
   description?: ReactNode;
   /** The one next step, such as a Button. */

@@ -24,8 +24,11 @@ export const app: App = {
         icon: "fix",
         count: { of: "broken", label: "open" },
       },
+      { label: "Who’s on", href: "/people", icon: "people" },
+      { label: "The week", href: "/week", icon: "week", right: "see-week" },
     ],
     endItems: [
+      { label: "Settings", href: "/settings", icon: "settings" },
       { label: "Help", href: "mailto:hello@leftnote.example", icon: "help" },
     ],
   },
@@ -58,6 +61,14 @@ export const app: App = {
       choice: "Just so you know",
       many: "things to know",
     },
+  },
+  roles: {
+    owner: { label: "Owner", choice: "Everything" },
+    lead: {
+      label: "Lead",
+      choice: "Also see the week, change notes and throw them away",
+    },
+    member: { label: "Team", choice: "Read, write and answer" },
   },
   statuses: { open: "Open", done: "Done", "thrown-away": "Thrown away" },
   perPage: 25,

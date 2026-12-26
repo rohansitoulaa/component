@@ -143,7 +143,7 @@ One `text-area`, "What happened?". The first line becomes the title. Then three 
 
 **Came for:** a phone number. **First:** who is there now.
 
-- **List:** `table` with `avatar` and name, what they do, "On now" or "From 07:00", phone. Search over it works in the page and is never in the address. "Let somebody in" opens a `dialog` with an email field and what they may do. At 375 the first two columns fit, and the row leads to the person.
+- **List:** `table` with `avatar` and name, what they do, "On now" or "From 07:00", phone. The columns are name, today, what they do, phone. Search over it works in the page and is never in the address. "Let somebody in" opens a `dialog` with an email field and what they may do. At 375 the first two columns fit, and the row leads to the person.
 - **One person:** `profile-member` as it is, with Reyes. "Leave a note" leads to `/notes/new?to=p3`.
 - People: Odile Marchetti, nights, owner. Marcus Bell, mornings, lead, signed in. Priya Raman, mornings. Reyes Okafor, repairs. Tomas Varga, evenings. The phones are 555-01 numbers.
 
@@ -151,21 +151,21 @@ One `text-area`, "What happened?". The first line becomes the title. Then three 
 
 **Came for:** repair or replace. **First:** the figures of the week, with the days they are from.
 
-| Part                       | Content                                                                                                                                                                                |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stats-row`                | "Nights at Alder Street", "Monday 7 to Sunday 13 June". Notes left at night 38, read before six 34, still broken 2. Without `data` for the first one, because the chart is right below |
-| `bar-chart`, new           | "How many notes a night." Fourteen nights, 32 and then 38. See section 8                                                                                                               |
-| `table`, "What comes back" | Thing, times since October, last time, what it was. Freezer two, 3, last night, "Door seal, both times before". Sorted by times                                                        |
+| Part                       | Content                                                                                                                                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stats-row`                | "Nights at Alder Street", "Monday 7 to Sunday 13 June". Notes left at night 38, read before six 31, still broken 2. Only the figures: a change in percent next to numbers this small says nothing |
+| `bar-chart`, new           | "How many notes a night." Fourteen nights, 32 and then 38. See section 8                                                                                                                          |
+| `table`, "What comes back" | Thing, times since October, last time, what it was. Freezer two, 3, last night, "Door seal, both times before". Sorted by times                                                                   |
 
 - `?week=2027-06-07` in the address, with "Week before" and "Week after". A week that isn't over says so: "Until now."
 - **375:** the same order. The chart keeps all fourteen bars.
-- **Every figure is counted from the notes** by one function in the example, `countWeek(notes, week)`. None is typed in. So "Still broken" is 2 here and 2 in the menu. The demo of `stats-row` says 3 and has a fourth figure, calls to someone asleep. Neither can be counted from the notes, so both stay in the demo.
+- **Every figure is counted from the notes** by one function, `countWeek` in `lib/data/week.ts`, which whoever has their own data can use too. None is typed in. So "Still broken" is 2 here and 2 in the menu. The demo of `stats-row` says 3 and has a fourth figure, calls to someone asleep. Neither can be counted from the notes, so both stay in the demo.
 - The numbers don't count up: `duration={0}`.
 - A night belongs to the day it started on. A note from 02:15 on Monday counts for Sunday, and the settings say when a night starts and ends.
 
 ### Settings, `/settings`
 
-**Came for:** not being rung at night. `settings-form` as in its demo: "You", "While you're asleep". For the owner a third group, "Alder Street": name, time zone, when the night starts and ends. "No way back" at the end.
+**Came for:** not being rung at night. `settings-form` as in its demo: "You", "While you're asleep". For the owner a third group, "Alder Street": name and when the night ends. The time zone and the start of the night stay in `lib/app.ts`: a setting is only offered if it changes something. There is no "No way back", because nobody can delete a kitchen here. Leaving with something unsaved asks first.
 
 ### Signing in, `/sign-in`
 
@@ -183,23 +183,23 @@ Not a page. It is `/today` with nothing in the data at all, and it is the first 
 
 A page gets a `result` and draws all of it. `undefined` is loading. So `loading.tsx` is the same page without a result, and it can't look different from it.
 
-| State                 | What the person sees                                                                                                                                                                                     | Carried by                                                                         |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Loading, first time   | The frame at once, with the menu usable. The title is there where it is known ("All notes"). Grey lines in the size of what comes                                                                        | `skeleton`, `table` `state="loading"`, `stats-row` `loading`                       |
-| Loading again         | What was there stays and is dimmed. Nothing for the first 150 ms                                                                                                                                         | `table`, `useTransition`                                                           |
-| Empty from the start  | What to do, and one button                                                                                                                                                                               | `empty-state`                                                                      |
-| Empty because done    | A sentence that says it's done. Not the same words as above                                                                                                                                              | `empty-state`, no button                                                           |
-| Nobody wrote anything | "Nobody wrote anything last night." "It was quiet, or the tablet is flat. Odile was on." Button "Ring Odile"                                                                                             | `empty-state`                                                                      |
-| Nothing found         | "No broken things by Priya." It names the filters, and the button takes the last one away. "Show all 72" beside it                                                                                       | `empty-state`, small, in the `table`                                               |
-| Failed                | "The notes didn't come through. Nothing was changed." Button "Try again". Only the part that failed, the rest of the page works                                                                          | `alert`, `table` `onRetry`                                                         |
-| The code broke        | "This page fell over. The others are fine." "Try again", "Last night"                                                                                                                                    | `error.tsx` with `alert`                                                           |
-| Not allowed           | "The week is for Odile." "Ask her if you need it. She's up from three." Never a button that fails, never an empty table that looks like there is no data                                                 | `empty-state`, `not-allowed` page                                                  |
-| Not there             | "There's no note here." "It may have been thrown away. Those stay for 30 days." Button "Look there"                                                                                                      | `not-found.tsx`                                                                    |
-| Very much             | 12,400 notes, 240 people, a title of 200 letters, a name of 60. Pages from the server, numbers with a comma, `99+` in the menu, no text that pushes a button out                                         | `pagination`, `table`                                                              |
-| Slow saving           | The change shows at once. After 1 second "Saving", after 8 "Still trying. You can go on."                                                                                                                | `useOptimistic`, `toast.loading`                                                   |
-| Saving failed         | The change goes back, and it says which: "Freezer two is still open. That didn't get through." Button "Again"                                                                                            | `toast.error`                                                                      |
-| No connection         | A line under the header: "No connection. You can read what's here. What you write waits until it's back." Buttons that save stay usable for writing, and wait. Nothing is thrown away or deleted offline | `alert`, a small hook: `navigator.onLine`, and a save that didn't reach the server |
-| Signed out meanwhile  | "You've been signed out. What you wrote is still here." The button opens sign-in in a new tab                                                                                                            | `dialog` that can't be closed                                                      |
+| State                 | What the person sees                                                                                                                                                                                     | Carried by                                                                                                                                       |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Loading, first time   | The frame at once, with the menu usable. The title is there where it is known ("All notes"). Grey lines in the size of what comes                                                                        | `skeleton`, `table` `state="loading"`, `stats-row` `loading`                                                                                     |
+| Loading again         | What was there stays and is dimmed. Nothing for the first 150 ms                                                                                                                                         | `table`, `useTransition`                                                                                                                         |
+| Empty from the start  | What to do, and one button                                                                                                                                                                               | `empty-state`                                                                                                                                    |
+| Empty because done    | A sentence that says it's done. Not the same words as above                                                                                                                                              | `empty-state`, no button                                                                                                                         |
+| Nobody wrote anything | "Nobody wrote anything last night." "It was quiet, or the tablet is flat. Odile was on." Button "Ring Odile"                                                                                             | `empty-state`                                                                                                                                    |
+| Nothing found         | "No broken things by Priya." It names the filters, and the button takes the last one away. "Show all 72" beside it                                                                                       | `empty-state`, small, in the `table`                                                                                                             |
+| Failed                | "The notes didn't come through. Nothing was changed." Button "Try again". Only the part that failed, the rest of the page works                                                                          | `alert`, `table` `onRetry`                                                                                                                       |
+| The code broke        | "This page fell over. The others are fine." "Try again", "Last night"                                                                                                                                    | `error.tsx` with `PageBroke`                                                                                                                     |
+| Not allowed           | "The week isn't open to you." "Odile decides who sees it." Button "Ring Odile". Never a button that fails, never an empty table that looks like there is no data                                         | `PageProblem`                                                                                                                                    |
+| Not there             | "There's no note here." "It may have been thrown away. Those stay for 30 days." Button "Look there"                                                                                                      | `not-found.tsx`                                                                                                                                  |
+| Very much             | 12,400 notes, 240 people, a title of 200 letters, a name of 60. Pages from the server, numbers with a comma, `99+` in the menu, no text that pushes a button out                                         | `pagination`, `table`                                                                                                                            |
+| Slow saving           | The change shows at once. After 1 second "Saving", after 8 "Still trying. You can go on."                                                                                                                | `useOptimistic`, `toast.loading`                                                                                                                 |
+| Saving failed         | The change goes back, and it says which: "Freezer two is still open. That didn't get through." Button "Again"                                                                                            | `toast.error`                                                                                                                                    |
+| No connection         | A line under the header: "No connection. You can read what's here. What you write waits until it's back." Buttons that save stay usable for writing, and wait. Nothing is thrown away or deleted offline | `use-connection.ts` with `navigator.onLine`. A save that was already under way is never sent twice by itself: it says that it didn't get through |
+| Signed out meanwhile  | "You've been signed out. What you wrote is still here." "Sign in" opens a new tab, and "I'm back in" closes the window here                                                                              | `dialog` that can't be closed                                                                                                                    |
 
 Next.js has a hook for the connection, `useOffline`. It is marked as experimental in 16.5, and so is `forbidden()`. Neither is used here.
 
@@ -218,14 +218,16 @@ install/
                           each with page.tsx and loading.tsx
     sign-in/page.tsx
   components/app/
-    app-frame.tsx  app-context.tsx  example-bar.tsx  not-allowed.tsx  connection-line.tsx
+    app-frame.tsx  app-context.tsx  example-bar.tsx
     page-problem.tsx  note-words.ts  icons.tsx  ring-link.tsx  use-leave-guard.tsx
+    use-connection.ts  say-slow.ts  styles.ts
     today-page.tsx  notes-page.tsx  note-page.tsx  note-form.tsx  people-page.tsx
     person-page.tsx  week-page.tsx  settings-page.tsx  sign-in-page.tsx
   lib/
     app.ts                the name, the words, the menu, the time zone
     app-type.ts
     setup.ts              data: "example" | "own", signIn: "none" | "own" | "elsewhere"
+    sign-in.ts            "use server". Sends the link and signs out. Without a login service it refuses
     actions.ts            "use server". One function per thing that can be done, and thin
     changes.ts            the checks of every change. The gallery's preview uses it too
     query.ts              reads and writes the address of the list
@@ -235,6 +237,7 @@ install/
     data/index.ts         the door. "server-only"
     data/door.ts          which data is behind it, without "server-only" so tests can ask
     data/example.ts       the only place with made-up data
+    data/week.ts          counts the week from the notes
     data/own.ts           yours, with every function there and saying "not built yet"
     leftovers.ts  fonts.ts  dates.ts  words.ts
   next.config.ts
@@ -295,7 +298,8 @@ export type Api = {
   getNote(id: string): Promise<Result<NoteWithHistory>>;
   getPeople(): Promise<Result<Person[]>>;
   getPerson(id: PersonId): Promise<Result<PersonPage>>;
-  getWeek(monday: string): Promise<Result<Week>>;
+  /** The week that begins on this Monday, or the one that is running. */
+  getWeek(monday?: string): Promise<Result<Week>>;
   getSettings(): Promise<Result<Settings>>;
 
   addNote(note: NewNote): Promise<Result<{ id: string }>>;
@@ -305,12 +309,14 @@ export type Api = {
   throwAway(ids: string[]): Promise<Result<void>>;
   /** Without this, `throwAway` may not be on any page. */
   bringBack(ids: string[]): Promise<Result<void>>;
-  saveSettings(group: string, values: SettingsValues): Promise<Result<void>>;
-  invite(email: string, role: Role): Promise<Result<void>>;
+  /** For good. Only if there are still as many as the person was told. */
+  deleteThrownAway(count: number): Promise<Result<void>>;
+  saveSettings(change: SettingsChange): Promise<Result<void>>;
+  invite(email: string, role: Exclude<Role, "owner">): Promise<Result<void>>;
 };
 ```
 
-- **Why values and not errors:** in production Next.js replaces the message of an error from the server with a general one, so a page could never say "that's Odile's address". `error.tsx` is only for broken code.
+- **Why values and not errors:** in production Next.js replaces the message of an error from the server with a general one, so a page could never say "that's Odile's address". `error.tsx` is only for broken code. It and `not-found.tsx` only draw something from `components/app/`: a page on the server can't call `getButtonClass`, and the build stops if one does.
 - **Pages** in `app/` are short. They read the address, ask the door, and hand the result to a function in `components/app/`: `<NotesPage result={await api.getNotes(query)} query={query} />`. The same functions are drawn by Magpie's preview, in the browser, with the same example behind them.
 - **Actions** check three things in this order: who is it, may they, is what they sent all right. Then they ask the door, then call `refresh()`. An action is an address that anybody can post to, so nothing counts that was only checked in the page. Next.js sends them one after another, so four quick presses on "Got it" wait in line. The rows change at once all the same.
 - **The frame** asks for `getMe` and the counts inside `<Suspense>`, or the page would wait for them. The menu lists only pages that exist. Its context objects have to stay the same from one drawing to the next: a new one draws a page again that still waits for its scripts, and what was typed in it is gone. It doesn't decide who may see a page: a layout isn't drawn again when somebody moves on, so that check belongs to every question at the door.
@@ -411,9 +417,9 @@ This is the theme **`ledger`**, `src/themes/ledger.css`. Measured on background,
 - **For screen readers** it is a table with a caption, and "Show as a table" does the same for everybody.
 - **States:** loading (the last bars dimmed, or a `skeleton` block), one bar, all zero ("Nothing in these two weeks." and no flat line), 60 bars, a value missing (a gap and "no figure", never a zero), numbers of a million.
 - **Options:** `bars` slider 7 to 30, `compare` switch, `loading` switch.
-- **Props:** `title`, `headingLevel`, `items [{ label, longLabel, value }]` where a missing value is `null`, `compareFrom`, `format`, `locale`, `summary`, `loading`, `className`.
+- **Props:** `title`, `headingLevel`, `items [{ label, longLabel, value }]` where a missing value is `null`, `compareFrom`, `names` for the two weeks, `format`, `locale`, `summary`, `loading`, `className`.
 - **`summary` is required:** "38 notes this week, 32 the week before. Saturday 12 June had the most, eight." It stands under the title. Whoever can't say it in a sentence doesn't need the chart.
-- **Motion:** none when it appears. With another week the bars change height in 200 ms by `scale`, not with reduced motion.
+- **Motion:** none. Another week is other nights, so a bar that grew into the next one would say something that isn't so.
 - **Forced colours:** bars get a border.
 
 ## 9. New parts, and parts that grow

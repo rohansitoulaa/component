@@ -1,4 +1,5 @@
 import type { Api } from "./api";
+import type { Result } from "./types";
 
 /** Stands where a function isn't written yet. The page says that it failed,
     and never shows a zero or the example instead. */
@@ -20,6 +21,9 @@ export const own: Api = {
   getNotes: notBuilt,
   getNote: notBuilt,
   getPeople: notBuilt,
+  getPerson: notBuilt,
+  getWeek: notBuilt,
+  getSettings: notBuilt,
 
   addNote: notBuilt,
   addAnswer: notBuilt,
@@ -27,4 +31,14 @@ export const own: Api = {
   change: notBuilt,
   throwAway: notBuilt,
   bringBack: notBuilt,
+  deleteThrownAway: notBuilt,
+  saveSettings: notBuilt,
+  invite: notBuilt,
 };
+
+/** Your login service. It is only asked with `signIn: "own"` in lib/setup.ts. */
+export const login: {
+  /** Say the same whether the address is known or not, and limit how often. */
+  sendLink(email: string): Promise<Result<void>>;
+  signOut(): Promise<Result<void>>;
+} = { sendLink: notBuilt, signOut: notBuilt };

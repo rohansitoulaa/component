@@ -66,7 +66,7 @@ function NoteForm({
   people: PersonRef[];
   forWhom?: string;
 }) {
-  const { me, actions, go } = useApp();
+  const { me, actions, go, whenOnline, onSignedOut } = useApp();
   // Before the scripts have loaded, the browser sends the form and the page
   // comes back with this.
   const [fromServer, send] = useActionState(actions.sendNote, {});
@@ -98,6 +98,7 @@ function NoteForm({
         const form = new FormData(event.currentTarget);
         startSending(async () => {
           let next: NoteFormState;
+          await whenOnline();
           try {
             next = await actions.sendNote({}, form);
           } catch (error) {
@@ -105,6 +106,7 @@ function NoteForm({
             unstable_rethrow(error);
             next = { problem: "failed" };
           }
+          if (next.problem === "signed-out") onSignedOut();
           startSending(() => setAnswer(next));
         });
       }}
@@ -182,6 +184,6 @@ export const getChoices = (people: PersonRef[], meId: string) => [
   { value: "all", label: "Everybody" },
   ...people.map(({ id, name }) => ({
     value: id,
-    label: id === meId ? `${name} (you)` : name,
+    label: id === meId ? "You" : name,
   })),
 ];

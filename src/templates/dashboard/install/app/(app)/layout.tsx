@@ -6,19 +6,28 @@ import {
   addAnswer,
   bringBack,
   change,
+  deleteThrownAway,
+  invite,
   markRead,
+  saveSettings,
   sendNote,
   throwAway,
 } from "../../lib/actions";
 import { api, canThrowAway } from "../../lib/data/index";
+import { setup } from "../../lib/setup";
+import { signOut } from "../../lib/sign-in";
 
 const actions = {
   addAnswer,
   bringBack,
   change,
+  deleteThrownAway,
+  invite,
   markRead,
+  saveSettings,
   sendNote,
   throwAway,
+  signOut: setup.signIn === "own" ? signOut : undefined,
 };
 
 /* This doesn't decide who may see a page: a layout isn't drawn again when

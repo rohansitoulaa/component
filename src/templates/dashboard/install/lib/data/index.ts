@@ -49,6 +49,9 @@ export const api: Api = {
   // Its page asks for it, and so does the title of the tab.
   getNote: cache(whenAsked(chosen.getNote)),
   getPeople: whenAsked(chosen.getPeople),
+  getPerson: cache(whenAsked(chosen.getPerson)),
+  getWeek: whenAsked(chosen.getWeek),
+  getSettings: whenAsked(chosen.getSettings),
 };
 
 /** Without a way back, nothing may be thrown away. */

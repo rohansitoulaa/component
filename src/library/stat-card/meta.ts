@@ -29,7 +29,7 @@ export default defineComponent({
     "A number the server already put on screen stays still on load, so it never flashes or restarts. The line still draws.",
     "With a duration of 0 nothing counts or draws, for a page people open many times a day.",
   ],
-  version: "1.1.1",
+  version: "1.2.0",
   added: "2026-12-25",
   updated: "2026-12-26",
   options: {

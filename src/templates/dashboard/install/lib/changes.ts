@@ -6,10 +6,11 @@ import type {
   NoteChange,
   Problem,
   Result,
+  SettingsChange,
 } from "./data/types";
-import { may } from "./may";
-import { isId, readKind } from "./query";
-import { maxWords } from "./words";
+import { may, type NoteRight } from "./may";
+import { isId, readKind, readRole } from "./query";
+import { isEmail, maxWords } from "./words";
 
 /* Everything that can be done, checked in the same order each time: who is it,
    is what they sent all right, may they. Then the door is asked. Anybody can
@@ -35,6 +36,57 @@ function readWords(words: unknown, empty: string) {
   return { words: words.trim() };
 }
 
+/** A line somebody typed, without what is round it. Undefined is not a line. */
+const readLine = (text: unknown, max: number) =>
+  typeof text === "string" && text.trim().length <= max
+    ? text.trim()
+    : undefined;
+const isTime = (text: unknown): text is string =>
+  typeof text === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(text);
+
+type Read<T> = { value?: T; fields?: Record<string, string> };
+
+function readYou(
+  sent: Unknown<Record<string, unknown>>,
+): Read<NonNullable<SettingsChange["you"]>> {
+  const name = readLine(sent.name, 80);
+  const phone = readLine(sent.phone, 40);
+  const email = readLine(sent.email, 254);
+  const fields = {
+    ...(!name && { name: "They need something to call you." }),
+    ...((phone === undefined || !/^[\d\s()+./-]*$/.test(phone)) && {
+      phone: "That doesn’t look like a phone number.",
+    }),
+    ...((!email || !isEmail(email)) && {
+      email: "That email isn’t finished. It needs an @ and an ending.",
+    }),
+  };
+  if (!name || phone === undefined || !email || Object.keys(fields).length > 0)
+    return { fields };
+  return { value: { name, phone, email } };
+}
+
+function readPlace(
+  sent: Unknown<Record<string, unknown>>,
+): Read<NonNullable<SettingsChange["place"]>> {
+  const name = readLine(sent.name, 60);
+  const { nightEndsAt } = sent;
+  if (!name) return { fields: { name: "It needs a name." } };
+  if (!isTime(nightEndsAt)) return {};
+  return { value: { name, nightEndsAt } };
+}
+
+function readNight({
+  broken,
+  questions,
+  from,
+}: Unknown<Record<string, unknown>>): Read<
+  NonNullable<SettingsChange["night"]>
+> {
+  if (typeof broken !== "boolean" || typeof questions !== "boolean") return {};
+  return isTime(from) ? { value: { broken, questions, from } } : {};
+}
+
 export function createChanges(api: Api) {
   async function run<T>(
     name: string,
@@ -52,11 +104,7 @@ export function createChanges(api: Api) {
   }
 
   /** What stops this person from doing it to one of these notes. */
-  async function findObstacle(
-    me: Me,
-    what: Parameters<typeof may>[1],
-    ids: string[],
-  ) {
+  async function findObstacle(me: Me, what: NoteRight, ids: string[]) {
     const notes = await Promise.all(ids.map((id) => api.getNote(id)));
     for (const note of notes) {
       if (!note.ok) return note;
@@ -153,6 +201,50 @@ export function createChanges(api: Api) {
         return (
           (await findObstacle(me, "throw-away", ids)) ?? api.bringBack(ids)
         );
+      }),
+
+    deleteThrownAway: (count: unknown) =>
+      run<void>("deleteThrownAway", async (me) => {
+        if (!Number.isInteger(count) || Number(count) < 1) return no("invalid");
+        if (!may(me, "change-place")) return no("not-allowed");
+        return api.deleteThrownAway(Number(count));
+      }),
+
+    /** One group of the settings, such as "you". */
+    saveSettings: (group: unknown, sent: unknown) =>
+      run<void>("saveSettings", async (me) => {
+        if (typeof sent !== "object" || sent === null) return no("invalid");
+        const values = sent as Record<string, unknown>;
+        if (group === "place") {
+          const { value, fields } = readPlace(values);
+          if (!value) return no("invalid", fields);
+          return may(me, "change-place")
+            ? api.saveSettings({ place: value })
+            : no("not-allowed");
+        }
+        if (group === "you") {
+          const { value, fields } = readYou(values);
+          return value
+            ? api.saveSettings({ you: value })
+            : no("invalid", fields);
+        }
+        if (group === "night") {
+          const { value } = readNight(values);
+          return value ? api.saveSettings({ night: value }) : no("invalid");
+        }
+        return no("invalid");
+      }),
+
+    invite: (email: unknown, role: unknown) =>
+      run<void>("invite", async (me) => {
+        const address = readLine(email, 254);
+        const as = readRole(role);
+        if (!address || !isEmail(address))
+          return no("invalid", {
+            email: "That email isn’t finished. It needs an @ and an ending.",
+          });
+        if (!as) return no("invalid");
+        return may(me, "invite") ? api.invite(address, as) : no("not-allowed");
       }),
   };
 }

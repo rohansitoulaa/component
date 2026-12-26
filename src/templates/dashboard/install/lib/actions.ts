@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { createChanges, readNoteForm, type NoteFormState } from "./changes";
 import { api } from "./data/index";
-import type { NoteChange, Result } from "./data/types";
+import type { NoteChange, Result, SettingsValues } from "./data/types";
 
 /* What the pages can do. The checks are in lib/changes.ts. Each function here
    is an address that anybody can post to. */
@@ -35,6 +35,18 @@ export async function throwAway(ids: string[]) {
 
 export async function bringBack(ids: string[]) {
   return update(await changes.bringBack(ids));
+}
+
+export async function deleteThrownAway(count: number) {
+  return update(await changes.deleteThrownAway(count));
+}
+
+export async function saveSettings(group: string, values: SettingsValues) {
+  return update(await changes.saveSettings(group, values));
+}
+
+export async function invite(email: string, role: string) {
+  return update(await changes.invite(email, role));
 }
 
 export async function sendNote(

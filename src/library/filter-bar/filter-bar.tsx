@@ -5,6 +5,7 @@ import {
   useEffectEvent,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -150,14 +151,24 @@ export function FilterBar({
   function onClear(event: MouseEvent) {
     // A new tab gets the page without filters.
     if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    wasCleared.current = true;
+    // Somebody else has dealt with it, such as a page that asks first.
+    if (event.defaultPrevented) return;
     if (clearHref !== undefined && !onChange) return;
     event.preventDefault();
     clear(Object.keys(values));
-    // It goes away, so the focus goes to the first of what it cleared.
+  }
+
+  // The link goes away, so the focus goes to the first of what it cleared.
+  const wasCleared = useRef(false);
+  useLayoutEffect(() => {
+    if (isAny || !wasCleared.current) return;
+    wasCleared.current = false;
+    if (document.activeElement !== document.body) return;
     form.current
       ?.querySelector<HTMLElement>("input[type=search], [data-filter]")
       ?.focus({ preventScroll: true });
-  }
+  }, [isAny]);
 
   const clearClass =
     "relative shrink-0 cursor-pointer touch-manipulation rounded-sm px-1 text-sm font-medium whitespace-nowrap underline decoration-border underline-offset-4 transition-colors duration-(--duration) ease-(--ease) select-none [-webkit-tap-highlight-color:transparent] hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-reduce:duration-150 pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-3";

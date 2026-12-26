@@ -30,7 +30,7 @@ export default defineComponent({
     "With onPageChange it doesn't leave the page. Without it the browser follows the link.",
     "It switches to the short form when its own box gets narrow, not the screen.",
   ],
-  version: "1.0.1",
+  version: "1.0.2",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

@@ -1,4 +1,5 @@
-import type { NoteQuery } from "./data/types";
+import type { NoteQuery, Role } from "./data/types";
+import { addDays, getMonday } from "./dates";
 
 /* The address of the list. What it says is what the page shows, so a link to a
    filtered list opens the same one. */
@@ -17,6 +18,18 @@ function pick<const T extends string>(from: readonly T[], text: unknown) {
 }
 
 export const readKind = (text: unknown) => pick(kinds, text);
+
+export const readRole = (text: unknown): Exclude<Role, "owner"> | undefined =>
+  pick(["lead", "member"], text);
+
+/** The Monday in the address of the week. Any other day leads to its Monday. */
+export function readWeek({ week }: Search) {
+  if (typeof week !== "string" || !/^2\d{3}-\d\d-\d\d$/.test(week)) return;
+  const time = Date.parse(`${week}T00:00Z`);
+  // There is no 31 June.
+  if (Number.isNaN(time) || addDays(week, 0) !== week) return;
+  return getMonday(week);
+}
 
 /** Leaves out whatever it doesn't know. */
 export function readQuery(search: Search): NoteQuery {

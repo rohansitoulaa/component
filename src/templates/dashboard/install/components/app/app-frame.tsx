@@ -19,8 +19,16 @@ import { SkipLink } from "@/templates/shared/components/site/skip-link";
 import { app } from "../../lib/app";
 import type { MenuItem } from "../../lib/app-type";
 import type { Counts, Me, Result } from "../../lib/data/types";
+import { may } from "../../lib/may";
 import { getNotesPath, readQuery } from "../../lib/query";
-import { AppProvider, useApp, type Actions, type Go } from "./app-context";
+import {
+  AppProvider,
+  sayProblem,
+  useApp,
+  useIsOnline,
+  type Actions,
+  type Go,
+} from "./app-context";
 import { ExampleBar } from "./example-bar";
 import { Icon } from "./icons";
 
@@ -33,6 +41,7 @@ export function AppFrame({
   base = "",
   go,
   refresh,
+  isOnline,
   children,
 }: {
   /** Left out while it isn't known yet. Then there is only the menu. */
@@ -45,6 +54,8 @@ export function AppFrame({
   /** The router does it, unless something else has to. */
   go?: Go;
   refresh?: () => void;
+  /** The browser says it, unless something else has to. */
+  isOnline?: boolean;
   children?: ReactNode;
 }) {
   const router = useRouter();
@@ -100,9 +111,12 @@ export function AppFrame({
     <>
       <SkipLink />
       <AppSidebar
-        brand={{ name: app.place, href: `${base}${app.menu.items[0].href}` }}
-        groups={[{ items: app.menu.items.map(toItem) }]}
-        endItems={app.menu.endItems.map(toItem)}
+        brand={{
+          name: me?.place.name ?? app.place,
+          href: `${base}${app.menu.items[0].href}`,
+        }}
+        groups={[{ items: getItems(app.menu.items, me).map(toItem) }]}
+        endItems={getItems(app.menu.endItems, me).map(toItem)}
         phoneBar={false}
         rememberAs="app-menu"
         linkComponent={SiteLink}
@@ -111,7 +125,9 @@ export function AppFrame({
         <ExampleBar />
         <main id="content" tabIndex={-1} className="outline-none">
           {value ? (
-            <AppProvider value={value}>{children}</AppProvider>
+            <AppProvider value={value} isOnline={isOnline}>
+              {children}
+            </AppProvider>
           ) : (
             children
           )}
@@ -122,6 +138,10 @@ export function AppFrame({
   );
 }
 
+/** What this person may open. Before anybody is known, only what is for all. */
+const getItems = (items: MenuItem[], me?: Me) =>
+  items.filter(({ right }) => !right || (me && may(me, right)));
+
 /** The bar and the title of a page. The menu, the search and the person are the same on each. */
 export function PageHeader(
   props: Pick<
@@ -129,13 +149,26 @@ export function PageHeader(
     "title" | "detail" | "actions" | "breadcrumbs"
   >,
 ) {
-  const { me, to } = useApp();
+  const { me, to, go, actions } = useApp();
+  const isOnline = useIsOnline();
+  const { signOut } = actions;
+  const pages = [
+    ...getItems(app.menu.items, me),
+    ...getItems(app.menu.endItems, me).filter(({ href }) =>
+      href.startsWith("/"),
+    ),
+  ];
   return (
     <AppHeader
       {...props}
       start={<AppSidebarButton />}
       searchLabel="Search notes"
-      searchItems={app.menu.items.map(({ label, href }) => ({
+      status={
+        isOnline
+          ? undefined
+          : "No connection. You can read what’s here. What you write waits until it’s back."
+      }
+      searchItems={pages.map(({ label, href }) => ({
         id: href,
         group: "Go to",
         label,
@@ -145,12 +178,24 @@ export function PageHeader(
       getSearchLabel={(q) => `Search all notes for “${q}”`}
       account={{
         name: me.name,
-        detail: `${me.does} at ${app.place}`,
+        detail: `${me.does} at ${me.place.name}`,
         items: [
           {
             label: "Notes you left",
             href: to(getNotesPath({ by: me.id, sort: "-written", page: 1 })),
           },
+          ...(signOut
+            ? [
+                {
+                  label: "Sign out",
+                  onSelect: async () => {
+                    const result = await signOut();
+                    if (result.ok) go(to("/sign-in"));
+                    else sayProblem(result, "You’re still signed in.");
+                  },
+                },
+              ]
+            : []),
         ],
       }}
       linkComponent={SiteLink}

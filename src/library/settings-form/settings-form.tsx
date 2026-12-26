@@ -9,8 +9,10 @@ import {
   useState,
   useSyncExternalStore,
   type ComponentProps,
+  type Dispatch,
   type FormEvent,
   type ReactNode,
+  type SetStateAction,
 } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "@/lib/utils";
@@ -117,6 +119,8 @@ export interface SettingsFormProps extends Omit<
   layout?: "beside" | "above";
   /** The browser asks before a page with something unsaved is closed. */
   warnOnLeave?: boolean;
+  /** Told when there is something unsaved, and when there isn't any more. Pass a function that stays the same. */
+  onUnsavedChange?: (isUnsaved: boolean) => void;
   /** Any of the words, to change or translate them. */
   texts?: Partial<SettingsTexts>;
 }
@@ -133,6 +137,7 @@ export function SettingsForm({
   danger,
   layout = "beside",
   warnOnLeave = true,
+  onUnsavedChange,
   texts,
   className,
   ...props
@@ -142,6 +147,9 @@ export function SettingsForm({
   const ItemHeading = `h${headingLevel + 2}` as "h3" | "h4";
   const words = { ...english, ...texts };
   const id = useId();
+  const [unsaved, setUnsaved] = useState<readonly string[]>([]);
+  const isUnsaved = unsaved.length > 0;
+  useEffect(() => onUnsavedChange?.(isUnsaved), [onUnsavedChange, isUnsaved]);
   const dangerTitle = useRef<HTMLHeadingElement>(null);
   const row = cn(
     "grid gap-4 border-t border-border py-8 md:py-10",
@@ -190,6 +198,7 @@ export function SettingsForm({
               onSave={onSave}
               action={action}
               warnOnLeave={warnOnLeave}
+              onUnsaved={setUnsaved}
               words={words}
             />
           </div>
@@ -246,10 +255,12 @@ function GroupForm({
   onSave,
   action,
   warnOnLeave,
+  onUnsaved,
   words,
 }: {
   group: SettingsGroup;
   labelledBy: string;
+  onUnsaved: Dispatch<SetStateAction<readonly string[]>>;
   words: SettingsTexts;
 } & Pick<SettingsFormProps, "onSave" | "action" | "warnOnLeave">) {
   const id = useId();
@@ -307,6 +318,12 @@ function GroupForm({
     addEventListener("beforeunload", ask);
     return () => removeEventListener("beforeunload", ask);
   }, [warnOnLeave, isChanged]);
+
+  useEffect(() => {
+    if (!isChanged) return;
+    onUnsaved((all) => [...all, group.id]);
+    return () => onUnsaved((all) => all.filter((each) => each !== group.id));
+  }, [onUnsaved, isChanged, group.id]);
 
   function change(name: string, value: string | boolean) {
     setEdits((before) => ({ ...before, [name]: value }));

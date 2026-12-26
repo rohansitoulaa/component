@@ -29,7 +29,7 @@ export default defineComponent({
     "Keep it to one action.",
     "The picture is hidden from screen readers, so nothing should depend on it.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

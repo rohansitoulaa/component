@@ -161,6 +161,12 @@ test("history: a long one folds in the middle, and is whole without scripts", ()
   assert.equal(page.match(/Monday/g).length, 1);
 });
 
+test("history: without scripts there is no form that leads nowhere", () => {
+  const getForm = (props) => /<form[^>]*>/.exec(app.history(props))[0];
+  assert.match(getForm({ onAdd() {} }), /noscript:hidden/);
+  assert.doesNotMatch(getForm({ action: "/api/notes" }), /noscript:hidden/);
+});
+
 test("history: a form only for those who may write", () => {
   assert.doesNotMatch(app.history({}), /<form/);
   assert.match(
@@ -193,4 +199,17 @@ test("app header: the line under the bar is there only with something to say", (
 test("a duration of 0 doesn't hide the number until the scripts come", () => {
   assert.match(app.count({}), /data-count-up="waiting"/);
   assert.match(app.count({ duration: 0 }), /data-count-up="ready"/);
+});
+
+test("a figure that couldn't be had is no zero", () => {
+  const html = app.stats({
+    items: [{ title: "Read", value: null, missingText: "Not counted" }],
+  });
+  assert.match(html, /Not counted/);
+  assert.doesNotMatch(html, />0</);
+});
+
+test("a bar without a title has no empty heading", () => {
+  assert.doesNotMatch(app.header({ title: undefined }), /<h1/);
+  assert.match(app.header(), /<h1/);
 });

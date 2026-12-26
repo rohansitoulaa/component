@@ -9,17 +9,28 @@ export function addDays(day: string, count: number) {
   return new Date(time).toISOString().slice(0, 10);
 }
 
+/** Making one takes long, and a list asks for thousands of times. */
+const clocks = new Map<string, Intl.DateTimeFormat>();
+
+function getClock(timeZone: string) {
+  const clock =
+    clocks.get(timeZone) ??
+    new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    });
+  clocks.set(timeZone, clock);
+  return clock;
+}
+
 /** What the clock at the place shows, as YYYY-MM-DDTHH:MM. */
 export function getLocalTime(timeZone: string, moment: string) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(moment));
+  const parts = getClock(timeZone).formatToParts(new Date(moment));
   const get = (type: string) =>
     parts.find((part) => part.type === type)?.value ?? "";
   return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
@@ -30,6 +41,19 @@ export function getLocalTime(timeZone: string, moment: string) {
 export function getNight(localTime: string, dayStartsAt: string) {
   const [day, time] = localTime.split("T");
   return time < dayStartsAt ? addDays(day, -1) : day;
+}
+
+/** The Monday of the week that a day is in. */
+export function getMonday(day: string) {
+  const weekday = new Date(`${day}T00:00Z`).getUTCDay();
+  return addDays(day, -((weekday + 6) % 7));
+}
+
+/** "Monday 7 to Sunday 13 June". */
+export function formatPeriod(from: string, until: string) {
+  const isOneMonth = from.slice(0, 7) === until.slice(0, 7);
+  const first = formatDay(from);
+  return `${isOneMonth ? first.replace(/ \S+$/, "") : first} to ${formatDay(until)}`;
 }
 
 const weekdays = "Sunday Monday Tuesday Wednesday Thursday Friday Saturday";

@@ -246,13 +246,13 @@ function Row({
         >
           {!isRead && <span className="sr-only">{words.unreadLabel}. </span>}
           <span className="grid">
-            <span className="col-start-1 row-start-1">
+            <span className="relative col-start-1 row-start-1">
               {href === undefined ? (
                 title
               ) : (
                 <Link
                   href={href}
-                  className="rounded-sm underline decoration-transparent underline-offset-4 transition-colors duration-(--duration) ease-(--ease) hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-reduce:duration-150"
+                  className="rounded-sm underline decoration-transparent underline-offset-4 transition-colors duration-(--duration) ease-(--ease) hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-reduce:duration-150 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2.5"
                 >
                   {title}
                 </Link>

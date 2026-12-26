@@ -19,6 +19,10 @@ export const countWords = (count: number, one: string, many = `${one}s`) =>
 export const countFigures = (count: number, one: string, many = `${one}s`) =>
   `${count.toLocaleString("en")} ${count === 1 ? one : many}`;
 
+/** Enough to say that one isn't finished. Only a letter to it says more. */
+export const isEmail = (text: string) =>
+  text.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text);
+
 export const getFirstName = (name: string) => name.split(" ")[0];
 
 /** Notes longer than this don't arrive. */

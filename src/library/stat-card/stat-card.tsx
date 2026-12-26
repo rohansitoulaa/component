@@ -199,8 +199,10 @@ export interface StatCardProps extends Omit<
   title: ReactNode;
   /** The heading's level on the page. */
   headingLevel?: 2 | 3 | 4 | 5 | 6;
-  /** The number. Changing it counts from the old value. */
-  value: number;
+  /** The number. Changing it counts from the old value. Null is one that couldn't be had, which isn't a zero. */
+  value: number | null;
+  /** Stands there instead of it. */
+  missingText?: string;
   /** How the number is written, such as `{ style: "currency", currency: "EUR" }`. */
   format?: Intl.NumberFormatOptions;
   /** The language numbers are written for. */
@@ -231,6 +233,7 @@ export function StatCard({
   title,
   headingLevel = 3,
   value,
+  missingText = "No figure",
   format,
   locale = "en",
   change,
@@ -249,10 +252,13 @@ export function StatCard({
     maximumFractionDigits: 1,
     signDisplay: "exceptZero",
   });
-  const length = new Intl.NumberFormat(locale, format).format(value).length;
+  const isMissing = value === null || !Number.isFinite(value);
+  const length = isMissing
+    ? missingText.length
+    : new Intl.NumberFormat(locale, format).format(value).length;
   // As it is shown, so a change that reads 0% gets no arrow.
   const shown =
-    change === undefined || !Number.isFinite(change)
+    isMissing || change === undefined || !Number.isFinite(change)
       ? undefined
       : Math.round(change * 10) / 10;
   const good = shown !== undefined && shown > 0 === (goodWhen === "up");
@@ -284,19 +290,24 @@ export function StatCard({
           <p
             className={cn(
               "font-semibold tracking-tight",
-              length > 13
+              isMissing && "text-muted-foreground",
+              isMissing || length > 13
                 ? "text-xl"
                 : length > 8
                   ? "text-3xl"
                   : "text-4xl @sm:text-5xl",
             )}
           >
-            <CountUp
-              value={value}
-              locale={locale}
-              format={format}
-              duration={duration / 1000}
-            />
+            {isMissing ? (
+              missingText
+            ) : (
+              <CountUp
+                value={value}
+                locale={locale}
+                format={format}
+                duration={duration / 1000}
+              />
+            )}
           </p>
           {shown !== undefined && (
             <p className="flex flex-wrap items-center gap-x-1.5 text-sm">

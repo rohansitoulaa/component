@@ -478,10 +478,10 @@
     }
   },
   "dashboard": {
-    "state": "b246c43b3a66",
-    "light": "dashboard-light-a64983fdf6eb.webp",
+    "state": "e91beee51d2d",
+    "light": "dashboard-light-be33b2ade0af.webp",
     "height": 750,
-    "dark": "dashboard-dark-e376bf63c99a.webp"
+    "dark": "dashboard-dark-1603204d5009.webp"
   },
   "call-to-action": {
     "state": "97f9746e3cbc",
@@ -541,6 +541,16 @@
     "heights": {
       "fine": { "phone": 746, "tablet": 1226, "desktop": 1280 },
       "coarse": { "phone": 746, "tablet": 1226, "desktop": 1280 }
+    }
+  },
+  "sign-in-form": {
+    "state": "267bf0d7583b",
+    "light": "sign-in-form-light-77a99abc4c00.webp",
+    "height": 295,
+    "dark": "sign-in-form-dark-965efd3a082d.webp",
+    "heights": {
+      "fine": { "phone": 354, "tablet": 354, "desktop": 354 },
+      "coarse": { "phone": 354, "tablet": 354, "desktop": 354 }
     }
   }
 }

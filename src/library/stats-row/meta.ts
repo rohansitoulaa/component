@@ -29,7 +29,7 @@ export default defineComponent({
     "It follows its own width, so it also fits beside App Sidebar.",
     "The figures are made up.",
   ],
-  version: "1.0.1",
+  version: "1.1.0",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",
