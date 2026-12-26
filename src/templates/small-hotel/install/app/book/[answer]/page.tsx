@@ -1,7 +1,7 @@
+import { nightProblems } from "@/templates/shared/lib/nights";
 import type { Metadata } from "next";
 import { AnswerPage } from "../../../components/site/answer-page";
 import { hotel } from "../../../lib/hotel";
-import { nightProblems } from "../../../lib/stay";
 
 export const metadata: Metadata = {
   title: `${hotel.copy.nav.book} | ${hotel.name}`,

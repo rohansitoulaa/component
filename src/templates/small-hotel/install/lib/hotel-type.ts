@@ -1,3 +1,4 @@
+import type { Booking, BookingAddress } from "@/templates/shared/lib/hand-over";
 import type {
   Photo,
   Question,
@@ -31,30 +32,6 @@ export type Room = {
   /** Where a booking system opens this room, with the same gaps as in `booking`. */
   bookingAddress?: BookingAddress;
 };
-
-export type BookingAddress = {
-  /** Without nights: "https://app.mews.com/distributor/<id>". */
-  address: string;
-  /**
-   * With nights, when the system can do that. The gaps are {arrive}, {leave},
-   * {nights} and {guests}: "https://...?mewsStart={arrive}&mewsEnd={leave}".
-   */
-  withNights?: string;
-};
-
-export type Engine = {
-  /** A booking system, which knows what is free. */
-  kind: "engine";
-  /** How it writes days. Without it, YYYY-MM-DD. */
-  dateFormat?: "YYYY-MM-DD" | "DD/MM/YYYY" | "MM/DD/YYYY";
-} & BookingAddress;
-
-export type Booking =
-  | {
-      /** The `owner` reads the question and writes back. */
-      kind: "request";
-    }
-  | Engine;
 
 export type Tide = {
   /** Local time, as YYYY-MM-DDTHH:MM. */

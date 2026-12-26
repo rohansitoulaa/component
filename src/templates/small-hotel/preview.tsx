@@ -2,6 +2,7 @@
 
 import { DemoFonts } from "@/gallery/demo-fonts";
 import type { TemplatePreviewProps } from "@/registry/define-template";
+import { getToday } from "@/templates/shared/lib/nights";
 import { headings, text } from "./demos/tidewaiter-fonts";
 import { AnswerPage } from "./install/components/site/answer-page";
 import { BookPage } from "./install/components/site/book-page";
@@ -12,7 +13,6 @@ import { NotFoundPage } from "./install/components/site/not-found-page";
 import { RoomPage } from "./install/components/site/room-page";
 import { RoomsPage } from "./install/components/site/rooms-page";
 import type { Demo } from "./install/components/site/site-frame";
-import { getToday } from "./install/lib/dates";
 import { hotel as tidewaiter } from "./install/lib/hotel";
 import type { Hotel } from "./install/lib/hotel-type";
 import { hasPage } from "./install/lib/rooms";

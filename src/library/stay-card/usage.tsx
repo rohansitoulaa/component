@@ -2,11 +2,13 @@ import Image from "next/image";
 import { StayCard } from "./stay-card";
 
 type CabinProps = {
+  /** From the server, with cleaning and tax. */
+  total: number;
   savedByMe: boolean;
   save: (saved: boolean) => void;
 };
 
-export function Cabin({ savedByMe, save }: CabinProps) {
+export function Cabin({ total, savedByMe, save }: CabinProps) {
   return (
     <StayCard
       name="Kettle Creek Cabin"
@@ -29,7 +31,7 @@ export function Cabin({ savedByMe, save }: CabinProps) {
       ]}
       place="Woodstock, New York"
       details="Sleeps 4, with a stove and a fire pit"
-      price={164}
+      total={total}
       nights={3}
       defaultSaved={savedByMe}
       onSavedChange={save}

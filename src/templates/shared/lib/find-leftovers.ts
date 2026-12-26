@@ -13,6 +13,8 @@ const madeUpNumbers = [
   // British ones, with 0 or the country code: 01632 960, 07700 900,
   // 020 7946 0 and 0808 157 0.
   /(?<!\d)(?:44|0)(?:1632960\d{3}|7700900\d{3}|2079460\d{3}|8081570\d{3})(?!\d)/,
+  // The one that Germany keeps for films, in Munich: 089 99998.
+  /(?<!\d)(?:490?|0)8999998\d{3}(?!\d)/,
 ];
 
 const isMadeUpNumber = (text: string) => {

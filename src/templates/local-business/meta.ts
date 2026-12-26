@@ -47,7 +47,7 @@ export default defineTemplate({
     "Another trade needs its own photos and words first, then `look`, a theme and a font. Wrenlow in the preview is this template with all five changed.",
     "The business, people, prices and reviews in it are made up. The photos are samples from Unsplash.",
   ],
-  version: "1.2.2",
+  version: "1.2.3",
   added: "2026-12-26",
   updated: "2026-12-26",
   demos: [

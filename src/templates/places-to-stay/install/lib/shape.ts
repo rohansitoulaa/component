@@ -1,0 +1,25 @@
+import type { Place, Shape } from "./places-type";
+
+/** How many houses somebody still reads without a filter, and on one page. */
+const mostToRead = 15;
+const mostOnOnePage = 60;
+
+/**
+ * What the site is made of, by the houses that are there. Nobody sets anything
+ * for it. The areas come in the order in which they first stand in the data.
+ */
+export function getShape(places: Pick<Place, "area" | "road">[]): Shape {
+  const areas = [...new Set(places.map(({ area }) => area))];
+  const isLarge = places.length > mostOnOnePage;
+  return {
+    first: isLarge ? "areas" : "list",
+    hasFilters: places.length > mostToRead,
+    ...(isLarge && { perPage: 24 }),
+    groups: areas.map((area) => {
+      const inside = places.filter((place) => place.area === area);
+      // One house alone on a road is no order.
+      const onRoad = inside.filter(({ road }) => road).length;
+      return { area, count: inside.length, hasRoad: onRoad > 1 };
+    }),
+  };
+}

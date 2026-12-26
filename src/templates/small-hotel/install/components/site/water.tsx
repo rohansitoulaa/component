@@ -3,7 +3,7 @@
 import { TideTile } from "@/library/bento-grid/bento-grid";
 import { useNow } from "@/templates/shared/components/site/use-now";
 import type { Clock } from "@/templates/shared/lib/site";
-import { getLocalTime } from "../../lib/dates";
+import { getLocalTime } from "@/templates/shared/lib/nights";
 import { getWater, type NearTides } from "../../lib/tides";
 
 /** The water of today, once the page knows what day it is. */

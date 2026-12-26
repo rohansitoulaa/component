@@ -20,6 +20,8 @@ export type ProfileListingItem = Pick<
   | "place"
   | "details"
   | "price"
+  | "total"
+  | "nights"
   | "saved"
   | "defaultSaved"
   | "onSavedChange"
@@ -39,7 +41,7 @@ export interface ProfileListingProps extends Omit<
   about?: ReactNode;
   /** The average out of five, and how many it comes from. Leave it out while there are none. */
   rating?: { value: number; count: number; href?: string };
-  /** Said in place of the rating while there are no reviews. */
+  /** Said in place of the rating while there are no reviews. With null there is neither. */
   noRating?: ReactNode;
   /** The words for the number of reviews. */
   ratingLabel?: (count: number) => string;
@@ -97,6 +99,7 @@ export function ProfileListing({
   const shown = showsAll ? listings : listings.slice(0, showFirst);
   const rest = listings.length - shown.length;
   const hasRating = rating && rating.count > 0;
+  const showsRating = hasRating || (noRating !== null && noRating !== false);
   const numbers = new Intl.NumberFormat(locale);
   const average = new Intl.NumberFormat(locale, {
     minimumFractionDigits: 1,
@@ -149,58 +152,62 @@ export function ProfileListing({
               )}
             </div>
           </div>
-          <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-6 border-y border-border py-6 md:mt-12 md:flex md:gap-x-16">
-            <div className="flex min-w-0 flex-col-reverse justify-end">
-              <dt className="text-sm text-muted-foreground">
-                {!hasRating ? (
-                  noRating
-                ) : rating.href ? (
-                  <Link
-                    href={rating.href}
-                    className="relative rounded-sm underline decoration-border underline-offset-4 transition-colors duration-(--duration) ease-(--ease) hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-reduce:duration-150 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-3.5"
-                  >
-                    {reviews}
-                  </Link>
-                ) : (
-                  reviews
-                )}
-              </dt>
-              <dd className="flex items-center gap-1.5 text-2xl font-semibold tabular-nums">
-                <svg
-                  aria-hidden
-                  viewBox="0 0 20 20"
-                  fill={hasRating ? "currentColor" : "none"}
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinejoin="round"
-                  className="size-5 shrink-0"
+          {(showsRating || facts.length > 0) && (
+            <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-6 border-y border-border py-6 md:mt-12 md:flex md:gap-x-16">
+              {showsRating && (
+                <div className="flex min-w-0 flex-col-reverse justify-end">
+                  <dt className="text-sm text-muted-foreground">
+                    {!hasRating ? (
+                      noRating
+                    ) : rating.href ? (
+                      <Link
+                        href={rating.href}
+                        className="relative rounded-sm underline decoration-border underline-offset-4 transition-colors duration-(--duration) ease-(--ease) hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-reduce:duration-150 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-3.5"
+                      >
+                        {reviews}
+                      </Link>
+                    ) : (
+                      reviews
+                    )}
+                  </dt>
+                  <dd className="flex items-center gap-1.5 text-2xl font-semibold tabular-nums">
+                    <svg
+                      aria-hidden
+                      viewBox="0 0 20 20"
+                      fill={hasRating ? "currentColor" : "none"}
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinejoin="round"
+                      className="size-5 shrink-0"
+                    >
+                      <path d="m10 2.2 2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z" />
+                    </svg>
+                    {hasRating ? (
+                      <>
+                        {average.format(rating.value)}
+                        <span className="sr-only"> / 5</span>
+                      </>
+                    ) : (
+                      <span aria-hidden>0</span>
+                    )}
+                  </dd>
+                </div>
+              )}
+              {facts.map(({ value, label }, index) => (
+                <div
+                  key={index}
+                  className="flex min-w-0 flex-col-reverse justify-end"
                 >
-                  <path d="m10 2.2 2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z" />
-                </svg>
-                {hasRating ? (
-                  <>
-                    {average.format(rating.value)}
-                    <span className="sr-only"> / 5</span>
-                  </>
-                ) : (
-                  <span aria-hidden>0</span>
-                )}
-              </dd>
-            </div>
-            {facts.map(({ value, label }, index) => (
-              <div
-                key={index}
-                className="flex min-w-0 flex-col-reverse justify-end"
-              >
-                <dt className="text-sm text-pretty wrap-anywhere text-muted-foreground">
-                  {label}
-                </dt>
-                <dd className="text-2xl font-semibold wrap-anywhere tabular-nums">
-                  {value}
-                </dd>
-              </div>
-            ))}
-          </dl>
+                  <dt className="text-sm text-pretty wrap-anywhere text-muted-foreground">
+                    {label}
+                  </dt>
+                  <dd className="text-2xl font-semibold wrap-anywhere tabular-nums">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
           <ListHeading className="mt-10 text-2xl font-semibold tracking-[-0.02em] text-balance wrap-anywhere md:mt-14 md:text-3xl">
             {listingsTitle}
           </ListHeading>

@@ -1,6 +1,6 @@
 import { RequestAnswer } from "@/templates/shared/components/site/request-answer";
+import type { NightProblem } from "@/templates/shared/lib/nights";
 import type { Hotel } from "../../lib/hotel-type";
-import type { NightProblem } from "../../lib/stay";
 import { SiteFrame, type Demo } from "./site-frame";
 
 /** What the forms lead to where scripts are off. */

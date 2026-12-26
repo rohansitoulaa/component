@@ -199,3 +199,28 @@ test("a day that ended while the page was open is said to be over", async () => 
   await run(`(${click})("[type=submit]"); rest()`);
   assert.equal(await run(`asked[1].arrive`), "2027-03-02");
 });
+
+test("one total for these people and nights, up to the confirmation", async () => {
+  // 90 or 80 a night, 40 for cleaning, and 2 for each of them a night.
+  const getTotal = `({ nights, guests, room }) =>
+    nights * (room === "a" ? 90 : 80) + 40 + 2 * guests * nights`;
+  await run(
+    `ask({ getTotal: ${getTotal}, defaultStay: { arrive: "2027-03-10", leave: "2027-03-12" } }); rest()`,
+  );
+  const text = () => run(`document.querySelector("form").innerText`);
+  assert.match(await text(), /£228[^]*£208/);
+
+  // A third person, and then the other room.
+  await run(
+    `document.querySelector('form [aria-label=Increase]').click(); rest()`,
+  );
+  assert.match(await text(), /£232[^]*£212/);
+  await run(`document.querySelectorAll("[type=radio]")[1].click(); rest()`);
+  await run(`type("name", "Nell"); type("email", "n@post.example"); rest()`);
+  await run(`(${click})("[type=submit]"); rest()`);
+  const { total, guests } = await run(`asked[0]`);
+  assert.deepEqual({ total, guests }, { total: 212, guests: 3 });
+  const page = await run(`document.body.innerText`);
+  assert.match(page, /£212/);
+  assert.doesNotMatch(page, /£160|£180/);
+});

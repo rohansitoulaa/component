@@ -1,4 +1,4 @@
-import { addDays, getToday } from "./dates";
+import { addDays, getToday } from "@/templates/shared/lib/nights";
 import type { Hotel, Tide, Tides } from "./hotel-type";
 
 /**

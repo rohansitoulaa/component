@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { getMetadata } from "@/templates/shared/lib/site";
+import { getToday } from "@/templates/shared/lib/nights";
 import { BookPage } from "../../components/site/book-page";
 import { getBookingAddress } from "../../lib/booking";
-import { getToday } from "../../lib/dates";
 import { hotel } from "../../lib/hotel";
 import { sendRequest } from "../../lib/send-request";
 import { readStay } from "../../lib/stay";

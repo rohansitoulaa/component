@@ -9,7 +9,9 @@ const folder = "../templates/small-hotel";
 const install = `${folder}/install`;
 const { hotel } = await import(`${install}/lib/hotel.ts`);
 const { getTides } = await import(`${install}/lib/tides.ts`);
-const { nightProblems, readStay } = await import(`${install}/lib/stay.ts`);
+const { readStay } = await import(`${install}/lib/stay.ts`);
+const { getClosedNights, getToday, isDay, nightProblems } =
+  await import("../templates/shared/lib/nights.ts");
 const { trapField } = await import("../templates/shared/lib/trap.ts");
 
 const { NODE_ENV } = process.env;
@@ -205,9 +207,6 @@ test("no file for the browser reads the whole hotel or its tides", () => {
 /* The nights in an address. */
 
 const { getBookingAddress } = await import(`${install}/lib/booking.ts`);
-const { getClosedNights, getToday, isDay } = await import(
-  `${install}/lib/dates.ts`
-);
 
 test("nights that make no sense are dropped, and the rest stays", () => {
   const read = (search) => readStay(search, hotel, today);

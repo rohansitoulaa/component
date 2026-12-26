@@ -37,7 +37,7 @@ export default defineTemplate({
     "Read the answers about cancelling, dogs and stairs aloud to the owner. They are promises, and no test can check them.",
     "The hotel, its people, rooms, prices and tides are made up. The photos are samples from Unsplash.",
   ],
-  version: "1.2.0",
+  version: "1.2.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   demos: [
@@ -60,7 +60,7 @@ export default defineTemplate({
     },
   ],
   mainFile: "lib/hotel.ts",
-  typeFiles: ["lib/hotel-type.ts", "lib/site-type.ts"],
+  typeFiles: ["lib/hotel-type.ts", "lib/hand-over.ts", "lib/site-type.ts"],
   steps: getWebsiteSteps({
     mainFile: "lib/hotel.ts",
     facts:

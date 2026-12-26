@@ -24,10 +24,21 @@ const photos = [
   },
 ];
 
-export default function Demo(props: DemoProps<typeof meta>) {
+/** What the cabin costs on top, once. */
+const cleaning = 45;
+
+export default function Demo({
+  hasNights,
+  price,
+  nights,
+  ...props
+}: DemoProps<typeof meta>) {
   return (
     <StayCard
       {...props}
+      price={price}
+      nights={nights}
+      total={hasNights ? price * nights + cleaning : undefined}
       className="max-w-xs"
       photos={photos.map(({ id, alt }, index) => (
         <Image

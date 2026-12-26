@@ -87,14 +87,16 @@ export interface StayCardProps extends Omit<
   place?: ReactNode;
   /** A short line, such as how many it sleeps. */
   details?: ReactNode;
-  /** The price of one night. */
-  price: number;
+  /** The price of one night, while nobody has picked nights. */
+  price?: number;
   /** The words after the price. */
   priceUnit?: string;
-  /** How many nights the guest is looking for. From 2, the total shows too. */
+  /** What these guests pay for these nights, with cleaning, tax and every other fee that nobody can refuse. It takes the place of `price`. The card never works it out. */
+  total?: number;
+  /** How many nights the total is for. */
   nights?: number;
-  /** The words for the total. */
-  formatTotal?: (nights: number, total: string) => string;
+  /** The words after the total. */
+  formatNights?: (nights: number) => string;
   /** A currency code such as USD, EUR or NPR. */
   currency?: string;
   /** The language the price is written for. */
@@ -120,8 +122,10 @@ export function StayCard({
   details,
   price,
   priceUnit = "a night",
+  total,
   nights = 1,
-  formatTotal = (count, total) => `${total} for ${count} nights`,
+  formatNights = (count) =>
+    count === 1 ? "for one night" : `for ${count} nights`,
   currency = "USD",
   locale = "en",
   saved,
@@ -149,6 +153,7 @@ export function StayCard({
   const several = photos.length > 1;
   const last = Math.max(photos.length - 1, 0);
   const current = Math.min(index, last);
+  const amount = total ?? price;
   const money = new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
@@ -381,19 +386,14 @@ export function StayCard({
               </p>
             )}
           </div>
-          <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
-            <span>
+          {amount !== undefined && (
+            <p className="text-sm">
               <span className="text-lg font-semibold tabular-nums">
-                {money.format(price)}
+                {money.format(amount)}
               </span>{" "}
-              {priceUnit}
-            </span>
-            {nights > 1 && (
-              <span className="text-muted-foreground tabular-nums">
-                {formatTotal(nights, money.format(price * nights))}
-              </span>
-            )}
-          </p>
+              {total === undefined ? priceUnit : formatNights(nights)}
+            </p>
+          )}
         </div>
       </div>
     </article>

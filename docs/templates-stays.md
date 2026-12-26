@@ -34,21 +34,21 @@ Why this one:
 
 "Varnside" and "Varntal" were searched on 2026-12-26 and nothing by that name came up. A place called Vahrn exists in South Tyrol, so the copy never says which country the valley is in. Search once more before building. Phone numbers come from [the range the German regulator keeps for films](https://bundesnetzagentur.de/DE/Fachthemen/Telekommunikation/Nummerierung/DramaNumbers/artikel.html), +49 89 99998 000 to 999. Resi has +49 89 99998 114.
 
-**The voice** counts minutes and says what is odd about a house. "The stairs to the two top rooms are nearly a ladder." Never cosy, stunning, hidden gem.
+**The voice** counts minutes and says what is odd about a house. "The stairs to the two top rooms are steep, with a rail on each side." Never cosy, stunning, hidden gem.
 
-| Up  | House           | Sleeps | June, a night | Cleaning | Owner        | Odd about it                         |
-| --- | --------------- | ------ | ------------- | -------- | ------------ | ------------------------------------ |
-| 4   | Weir House      | 6      | €140          | €70      | The Lechners | Saturday to Saturday in summer       |
-| 6   | The Smithy      | 4      | €96           | €55      | Burgi        | The floor slopes to the door         |
-| 9   | Trough House    | 8      | €168          | €90      | Burgi        | Four nights at least                 |
-| 11  | Green Shutters  | 5      | €118          | €60      | Ilse         | The river is loud at night. No dogs  |
-| 14  | Toni's Balcony  | 2      | €72           | €40      | Toni         | One room, and the balcony is larger  |
-| 17  | The Schoolhouse | 6      | €132          | €70      | The parish   | The clock stands at ten past nine    |
-| 21  | Under the Tooth | 7      | €148          | €75      | Burgi        | The stairs are nearly a ladder       |
-| 24  | Sunny Side      | 4      | €124          | €60      | Sepp         | The path from the bus is steep       |
-| 27  | Two Barns       | 10     | €210          | €110     | Toni         | No phone signal in either            |
-| 31  | Behind the Wood | 2      | €78           | €40      | Moni         | The tarmac ends two minutes before   |
-| 34  | Last Stop       | 4      | €109          | €60      | Ilse         | The bus turns round under the window |
+| Up  | House           | Sleeps | June, a night | Cleaning | Owner        | Odd about it                          |
+| --- | --------------- | ------ | ------------- | -------- | ------------ | ------------------------------------- |
+| 4   | Weir House      | 6      | €140          | €70      | The Lechners | Saturday to Saturday in summer        |
+| 6   | The Smithy      | 4      | €96           | €55      | Burgi        | The floor slopes to the door          |
+| 9   | Trough House    | 8      | €168          | €90      | Burgi        | Four nights at least                  |
+| 11  | Green Shutters  | 5      | €118          | €60      | Ilse         | The river is loud at night. No dogs   |
+| 14  | Toni's Balcony  | 2      | €72           | €40      | Toni         | One room, and the balcony is larger   |
+| 17  | The Schoolhouse | 6      | €132          | €70      | The parish   | The clock stands at a minute past ten |
+| 21  | Under the Tooth | 7      | €148          | €75      | Burgi        | The stairs are steep, two rails       |
+| 24  | Sunny Side      | 4      | €124          | €60      | Sepp         | The path from the bus is steep        |
+| 27  | Two Barns       | 10     | €210          | €110     | Toni         | No phone signal in either             |
+| 31  | Behind the Wood | 2      | €78           | €40      | Moni         | The tarmac ends two minutes before    |
+| 34  | Last Stop       | 4      | €109          | €60      | Ilse         | The bus turns round under the window  |
 
 The visitor tax is €2 an adult and night. A dog costs €20 for the stay. The clock stands at Thursday 20 May 2027, 20:10. The search in the example is Friday 11 to Monday 14 June, four adults.
 
@@ -87,13 +87,13 @@ So the site has three jobs: say what fits, put three side by side, and send one 
 
 | #   | What                                                                                                                                                                                                                                 | Where                                             |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| 1   | **`stay-card` works out a wrong total.** It is nights times price, so cleaning and tax are missing. It gets `total`, and with it says that and nothing else. The same in `ProfileListingItem`                                        | `stay-card.tsx`, `profile-listing.tsx`            |
+| 1   | **`stay-card` works out a wrong total.** It is nights times price, so cleaning and tax are missing. It gets `total` with `nights`, says that and nothing else, and never works one out. The same in `ProfileListingItem`             | `stay-card.tsx`, `profile-listing.tsx`            |
 | 2   | **`contact-booking` does the same.** It gets `getTotal(stay)`. The hotel doesn't need it                                                                                                                                             | `contact-booking.tsx`                             |
 | 3   | **What a night is moves to shared:** all of `dates.ts`, from `stay.ts` `isStay`, `NightProblem` and `BookAnswer`, from `booking.ts` `writeDay` and the filling of gaps in an address. They take the few fields they need, no `Hotel` | `shared/lib/nights.ts`, `shared/lib/hand-over.ts` |
 | 4   | **`profile-listing` without a rating** shows a star and a 0. It has to be possible to leave both out                                                                                                                                 | `profile-listing.tsx`                             |
 | 5   | The made-up numbers from section 1 are known to the search for leftovers                                                                                                                                                             | `madeUpNumbers`                                   |
 
-`Result`, `chooseApi` and the example that never mixes with real data come from the dashboard. A public site has no `signIn`, so its door only chooses between `example` and `own`.
+`Result`, `chooseApi` and the example that never mixes with real data come from the dashboard. A public site has no `signIn`, so its door only chooses between the `file` and `own`.
 
 ## 4. The pages
 
@@ -122,8 +122,8 @@ Six, and the answers to a question. Held back: a blog, offers, an account, a pag
 
 | Part              | Content                                                                                                                                                                                                |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Photos            | One large and two small, "All 9 photos" opens `photo-gallery`. On a phone `photo-carousel` from edge to edge                                                                                           |
-| Title             | "Under the Tooth". "The Tooth is the rock behind it, and the sun is gone from the garden by five. The stairs to the two top rooms are nearly a ladder."                                                |
+| Photos            | One large and two small. From four on, "All 4 photos" opens `photo-gallery`; with two there is one small one, with one it is alone. On a phone `photo-carousel` from edge to edge                      |
+| Title             | "Under the Tooth". "The Tooth is the mountain behind it, and the sun is gone from the garden by five. The stairs to the two top rooms are steep, with a rail on each side."                            |
 | `RoadStrip`, new  | The road lying down: station, swimming place, "Here, 21 min up", last stop                                                                                                                             |
 | Facts, a `<dl>`   | Beds by room, heat, dogs, signal, steps from the bus to the door, washing, what isn't there ("No dishwasher")                                                                                          |
 | Rules             | `questions`, all open: arrive from 16:00, leave by 10:00, "Quiet after ten, sound carries across the river.", cancelling                                                                               |
@@ -152,7 +152,7 @@ The bus with a link to its real timetable, by car and when the road is closed, t
 
 ### Who has the keys, `/keys`, and an owner, `/owners/burgi`
 
-Resi and what she does when the heating stops at eleven at night. Then the seven owners with their houses. An owner with two houses or more gets a page with `profile-listing`. No faces: a door, a workbench, hands.
+Resi and what she does when the heating stops at eleven at night. Then the seven owners with their houses. An owner with two houses or more gets a page with `profile-listing`. No faces: a house, or a door with keys in it.
 
 ## 5. What it really costs
 
@@ -167,18 +167,25 @@ export type Fee = {
   per: "stay" | "night" | "person-night" | "adult-night" | "dog-stay";
 };
 
-/** Every line, and their sum. Or why there is none. */
-export type Cost =
-  | { ok: true; lines: { name: string; amount: Cents }[]; total: Cents }
-  | { ok: false; why: NightProblem | "no-price-yet" };
+/** `amount` is `count` times `each`, so a page can say "3 nights at €148". */
+export type CostLine = { count: number; each: Cents; amount: Cents } & (
+  { what: "night" | "week" } | { what: "fee"; name: string }
+);
 
-export function getCost(place: Place, stay: Stay): Cost;
+/** Every line, and their sum. Or why there is none, and nights near by. */
+export type Cost =
+  | { ok: true; lines: CostLine[]; total: Cents }
+  | { ok: false; why: Reason; instead?: Nights };
+
+export function getCost(place: Place, stay: Stay, terms: Terms): Cost;
 ```
 
+- **`terms` are today and the fees of the site.** The tax and the dog cost the same in all eleven houses, so they are in `varnside.ts` and no house can lack them. `getCost` asks the rules first: nights that can't be had have a reason and never a sum.
+- **`getOffer(place, wish, terms)` is what pages call.** It answers with the total, with "from" when there are no nights, or with the reason.
 - **Under the Tooth:** 3 × €148 = €444, cleaning €75, tax 4 × 3 × €2 = €24. All of it €543.
 - The seven in the list: Smithy 367, Green Shutters 438, Schoolhouse 490, Under the Tooth 543, Sunny Side 456, Two Barns 764, Last Stop 411.
 - **Prices go by night,** so a stay over two seasons adds up both. A `week` price counts for every full seven nights inside its season.
-- **Without nights** it is "from €253 for 3 nights, 2 of you", which is the Smithy in January at €62 a night, the cheapest stay that somebody could really ask for in the next twelve months, with everything in. `getCheapest` tries the days and passes them through the same rules. Never "from €96 a night".
+- **Without nights** it is "from €253 for 3 nights, 2 of you", which is the Smithy in January at €62 a night, the cheapest stay that somebody could really ask for in the next twelve months, with everything in. `getCheapest` tries the days and passes them through the same rules. Of two that cost the same it is the earlier one. Never "from €96 a night".
 - **A dog** is in the total as soon as it is in the search.
 - **A deposit** stands under the total: "And €200 held back, returned within a week." It isn't in the sum.
 - **Something to choose**, such as a second load of wood, is on the page of the house with its price, never picked already.
@@ -193,7 +200,8 @@ export function getCost(place: Place, stay: Stay): Cost;
 | Every price and fee                                                           | "All of it €543"                            | What others paid                  | "Was", "20% off", crossed out numbers                  |
 | Who owns it                                                                   | "Burgi was born here"                       | What guests thought               | Stars, "guest favourite", an average                   |
 
-- **Reasons are the hotel's**, `too-short`, `closed` and `over`, with four more: `wrong-day`, `too-many-people`, `no-dogs`, `no-price-yet`. `getWhyNot(place, stay)` answers with the reason and the nearest nights within a week that fit.
+- **Reasons are the hotel's**, `too-short`, `closed` and `over`, with four more: `wrong-day`, `too-many-people`, `no-dogs`, `no-price-yet`. `getWhyNot(place, stay, terms)` answers with the first reason and the nearest nights that fit: at most a week earlier or later, never fewer nights than somebody asked for. A day of moving counts as much as a night more. For too many people or a dog there are none, because no other night has more beds.
+- **The day of changing** holds for coming and for leaving. Weir House is Saturday to Saturday, and with only a day of arrival somebody could leave on a Tuesday. The other rules are those of the season somebody arrives in.
 - **Handing over:** `booking` is a request or an engine, as in the hotel, and each house can have an address of its own with the same gaps. With an engine "Ask" becomes "See if it's free", because that page knows. The price there has to be the same as here, so the build prints one stay to check by hand.
 - **Reviews** use the `Review` type that exists, with `source`. Made-up ones aren't in the example at all. Real ones are words with a name and a month, on the page of the house. There is no field for stars.
 - **Later, not now:** the calendars that owners have elsewhere could say "Somebody has those nights". That is safe to say even when the calendar is an hour old. "Free" from the same calendar isn't.
@@ -221,6 +229,8 @@ install/
     owners.ts
     places-type.ts
     data/api.ts        every question, as one type
+    data/file.ts       the answers from places.ts
+    data/door.ts       file or own, never a mix
     data/index.ts      the door, "server-only"
     data/own.ts        for an agency with its own system
     cost.ts  rules.ts  shape.ts  search.ts  send-request.ts  leftovers.ts  fonts.ts
@@ -240,18 +250,21 @@ export type Place = {
   bedrooms: { name: string; beds: string }[];
   dogs: number;
   facts: { name: string; text: string }[];
-  /** The first is the house from outside. */
-  photos: [Photo, ...Photo[]];
+  /** The first is the house from outside. None is allowed, see "No photo yet" in section 9. */
+  photos: Photo[];
   seasons: {
     from: string;
     until: string;
     night: Cents;
     week?: Cents;
     minNights: number;
-    /** 6 is Saturday. Without it, any day. */
-    arriveOn?: number;
+    /** People arrive and leave on it. 6 is Saturday. Without it, any day. */
+    changeOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   }[];
+  /** Of this house. Those of every house are in the site's file. */
   fees: Fee[];
+  /** To choose, and in no total: a second load of wood. */
+  extras?: { name: string; amount: Cents }[];
   deposit?: { amount: Cents; text: string };
   closed?: { from: string; until: string }[];
   rules: Question[];
@@ -262,15 +275,18 @@ export type Api = {
   /** Both groups, each with cost or reason. The page is only of those that fit. */
   getPlaces(search: Search): Promise<Result<PlacePage>>;
   getPlace(slug: string): Promise<Result<Place>>;
-  /** In the order asked for. One that is gone is left out, and named. */
-  getSome(slugs: string[], stay?: Stay): Promise<Result<PlaceWithCost[]>>;
+  /** In the order asked for. One that isn't let any more is in `gone`. */
+  getSome(
+    slugs: string[],
+    wish: Wish,
+  ): Promise<Result<{ places: PlaceWithCost[]; gone: string[] }>>;
   getOwners(): Promise<Result<Owner[]>>;
 };
 ```
 
 - **The default is the file.** Up to sixty houses need no server, and the pages are built once. Only `/` with a search, `/side-by-side` and `/ask` are made when asked for.
 - **`own.ts`** is there for an agency. It throws nothing, answers with `failed`, and never falls back to the file.
-- **The address** is `?arrive=2027-06-11&leave=2027-06-14&adults=4&children=0&dogs=0&area=&bedrooms=&sort=price&page=2`. `readSearch` drops what can't be right, as `readStay` does. No name and no email is ever in it.
+- **The address** is `?arrive=2027-06-11&leave=2027-06-14&adults=4&children=0&dogs=0&area=&bedrooms=&sort=price&page=2`. `readSearch` drops what can't be right, as `readStay` does. `sort=price` needs nights: each "from" is for other nights, so they can't be compared. No name and no email is ever in it.
 - **Children count for beds and not for the tax.** Babies are a sentence in the message.
 - **Kept houses** are slugs in `sessionStorage`, gone with the tab. `/side-by-side` has them in the address.
 
@@ -338,35 +354,42 @@ Lowest contrast on background, card, popover, secondary, muted, accent and mark,
 
 ## 11. Photos
 
-About 30 new ones: eleven houses from outside, four more for three of them, two inside for the rest where there are any, the valley, the bus or a road, a key in a hand. The others show their number of photos honestly.
+29, all in [photos.md](photos.md) under "Varnside" with photographer, page and the part to keep, and in `src/lib/photos.ts` under the same names. Each was looked at large, and its page says "Free to use under the Unsplash License".
 
-**Do they belong to one valley?** Put all of them on one sheet, small, and take out what fails:
+**Do they belong to one valley?** What fails one of these is out, and so is a new one:
 
 1. **Roof and wall:** dark boards or shingles, flat roofs of wood, stone or sheet, a stone or white base. No thatch, no red tiles, no log cabin with round logs, which is America.
 2. **Height:** meadow, spruce, grey rock above. No palm, no lake as wide as a sea, no vineyard.
-3. **Season:** grass is green and leaves are on. No snow on the ground. It is June in the example.
-4. **No place people know.** No famous peak, church or waterfall. An image search for each valley and mountain photo. If the first page names a village, it goes.
+3. **Season:** grass is green and leaves are on. No snow on the ground, also not through a window. It is June in the example.
+4. **No place people know.** No famous peak, church or waterfall, no museum, no inn with its name on the wall. Judged by the photo's page, its description and what can be seen when it is large. If you can't tell, take another.
 5. **Looks lived in:** glass in the windows, a path, no fallen roof. Nobody sleeps in a hay barn.
 6. **Inside fits outside:** wood from the same region, one lamp colour. No room twice, not even from another side in another house.
 7. **The words are written after the photo.** Shutters in a name are the colour of the shutters.
 
-**Candidates**, seen small on one sheet on 2026-12-26, all found under Unsplash's filter "Free". Still to do for each: open its page, note the photographer and the licence, look at it large, and point 4. The address is `https://images.unsplash.com/photo-` and the id.
+| For             | Photos                                                                                      | How many |
+| --------------- | ------------------------------------------------------------------------------------------- | -------- |
+| The site        | `valley-road` on the first page, `valley-farm`, `valley-river`, `door-keys` for Resi's page | 4        |
+| Weir House      | `weir-house`, `weir-balcony`                                                                | 2        |
+| The Smithy      | `smithy`, `smithy-stove`                                                                    | 2        |
+| Trough House    | `trough-house`, `trough`                                                                    | 2        |
+| Green Shutters  | `green-shutters`, `green-shutters-yard`, `green-shutters-bed`, `green-shutters-table`       | 4        |
+| Toni's Balcony  | `tonis-balcony`, `tonis-table`                                                              | 2        |
+| The Schoolhouse | `schoolhouse`, `schoolhouse-clock`                                                          | 2        |
+| Under the Tooth | `tooth`, `tooth-stairs`, `tooth-bed`                                                        | 3        |
+| Sunny Side      | `sunny-side`, `sunny-side-wood`                                                             | 2        |
+| Two Barns       | `two-barns`                                                                                 | 1        |
+| Behind the Wood | `behind-the-wood`, `behind-the-wood-track`, `behind-the-wood-table`                         | 3        |
+| Last Stop       | `last-stop`, `last-stop-window`                                                             | 2        |
 
-| For             | Id                                                                                                                                                   | Shows                                                                              |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| The valley      | `1780270206874-2d9fc1e19057`                                                                                                                         | Village at the end of a narrow valley. **Check first**, it may be a known one      |
-| Weir House      | `1758998075945-84aee2cf6a48`                                                                                                                         | Two houses, balconies full of flowers                                              |
-| The Smithy      | `1789414297773-fff501706cfc`                                                                                                                         | Plastered walls, old beams, mountains behind                                       |
-| Trough House    | `1784235405941-4df3720a0959`                                                                                                                         | Shingled house, a long wooden trough                                               |
-| Green Shutters  | `1779561357909-0a2d0d0ca8a7`                                                                                                                         | Dark house with green shutters, morning haze                                       |
-| Toni's Balcony  | `1692802039484-b237faff30fb`                                                                                                                         | One window and a balcony over the woods                                            |
-| The Schoolhouse | `1751938570845-0c15fec74837`                                                                                                                         | A row of windows with curtains, red flowers                                        |
-| Under the Tooth | `1764612701889-1459d8a74073`                                                                                                                         | Shingled house below a rock. **Check the rock**                                    |
-| Sunny Side      | `1787948259325-29132ed78465`                                                                                                                         | House above a gorge, snow far away. **Check**                                      |
-| Two Barns       | `1758800783113-0394be4ae98b`                                                                                                                         | Two long roofs on a steep meadow                                                   |
-| Behind the Wood | `1787941464222-f9b7bec5af33`                                                                                                                         | Low house before dark spruces. **Its page names Grindelwald**, so probably another |
-| Last Stop       | `1773529472042-ed4bc495eb05`                                                                                                                         | Black houses under a high face. **Check**                                          |
-| Inside          | `1790793206908-e44cc8d0dd5d`, `1742728572950-585516ec2425`, `1763588122480-a0825618c781`, `1667064123490-ea4a2914d475`, `1699629208190-672f7ef56d7b` | Bed and lantern, window and lamp, sheepskin, bunk beds, iron bed                   |
+The first one named is the house from outside. Two Barns has one photo and shows one.
+
+**What the photos change in the words,** also in `places.ts`:
+
+- **Trough House:** no trunk along the front. "A hollowed trunk with running water lies in the grass beside the house, and it runs all night. Four nights at least, all year."
+- **The Schoolhouse:** "Two classrooms, one stove. The clock on the wall has said a minute past ten since 1974." There are curtains at every window, so what isn't there is "No desks any more".
+- **Under the Tooth:** the Tooth is a mountain, not a rock, and the stairs are steep, not a ladder. The sentence is in section 4.
+
+**Not there:** a bus. The two that fit the road have the company, the number and the plate on them. Nor hands or a workbench for the owners, so an owner's page starts with a house.
 
 ## 12. New parts, and parts that grow
 
@@ -430,7 +453,7 @@ Besides section 3: `photo-gallery` gets `layout="lead"`, one large and two small
 | **Stars**                                 | No component gets `rating`. No `aggregateRating` in the page's data                                                                                                                                                                 |
 | **Pressure**                              | No countdown, no "was", no number of people looking. The same search as above                                                                                                                                                       |
 | **Where an empty house stands**           | No coordinates, street or key box in HTML, scripts or JSON. No photo in `public` with a position inside                                                                                                                             |
-| **An owner's own number or email**        | Only Resi's are on the site. A test puts an email into an owner and looks for it in every page                                                                                                                                      |
+| **An owner's own number or email**        | Only Resi's are on the site. The type of an owner has no field for either, and a test looks through the file                                                                                                                        |
 | **A request to somebody else**            | A browser test opens every page and lists the hosts: its own, and in the example Unsplash through Next. No map, no font service                                                                                                     |
 | **Somebody thinks they've booked**        | The words of the hotel's test, on `/ask` and all its answers                                                                                                                                                                        |
 | **A question that disappears**            | Without `REQUEST_URL` in production, or with a system that is down, the page shows the number                                                                                                                                       |

@@ -2,10 +2,17 @@
 
 import { postForm } from "@/templates/shared/lib/post-form";
 import { isTrapped } from "@/templates/shared/lib/trap";
-import { countNights, getClosedNights, getToday, isDay } from "./dates";
+import {
+  countNights,
+  getClosedNights,
+  getToday,
+  isDay,
+  isStay,
+  type BookAnswer,
+} from "@/templates/shared/lib/nights";
 import { hotel } from "./hotel";
 import { getOtherChoices } from "./rooms";
-import { isStay, readGuests, type BookAnswer } from "./stay";
+import { readGuests } from "./stay";
 
 /** The most nights the calendar lets somebody pick. */
 const mostNights = 366;

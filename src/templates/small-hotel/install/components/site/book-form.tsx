@@ -8,8 +8,9 @@ import {
 import { cn } from "@/lib/utils";
 import { trapField } from "@/templates/shared/lib/trap";
 import { getRingBack, type Clock } from "@/templates/shared/lib/site";
+import type { BookAnswer } from "@/templates/shared/lib/nights";
 import type { Copy, Hotel } from "../../lib/hotel-type";
-import type { BookAnswer, Stay } from "../../lib/stay";
+import type { Stay } from "../../lib/stay";
 
 /**
  * The calendar of the section, with every word replaced that would claim to

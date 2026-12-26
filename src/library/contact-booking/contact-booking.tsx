@@ -49,7 +49,7 @@ export type ContactBookingRequest = ContactBookingStay & {
   guests: number;
   name: string;
   email: string;
-  /** With `upTo` it is the least it can cost. */
+  /** The nights without any fee, unless `getTotal` says otherwise. With `upTo` it is the least it can cost. */
   total: number;
   /** What stands in the hidden field of `trap`. Send nothing then, and let the promise fail: it can be a person whose browser filled it in, and they need the number. */
   trapped?: string;
@@ -135,6 +135,11 @@ export interface ContactBookingProps extends Omit<
   /** The fewest nights, or a rule by the day of arrival. */
   minNights?: number | ((arrive: string) => number);
   maxGuests?: number;
+  /** What a room costs for this stay, with cleaning, tax and every other fee that nobody can refuse. Without it the total is the price a night times the nights, so give it as soon as there is a fee. It isn't asked about a room with `upTo`. */
+  getTotal?: (
+    stay: ContactBookingStay &
+      Pick<ContactBookingRequest, "nights" | "guests" | "room">,
+  ) => number;
   /** Nights that are picked at the start. */
   defaultStay?: ContactBookingStay;
   /** The `id` of the room that is picked at the start. */
@@ -197,6 +202,7 @@ export function ContactBooking({
   shortcuts = [],
   minNights = 1,
   maxGuests = 4,
+  getTotal,
   defaultStay,
   defaultRoom,
   onlyDefaultRoom = false,
@@ -326,7 +332,21 @@ export function ContactBooking({
   // Once it doesn't fit, the others have to be there.
   const onlyRoom = isAlone && !!room && room.id === defaultRoom;
   const lost = !!picked && !!stay && !free.includes(picked);
-  const total = room ? nights * room.price : 0;
+  /** The total for a room as `getTotal` knows it. */
+  const getKnown = ({ id, upTo }: ContactBookingRoom) =>
+    getTotal && stay && upTo === undefined
+      ? getTotal({ ...stay, nights, guests: people, room: id })
+      : undefined;
+  const known = room && getKnown(room);
+  const total = known ?? (room ? nights * room.price : 0);
+  /** It is only "from" while it is worked out from a price that is. */
+  const isFrom = known === undefined && room?.from;
+  const showRoomPrice = (entry: ContactBookingRoom) => {
+    const all = getKnown(entry);
+    return all === undefined
+      ? showNightly(entry)
+      : `${showPrice(all)}, ${words.nights(nights)}`;
+  };
 
   /** The next stay as long as this one that somebody can have. */
   const other =
@@ -581,7 +601,7 @@ export function ContactBooking({
           roomName: room.name,
           image: room.image,
           price: room.price,
-          from: room.from,
+          from: isFrom,
           upTo: room.upTo,
         });
       }
@@ -1033,12 +1053,12 @@ export function ContactBooking({
                                   </span>
                                   {action && !ready && (
                                     <span className="hidden noscript:inline">
-                                      {showNightly(entry)}
+                                      {showRoomPrice(entry)}
                                     </span>
                                   )}
                                 </>
                               ) : (
-                                showNightly(entry)
+                                showRoomPrice(entry)
                               )}
                             </span>
                           </span>
@@ -1156,7 +1176,7 @@ export function ContactBooking({
                           )}
                         >
                           {room.upTo === undefined
-                            ? showPrice(total, room.from)
+                            ? showPrice(total, isFrom)
                             : showRange(room.price, room.upTo)}
                         </span>
                         <span className="block text-sm text-muted-foreground">

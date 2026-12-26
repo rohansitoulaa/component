@@ -24,9 +24,10 @@ export default defineComponent({
   notes: [
     "Photos swipe on touch, drag with a mouse and move with the arrow keys or the arrow buttons.",
     "The text sits on a plate over the lower part of each photo, so keep the subject in the upper half.",
+    "Once nights are picked, give it the total. Work it out where the fees are known, with cleaning, tax and everything else that nobody can refuse. A price that grows on the next page loses people, and in many places it isn't allowed.",
     "The card grows when the text needs more room than its shape gives.",
   ],
-  version: "1.0.1",
+  version: "2.0.0",
   added: "2026-12-25",
   updated: "2026-12-26",
   options: {
@@ -44,6 +45,7 @@ export default defineComponent({
       step: 1,
       default: 164,
     },
+    hasNights: { type: "switch", label: "Nights are picked", default: true },
     nights: {
       type: "slider",
       label: "Nights",

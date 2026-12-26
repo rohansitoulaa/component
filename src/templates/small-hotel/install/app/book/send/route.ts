@@ -1,6 +1,6 @@
 import { readForm } from "@/templates/shared/lib/read-form";
+import type { BookAnswer } from "@/templates/shared/lib/nights";
 import { sendRequest } from "../../../lib/send-request";
-import type { BookAnswer } from "../../../lib/stay";
 
 /** Takes the form where scripts are off, and leads to the answer. */
 export async function POST(request: Request) {

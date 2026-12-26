@@ -1,10 +1,13 @@
 import { Questions } from "@/library/questions/questions";
 import { SitePhoto } from "@/templates/shared/components/site/site-photo";
 import { getClock } from "@/templates/shared/lib/site";
-import { getClosedNights } from "../../lib/dates";
+import {
+  getClosedNights,
+  type BookAnswer,
+} from "@/templates/shared/lib/nights";
 import type { Hotel } from "../../lib/hotel-type";
 import { getOtherChoices } from "../../lib/rooms";
-import type { BookAnswer, Stay } from "../../lib/stay";
+import type { Stay } from "../../lib/stay";
 import { getLowWaters, getTides } from "../../lib/tides";
 import { BookForm } from "./book-form";
 import { SiteFrame, type Demo } from "./site-frame";
