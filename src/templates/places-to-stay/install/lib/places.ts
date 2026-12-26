@@ -4,6 +4,9 @@ import type { Place, Season } from "./places-type";
    For other houses replace everything here, one house first with its fees, and
    look at its page and its total with the owner. */
 
+const photo = (id: string) =>
+  `https://images.unsplash.com/photo-${id}?w=2000&q=75&auto=format&fit=crop`;
+
 /** The times of the year in this valley. Resi hasn't set June 2028 yet. */
 const year = {
   winter2027: { from: "2027-01-07", until: "2027-03-31" },
@@ -43,7 +46,7 @@ const houseRules: Place["rules"] = [
     promise: true,
   },
   {
-    question: "What if we can�t come?",
+    question: "What if we can’t come?",
     answer:
       "Tell Resi two weeks before and you pay nothing. After that, half of it.",
     promise: true,
@@ -76,7 +79,18 @@ export const places: Place[] = [
       { name: "From the bus", text: "20 steps, all flat" },
       { name: "Not there", text: "No bath, only a shower" },
     ],
-    photos: [],
+    photos: [
+      {
+        src: photo("1758998075945-84aee2cf6a48"),
+        alt: "A white and dark wooden house with three rows of red flowers, a smaller dark house beside it",
+        focus: "40% 60%",
+      },
+      {
+        src: photo("1758998076685-d9006a7e7b8b"),
+        alt: "A balcony with red flowers, one tall spruce and the valley below",
+        focus: "75% 60%",
+      },
+    ],
     seasons: getSeasons(
       {
         winter: 92_00,
@@ -94,7 +108,7 @@ export const places: Place[] = [
   {
     slug: "the-smithy",
     name: "The Smithy",
-    line: "The old forge is the kitchen now. The floor slopes a hand�s width to the door.",
+    line: "The old forge is the kitchen now. The floor slopes a hand’s width to the door.",
     owner: "burgi",
     area: "The valley",
     road: { minutesUp: 6, stop: "Forge" },
@@ -110,7 +124,18 @@ export const places: Place[] = [
       { name: "From the bus", text: "9 steps" },
       { name: "Not there", text: "No dishwasher" },
     ],
-    photos: [],
+    photos: [
+      {
+        src: photo("1650303899900-fcb6abcf878c"),
+        alt: "A low house of grey stone with firewood along its wall, under cloud",
+        focus: "60% 65%",
+      },
+      {
+        src: photo("1697807713065-7147df19212b"),
+        alt: "A green iron stove with its door open and a brass kettle on top",
+        focus: "50% 55%",
+      },
+    ],
     seasons: getSeasons(
       {
         winter: 62_00,
@@ -145,7 +170,18 @@ export const places: Place[] = [
       { name: "From the bus", text: "31 steps" },
       { name: "Not there", text: "No television" },
     ],
-    photos: [],
+    photos: [
+      {
+        src: photo("1761415480388-6b7a5f452ef9"),
+        alt: "A wide dark wooden house across a meadow in flower, mountains in cloud behind it",
+        focus: "60% 58%",
+      },
+      {
+        src: photo("1626117746109-9c54b6d931ed"),
+        alt: "Water running from a wooden pipe into a hollowed trunk in long grass",
+        focus: "50% 50%",
+      },
+    ],
     seasons: getSeasons(
       {
         winter: 108_00,
@@ -179,9 +215,30 @@ export const places: Place[] = [
       { name: "Heat", text: "Radiators" },
       { name: "Signal", text: "Good in the whole house" },
       { name: "From the bus", text: "14 steps" },
-      { name: "Dogs", text: "None. Ilse�s cat lives in the shed" },
+      { name: "Dogs", text: "None. Ilse’s cat lives in the shed" },
     ],
-    photos: [],
+    photos: [
+      {
+        src: photo("1779561357909-0a2d0d0ca8a7"),
+        alt: "A dark house with green shutters and a white wall at the door, sun on the meadow",
+        focus: "25% 60%",
+      },
+      {
+        src: photo("1779561357945-3160c8bd9904"),
+        alt: "The same house from the other side, with a tall tree in blossom and an open shed",
+        focus: "70% 60%",
+      },
+      {
+        src: photo("1781781490874-5c8c46637ceb"),
+        alt: "Two pillows and two blankets in brown and white checks",
+        focus: "50% 75%",
+      },
+      {
+        src: photo("1770976015903-1fcb68c11df7"),
+        alt: "A glass on a wooden board, sun through it, on a red checked tablecloth",
+        focus: "45% 35%",
+      },
+    ],
     seasons: getSeasons(
       {
         winter: 76_00,
@@ -197,7 +254,7 @@ export const places: Place[] = [
   },
   {
     slug: "tonis-balcony",
-    name: "Toni�s Balcony",
+    name: "Toni’s Balcony",
     line: "One room, and the balcony is larger. You cook standing sideways.",
     owner: "toni",
     area: "The valley",
@@ -211,7 +268,18 @@ export const places: Place[] = [
       { name: "From the bus", text: "62 steps, steep at the end" },
       { name: "Not there", text: "No oven, two rings" },
     ],
-    photos: [],
+    photos: [
+      {
+        src: photo("1692802039484-b237faff30fb"),
+        alt: "A wooden house from the side, its balcony full of red flowers above a wooded gorge",
+        focus: "60% 62%",
+      },
+      {
+        src: photo("1797241137330-eb0fe56c9528"),
+        alt: "A small table and two chairs at the window, evening sun on the floor",
+        focus: "65% 50%",
+      },
+    ],
     seasons: getSeasons(
       {
         winter: 48_00,
@@ -234,7 +302,7 @@ export const places: Place[] = [
     road: { minutesUp: 17, stop: "School" },
     sleeps: 6,
     bedrooms: [
-      { name: "Teacher�s room", beds: "One double" },
+      { name: "Teacher’s room", beds: "One double" },
       { name: "Small classroom", beds: "Two singles" },
       { name: "Under the roof", beds: "Two singles" },
     ],
@@ -245,7 +313,18 @@ export const places: Place[] = [
       { name: "From the bus", text: "The bus stops at the door" },
       { name: "Not there", text: "No desks any more" },
     ],
-    photos: [],
+    photos: [
+      {
+        src: photo("1751938570845-0c15fec74837"),
+        alt: "Two rows of windows with white curtains in an old wooden wall, red flowers below",
+        focus: "50% 55%",
+      },
+      {
+        src: photo("1763357515661-1fc729dcc0f0"),
+        alt: "A black wall clock with painted flowers. It says a minute past ten",
+        focus: "50% 42%",
+      },
+    ],
     seasons: getSeasons(
       {
         winter: 84_00,
@@ -280,7 +359,23 @@ export const places: Place[] = [
       { name: "From the bus", text: "48 steps" },
       { name: "Not there", text: "No dishwasher" },
     ],
-    photos: [],
+    photos: [
+      {
+        src: photo("1600786288830-9f5d4bf1d516"),
+        alt: "A large house, stone below and dark wood above, a pointed wooded mountain behind it",
+        focus: "45% 60%",
+      },
+      {
+        src: photo("1634212926670-026e0b5df7bc"),
+        alt: "Steep wooden stairs seen from the top, a rail on each side",
+        focus: "40% 60%",
+      },
+      {
+        src: photo("1631805991633-eb01749753af"),
+        alt: "A bed with white linen against warm boards, one bare bulb",
+        focus: "60% 50%",
+      },
+    ],
     seasons: getSeasons(
       {
         winter: 94_00,
@@ -314,7 +409,18 @@ export const places: Place[] = [
       { name: "From the bus", text: "Eleven minutes on foot, all uphill" },
       { name: "Not there", text: "No way up by car after snow" },
     ],
-    photos: [],
+    photos: [
+      {
+        src: photo("1786911847221-83a20183a4f1"),
+        alt: "A red-brown wooden house with a shingle roof on a steep meadow",
+        focus: "45% 65%",
+      },
+      {
+        src: photo("1669407474788-b3e2e8b29f28"),
+        alt: "Firewood stacked along the wall, red geraniums and a basket above it",
+        focus: "50% 35%",
+      },
+    ],
     seasons: getSeasons(
       {
         winter: 79_00,
@@ -351,7 +457,13 @@ export const places: Place[] = [
       { name: "From the bus", text: "25 steps, across the meadow" },
       { name: "Not there", text: "No way between the barns under a roof" },
     ],
-    photos: [],
+    photos: [
+      {
+        src: photo("1758800783113-0394be4ae98b"),
+        alt: "Two low buildings with grey roofs side by side on a steep meadow, rock behind them",
+        focus: "50% 52%",
+      },
+    ],
     seasons: getSeasons(
       {
         winter: 136_00,
@@ -383,7 +495,23 @@ export const places: Place[] = [
       { name: "From the bus", text: "Four minutes on foot" },
       { name: "Not there", text: "No streetlight, so bring a torch" },
     ],
-    photos: [],
+    photos: [
+      {
+        src: photo("1659279839707-44339462f937"),
+        alt: "A small dark house and its shed at the edge of a spruce wood",
+        focus: "55% 70%",
+      },
+      {
+        src: photo("1777819766993-c0e5a678eb72"),
+        alt: "A gravel track through a meadow with dandelions",
+        focus: "45% 80%",
+      },
+      {
+        src: photo("1627992491080-793188b1cf1c"),
+        alt: "The corner of a thick wooden table and one chair in morning sun",
+        focus: "60% 75%",
+      },
+    ],
     seasons: getSeasons(
       {
         winter: 52_00,
@@ -416,7 +544,18 @@ export const places: Place[] = [
       { name: "From the bus", text: "3 steps" },
       { name: "Not there", text: "No parking. The bus needs the space" },
     ],
-    photos: [],
+    photos: [
+      {
+        src: photo("1630411931069-395c46adbee9"),
+        alt: "A road with one white line going up to a white and dark house, a green mountain behind it",
+        focus: "70% 60%",
+      },
+      {
+        src: photo("1628270081653-792456162b40"),
+        alt: "Three windows with lace curtains and a long box of flowers in a dark wooden wall",
+        focus: "50% 60%",
+      },
+    ],
     seasons: getSeasons(
       {
         winter: 70_00,

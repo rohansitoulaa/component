@@ -73,6 +73,11 @@ export type Owner = {
   line: string;
 };
 
+/** With all their houses, in the order of the road. */
+export type OwnerWithHouses = Owner & {
+  houses: Pick<Place, "slug" | "name" | "line">[];
+};
+
 /** What the sums and the data need to know about the site. */
 export type StaySite = Pick<
   Site,

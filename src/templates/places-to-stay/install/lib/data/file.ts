@@ -2,11 +2,15 @@ import { getToday } from "@/templates/shared/lib/nights";
 import { getOffer } from "../cost";
 import type {
   Owner,
+  OwnerWithHouses,
   Place,
+  PlacePage,
   PlaceWithCost,
+  Result,
   Search,
   StaySite,
   Terms,
+  Wish,
 } from "../places-type";
 import { getShape } from "../shape";
 import type { Api } from "./api";
@@ -37,24 +41,25 @@ function sortBy(sort: Search["sort"], offers: PlaceWithCost[]) {
   return offers;
 }
 
-/** Answers from the files, up to a few hundred houses. */
-export function createFile({
-  places,
-  owners,
-  site,
-}: {
+type Files = {
   places: Place[];
   owners: Owner[];
   site: Pick<StaySite, "now" | "timeZone" | "fees">;
-}): Api {
+};
+
+/** What the files answer, at once. The preview asks this one. */
+export function createAnswers({ places, owners, site }: Files) {
   const inOrder = sortByRoad(places);
   const shape = getShape(places);
   // Asked each time, because the site runs for longer than a day.
   const getTerms = (): Terms => ({ today: getToday(site), fees: site.fees });
 
   return {
-    async getPlaces(search) {
-      const { area, bedrooms = 0, sort } = search;
+    getPlaces({ area: asked, ...rest }: Search): Result<PlacePage> {
+      // Anybody can write an address. An area that isn't there is none.
+      const area = shape.groups.find((group) => group.area === asked)?.area;
+      const search = { ...rest, ...(area && { area }) };
+      const { bedrooms = 0, sort } = search;
       const terms = getTerms();
       const offers = inOrder
         .filter(
@@ -84,14 +89,17 @@ export function createFile({
       };
     },
 
-    async getPlace(slug) {
+    getPlace(slug: string): Result<Place> {
       const place = places.find((one) => one.slug === slug);
       return place
         ? { ok: true, data: place }
         : { ok: false, problem: "not-found" };
     },
 
-    async getSome(slugs, wish) {
+    getSome(
+      slugs: string[],
+      wish: Wish,
+    ): Result<{ places: PlaceWithCost[]; gone: string[] }> {
       const terms = getTerms();
       const found: PlaceWithCost[] = [];
       const gone: string[] = [];
@@ -103,8 +111,29 @@ export function createFile({
       return { ok: true, data: { places: found, gone } };
     },
 
-    async getOwners() {
-      return { ok: true, data: owners };
+    getOwners(): Result<OwnerWithHouses[]> {
+      return {
+        ok: true,
+        data: owners.map((owner) => ({
+          ...owner,
+          houses: inOrder.flatMap((place) =>
+            place.owner === owner.slug
+              ? { slug: place.slug, name: place.name, line: place.line }
+              : [],
+          ),
+        })),
+      };
     },
+  };
+}
+
+/** Answers from the files, up to a few hundred houses. */
+export function createFile(files: Files): Api {
+  const answers = createAnswers(files);
+  return {
+    getPlaces: async (search) => answers.getPlaces(search),
+    getPlace: async (slug) => answers.getPlace(slug),
+    getSome: async (slugs, wish) => answers.getSome(slugs, wish),
+    getOwners: async () => answers.getOwners(),
   };
 }

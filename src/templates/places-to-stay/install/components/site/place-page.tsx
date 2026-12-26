@@ -1,0 +1,247 @@
+import type { ReactNode } from "react";
+import { PhotoGallery } from "@/library/photo-gallery/photo-gallery";
+import { RoadStrip } from "@/library/road-list/road-list";
+import { StayCost } from "@/library/stay-cost/stay-cost";
+import { SiteLink } from "@/templates/shared/components/site/site-link";
+import { SitePhoto } from "@/templates/shared/components/site/site-photo";
+import { ThumbBar } from "@/templates/shared/components/site/thumb-bar";
+import { to } from "@/templates/shared/lib/site";
+import type { Agency } from "../../lib/agency-type";
+import { hasOwnPage } from "../../lib/owned";
+import type {
+  OwnerWithHouses,
+  PlaceWithCost,
+  Search,
+} from "../../lib/places-type";
+import { toHref } from "../../lib/search";
+import {
+  fill,
+  sayDogs,
+  sayMoney,
+  sayNights,
+  sayWho,
+  sayWhy,
+} from "../../lib/words";
+import { KeepBox } from "./keep";
+import { PageTitle, textLink } from "./page-section";
+import { manyPhotos, PlacePhotos } from "./place-photos";
+import { NightsBar, type Navigate } from "./search-bar";
+import { SiteFrame } from "./site-frame";
+
+export function PlacePage({
+  agency,
+  today,
+  search,
+  offer: { place, stay, cost },
+  owner,
+  navigate,
+}: {
+  agency: Agency;
+  today: string;
+  search: Search;
+  offer: PlaceWithCost;
+  owner?: OwnerWithHouses;
+  navigate?: Navigate;
+}) {
+  const { copy, locale, currency } = agency;
+  const { place: words } = copy;
+  const { slug, name, line, road, area, photos, deposit } = place;
+  const { arrive, leave } = search;
+  const path = `/places/${slug}`;
+  // Without nights in the search it is the cheapest stay.
+  const nights = stay ?? (arrive && leave ? { arrive, leave } : undefined);
+  const stops = agency.onTheWay.filter((stop) => stop.area === area);
+  const action = !cost.ok
+    ? undefined
+    : arrive
+      ? { label: words.ask, href: toHref(agency, "/ask", search, [slug]) }
+      : { label: words.pickNights, href: "#nights" };
+
+  return (
+    <SiteFrame agency={agency} current="houses">
+      <PlacePhotos place={place} label={words.allPhotos} />
+      <div className="px-4 py-8 md:px-8 md:py-12 xl:px-20">
+        <div className="mx-auto grid max-w-7xl gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_1fr]">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+              <PageTitle>{name}</PageTitle>
+              <KeepBox slug={slug} name={name} words={copy.keep} first={[]} />
+            </div>
+            <p className="mt-4 max-w-[56ch] text-lg text-pretty md:text-xl md:leading-relaxed">
+              {line}
+            </p>
+            {road && stops.length > 1 && (
+              <RoadStrip
+                className="mt-10"
+                at={road.minutesUp}
+                label={words.here}
+                stops={stops.map(({ minutesUp, name }) => ({
+                  at: minutesUp,
+                  label: name,
+                }))}
+              />
+            )}
+          </div>
+
+          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+            <div data-cost className="flex flex-col gap-4 lg:sticky lg:top-6">
+              <div id="nights" className="scroll-mt-6">
+                <NightsBar
+                  site={{ base: agency.base, locale }}
+                  path={path}
+                  search={search}
+                  today={today}
+                  isFolded={false}
+                  error={search.isOver ? copy.home.over : undefined}
+                  submitLabel={copy.place.seeCost}
+                  navigate={navigate}
+                  className="md:grid-cols-2 lg:grid-cols-2"
+                />
+              </div>
+              <StayCost
+                title={
+                  nights
+                    ? `${sayNights(nights, today)}, ${sayWho(search)}`
+                    : sayWho(search)
+                }
+                description={!arrive && cost.ok && words.example}
+                {...(cost.ok
+                  ? {
+                      lines: cost.lines,
+                      total: cost.total,
+                      after:
+                        deposit &&
+                        `${fill(words.deposit, { amount: sayMoney(agency, deposit.amount) })} ${deposit.text}`,
+                      note: arrive && words.note,
+                    }
+                  : {
+                      problem: sayWhy(agency, place, search, cost, today),
+                      suggestion: cost.instead && {
+                        label: fill(copy.why.try, {
+                          nights: sayNights(cost.instead, today),
+                        }),
+                        href: toHref(agency, path, {
+                          ...search,
+                          ...cost.instead,
+                        }),
+                      },
+                    })}
+                action={action}
+                locale={locale}
+                currency={currency}
+                linkComponent={SiteLink}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-12">
+            <section>
+              <SectionTitle>{words.factsTitle}</SectionTitle>
+              <dl className="mt-4 divide-y divide-border border-y border-border text-base md:text-lg">
+                <Fact name={words.bedsLabel}>
+                  {place.bedrooms.map((room) => (
+                    <span key={room.name} className="block">
+                      {room.name}: {room.beds}
+                    </span>
+                  ))}
+                </Fact>
+                {!place.facts.some((fact) => fact.name === words.dogsLabel) && (
+                  <Fact name={words.dogsLabel}>{sayDogs(place.dogs)}</Fact>
+                )}
+                {place.facts.map((fact) => (
+                  <Fact key={fact.name} name={fact.name}>
+                    {fact.text}
+                  </Fact>
+                ))}
+                {place.extras?.map((extra) => (
+                  <Fact key={extra.name} name={extra.name}>
+                    {sayMoney(agency, extra.amount)}
+                  </Fact>
+                ))}
+              </dl>
+            </section>
+            <section>
+              <SectionTitle>{words.rulesTitle}</SectionTitle>
+              <dl className="mt-4 space-y-6 text-base md:text-lg">
+                {place.rules.map(({ question, answer }) => (
+                  <div key={question}>
+                    <dt className="font-semibold text-pretty">{question}</dt>
+                    <dd className="mt-1 max-w-[60ch] text-pretty">{answer}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+            {owner && (
+              <section>
+                <SectionTitle>{words.ownerTitle}</SectionTitle>
+                <p className="mt-4 max-w-[60ch] text-base text-pretty md:text-lg">
+                  <strong className="font-semibold">{owner.name}.</strong>{" "}
+                  {owner.line}
+                </p>
+                {hasOwnPage(owner) && (
+                  <p className="mt-2 text-base md:text-lg">
+                    <SiteLink
+                      href={to(agency, `/owners/${owner.slug}`)}
+                      className={textLink}
+                    >
+                      {fill(
+                        owner.houses.length === 2
+                          ? words.ownerBoth
+                          : words.ownerAll,
+                        { count: owner.houses.length },
+                      )}
+                    </SiteLink>
+                  </p>
+                )}
+              </section>
+            )}
+          </div>
+        </div>
+      </div>
+      {photos.length >= manyPhotos && (
+        <PhotoGallery
+          id="photos"
+          title={fill(words.allPhotos, { count: `${photos.length}` })}
+          photos={photos.map((photo) => ({
+            image: (
+              <SitePhoto photo={photo} sizes="(min-width: 768px) 33vw, 100vw" />
+            ),
+            large: <SitePhoto photo={photo} sizes="100vw" />,
+            href: photo.src,
+            width: 4,
+            height: 3,
+          }))}
+        />
+      )}
+      {action && cost.ok && (
+        <ThumbBar
+          call={{
+            label: arrive
+              ? `${copy.keep.askNow}, ${sayMoney(agency, cost.total)}`
+              : words.pickNights,
+            href: action.href,
+          }}
+          // The cost on the screen says the same and more.
+          others="[data-cost] section a, #nights button[type=submit]"
+        />
+      )}
+    </SiteFrame>
+  );
+}
+
+function SectionTitle({ children }: { children: string }) {
+  return (
+    <h2 className="text-2xl font-semibold tracking-[-0.02em] text-balance md:text-3xl">
+      {children}
+    </h2>
+  );
+}
+
+function Fact({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-x-6 gap-y-1 py-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+      <dt className="font-semibold">{name}</dt>
+      <dd className="text-pretty">{children}</dd>
+    </div>
+  );
+}

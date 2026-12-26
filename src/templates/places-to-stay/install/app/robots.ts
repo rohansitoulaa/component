@@ -1,0 +1,15 @@
+import { getReport } from "@/templates/shared/lib/find-leftovers";
+import { getRobots } from "@/templates/shared/lib/launch";
+import { agency } from "../lib/agency";
+import { isReady, leftovers } from "../lib/leftovers";
+
+export default function robots() {
+  // A build makes this file once, and a layout many times over.
+  console.info(`\n${getReport(leftovers)}\n`);
+  if (!isReady) {
+    console.info(
+      "Read the facts and the rules of each house aloud to its owner.\n",
+    );
+  }
+  return getRobots(agency);
+}

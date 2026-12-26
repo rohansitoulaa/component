@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import test, { afterEach, mock } from "node:test";
+import { bundle } from "./bundle.mjs";
 import "./library.mjs";
 
-/* The sums and the rules of the template for places to stay. There is no page
-   yet. All money is in whole cents. */
+/* The template for places to stay: the sums, the rules and the pages. All money
+   is in whole cents. */
 
 const lib = "../templates/places-to-stay/install/lib";
 const shared = "../templates/shared/lib";
@@ -13,18 +16,20 @@ const { findMadeUp } = await import(`${shared}/find-leftovers.ts`);
 const { getCheapest, getCost, getOffer } = await import(`${lib}/cost.ts`);
 const { getWhyNot } = await import(`${lib}/rules.ts`);
 const { getShape } = await import(`${lib}/shape.ts`);
-const { readSearch, toQuery } = await import(`${lib}/search.ts`);
+const { readPlaces, readSearch, toHref, toQuery, usualParty } = await import(
+  `${lib}/search.ts`
+);
 const { places } = await import(`${lib}/places.ts`);
 const { owners } = await import(`${lib}/owners.ts`);
-const { varnside } = await import(`${lib}/varnside.ts`);
+const { agency } = await import(`${lib}/agency.ts`);
 const { createFile } = await import(`${lib}/data/file.ts`);
 const { chooseApi } = await import(`${lib}/data/door.ts`);
 const { own } = await import(`${lib}/data/own.ts`);
 
 /** Thursday 20 May 2027, 20:10. */
-const site = { ...varnside, now: "2027-05-20T20:10+02:00" };
+const site = { ...agency, now: "2027-05-20T20:10+02:00" };
 const today = getToday(site);
-const terms = { today, fees: varnside.fees };
+const terms = { today, fees: agency.fees };
 const find = (slug) => places.find((place) => place.slug === slug);
 
 const four = { adults: 4, children: 0, dogs: 0 };
@@ -509,8 +514,7 @@ test("your own data never falls back to the file", async () => {
 /* The search in an address. */
 
 test("what can't be right in an address is dropped, and the rest stays", () => {
-  const areas = ["The valley"];
-  const read = (params) => readSearch(params, { today, areas });
+  const read = (params) => readSearch(params, { today });
   const none = { adults: 2, children: 0, dogs: 0, page: 1 };
   assert.deepEqual(read({}), none);
   assert.deepEqual(
@@ -546,7 +550,6 @@ test("what can't be right in an address is dropped, and the rest stays", () => {
     { adults: "99" },
     { children: "-1" },
     { dogs: "many" },
-    { area: "Elsewhere" },
     { bedrooms: "0" },
     { sort: "stars" },
     // Three nights in one house and seven in another can't be compared.
@@ -561,7 +564,7 @@ test("what can't be right in an address is dropped, and the rest stays", () => {
 
 test("an old link keeps the people and says that its nights are over", () => {
   const old = { arrive: "2027-05-01", leave: "2027-05-04", adults: "3" };
-  assert.deepEqual(readSearch(old, { today, areas: [] }), {
+  assert.deepEqual(readSearch(old, { today }), {
     adults: 3,
     children: 0,
     dogs: 0,
@@ -571,7 +574,6 @@ test("an old link keeps the people and says that its nights are over", () => {
 });
 
 test("a search becomes an address and the same search again", () => {
-  const areas = ["The valley"];
   for (const one of [
     { adults: 2, children: 0, dogs: 0, page: 1 },
     search(),
@@ -579,12 +581,25 @@ test("a search becomes an address and the same search again", () => {
     search({ sort: "price", page: 3 }),
   ]) {
     const query = Object.fromEntries(new URLSearchParams(toQuery(one)));
-    assert.deepEqual(readSearch(query, { today, areas }), one);
+    assert.deepEqual(readSearch(query, { today }), one);
   }
   assert.equal(
     toQuery(search()),
     "arrive=2027-06-11&leave=2027-06-14&adults=4",
   );
+});
+
+test("up to three houses are in an address, each once, in their order", () => {
+  const href = toHref(site, "/ask", search(), ["last-stop", "the-smithy"]);
+  const query = new URL(href, "https://stays.example").searchParams;
+  assert.deepEqual(readPlaces(query.getAll("places")), [
+    "last-stop",
+    "the-smithy",
+  ]);
+  // The boxes of a form without scripts are one entry each.
+  assert.deepEqual(readPlaces(["a", "b", "a", "c", "d"]), ["a", "b", "c"]);
+  assert.deepEqual(readPlaces("a,,<b>,c"), ["a", "c"]);
+  assert.deepEqual(readPlaces(undefined), []);
 });
 
 /* How the site looks for how many houses. */
@@ -637,7 +652,7 @@ test("the houses are complete and can't contradict themselves", () => {
       assert.ok(Number.isInteger(amount) && amount > 0, slug);
     }
     // In one place only, or it is paid twice.
-    for (const { name } of varnside.fees)
+    for (const { name } of agency.fees)
       assert.ok(!fees.some((fee) => fee.name === name), slug);
     // Every night from the clock of the example to the end of May has a price
     // or is closed.
@@ -690,5 +705,483 @@ test("the numbers that Germany keeps for films are found", () => {
   for (const label of ["+49 89 99997 114", "+49 30 99998 114", "€89 99 998"]) {
     assert.equal(count(label), 0, label);
   }
-  assert.equal(findMadeUp(varnside.phone).length, 1);
+  assert.equal(findMadeUp(agency.phone).length, 1);
+});
+
+/* The pages. */
+
+const install = "../templates/places-to-stay/install";
+const { countHouses, hasOwnPage } = await import(`${lib}/owned.ts`);
+const { sayMoney } = await import(`${lib}/words.ts`);
+const { getPages } = await import(`${lib}/pages.ts`);
+const { getHouseChecks } = await import(`${lib}/leftovers.ts`);
+const { trapField } = await import(`${shared}/trap.ts`);
+
+const { NODE_ENV } = process.env;
+afterEach(() => {
+  mock.restoreAll();
+  delete process.env.REQUEST_URL;
+  delete agency.now;
+  if (NODE_ENV === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = NODE_ENV;
+});
+
+const pageNames = {
+  home: "HomePage",
+  place: "PlacePage",
+  side: "SidePage",
+  ask: "AskPage",
+  answer: "AnswerPage",
+  valley: "ValleyPage",
+  keys: "KeysPage",
+  owner: "OwnerPage",
+  "not-found": "NotFoundPage",
+  failed: "FailedPage",
+};
+const code = bundle(
+  `
+  import { renderToString } from "react-dom/server";
+  ${Object.entries(pageNames)
+    .map(
+      ([file, name]) =>
+        `import { ${name} } from "@/templates/places-to-stay/install/components/site/${file}-page";`,
+    )
+    .join("\n")}
+  globalThis.stayPages = {
+    ${Object.values(pageNames)
+      .map(
+        (name) => `${name}: (props) => renderToString(<${name} {...props} />)`,
+      )
+      .join(",\n")}
+  };
+`,
+  {
+    "next/image": `export default function Image({ src, alt }) {
+      return <img src={src} alt={alt} />;
+    }`,
+    "next/link": `export default function Link({ scroll, prefetch, replace, ...props }) {
+      return <a {...props} />;
+    }`,
+    "next/navigation": `export const useRouter = () => ({ push() {} });`,
+  },
+);
+new Function("require", code)(createRequire(import.meta.url));
+const pages = Object.fromEntries(
+  Object.entries(globalThis.stayPages).map(([name, render]) => [
+    name,
+    (props) => render(props).replaceAll("<!-- -->", ""),
+  ]),
+);
+/** What people read or hear, without the code round it. */
+const toText = (html) =>
+  [
+    html
+      .replaceAll(/<(script|style)[^>]*>.*?<\/\1>/gs, "")
+      .replaceAll(/<[^>]*>/g, "\n"),
+    ...[...html.matchAll(/(?:alt|aria-label|title)="([^"]*)"/g)].map(
+      ([, text]) => text,
+    ),
+  ].join("\n");
+
+const onSend = async () => ({ sent: true });
+const allOwners = (await api.getOwners()).data;
+const getData = async (one) => (await api.getPlaces(one)).data;
+const getSome = async (slugs, one) => (await api.getSome(slugs, one)).data;
+const shown = { agency: site, today };
+
+const renderHome = async (one) =>
+  pages.HomePage({ ...shown, page: await getData(one), kept: [] });
+const renderPlace = async (slug, one, more = {}) => {
+  const [offer] = (await getSome([slug], one)).places;
+  const owner = allOwners.find(({ slug }) => slug === offer.place.owner);
+  return pages.PlacePage({ ...shown, search: one, offer, owner, ...more });
+};
+const renderSide = async (slugs, one) =>
+  pages.SidePage({ ...shown, search: one, ...(await getSome(slugs, one)) });
+const renderAsk = async (slugs, one) =>
+  pages.AskPage({
+    ...shown,
+    search: one,
+    ...(await getSome(slugs, one)),
+    onSend,
+    action: "/ask/send",
+  });
+
+/** Every page in every state that an address can bring about. */
+async function renderAll() {
+  const no = { ...usualParty, page: 1 };
+  const three = ["the-smithy", "under-the-tooth", "last-stop"];
+  const all = {
+    "/": await renderHome(no),
+    "/ found": await renderHome(search()),
+    "/ by price": await renderHome(search({ sort: "price" })),
+    "/ none": await renderHome(search({ adults: 12 })),
+    "/ over": await renderHome({ ...no, isOver: true }),
+    "/side-by-side": await renderSide(three, search()),
+    "/side-by-side empty": await renderSide([], no),
+    "/side-by-side gone": await renderSide(
+      ["the-mill", "weir-house"],
+      search(),
+    ),
+    "/ask": await renderAsk(three, search()),
+    "/ask empty": await renderAsk([], no),
+    "/ask without nights": await renderAsk(["the-smithy"], no),
+    "/ask gone": await renderAsk(["the-mill", "the-smithy"], search()),
+    "/ask none": await renderAsk(["weir-house"], search()),
+    "/ask/sent": pages.AnswerPage({ ...shown, answer: { sent: true } }),
+    "/ask/not-sent": pages.AnswerPage({ ...shown, answer: { sent: false } }),
+    "/ask/not-sent-over": pages.AnswerPage({
+      ...shown,
+      answer: { sent: false, why: "over" },
+    }),
+    "/ask/not-sent-changed": pages.AnswerPage({
+      ...shown,
+      answer: { sent: false, why: "changed" },
+    }),
+    "/valley": pages.ValleyPage({ ...shown, houses: countHouses(allOwners) }),
+    "/keys": pages.KeysPage({ ...shown, owners: allOwners }),
+    "/404": pages.NotFoundPage(shown),
+    failed: pages.FailedPage(shown),
+  };
+  for (const { slug } of places) {
+    all[`/places/${slug}`] = await renderPlace(slug, no);
+    all[`/places/${slug} with nights`] = await renderPlace(slug, search());
+  }
+  for (const owner of allOwners.filter(hasOwnPage)) {
+    const { places: houses } = await getSome(
+      owner.houses.map(({ slug }) => slug),
+      no,
+    );
+    all[`/owners/${owner.slug}`] = pages.OwnerPage({ ...shown, owner, houses });
+  }
+  return all;
+}
+
+const claims =
+  /\b(free|available|availability|vacan\w*|left|last (one|house|chance)|popular|taken|fully booked|sold out|hurry|is yours|was €|people are|stars?|rating|reviews?)\b/i;
+
+test("no page says that a house is free or taken, has stars or hurries anybody", async () => {
+  for (const [path, html] of Object.entries(await renderAll())) {
+    // Rooms on the left side of a house, and water that never stops.
+    const text = toText(html).replaceAll(
+      /(ground floor|upstairs|top), left/gi,
+      "",
+    );
+    assert.doesNotMatch(text, claims, path);
+    assert.doesNotMatch(html, /aggregateRating|reviewRating|"offers"/, path);
+  }
+});
+
+test("only nothing is booked, wherever booking is named", async () => {
+  for (const [path, html] of Object.entries(await renderAll())) {
+    const rest = toText(html)
+      .replaceAll("You haven’t booked anything yet", "")
+      .replaceAll(/Nothing is booked|looks? in the book\b/g, "");
+    assert.doesNotMatch(
+      rest,
+      /\b(book(ed|ing)?|reserv\w*|confirm\w*)\b/i,
+      path,
+    );
+  }
+  const all = await renderAll();
+  assert.match(toText(all["/ask/sent"]), /You haven’t booked anything yet/);
+  assert.match(toText(all["/ask"]), /Nothing is booked and nothing is paid/);
+});
+
+test("one price: in the list, on the house, side by side, in the question and in what Resi gets", async () => {
+  agency.now = site.now;
+  process.env.REQUEST_URL = "https://forms.example/stays";
+  const fetched = mock.method(globalThis, "fetch", async () => ({ ok: true }));
+  mock.method(console, "info", () => {});
+  let compared = 0;
+  for (const one of makeSearches(200)) {
+    const { fits } = await getData(one);
+    // Without nights nothing can be asked for.
+    const three = one.arrive ? fits.slice(0, 3) : [];
+    if (three.length === 0) continue;
+    const slugs = three.map(({ place }) => place.slug);
+    const totals = three.map(({ cost }) => sayMoney(site, cost.total));
+    const has = (html, where) => {
+      for (const [index, total] of totals.entries())
+        assert.ok(html.includes(total), `${total} of ${slugs[index]} ${where}`);
+    };
+    has(await renderHome({ ...one, sort: undefined, page: 1 }), "in the list");
+    has(await renderSide(slugs, one), "side by side");
+    has(await renderAsk(slugs, one), "in the question");
+    const house = await renderPlace(slugs[0], one);
+    assert.ok(house.includes(totals[0]), `${totals[0]} on ${slugs[0]}`);
+
+    const form = new FormData();
+    const { adults, children, dogs, arrive, leave } = one;
+    for (const [key, value] of Object.entries({
+      ...{ adults, children, dogs, arrive, leave },
+      places: slugs.join(","),
+      name: "Hanna Beck",
+      email: "hanna@beck.example",
+      total: "1",
+    }))
+      form.set(key, String(value));
+    assert.deepEqual(await sendQuestion(form), { sent: true });
+    const { body } = fetched.mock.calls.at(-1).arguments[1];
+    assert.equal(
+      body.get("houses"),
+      three
+        .map(
+          ({ place }, index) => `${index + 1}. ${place.name}, ${totals[index]}`,
+        )
+        .join("\n"),
+    );
+    compared++;
+  }
+  assert.ok(compared > 50, `${compared} searches`);
+});
+
+test("no price is for a night, except in the sum", async () => {
+  for (const [path, html] of Object.entries(await renderAll()))
+    assert.doesNotMatch(toText(html), /€[\d.,]+ (a|per) night/i, path);
+});
+
+test("every house that doesn't fit is there with its reason", async () => {
+  for (const one of makeSearches(60)) {
+    const { others } = await getData(one);
+    const text = toText(await renderHome({ ...one, page: 1 }));
+    for (const { place, cost } of others) {
+      assert.equal(cost.ok, false);
+      assert.ok(text.includes(place.name), place.slug);
+    }
+    const reasons = text.match(
+      /people at most|No dogs\.|dogs? at most|[a-z]+ to [a-z]+ until|nights at least|Shut from|hasn’t set/gi,
+    );
+    assert.ok((reasons?.length ?? 0) >= others.length);
+  }
+  const none = toText(await renderHome(search({ adults: 12 })));
+  assert.match(none, /The most is ten, in Two Barns\./);
+});
+
+test("every page has one h1, and no dash, straight quote or broken letter", async () => {
+  for (const [path, html] of Object.entries(await renderAll()))
+    assert.equal(html.match(/<h1/g)?.length, 1, path);
+  const look = (value) => {
+    if (typeof value === "string") {
+      assert.doesNotMatch(value, /\uFFFD/);
+      if (!/^(https?|tel):/.test(value)) assert.doesNotMatch(value, /—|['"]/);
+    } else if (value && typeof value === "object")
+      Object.values(value).forEach(look);
+  };
+  [agency, places, owners].forEach(look);
+  const folder = new URL("../templates/places-to-stay/", import.meta.url);
+  for (const file of readdirSync(folder, { recursive: true })) {
+    if (/\.tsx?$/.test(file))
+      assert.ok(
+        !readFileSync(
+          new URL(file.replaceAll("\\", "/"), folder),
+          "utf8",
+        ).includes("\uFFFD"),
+        file,
+      );
+  }
+});
+
+test("the form posts, and no link or answer carries a name or address", async () => {
+  const html = await renderAsk(["the-smithy", "last-stop"], search());
+  const [form] = html.match(/<form [^>]*method="post"[^>]*>/i);
+  assert.match(form, /action="\/ask\/send"/);
+  assert.match(html, new RegExp(`<input[^>]*name="${trapField}"`));
+  assert.match(html, /name="places"[^>]*value="the-smithy,last-stop"/);
+
+  agency.now = site.now;
+  mock.method(console, "error", () => {});
+  mock.method(console, "info", () => {});
+  const { POST } = await import(`${install}/app/ask/send/route.ts`);
+  const post = async (changes) =>
+    (
+      await POST(
+        new Request("https://stays.example/ask/send", {
+          method: "POST",
+          body: ask(changes),
+        }),
+      )
+    ).headers.get("location");
+  process.env.REQUEST_URL = "https://forms.example/stays";
+  mock.method(globalThis, "fetch", async () => ({ ok: true }));
+  assert.equal(await post({}), "/ask/sent");
+  assert.equal(
+    await post({ arrive: "2027-05-01", leave: "2027-05-04" }),
+    "/ask/not-sent-over",
+  );
+  assert.equal(await post({ places: "the-mill" }), "/ask/not-sent-changed");
+  assert.equal(await post({ email: "hanna" }), "/ask/not-sent");
+});
+
+/* The question. */
+
+const { sendQuestion } = await import(`${lib}/send-question.ts`);
+
+function ask(changes = {}) {
+  const form = new FormData();
+  const all = {
+    ...{ ...june, adults: "4", children: "0", dogs: "0" },
+    places: "under-the-tooth,the-smithy",
+    name: "Hanna Beck",
+    email: "hanna@beck.example",
+    note: "A bad knee.",
+    ...changes,
+  };
+  for (const [key, value] of Object.entries(all)) form.set(key, value);
+  return form;
+}
+
+test("it posts the houses in order, the nights and who asks, and nothing else", async () => {
+  agency.now = site.now;
+  process.env.REQUEST_URL = "https://forms.example/stays";
+  const fetched = mock.method(globalThis, "fetch", async () => ({ ok: true }));
+  assert.deepEqual(await sendQuestion(ask({ card: "4242" })), { sent: true });
+  const [url, { body, method }] = fetched.mock.calls[0].arguments;
+  assert.equal(url, process.env.REQUEST_URL);
+  assert.equal(method, "POST");
+  assert.deepEqual(Object.fromEntries(body), {
+    houses: "1. Under the Tooth, €543\n2. The Smithy, €367",
+    nights: "11 to 14 June, 3 nights",
+    ...june,
+    people: "4 adults",
+    name: "Hanna Beck",
+    email: "hanna@beck.example",
+    note: "A bad knee.",
+  });
+});
+
+test("what can't be right isn't sent, and the answer says why", async () => {
+  agency.now = site.now;
+  process.env.REQUEST_URL = "https://forms.example/stays";
+  mock.method(console, "info", () => {});
+  const fetched = mock.method(globalThis, "fetch", async () => ({ ok: true }));
+  for (const wrong of [
+    { arrive: "" },
+    { leave: june.arrive },
+    { places: "" },
+    { name: " " },
+    { name: "x".repeat(201) },
+    { email: "hanna@beck" },
+    { email: "hanna@beck.example\nBcc: all@example.com" },
+    { note: "x".repeat(2001) },
+    { [trapField]: "https://cheap.example" },
+  ])
+    assert.deepEqual(await sendQuestion(ask(wrong)), { sent: false });
+  for (const places of [
+    "weir-house",
+    "the-smithy,the-mill",
+    "the-smithy,weir-house",
+  ])
+    assert.deepEqual(await sendQuestion(ask({ places })), {
+      sent: false,
+      why: "changed",
+    });
+  assert.deepEqual(
+    await sendQuestion(ask({ arrive: "2027-05-01", leave: "2027-05-04" })),
+    { sent: false, why: "over" },
+  );
+  assert.equal(fetched.mock.callCount(), 0);
+});
+
+test("it says so when nobody will read it", async () => {
+  agency.now = site.now;
+  mock.method(console, "error", () => {});
+  process.env.NODE_ENV = "production";
+  assert.deepEqual(await sendQuestion(ask()), { sent: false });
+  process.env.REQUEST_URL = "https://forms.example/stays";
+  mock.method(globalThis, "fetch", async () => ({ ok: false, status: 500 }));
+  assert.deepEqual(await sendQuestion(ask()), { sent: false });
+});
+
+/* What a client replaces, and what a search engine reads. */
+
+test("an owner has no number or address of their own, and no house says where it stands", () => {
+  assert.doesNotMatch(JSON.stringify(owners), /@|\d{4}/);
+  const text = JSON.stringify(places).replaceAll(/https:[^"]+/g, "");
+  assert.doesNotMatch(text, /@|\+\d|coordinates|latitude|key ?box/i);
+});
+
+test("the pages in meta.ts are pages of the site", async () => {
+  const { default: meta } = await import("../templates/places-to-stay/meta.ts");
+  const paths = getPages(site, allOwners).map(({ path }) => path);
+  for (const { path } of meta.demos[0].pages) {
+    if (path === "/404") continue;
+    const [bare] = path.split("?");
+    assert.ok([...paths, "/side-by-side", "/ask"].includes(bare), path);
+  }
+});
+
+test("the build lists what a house still lacks", () => {
+  const list = (houses, more) =>
+    getHouseChecks({ ...site, ...more }, houses)
+      .map(({ text }) => text)
+      .join("\n");
+  assert.equal(list(places), "");
+  const [first, second] = places;
+  assert.match(
+    list([first, { ...second, photos: first.photos }]),
+    /One photo for more than one house: Weir House, The Smithy/,
+  );
+  assert.match(list([{ ...first, photos: [] }]), /No photo yet/);
+  assert.match(list([{ ...first, seasons: [] }]), /No price for the next/);
+  const said = { ...first, fees: [], line: "Cleaning is €60." };
+  assert.match(list([said], { fees: [] }), /A fee in a sentence/);
+});
+
+test("what runs in the browser doesn't bring the houses with it", () => {
+  const folder = new URL(`${install}/components/site/`, import.meta.url);
+  for (const file of readdirSync(folder)) {
+    const text = readFileSync(new URL(file, folder), "utf8");
+    if (!text.startsWith('"use client"')) continue;
+    assert.doesNotMatch(
+      text,
+      /^import (?!type).*lib\/(agency|places|owners|data)"/m,
+      file,
+    );
+  }
+});
+
+// The preview runs in the browser, so only an installed site would notice.
+test("a page on the server never calls a function from a client file", () => {
+  const src = new URL("../", import.meta.url);
+  const root = new URL(`${install}/`, import.meta.url);
+  const isClient = (url) =>
+    [".tsx", ".ts"].some((ending) => {
+      const file = new URL(`${url.href}${ending}`);
+      return (
+        existsSync(file) &&
+        readFileSync(file, "utf8").startsWith('"use client"')
+      );
+    });
+  for (const file of readdirSync(root, { recursive: true })) {
+    if (!/\.tsx?$/.test(file)) continue;
+    const from = new URL(file.replaceAll("\\", "/"), root);
+    const text = readFileSync(from, "utf8");
+    if (text.startsWith('"use client"')) continue;
+    for (const [, names, path] of text.matchAll(
+      /import \{([^}]*)\} from "([@.][^"]*)"/g,
+    )) {
+      const url = path.startsWith("@/")
+        ? new URL(path.slice(2), src)
+        : new URL(path, from);
+      const called = names
+        .split(",")
+        .map((name) => name.trim())
+        .filter((name) => /^[a-z]/.test(name) && !name.startsWith("type "));
+      if (called.length > 0 && isClient(url))
+        assert.fail(`${file} calls ${called} from ${path}`);
+    }
+  }
+});
+
+test("inside Magpie every link stays in the preview", async () => {
+  const base = "/site/places-to-stay";
+  const html = pages.HomePage({
+    agency: { ...site, base },
+    today,
+    page: await getData(search()),
+    kept: [],
+  });
+  for (const [, href] of html.matchAll(/<a [^>]*href="([^"]+)"/g))
+    assert.match(href, /^(\/site\/places-to-stay([/?]|$)|tel:|mailto:|#)/);
 });

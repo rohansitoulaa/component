@@ -582,5 +582,11 @@
       "fine": { "phone": 812, "tablet": 1024, "desktop": 900 },
       "coarse": { "phone": 812, "tablet": 1024, "desktop": 900 }
     }
+  },
+  "places-to-stay": {
+    "state": "5f588f40de97",
+    "light": "places-to-stay-light-ab83ac48d346.webp",
+    "height": 750,
+    "dark": "places-to-stay-dark-7b0df8e2b485.webp"
   }
 }

@@ -1,11 +1,14 @@
+import { to } from "@/templates/shared/lib/site";
 import { isDay, isStay } from "@/templates/shared/lib/nights";
-import type { Search } from "./places-type";
+import type { Search, Wish } from "./places-type";
 
 /* The search stands in the address, so it can be sent to somebody. No name and
    no email is ever in it. */
 
 /** More than any house takes, because "nobody has twelve beds" is an answer too. */
-const mostPeople = 30;
+export const mostPeople = 30;
+/** Who comes when nobody said. */
+export const usualParty = { adults: 2, children: 0, dogs: 0 };
 const mostDogs = 9;
 const mostNights = 90;
 
@@ -13,7 +16,7 @@ const mostNights = 90;
     dropped and the rest stays. */
 export function readSearch(
   params: Record<string, string | string[] | undefined>,
-  { today, areas }: { today: string; areas: readonly string[] },
+  { today }: { today: string },
 ): Search {
   const get = (key: string) => {
     const value = params[key];
@@ -29,13 +32,14 @@ export function readSearch(
   const hasNights = isStay(arrive, leave, today, mostNights);
   // The day to leave may still come. The stay can't be had any more.
   const isOver = isDay(arrive) && isDay(leave) && arrive < today;
-  const area = areas.find((one) => one === get("area"));
+  // Whether there is one by this name, only the houses know.
+  const area = get("area").slice(0, 80);
   const bedrooms = getCount("bedrooms", 1, 20);
   const sort = get("sort");
   return {
     ...(hasNights && { arrive, leave }),
     ...(isOver && { isOver }),
-    adults: getCount("adults", 1, mostPeople) ?? 2,
+    adults: getCount("adults", 1, mostPeople) ?? usualParty.adults,
     children: getCount("children", 0, mostPeople) ?? 0,
     dogs: getCount("dogs", 0, mostDogs) ?? 0,
     ...(area && { area }),
@@ -47,14 +51,31 @@ export function readSearch(
   };
 }
 
+/** The most houses to put side by side, and to ask for in one message. */
+export const mostKept = 3;
+
+/** The houses in an address, by their slugs: "?places=a,b" or, from a form with
+    checkboxes, "?places=a&places=b". */
+export function readPlaces(value: string | string[] | undefined) {
+  const slugs = [value ?? []]
+    .flat()
+    .flatMap((part) => part.split(","))
+    .filter((slug) => /^[a-z\d][a-z\d-]{0,79}$/.test(slug));
+  return [...new Set(slugs)].slice(0, mostKept);
+}
+
 /** The same search as an address, without what goes without saying. */
-export function toQuery(search: Search) {
+export function toQuery(
+  search: Wish & Partial<Search>,
+  places: readonly string[] = [],
+) {
   const { arrive, leave, adults, children, dogs } = search;
-  const { area, bedrooms, sort, page } = search;
+  const { area, bedrooms, sort, page = 1 } = search;
   const all = {
+    places: places.join(",") || undefined,
     arrive,
     leave,
-    adults,
+    adults: adults === usualParty.adults ? undefined : adults,
     children: children || undefined,
     dogs: dogs || undefined,
     area,
@@ -66,5 +87,18 @@ export function toQuery(search: Search) {
     Object.entries(all).flatMap(([key, value]) =>
       value === undefined ? [] : [[key, String(value)]],
     ),
-  ).toString();
+  )
+    .toString()
+    .replaceAll("%2C", ",");
+}
+
+/** A page of this site for the same people and nights. */
+export function toHref(
+  site: { base?: string },
+  path: string,
+  search?: Wish & Partial<Search>,
+  places?: readonly string[],
+) {
+  const query = search && toQuery(search, places);
+  return to(site, path) + (query ? `?${query}` : "");
 }

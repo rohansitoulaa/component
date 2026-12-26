@@ -232,7 +232,7 @@ export function getLeftovers(
         .join(", ") || undefined,
       "A made-up review, which a production build leaves out",
     ),
-    ...getPromises(site).map((question) => ({
+    ...[...new Set(getPromises(site))].map((question) => ({
       text: `A promise the owner has to say yes to: "${question}"`,
       hides: true,
     })),

@@ -1,5 +1,5 @@
 import type {
-  Owner,
+  OwnerWithHouses,
   Place,
   PlacePage,
   PlaceWithCost,
@@ -18,5 +18,5 @@ export type Api = {
     slugs: string[],
     wish: Wish,
   ): Promise<Result<{ places: PlaceWithCost[]; gone: string[] }>>;
-  getOwners(): Promise<Result<Owner[]>>;
+  getOwners(): Promise<Result<OwnerWithHouses[]>>;
 };
