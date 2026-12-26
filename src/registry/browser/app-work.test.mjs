@@ -32,6 +32,9 @@ const code = bundle(`
     partialFrom={9} format={(value) => value + " calls"} remarks={[{ at: 10, text: "First frost" }]} {...props} />;
   const cases = {
     week: () => <Week />,
+    weekAtNight: () => <Week bookings={[...bookings,
+      { id: "early", title: "Quarry House by the old lime kiln", start: "2027-10-05T02:10", end: "2027-10-05T03:30", person: "Wilf" },
+      { id: "late", title: "The Plough", start: "2027-10-05T22:00", end: "2027-10-06T01:00", person: "Tariq" }]} />,
     weekWithAll: () => <Week people={people} onAdd={(day, time) => (window.asked = day + " " + time)} />,
     weekLoading: () => {
       const [isLoading, setLoading] = useState(true);
@@ -266,6 +269,25 @@ test("week calendar: a booking opens beside itself, and Escape goes back to it",
     true,
     "the focus",
   );
+});
+
+test("week calendar: a visit at night stands over or under its day and opens", async () => {
+  for (const width of [375, 768, 1440]) {
+    await setSize(width, 1100);
+    await show("weekAtNight");
+    const [early, day, late] = await run(`(() => {
+      const get = (words) => ${button("WORDS").replace("WORDS", '" + words + "')}.getBoundingClientRect();
+      return [get("2:10"), get("Ogilvy"), get("22:00")].map(({ top, bottom }) => [top, bottom]);
+    })()`);
+    assert.ok(early[1] < day[0] && day[1] < late[0], `in order at ${width}`);
+    await click(button("2:10"));
+    await expect(
+      opened,
+      "Quarry House by the old lime kiln|2:10 to 3:30, Wilf",
+      "its details",
+    );
+    await press("Escape");
+  }
 });
 
 test("week calendar: the third at the same time is behind a button", async () => {

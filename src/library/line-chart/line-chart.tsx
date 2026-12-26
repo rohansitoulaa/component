@@ -61,7 +61,7 @@ export interface LineChartProps extends Omit<
   labels: readonly LineChartLabel[];
   /** What it is about, and what that is compared with. Two at most. */
   lines: readonly LineChartLine[];
-  /** From here on the first line isn't over yet: dashed, and "so far". */
+  /** From here on the first line isn't over yet. Those are rings with "so far", and no line goes to them: two days of a week aren't a fall. */
   partialFrom?: number;
   /** What happened at a point, such as "First frost". Two at most. */
   remarks?: readonly { at: number; text: string }[];
@@ -251,43 +251,96 @@ export function LineChart({
     return path;
   };
 
+  /** Whether no line runs through a place. Heights are parts of the whole. */
+  const isClear = (from: number, to: number, place: number, half: number) =>
+    drawn.every(({ values }, line) => {
+      for (let index = from; index <= to; index++) {
+        const value = values[index];
+        if (!isFigure(value)) continue;
+        const next = values[index + 1];
+        const isJoined =
+          isFigure(next) &&
+          index < to &&
+          (line !== 0 || index + 1 < partialFrom);
+        const [a, b] = [value, isJoined ? next : value].map(
+          (each) => toY(each) / 100,
+        );
+        // Its own end is where it belongs.
+        const isEnd = !isJoined && index === from;
+        if (
+          !isEnd &&
+          Math.min(a, b) < place + half &&
+          Math.max(a, b) > place - half
+        )
+          return false;
+      }
+      return true;
+    });
+
+  /** "so far" stands beside the last ring, where no line runs through it. */
+  const ringAt = now ? now.values.findLastIndex(isFigure) : -1;
+  const ring =
+    ringAt >= partialFrom
+      ? (() => {
+          const x = toX(ringAt);
+          const y = toY(now.values[ringAt] as number) / 100;
+          const room = Math.ceil(last * 0.25);
+          const spots = [
+            { by: 0, isBeside: true },
+            { by: 0.1, isBeside: false },
+            { by: -0.1, isBeside: false },
+          ];
+          const spot =
+            spots.find(({ by, isBeside }) => {
+              const [from, to] = isBeside
+                ? [ringAt, Math.min(ringAt + room, last)]
+                : [Math.max(ringAt - room, 0), ringAt];
+              return (
+                (!isBeside || x <= 78) &&
+                y + by > 0.04 &&
+                y + by < 0.96 &&
+                isClear(from, to, y + by, 0.045)
+              );
+            }) ?? spots[y > 0.5 ? 2 : 1];
+          return { x, y: (y + spot.by) * 100, isBeside: spot.isBeside };
+        })()
+      : undefined;
+
   // The names stand where the lines end, or above the chart if they're long.
   const isNamed = drawn.length > 1;
   const atEnds = isNamed && drawn.every(({ name }) => name.length <= 18);
   const ends = atEnds
     ? drawn.flatMap(({ name, values, look }, line) => {
-        const end = values.findLastIndex(isFigure);
+        const full = line === 0 ? values.slice(0, partialFrom) : values;
+        const lastFull = full.findLastIndex(isFigure);
+        const end = lastFull === -1 ? values.findLastIndex(isFigure) : lastFull;
         if (end === -1) return [];
         const x = toX(end);
         const y = (toY(values[end] as number) / 100) * wideHeight;
         const isInside = x <= 60;
-        const other = drawn[1 - line].values.slice(
-          end,
-          end + Math.ceil(last * 0.4),
-        );
-        const heights = other.map((value) =>
-          isFigure(value) ? (toY(value) / 100) * wideHeight : undefined,
-        );
-        /** Whether the other line runs through the name. */
-        const isCrossed = (place: number) =>
-          heights.some((height, index) => {
-            const next = heights[index + 1] ?? height;
-            return (
-              height !== undefined &&
-              next !== undefined &&
-              Math.min(height, next) < place + 12 &&
-              Math.max(height, next) > place - 12
-            );
-          });
-        const place = isInside
-          ? [0, 20, -20, 40, -40]
-              .map((step) => y + step)
-              .find(
-                (each) =>
-                  each >= 10 && each <= wideHeight - 10 && !isCrossed(each),
-              )
+        const room = Math.ceil(last * 0.35);
+        const after = [end, Math.min(end + room, last)] as const;
+        const before = [Math.max(end - room, 0), end] as const;
+        const isFree = (place: number, [from, to]: readonly [number, number]) =>
+          place >= 10 &&
+          place <= wideHeight - 10 &&
+          isClear(from, to, place / wideHeight, 12 / wideHeight);
+        // After its end, above its end, and only then further away.
+        const spots = [
+          { at: y, isBefore: false },
+          { at: y + 20, isBefore: false },
+          { at: y - 20, isBefore: false },
+          { at: y - 18, isBefore: true },
+          { at: y + 40, isBefore: false },
+          { at: y - 40, isBefore: false },
+        ];
+        const spot = isInside
+          ? spots.find(({ at, isBefore }) =>
+              isFree(at, isBefore && x > 30 ? before : after),
+            )
           : undefined;
-        return [{ name, look, x, y: place ?? y, isInside }];
+        const isBefore = Boolean(spot?.isBefore) && x > 30;
+        return [{ name, look, x, y: spot?.at ?? y, isInside, isBefore }];
       })
     : [];
   const places = moveApart(
@@ -551,30 +604,25 @@ export function LineChart({
                         )}
                         vectorEffect="non-scaling-stroke"
                       />
-                      {isPartial && (
-                        <path
-                          d={toPath(values, partialFrom - 1, last)}
-                          strokeDasharray="2 6"
-                          vectorEffect="non-scaling-stroke"
-                        />
-                      )}
                     </g>
                   );
                 })}
               </svg>
               {drawn.toReversed().map(({ name, values, look }) => {
                 const isNow = look === looks[0];
-                const alone = values.flatMap((value, index) =>
-                  isFigure(value) &&
-                  !isFigure(values[index - 1]) &&
-                  !isFigure(values[index + 1])
-                    ? [index]
-                    : [],
-                );
-                const end = values.findLastIndex(isFigure);
                 const isOpen = (index: number) => isNow && index >= partialFrom;
-                const dots = new Set(alone);
-                if (isOpen(end)) dots.add(end);
+                /** Whether a line goes to it. */
+                const isDrawn = (index: number) =>
+                  isFigure(values[index]) && !isOpen(index);
+                const dots = new Set(
+                  values.flatMap((value, index) =>
+                    isFigure(value) &&
+                    (isOpen(index) ||
+                      (!isDrawn(index - 1) && !isDrawn(index + 1)))
+                      ? [index]
+                      : [],
+                  ),
+                );
                 if (active !== undefined && isFigure(values[active]))
                   dots.add(active);
                 return [...dots].map((index) => (
@@ -597,13 +645,32 @@ export function LineChart({
                   />
                 ));
               })}
-              {ends.map(({ name, x, isInside }, index) =>
+              {ring && (
+                <span
+                  aria-hidden
+                  style={{ insetInlineStart: `${ring.x}%`, top: `${ring.y}%` }}
+                  className={cn(
+                    "pointer-events-none absolute -translate-y-1/2 leading-4 whitespace-nowrap text-foreground",
+                    ring.isBeside
+                      ? "ms-2.5"
+                      : "-translate-x-full rtl:translate-x-full",
+                  )}
+                >
+                  {text.soFar}
+                </span>
+              )}
+              {ends.map(({ name, x, isInside, isBefore }, index) =>
                 isInside ? (
                   <span
                     key={name}
                     aria-hidden
                     style={{ insetInlineStart: `${x}%`, top: places[index] }}
-                    className="pointer-events-none absolute ms-3 -translate-y-1/2 text-sm/5 whitespace-nowrap text-foreground @max-xl:hidden"
+                    className={cn(
+                      "pointer-events-none absolute -translate-y-1/2 text-sm/5 whitespace-nowrap text-foreground @max-xl:hidden",
+                      isBefore
+                        ? "-translate-x-full rtl:translate-x-full"
+                        : "ms-3",
+                    )}
                   >
                     {name}
                   </span>

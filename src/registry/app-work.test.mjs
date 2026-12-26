@@ -13,6 +13,14 @@ const first = {
   "week view": "week-calendar",
   "staff calendar": "week-calendar",
   timetable: "week-calendar",
+  "sortable list": "sortable-list",
+  reorder: "sortable-list",
+  "drag handle": "sortable-list",
+  "call order": "sortable-list",
+  board: "board",
+  kanban: "board",
+  pipeline: "board",
+  trello: "board",
 };
 for (const [query, name] of Object.entries(first)) {
   test(`"${query}" finds ${name} first`, () => {
@@ -24,7 +32,14 @@ const code = bundle(`
   import { renderToString } from "react-dom/server";
   import { LineChart } from "@/library/line-chart/line-chart";
   import { WeekCalendar } from "@/library/week-calendar/week-calendar";
+  import { Board } from "@/library/board/board";
+  import { SortableList } from "@/library/sortable-list/sortable-list";
   import * as smeech from "@/lib/smeech";
+  globalThis.drawList = (props) => renderToString(
+    <SortableList label="Who first" items={smeech.callOrder} onOrderChange={() => {}} {...props} />);
+  globalThis.drawBoard = (props) => renderToString(
+    <Board title="Jobs" columns={smeech.stages} onMove={() => {}}
+      cards={smeech.jobs.map(({ stage, amount, ...job }) => ({ ...job, column: stage, amount: amount && "£" + amount }))} {...props} />);
   globalThis.drawWeek = (props) => renderToString(
     <WeekCalendar now={smeech.now} hours={smeech.hours} bookings={smeech.bookings} {...props} />);
   globalThis.drawChart = (lines, props) => renderToString(
@@ -34,7 +49,7 @@ const code = bundle(`
       lines={lines.map((values, index) => ({ name: ["Now", "Before"][index], values }))} {...props} />);
 `);
 new Function("require", code)(createRequire(import.meta.url));
-const { drawChart, drawWeek } = globalThis;
+const { drawBoard, drawChart, drawList, drawWeek } = globalThis;
 const toText = (html) =>
   html
     .replaceAll("<!-- -->", "")
@@ -88,12 +103,14 @@ test("line chart: what isn't over yet is drawn apart and said", () => {
     ],
     { partialFrom: 2 },
   );
-  // The one it is compared with, the one it is about, and the piece so far.
+  // The one it is compared with, and the one it is about, up to the last full
+  // week. A line down to two days of a week would say that it fell.
   assert.deepEqual(
     getPaths(html).map((path) => count(path, "L")),
-    [3, 1, 1],
+    [3, 1],
   );
-  assert.equal(count(html, "stroke-dasharray"), 1);
+  assert.equal(count(html, "border-primary"), 2, "its ring, and its name");
+  assert.match(html, />so far</);
   assert.match(html, /aria-valuetext="Week 2, 2 so far, Before 9"/);
   assert.match(toText(html), /Week 2 2 so far 9/);
   // The week after hasn't come. That is neither a zero nor a gap.
@@ -234,12 +251,45 @@ test("week calendar: an hour is an hour, and opening hours are all it shows", ()
   assert.match(html, />8:00</);
   assert.match(html, />16:00</);
   assert.doesNotMatch(html, />7:00<|>17:00</);
-  const early = drawWeek({
-    bookings: [visit("2027-10-07T06:30", "2027-10-07T18:15")],
+  const near = drawWeek({
+    bookings: [visit("2027-10-07T07:30", "2027-10-07T08:30")],
   });
-  assert.match(early, />6:00</);
-  assert.match(early, />18:00</);
-  assert.equal(getBoxes(early)[0].top, 28);
+  assert.match(near, />7:00</);
+  assert.equal(getBoxes(near)[0].top, 28);
+});
+
+test("week calendar: a visit at night doesn't stretch the week, and isn't hidden", () => {
+  const night = drawWeek({
+    bookings: [
+      visit("2027-10-07T02:10", "2027-10-07T03:30", { title: "Early" }),
+      visit("2027-10-07T21:00", "2027-10-07T22:00", { title: "Late" }),
+      visit("2027-10-10T04:00", "2027-10-10T05:00", { title: "Sunday" }),
+    ],
+  });
+  assert.doesNotMatch(night, />7:00<|>17:00</);
+  assert.equal(getBoxes(night).length, 0, "none in the hours");
+  assert.match(toText(night), / 2:10 Early .* 21:00 Late /);
+  assert.deepEqual(getDays(night)[3], [
+    "Early, 2:10 to 3:30, Wilf",
+    "Late, 21:00 to 22:00, Wilf",
+  ]);
+  assert.equal(getDays(night)[6].length, 1, "also on a closed day");
+  // From inside the hours far out of them: one more hour, and both times.
+  const long = drawWeek({
+    bookings: [visit("2027-10-07T14:00", "2027-10-07T23:15")],
+  });
+  assert.doesNotMatch(long, />18:00</);
+  assert.equal(getBoxes(long)[0].height, 4 * 56);
+  assert.match(toText(long), / 14:00 to 23:15 Wilf /);
+  // A week of holidays keeps the usual hours.
+  const holidays = drawWeek({
+    closedDays: [4, 5, 6, 7, 8, 9, 10].map((each) => ({
+      date: `2027-10-${String(each).padStart(2, "0")}`,
+    })),
+    bookings: [visit("2027-10-07T02:00", "2027-10-07T03:00")],
+  });
+  assert.equal(getBoxes(holidays).length, 0);
+  assert.match(holidays, />8:00</);
 });
 
 test("week calendar: over midnight it stands on both days", () => {
@@ -380,4 +430,68 @@ test("week calendar: a holiday says why, and two hundred bookings are drawn", ()
     ),
   });
   assert.doesNotMatch(html, /NaN/);
+});
+
+const getHandles = (html) =>
+  [...html.matchAll(/data-moving-handle="[^"]*" aria-label="([^"]*)"/g)].map(
+    ([, name]) => name,
+  );
+
+test("sortable list: a list in its order, before any script", () => {
+  const html = drawList({ after: "Then the assistant." });
+  assert.match(html, /<ol aria-label="Who first"/);
+  assert.match(
+    toText(html),
+    /1 Hattie Mobile .*2 Wilf Mobile .*3 Tariq Van .*4 The office Clinkerby .*Then the assistant\./,
+  );
+  assert.deepEqual(getHandles(html), [
+    "Move Hattie",
+    "Move Wilf",
+    "Move Tariq",
+    "Move The office",
+  ]);
+});
+
+test("sortable list: no handle where there is nothing to move", () => {
+  const one = [{ id: "a", name: "Hattie" }];
+  assert.deepEqual(getHandles(drawList({ items: one })), []);
+  assert.deepEqual(getHandles(drawList({ disabled: true })), []);
+  const locked = [...one, { id: "b", name: "Office", locked: "Always last" }];
+  assert.deepEqual(getHandles(drawList({ items: locked })), ["Move Hattie"]);
+  assert.match(drawList({ items: locked }), /Always last/);
+  assert.match(drawList({ items: [] }), /Nothing here yet\./);
+  const loading = drawList({ items: [], loading: true });
+  assert.match(loading, /aria-busy="true"/);
+  assert.doesNotMatch(loading, /Nothing here/);
+});
+
+test("board: columns are headings with lists, and nobody's price is zero", () => {
+  const html = drawBoard();
+  assert.equal(count(html, "<h3"), 5);
+  assert.equal(count(html, "<ol"), 5);
+  assert.match(html, /Imogen Rudd/);
+  assert.doesNotMatch(html, /£0/);
+  assert.equal(getHandles(html).length, 10);
+  const none = drawBoard({ cards: [] });
+  assert.equal(count(none, "Nothing here."), 5);
+  assert.doesNotMatch(drawBoard({ cards: [], loading: true }), /Nothing here/);
+  assert.match(drawBoard({ columns: [] }), />Jobs</);
+});
+
+test("board: a count and a sum for what isn't all there", () => {
+  const html = drawBoard({
+    columns: [
+      {
+        id: "paid",
+        name: "Paid",
+        count: 400,
+        total: "£380 so far",
+        hasMore: true,
+      },
+    ],
+    onMore: async () => {},
+  });
+  assert.match(html, /400 cards/);
+  assert.match(html, /£380 so far/);
+  assert.match(html, /Show more/);
 });

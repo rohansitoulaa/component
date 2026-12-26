@@ -3,7 +3,7 @@ import { defineComponent } from "@/registry/define";
 export default defineComponent({
   title: "Line Chart",
   description:
-    "One line over time, or two on the same days: this year on last year. Gaps stay gaps, and what isn't over yet is dashed.",
+    "One line over time, or two on the same days: this year on last year. Gaps stay gaps, and a week that isn't over yet is a ring of its own.",
   category: "Data",
   tags: [
     "line chart",
@@ -34,7 +34,7 @@ export default defineComponent({
     "It is complete in the server's HTML. Without scripts the lines, the names and the table are all there.",
     "The calls in the demo are made up.",
   ],
-  version: "1.0.0",
+  version: "1.1.0",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

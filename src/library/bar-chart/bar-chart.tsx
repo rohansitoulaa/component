@@ -134,17 +134,21 @@ export function BarChart({
   );
 
   function point(event: PointerEvent<HTMLDivElement>) {
-    const { left, width } = event.currentTarget.getBoundingClientRect();
-    const index = Math.floor(((event.clientX - left) / width) * items.length);
+    const { left, right, width } = event.currentTarget.getBoundingClientRect();
+    const from = isRtl(event.currentTarget)
+      ? right - event.clientX
+      : event.clientX - left;
+    const index = Math.floor((from / width) * items.length);
     setPointed(Math.min(Math.max(index, 0), last));
   }
 
-  function onKeyDown(event: KeyboardEvent) {
+  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     const from = active ?? last;
+    const onward = isRtl(event.currentTarget) ? -1 : 1;
     const to = {
-      ArrowLeft: from - 1,
+      ArrowLeft: from - onward,
       ArrowDown: from - 1,
-      ArrowRight: from + 1,
+      ArrowRight: from + onward,
       ArrowUp: from + 1,
       Home: 0,
       End: last,
@@ -372,3 +376,6 @@ const fills = [
   "bg-input forced-colors:bg-[GrayText]",
   "bg-primary forced-colors:bg-[CanvasText]",
 ];
+
+const isRtl = (element: Element) =>
+  getComputedStyle(element).direction === "rtl";

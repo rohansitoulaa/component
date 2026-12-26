@@ -86,6 +86,24 @@ test("a finger or the mouse on a column shows it, above the chart", async () => 
   await expect(said, "Day 14, no figure", "a press at the edge");
 });
 
+test("from right to left the first bar is on the right, for all three", async () => {
+  await show("chart");
+  await run(`document.documentElement.dir = "rtl"`);
+  const [x, y, width] = await run(`(() => {
+    const { x, y, width } = ${chart}.getBoundingClientRect();
+    return [x, y, width];
+  })()`);
+  await mouse("mouseMoved", x + width - 3, y + 5, 0);
+  await expect(said, "Day 1, 5 notes", "the mouse at the right");
+  await mouse("mouseMoved", x + (width / 14) * 1.5, y + 5, 0);
+  await expect(said, "Day 13, 8 notes", "the mouse near the left");
+  await mouse("mouseMoved", 1, 1, 0);
+  await run(`${chart}.focus()`);
+  await press("Home");
+  await press("ArrowLeft");
+  await expect(said, "Day 2, 4 notes", "to the left is onward");
+});
+
 for (const width of [320, 375, 768, 1440]) {
   test(`names under the bars don't touch at ${width}`, async () => {
     await setSize(width, 800);

@@ -12,6 +12,7 @@ export default defineComponent({
     "tick box",
     "to-do",
     "todo list",
+    "to-do list",
     "task done",
     "strikethrough",
     "select all",

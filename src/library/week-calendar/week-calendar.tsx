@@ -116,6 +116,10 @@ export interface WeekCalendarProps extends Omit<
 /** As high as an hour, and as the smallest booking. In pixels. */
 const hourHeight = 56;
 const least = 24;
+/** So many minutes before and after the opening hours are still drawn. What is
+    further off stands over or under its day, or one visit at two in the
+    morning would make seven days 24 hours high. */
+const margin = 60;
 const dayMinutes = 24 * 60;
 
 /** Days are counted from 1970 in UTC, where no day is shorter than another. */
@@ -193,7 +197,13 @@ function know(booking: CalendarBooking): Known | undefined {
 }
 
 /** A booking, or the part of it that is on one day. */
-type Piece = Known & { top: number; bottom: number; isRest: boolean };
+type Piece = Known & {
+  top: number;
+  bottom: number;
+  isRest: boolean;
+  /** It goes on where the drawn hours end, so both its times are written. */
+  isCut?: boolean;
+};
 
 function getPieces(known: readonly Known[], day: number) {
   const whole: Known[] = [];
@@ -236,6 +246,12 @@ function getGroups(pieces: readonly Piece[]) {
   }
   return groups;
 }
+
+/** From the first beginning to the last end. */
+const getSpan = (some: readonly { from: number; to: number }[]) => [
+  Math.min(...some.map(({ from }) => from)),
+  Math.max(...some.map(({ to }) => to)),
+];
 
 /** When it is closed, in minutes, between two times. */
 function getClosed(
@@ -314,24 +330,61 @@ export function WeekCalendar({
   const known = bookings
     .filter((each) => person === null || each.person === person)
     .flatMap((each) => know(each) ?? []);
-  const columns = days.map((day) => {
-    const { whole, pieces } = getPieces(known, day);
-    const open = getOpen(day);
+  const found = days.map((day) => ({
+    day,
+    ...getPieces(known, day),
+    open: getOpen(day),
+  }));
+  const [opens, closes] = getSpan(
+    [
+      found.flatMap(({ open }) => open),
+      hours.map((each) => ({
+        from: toMinutes(each.from),
+        to: Math.max(toMinutes(each.to), toMinutes(each.from)),
+      })),
+      found.flatMap(({ pieces }) =>
+        pieces.map((piece) => ({ from: piece.top, to: getFoot(piece) })),
+      ),
+      [{ from: 540, to: 1020 }],
+    ].find((some) => some.length > 0)!,
+  );
+  const isNear = (piece: Piece) =>
+    (piece.top < closes && piece.bottom > opens) ||
+    (piece.top >= opens - margin && piece.bottom <= closes + margin);
+  /** The opening hours, and a little more only when something lies there. */
+  const [begins, ends] = getSpan([
+    { from: opens, to: closes },
+    ...found.flatMap(({ pieces }) =>
+      pieces.filter(isNear).map((piece) => ({
+        from: Math.max(piece.top, opens - margin),
+        to: Math.min(getFoot(piece), closes + margin),
+      })),
+    ),
+  ]);
+  const from = Math.max(Math.floor(begins / 60) * 60, 0);
+  const to = Math.min(Math.ceil(ends / 60) * 60, dayMinutes);
+
+  const columns = found.map(({ day, whole, pieces, open }) => {
     const count = [...whole, ...pieces].filter(
       ({ booking }) => booking.state !== "called-off",
     ).length;
-    return { day, whole, pieces, open, count };
+    return {
+      day,
+      whole,
+      open,
+      count,
+      isEmpty: whole.length + pieces.length === 0,
+      early: pieces.filter((each) => !isNear(each) && each.top < opens),
+      late: pieces.filter((each) => !isNear(each) && each.top >= opens),
+      pieces: pieces.filter(isNear).map((each) => ({
+        ...each,
+        top: Math.max(each.top, from),
+        bottom: Math.min(each.bottom, to),
+        isCut: each.top < from || each.bottom > to,
+      })),
+    };
   });
 
-  /** The opening hours, and more only when something lies outside them. */
-  const shown = columns.flatMap(({ open, pieces }) => [
-    ...open,
-    ...pieces.map((piece) => ({ from: piece.top, to: getFoot(piece) })),
-  ]);
-  const busy = shown.length > 0 ? shown : [{ from: 540, to: 1020 }];
-  const from = Math.floor(Math.min(...busy.map((each) => each.from)) / 60) * 60;
-  const to =
-    Math.min(Math.ceil(Math.max(...busy.map((each) => each.to)) / 60), 24) * 60;
   const toY = (minutes: number) => ((minutes - from) / 60) * hourHeight;
   const hoursShown = Array.from(
     { length: (to - from) / 60 },
@@ -348,8 +401,7 @@ export function WeekCalendar({
   ].find((index) => index !== -1)!;
   const firstOfThree = Math.min(Math.max(chosen - 1, 0), 4);
   const isSlim = columns.map(
-    ({ open, count, whole, pieces }) =>
-      open.length + count + whole.length + pieces.length === 0,
+    ({ open, isEmpty }) => open.length === 0 && isEmpty,
   );
   const getColumns = (some: boolean[]) =>
     some
@@ -474,28 +526,49 @@ export function WeekCalendar({
   /** A booking on the calendar: a link, or a button that opens its details. */
   const renderBooking = (
     known: Known,
-    look: { lines: number; isSmall: boolean; isRest?: boolean },
+    look: Partial<Pick<Piece, "isRest" | "isCut">> & {
+      lines: number;
+      isSmall: boolean;
+      /** Over or under its day: the time first, and as high as it needs. */
+      isOutside?: boolean;
+    },
   ) => {
     const { booking } = known;
     const state = getState(booking);
     const isOff = booking.state === "called-off";
-    const { lines, isSmall, isRest } = look;
+    const { lines, isSmall, isRest, isCut, isOutside } = look;
     const times = known.isWhole
       ? undefined
       : isRest
         ? `${text.to} ${formatTime(toTime(known.to % dayMinutes))}`
-        : formatTime(toTime(known.from));
+        : isCut
+          ? `${formatTime(toTime(known.from))} ${text.to} ${formatTime(toTime(known.to % dayMinutes))}`
+          : formatTime(toTime(known.from));
     const time = [times, booking.person].filter(Boolean).join(" ");
     const facts = [
       state,
       booking.detail,
       booking.bookedBy === "assistant" && text.byAssistant,
     ].filter(Boolean);
-    const content = (
+    const said = (
+      <span data-said="" className="sr-only">
+        {say(known)}
+      </span>
+    );
+    const content = isOutside ? (
       <>
-        <span data-said="" className="sr-only">
-          {say(known)}
+        {said}
+        <span aria-hidden className="text-xs/4 wrap-anywhere">
+          <span className="tabular-nums">{times}</span>{" "}
+          <span className={cn("font-semibold", isOff && "line-through")}>
+            {booking.title}
+          </span>
+          {state && <span className="block">{state}</span>}
         </span>
+      </>
+    ) : (
+      <>
+        {said}
         {/* It ends after a whole line, so nobody's name is cut in half. A
             sentence that has no room for all of it goes out of sight beside
             the others: "The assistant" alone would be a colleague. */}
@@ -540,6 +613,7 @@ export function WeekCalendar({
     const box = cn(
       "flex size-full cursor-pointer touch-manipulation flex-col justify-start overflow-hidden rounded-md border border-input bg-card py-0.5 text-start text-card-foreground transition-colors duration-(--duration) ease-(--ease) select-none [-webkit-tap-highlight-color:transparent] hover:bg-accent hover:text-accent-foreground active:bg-accent active:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring aria-expanded:bg-accent aria-expanded:text-accent-foreground motion-reduce:duration-150",
       isSmall ? "px-1" : "px-1.5",
+      isOutside && "min-h-6.5 justify-center pointer-coarse:min-h-11",
       isOff && "border-dashed bg-background",
       (isOff || isOver(known)) && "text-muted-foreground",
     );
@@ -597,6 +671,7 @@ export function WeekCalendar({
               {renderBooking(piece, {
                 ...getLook(piece, height, lanes),
                 isRest: piece.isRest,
+                isCut: piece.isCut,
               })}
             </li>
           );
@@ -639,6 +714,22 @@ export function WeekCalendar({
       ),
     ];
   };
+
+  /** What is too early or too late for the hours that are drawn. */
+  const renderOutside = (pieces: readonly Piece[]) => (
+    <ol className="flex flex-col">
+      {pieces.map((piece) => (
+        <li key={piece.booking.id} className="p-px">
+          {renderBooking(piece, {
+            lines: 1,
+            isSmall: false,
+            isRest: piece.isRest,
+            isOutside: true,
+          })}
+        </li>
+      ))}
+    </ol>
+  );
 
   const isUnknown = Boolean(error) || loading;
   const isWaiting = loading && columns.every((each) => each.count === 0);
@@ -751,7 +842,7 @@ export function WeekCalendar({
               } as CSSProperties
             }
             className={cn(
-              "grid grid-cols-[2.75rem_minmax(0,1fr)] grid-rows-[auto_auto_auto_auto] @2xl:grid-cols-[2.75rem_var(--three)] @min-[63rem]:grid-cols-[2.75rem_var(--week)]",
+              "grid grid-cols-[2.75rem_minmax(0,1fr)] grid-rows-[repeat(6,auto)] @2xl:grid-cols-[2.75rem_var(--three)] @min-[63rem]:grid-cols-[2.75rem_var(--week)]",
               // Without scripts no other day could be reached, so all are there.
               "noscript:@max-[63rem]:block",
               "transition-opacity duration-150",
@@ -761,7 +852,7 @@ export function WeekCalendar({
             <div
               aria-hidden
               style={{ height: toY(to) }}
-              className="relative col-start-1 row-start-3 text-xs text-muted-foreground tabular-nums noscript:@max-[63rem]:hidden"
+              className="relative col-start-1 row-start-4 text-xs text-muted-foreground tabular-nums noscript:@max-[63rem]:hidden"
             >
               {hoursShown.map((hour) => (
                 <span
@@ -773,18 +864,18 @@ export function WeekCalendar({
                 </span>
               ))}
             </div>
-            {columns.map(({ day, whole, pieces, open }, index) => {
+            {columns.map((column, index) => {
+              const { day, whole, early, late, pieces, open, isEmpty } = column;
               const isToday = day === present.day;
               const name = writeWeekday(day, "long");
               const reason = reasons.get(day) ?? text.closed;
-              const isEmpty = whole.length + pieces.length === 0;
               /** Not what is left of the night before. */
               const opening = open.findLast((each) => each.from > 0) ?? open[0];
               return (
                 <div
                   key={day}
                   className={cn(
-                    "row-span-4 row-start-1 grid min-w-0 grid-rows-subgrid",
+                    "row-span-6 row-start-1 grid min-w-0 grid-rows-subgrid",
                     index !== chosen && "@max-2xl:hidden",
                     (index < firstOfThree || index > firstOfThree + 2) &&
                       "@2xl:@max-[63rem]:hidden",
@@ -817,9 +908,14 @@ export function WeekCalendar({
                       </ul>
                     )}
                   </div>
+                  {early.length > 0 && (
+                    <div className="row-start-3 self-end pb-1">
+                      {renderOutside(early)}
+                    </div>
+                  )}
                   <div
                     style={{ height: toY(to) }}
-                    className="relative row-start-3 border-s border-b border-border bg-[repeating-linear-gradient(to_bottom,var(--border)_0_1px,transparent_1px_3.5rem)]"
+                    className="relative row-start-4 border-s border-b border-border bg-[repeating-linear-gradient(to_bottom,var(--border)_0_1px,transparent_1px_3.5rem)]"
                   >
                     {getClosed(open, from, to).map((closed) => {
                       const height = toY(closed.to) - toY(closed.from);
@@ -913,8 +1009,13 @@ export function WeekCalendar({
                         </div>
                       )}
                   </div>
+                  {late.length > 0 && (
+                    <div className="row-start-5 pt-1">
+                      {renderOutside(late)}
+                    </div>
+                  )}
                   {onAdd && (
-                    <div className="row-start-4 pt-2 noscript:hidden">
+                    <div className="row-start-6 pt-2 noscript:hidden">
                       {day >= present.day && opening && (
                         <AddBooking
                           day={writeDay(day)}

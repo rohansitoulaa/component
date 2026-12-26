@@ -8,19 +8,25 @@ import { WeekCalendar, type CalendarBooking } from "./week-calendar";
 
 /** The first frost was last night. */
 const busy: CalendarBooking[] = [
-  "Corbin",
-  "Fell",
-  "Reading Room",
-  "The Plough",
-  "Whitlock",
-].map((title, index) => ({
-  id: `busy-${title}`,
-  title,
-  start: "2027-10-05T13:30",
-  end: index % 2 ? "2027-10-05T14:30" : "2027-10-05T15:00",
-  person: people[index % people.length],
-  state: "unconfirmed",
-}));
+  {
+    id: "busy-night",
+    title: "Quarry House",
+    start: "2027-10-05T02:10",
+    end: "2027-10-05T03:30",
+    person: people[0],
+    detail: "The chimney was on fire. It is out.",
+  },
+  ...["Corbin", "Fell", "Reading Room", "The Plough", "Whitlock"].map(
+    (title, index) => ({
+      id: `busy-${title}`,
+      title,
+      start: "2027-10-05T13:30",
+      end: index % 2 ? "2027-10-05T14:30" : "2027-10-05T15:00",
+      person: people[index % people.length],
+      state: "unconfirmed" as const,
+    }),
+  ),
+];
 
 export default function Demo({
   people: hasPeople,
