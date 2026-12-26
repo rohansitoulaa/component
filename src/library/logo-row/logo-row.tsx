@@ -38,15 +38,18 @@ const styles = `
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
   .logo-row-strip { overflow: hidden; container-type: inline-size; mask-image: linear-gradient(to right, transparent, #000 4rem, #000 calc(100% - 4rem), transparent); }
   .logo-row-track { display: flex; width: max-content; animation: logo-row-pass var(--time) linear infinite; }
-  .logo-row-track:dir(rtl) { animation-direction: reverse; }
+  .logo-row-track:dir(rtl) { animation-name: logo-row-pass-rtl; }
   .logo-row-strip:focus-within .logo-row-track, .logo-row-strip[data-stopped] .logo-row-track { animation-play-state: paused; }
   .logo-row-names { display: flex; flex: none; justify-content: space-around; min-width: 100cqw; padding-inline-end: var(--space); column-gap: var(--space); }
   .logo-row-stop { display: inline-flex; }
+  .logo-row-strip:has(:focus-visible) { mask-image: none; }
+  .logo-row-strip:has(:focus-visible) .logo-row-track { animation: none; }
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .logo-row-strip:hover .logo-row-track { animation-play-state: paused; }
 }
 @keyframes logo-row-pass { to { transform: translateX(-50%); } }
+@keyframes logo-row-pass-rtl { to { transform: translateX(50%); } }
 `;
 
 export function LogoRow({
@@ -121,7 +124,11 @@ export function LogoRow({
         </div>
         <div
           data-stopped={stopped || undefined}
-          // A link that got the focus may have pulled the strip along.
+          onFocus={({ currentTarget, target }) => {
+            if (moving && target.matches(":focus-visible")) {
+              showName(currentTarget, target);
+            }
+          }}
           onBlur={({ currentTarget }) => {
             currentTarget.scrollLeft = 0;
           }}
@@ -141,6 +148,17 @@ export function LogoRow({
       </div>
     </section>
   );
+}
+
+/** The names stand still while someone tabs through them, and the strip brings
+    each one into view. A name wider than the strip shows its start. */
+function showName(strip: HTMLElement, name: HTMLElement) {
+  const [room, box] = [strip, name].map((each) => each.getBoundingClientRect());
+  const spare = Math.max(room.width - box.width, 0) / 2;
+  const isBackwards = getComputedStyle(strip).direction === "rtl";
+  strip.scrollLeft += isBackwards
+    ? box.right - room.right + spare
+    : box.left - room.left - spare;
 }
 
 function Names({

@@ -31,7 +31,7 @@ export default defineComponent({
     "Logos should be one colour. Use currentColor in an svg, so they follow light and dark.",
     "The names are made up.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",

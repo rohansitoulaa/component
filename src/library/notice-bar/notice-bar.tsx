@@ -4,6 +4,7 @@ import {
   Children,
   isValidElement,
   useCallback,
+  useEffect,
   useState,
   useSyncExternalStore,
   type ComponentProps,
@@ -22,6 +23,10 @@ export interface NoticeBarProps extends Omit<
   link?: { label: ReactNode; href: string };
   /** Off for a line that has to stay. */
   closable?: boolean;
+  /** What is remembered instead of the words. Needed when a component of your own
+      draws them, such as `<Sale />`: they can't be read then. Change it to show
+      the bar again. */
+  version?: string;
   /** What the browser remembers it under. Two bars on a site need two names. */
   storageKey?: string;
   tone?: "dark" | "muted" | "primary";
@@ -49,6 +54,7 @@ export function NoticeBar({
   children,
   link,
   closable = true,
+  version,
   storageKey = "notice-bar",
   tone = "dark",
   label = "Notice",
@@ -59,7 +65,11 @@ export function NoticeBar({
   className,
   ...props
 }: NoticeBarProps) {
-  const text = getText(children);
+  const text = version ?? getText(children).trim();
+  /** Without words there is nothing to know this notice by. It is closed until
+      the page is loaded again, and later ones aren't hidden with it. */
+  const isUnknown = closable && text === "";
+  const [closedOnce, setClosedOnce] = useState(false);
   const closedText = useSyncExternalStore(
     useCallback((listen) => subscribe(storageKey, listen), [storageKey]),
     () => read(storageKey),
@@ -73,8 +83,16 @@ export function NoticeBar({
   );
   /** The words that are folding away. */
   const [leaving, setLeaving] = useState<string>();
-  const isClosed = closable && closedText === text;
+  const isClosed = closable && (isUnknown ? closedOnce : closedText === text);
   const isLeaving = isClosed && leaving === text;
+
+  useEffect(() => {
+    if (isUnknown && process.env.NODE_ENV !== "production") {
+      console.warn(
+        "NoticeBar can't read its words, so it can't remember that they were closed. Give it a `version`, and a new one when the words change.",
+      );
+    }
+  }, [isUnknown]);
   if (isClosed && !isLeaving) return null;
 
   function close(element: HTMLElement, byKey: boolean) {
@@ -84,7 +102,8 @@ export function NoticeBar({
       setLeaving(text);
       setTimeout(() => setLeaving(undefined), leaveTime);
     }
-    write(storageKey, text);
+    if (isUnknown) setClosedOnce(true);
+    else write(storageKey, text);
     onClose?.();
   }
 
@@ -104,7 +123,7 @@ export function NoticeBar({
         className,
       )}
     >
-      {closable && isFromServer && (
+      {closable && !isUnknown && isFromServer && (
         <script
           nonce={nonce}
           suppressHydrationWarning

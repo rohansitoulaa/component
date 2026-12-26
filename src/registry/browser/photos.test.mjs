@@ -19,6 +19,7 @@ import {
 } from "./page.mjs";
 
 const code = bundle(`
+  import { StrictMode } from "react";
   import { createRoot } from "react-dom/client";
   import { LogoRow } from "@/library/logo-row/logo-row";
   import { NoticeBar } from "@/library/notice-bar/notice-bar";
@@ -41,12 +42,22 @@ const code = bundle(`
   const pages = {
     gallery: () => <Gallery count={9} />,
     single: () => <Gallery count={1} />,
+    strict: () => <StrictMode><Gallery count={9} /></StrictMode>,
     carousel: () => <Carousel count={6} />,
     lonely: () => <Carousel count={1} />,
     notice: () => <><NoticeBar>Closed Monday</NoticeBar><a id="next" href="#next">Next</a></>,
     news: () => <><NoticeBar>Closed Tuesday</NoticeBar><a id="next" href="#next">Next</a></>,
     names: () => <LogoRow title="Kitchens" items={names} moving />,
+    many: () => <LogoRow title="Kitchens" moving items={Array.from({ length: 12 }, (_, index) =>
+      ({ name: "Kitchen number " + (index + 1), href: "#" + index }))} />,
+    other: () => <p>Another page</p>,
+    sale: () => <NoticeBar storageKey="drawn"><Sale /></NoticeBar>,
+    flood: () => <NoticeBar storageKey="drawn"><Flood /></NoticeBar>,
+    first: () => <NoticeBar storageKey="named" version="1"><Sale /></NoticeBar>,
+    second: () => <NoticeBar storageKey="named" version="2"><Sale /></NoticeBar>,
   };
+  const Sale = () => "Half price until noon";
+  const Flood = () => "Mill Lane is flooded";
   let root;
   window.show = (name) => {
     root ??= createRoot(document.body.appendChild(document.createElement("div")));
@@ -320,7 +331,10 @@ test("the names pass by, and stop for a mouse, a key and the button", async () =
   await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
   await expect(state, "running");
   await run(`document.querySelector(".logo-row-strip a").focus()`);
-  await expect(state, "paused");
+  await expect(
+    `getComputedStyle(document.querySelector(".logo-row-track")).animationName`,
+    "none",
+  );
   await run("document.activeElement.blur()");
   await expect(state, "running");
   await clickAt(...(await getMiddle(button("Stop the names"))));
@@ -342,4 +356,116 @@ test("the names pass by, and stop for a mouse, a key and the button", async () =
     await run(`${button("Stop the names")}.checkVisibility()`),
     false,
   );
+});
+
+for (const dir of ["ltr", "rtl"]) {
+  test(`whoever tabs through moving names sees each one, ${dir}`, async () => {
+    await run(`document.documentElement.dir = "${dir}"`);
+    await show("many");
+    const track = `document.querySelector(".logo-row-track")`;
+    await expect(`${track}.getAnimations().length`, 1);
+    const isFull = `(() => {
+      const strip = document.querySelector(".logo-row-strip").getBoundingClientRect();
+      const names = ${track}.getBoundingClientRect();
+      return names.left <= strip.left + 1 && names.right >= strip.right - 1;
+    })()`;
+    // Late in the round, when the first names have long gone past.
+    for (const part of [0.1, 0.5, 0.95]) {
+      await run(
+        `(() => { const [run] = ${track}.getAnimations(); run.currentTime = run.effect.getTiming().duration * ${part}; })()`,
+      );
+      assert.equal(await run(isFull), true, `no empty side at ${part}`);
+    }
+    await run(`${button("Stop the names")}.focus()`);
+    for (let index = 0; index < 12; index++) {
+      await press("Tab");
+      await wait(30);
+      const [text, left, right] = await run(
+        `(() => {
+          const strip = document.querySelector(".logo-row-strip").getBoundingClientRect();
+          const name = document.activeElement.getBoundingClientRect();
+          return [document.activeElement.textContent, name.left - strip.left, strip.right - name.right];
+        })()`,
+      );
+      assert.equal(text, `Kitchen number ${index + 1}`);
+      assert.ok(left >= -1 && right >= -1, `${text}: ${left}, ${right}`);
+    }
+    await run("document.activeElement.blur()");
+    await expect(`${track}.getAnimations().length`, 1);
+    assert.equal(
+      await run(`document.querySelector(".logo-row-strip").scrollLeft`),
+      0,
+    );
+  });
+}
+
+test("a gallery that goes while it is open leaves no step behind", async () => {
+  await run(`history.pushState({ mine: 1 }, "")`);
+  await show("gallery");
+  await click(thumb(0));
+  await expect(isOpen, true);
+  await show("other");
+  await expect("history.state?.mine", 1);
+  await expect("history.state?.photoGallery", undefined);
+  assert.equal(await run("document.documentElement.style.overflow"), "");
+});
+
+test("Forward opens the photo again, and Back closes it", async () => {
+  await show("gallery");
+  await click(thumb(1));
+  await press("ArrowRight");
+  await expect(counter, "3 of 9");
+  await run("history.back()");
+  await expect(isOpen, false);
+  await run("history.forward()");
+  await expect(isOpen, true);
+  assert.equal(await run(counter), "3 of 9");
+  await run("history.back()");
+  await expect(isOpen, false);
+});
+
+test("a photo in the history opens when its page comes back", async () => {
+  await show("gallery");
+  await click(thumb(1));
+  await expect(isOpen, true);
+  // What a router does for a link in a caption.
+  await run(`history.pushState({ page: "other" }, "")`);
+  await show("other");
+  await wait(100);
+  assert.equal(await run("history.state.page"), "other", "nothing went back");
+  await run("history.back()");
+  await expect("!!history.state?.photoGallery", true);
+  // Twice over in development, which must not look like going away.
+  await show("strict");
+  await wait(200);
+  await expect(isOpen, true);
+  assert.equal(await run(counter), "2 of 9");
+  await run("history.back()");
+  await expect(isOpen, false);
+});
+
+test("a notice whose words can't be read doesn't hide the next one", async () => {
+  const bar = `document.querySelector("section[aria-label=Notice]")?.textContent`;
+  await run(
+    `window.warned = []; console.warn = (text) => warned.push(text); 0`,
+  );
+  await show("sale");
+  await expect("warned.some((text) => text.includes('version'))", true);
+  await click(button("Close"));
+  await expect(bar, undefined);
+  await show("other");
+  await show("flood");
+  await expect(bar, "Mill Lane is flooded");
+  // With a version it is remembered, until the next one.
+  await run("warned.length = 0");
+  await show("first");
+  await click(button("Close"));
+  await expect(bar, undefined);
+  await show("other");
+  await show("first");
+  await wait(100);
+  assert.equal(await run(bar), undefined);
+  await show("second");
+  await expect(bar, "Half price until noon");
+  assert.equal(await run("warned.length"), 0);
 });

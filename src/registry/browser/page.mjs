@@ -162,7 +162,7 @@ export async function click(element) {
 }
 export const byId = (id) => `document.getElementById("${id}")`;
 
-const codes = { Escape: 27, Enter: 13 };
+const codes = { Escape: 27, Enter: 13, Tab: 9 };
 export async function press(key) {
   const event = { key, code: key, windowsVirtualKeyCode: codes[key] };
   const text = key === "Enter" ? "\r" : undefined;

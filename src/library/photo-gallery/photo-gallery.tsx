@@ -4,6 +4,7 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -11,6 +12,7 @@ import {
   type CSSProperties,
   type MouseEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { cn } from "@/lib/utils";
 import { getButtonClass } from "@/library/button/button";
@@ -97,6 +99,7 @@ export function PhotoGallery({
   closeLabel = "Close",
   getPhotoText = (index, count) => `${index} of ${count}`,
   className,
+  ref,
   ...props
 }: PhotoGalleryProps) {
   const Heading = `h${headingLevel}` as const;
@@ -104,7 +107,11 @@ export function PhotoGallery({
   const wall = useRef<HTMLUListElement>(null);
   /** The photo that was pressed, and if a key did it. */
   const [opened, setOpened] = useState<{ index: number; byKey: boolean }>();
-  const back = useBack(id);
+  const section = useRef<HTMLElement>(null);
+  useImperativeHandle(ref, () => section.current as HTMLElement, []);
+  const back = useBack(section, photos.length, (index) =>
+    setOpened({ index, byKey: true }),
+  );
 
   const shapes = photos.map(getWallShape);
   const rows = targets[size].map((target) => getRows(shapes, target));
@@ -120,12 +127,14 @@ export function PhotoGallery({
     event.preventDefault();
     // A key makes a click without a count.
     setOpened({ index, byKey: event.detail === 0 });
-    back.enter();
+    back.enter(index);
   }
 
   return (
     <section
       {...props}
+      ref={section}
+      data-photo-gallery=""
       className={cn(
         "bg-background px-4 py-12 text-foreground md:px-8 md:py-16 xl:px-20 xl:py-20",
         className,
@@ -199,6 +208,7 @@ export function PhotoGallery({
           getPhotoText={getPhotoText}
           getThumb={getThumb}
           watchBack={back.watch}
+          onMove={back.move}
           onClosing={back.leave}
           onClosed={() => setOpened(undefined)}
         />
@@ -207,45 +217,99 @@ export function PhotoGallery({
   );
 }
 
-/** Gives the open photo a step of its own in the browser's history, so Back
-    closes it and stays on the page. */
-function useBack(id: string) {
+type Step = { gallery: string; index: number };
+
+const getStep = (): Step | undefined => history.state?.photoGallery;
+
+/** Gives the open photo a step of its own in the browser's history. Back closes
+    it and stays on the page. Whoever comes back to that step, from the page a
+    caption leads to or with Forward, finds the photo open again. */
+function useBack(
+  section: RefObject<HTMLElement | null>,
+  count: number,
+  onReturn: (index: number) => void,
+) {
   const isOpen = useRef(false);
   /** On its way back to before the photo. That takes the browser a moment. */
   const isLeaving = useRef(false);
   const onBack = useRef<() => void>(undefined);
+  const gallery = useRef("");
+  const gone = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const shown = useRef(0);
 
-  function push() {
-    // Left over from a reload, it is used again.
-    if (history.state?.photoGallery === id) return;
-    history.pushState({ ...history.state, photoGallery: id }, "");
+  /** Which one on the page it is. An id would be another one after a visit to
+      the next page. */
+  function getName() {
+    const all = [...document.querySelectorAll("[data-photo-gallery]")];
+    return `${all.findIndex((each) => each === section.current)}/${count}`;
   }
 
-  useEffect(() => {
-    function onPopState() {
-      if (isLeaving.current) {
-        isLeaving.current = false;
-        // Opened again in that moment.
-        if (isOpen.current) push();
-        return;
-      }
-      if (!isOpen.current) return;
-      isOpen.current = false;
-      onBack.current?.();
+  const isHere = () => getStep()?.gallery === gallery.current;
+
+  function save(isNew: boolean) {
+    const step: Step = { gallery: gallery.current, index: shown.current };
+    const state = { ...history.state, photoGallery: step };
+    try {
+      if (isNew) history.pushState(state, "");
+      else history.replaceState(state, "");
+    } catch {
+      // Safari takes only so many in half a minute.
     }
-    addEventListener("popstate", onPopState);
-    return () => removeEventListener("popstate", onPopState);
+  }
+
+  const follow = useEffectEvent(() => {
+    if (isLeaving.current) {
+      isLeaving.current = false;
+      // Opened again in that moment.
+      if (isOpen.current) save(true);
+      return;
+    }
+    gallery.current = getName();
+    const index = isHere() ? getStep()?.index : undefined;
+    if (index === undefined) {
+      if (isOpen.current) onBack.current?.();
+      isOpen.current = false;
+    } else if (!isOpen.current && index < count) {
+      isOpen.current = true;
+      shown.current = index;
+      onReturn(index);
+    }
   });
 
+  useEffect(() => {
+    // It was only away for a moment, as in React's strict mode.
+    clearTimeout(gone.current);
+    follow();
+    const onPopState = () => follow();
+    addEventListener("popstate", onPopState);
+    return () => {
+      removeEventListener("popstate", onPopState);
+      // Taken off its page while it was open. When the page itself went, the
+      // next one has its own step by then.
+      gone.current = setTimeout(() => {
+        if (isOpen.current && isHere()) history.back();
+        isOpen.current = false;
+      });
+    };
+  }, []);
+
   return {
-    enter() {
+    enter(index: number) {
       isOpen.current = true;
-      if (!isLeaving.current) push();
+      shown.current = index;
+      gallery.current = getName();
+      if (!isLeaving.current) save(!isHere());
+    },
+    /** Another photo is in view now. */
+    move(index: number) {
+      if (!isOpen.current || shown.current === index) return;
+      shown.current = index;
+      if (!isLeaving.current && isHere()) save(false);
     },
     leave() {
       if (!isOpen.current) return;
       isOpen.current = false;
-      if (isLeaving.current || history.state?.photoGallery !== id) return;
+      if (isLeaving.current || !isHere()) return;
       isLeaving.current = true;
       history.back();
     },
@@ -267,6 +331,7 @@ function LargeView({
   getPhotoText,
   getThumb,
   watchBack,
+  onMove,
   onClosing,
   onClosed,
 }: {
@@ -278,6 +343,7 @@ function LargeView({
   getPhotoText: (index: number, count: number) => string;
   getThumb: (index: number) => HTMLElement | null;
   watchBack: (close: () => void) => () => void;
+  onMove: (index: number) => void;
   onClosing: () => void;
   onClosed: () => void;
 }) {
@@ -326,6 +392,9 @@ function LargeView({
 
   const closeFromBack = useEffectEvent(() => close(false));
   useEffect(() => watchBack(() => closeFromBack()), [watchBack]);
+
+  const tellMove = useEffectEvent(() => onMove(index));
+  useEffect(() => tellMove(), [index]);
 
   function close(instantly: boolean) {
     const element = dialog.current;
