@@ -23,6 +23,10 @@ export const getNightName = (moment: string) => {
     : formatDay(local.slice(0, 10));
 };
 
+/** Whether a moment is in the day that began on this one. */
+export const isIn = (day: string, moment: string) =>
+  getNight(toLocal(moment), app.dayStartsAt) === day;
+
 /** "Sun 13 Jun, 23:40". Long ago the year says more than the time. */
 export function formatWritten(moment: string, night: string) {
   const day = getDay(moment);

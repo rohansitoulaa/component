@@ -51,6 +51,8 @@ export function NotesPage({
   return (
     <>
       <PageHeader
+        // The page has a field for it. Ctrl K still opens it.
+        searchButton={false}
         title={texts.pages.list}
         detail={
           result ? (
@@ -81,7 +83,13 @@ export function NotesPage({
  */
 function useSearch(result?: Result<NotePage>) {
   const { actions, searched, onSearched } = useApp();
-  const [found, setFound] = useState<NotePage>();
+  /** Which list it was found in. Another one never shows it. */
+  const at = result?.ok
+    ? getNotesPath({ ...result.data.query, sort: undefined, page: 1 })
+    : undefined;
+  const [kept, setKept] = useState<{ page: NotePage; at?: string }>();
+  if (kept && kept.at !== at) setKept(undefined);
+  const found = kept?.at === at ? kept?.page : undefined;
   const [isFinding, startFinding] = useTransition();
   /** Goes up with each question. The answer to an earlier one is too late. */
   const turn = useRef(0);
@@ -91,29 +99,33 @@ function useSearch(result?: Result<NotePage>) {
     startFinding(async () => {
       const answer = await actions.findNotes(query);
       if (mine !== turn.current) return;
-      if (answer.ok) startFinding(() => setFound(answer.data));
+      if (answer.ok) startFinding(() => setKept({ page: answer.data, at }));
       else sayProblem(answer, words.notSearched, () => find(query));
     });
   }
 
   // From the bar at the top of any page.
   useEffect(() => {
-    if (!searched) return;
+    // That leads to the list without a filter, which may still be on its way.
+    if (!searched || at !== getNotesPath()) return;
     onSearched(undefined);
     find(readQuery({ q: searched }));
   });
 
   // Something was changed, so the page came again. What was found has to, too.
-  const seen = useRef(result);
+  const seen = useRef({ result, at });
   useEffect(() => {
-    if (seen.current === result) return;
-    seen.current = result;
-    if (found) find(found.query);
+    const before = seen.current;
+    if (before.result === result) return;
+    seen.current = { result, at };
+    // An answer that is still coming belongs to the list of before.
+    if (before.at !== at) turn.current += 1;
+    else if (found) find(found.query);
   });
 
   function leave() {
     turn.current += 1;
-    setFound(undefined);
+    setKept(undefined);
   }
 
   return { found, isFinding, find, leave };
@@ -201,7 +213,7 @@ function Notes({
   /** Goes back to what the address says. */
   onLeave: () => void;
 }) {
-  const { query, notes, found, pages, perPage } = page;
+  const { query, notes, found, pages, perPage, unshown = 0 } = page;
   const { me, actions, go, to, has } = useApp();
   const [isPending, startTransition] = useTransition();
   const [chosen, setChosen] = useState<readonly string[]>([]);
@@ -302,16 +314,17 @@ function Notes({
       >
         {notes.length > 0 &&
           (pages > 1
-            ? words.getRange(first, first + notes.length - 1, found)
+            ? words.getRange(first, first + notes.length + unshown - 1, found)
             : words.getCount(found))}
+        {unshown > 0 && ` ${texts.frame.getUnshown(unshown)}`}
       </p>
-      {notes.length === 0 ? (
+      {notes.length === 0 && unshown === 0 ? (
         <Nothing page={page} onShow={show} />
       ) : (
-        <>
+        <div className="@container">
           <div
             aria-busy={isWaiting || undefined}
-            className={`transition-opacity duration-150 md:hidden ${isWaiting ? "opacity-60 delay-150" : ""}`}
+            className={`transition-opacity duration-150 @min-[54rem]:hidden ${isWaiting ? "opacity-60 delay-150" : ""}`}
           >
             <InboxList
               label={words.label}
@@ -330,7 +343,7 @@ function Notes({
               className="py-0"
             />
           </div>
-          <div className="px-8 max-md:hidden">
+          <div className="px-8 @max-[54rem]:hidden">
             <Table
               label={words.label}
               density="compact"
@@ -395,7 +408,7 @@ function Notes({
             onPageChange={(number) => show({ page: number })}
             linkComponent={SiteLink}
           />
-        </>
+        </div>
       )}
     </div>
   );
@@ -520,29 +533,31 @@ function Waiting() {
       <p className="px-4 pt-1 pb-3 text-sm md:px-8">
         <Skeleton label={texts.loading}>{words.waitingCount}</Skeleton>
       </p>
-      <InboxList
-        label={words.label}
-        hideLabel
-        look="dot"
-        items={[]}
-        state="loading"
-        className="py-0 md:hidden"
-      />
-      <div className="px-8 max-md:hidden">
-        <Table<NoteRow>
+      <div className="@container">
+        <InboxList
           label={words.label}
-          density="compact"
-          columns={[titleColumn, ...getColumns("")]}
-          rows={[]}
-          getRowId={({ id }) => id}
+          hideLabel
+          look="dot"
+          items={[]}
           state="loading"
-          loadingRows={app.perPage}
-          // Holds the place of the boxes in front of the rows.
-          {...((has.markRead || has.throwAway) && {
-            selected: [],
-            onSelectedChange: () => {},
-          })}
+          className="py-0 @min-[54rem]:hidden"
         />
+        <div className="px-8 @max-[54rem]:hidden">
+          <Table<NoteRow>
+            label={words.label}
+            density="compact"
+            columns={[titleColumn, ...getColumns("")]}
+            rows={[]}
+            getRowId={({ id }) => id}
+            state="loading"
+            loadingRows={app.perPage}
+            // Holds the place of the boxes in front of the rows.
+            {...((has.markRead || has.throwAway) && {
+              selected: [],
+              onSelectedChange: () => {},
+            })}
+          />
+        </div>
       </div>
     </div>
   );

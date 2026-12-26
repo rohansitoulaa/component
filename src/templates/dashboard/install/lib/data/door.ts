@@ -7,8 +7,9 @@ import { answers, readMe } from "./fields";
 import { Refusal } from "./refuse";
 import type { Me, Problem, Result } from "./types";
 
-const no = (problem: "failed" | "not-allowed" | "not-found" | "signed-out") =>
-  ({ ok: false, problem }) as const;
+const no = (
+  problem: "failed" | "not-allowed" | "not-found" | "signed-out" | "unsure",
+) => ({ ok: false, problem }) as const;
 
 /**
  * What is behind the door. Your own data without anybody who checks the people
@@ -123,6 +124,14 @@ export function createDoor(
       const answer = await getAnswer(name, answers[name], () =>
         ask(me, ...given),
       );
+      // It was saved, and only the row that was made is missing.
+      if ((name === "addNote" || name === "addAnswer") && answer.ok) {
+        const { id } = (answer.data ?? {}) as { id?: unknown };
+        if (id === undefined) {
+          logFailure(name, new Refusal("unsure", "without an id"));
+          return no("unsure");
+        }
+      }
       if (name === "getSettings" && answer.ok && !may(me, "change-place"))
         delete (answer.data as { place?: unknown }).place;
       return answer;

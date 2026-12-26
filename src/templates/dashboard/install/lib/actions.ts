@@ -32,6 +32,11 @@ export async function findNotes(query: NoteQuery) {
   return changes.findNotes(query);
 }
 
+/** The search that opens with Ctrl K. It changes nothing either. */
+export async function find(words: string) {
+  return changes.find(words);
+}
+
 export async function markRead(ids: string[]) {
   return update(await changes.markRead(ids));
 }

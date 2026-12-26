@@ -13,6 +13,8 @@ const first = {
   "page header": "app-header",
   "top bar": "app-header",
   "account menu": "app-header",
+  "bottom bar": "bottom-bar",
+  "bottom navigation": "bottom-bar",
   "kpi row": "stats-row",
   "stats section": "stats-row",
   "settings page": "settings-form",

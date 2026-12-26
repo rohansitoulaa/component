@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Avatar } from "@/library/avatar/avatar";
 import { Badge } from "@/library/badge/badge";
 import { Button, getButtonClass } from "@/library/button/button";
@@ -43,6 +43,7 @@ export function PeoplePage({ result }: { result?: Result<Person[]> }) {
             <Skeleton label={texts.loading}>{words.waitingDetail}</Skeleton>
           )
         }
+        headClassName="max-w-[62rem]"
         actions={may(me, "invite") && has.invite && <Invite />}
       />
       <People people={result?.data} />
@@ -57,25 +58,40 @@ function sayWho(people: Person[]) {
   return words.getDetail(people.length, hasHours ? now : undefined);
 }
 
+/** One for all of them. `localeCompare` makes one for each two names. */
+const byName = new Intl.Collator("en");
+/** More than this nobody reads. They type a name. */
+const atOnce = 100;
+
 /** Who is there comes first, then who comes today, then the others by name. */
 function getInOrder(people: Person[]) {
   const getPlace = ({ today }: Person) =>
     today?.isOn ? "0" : today ? `1${today.from}` : "2";
-  return people.toSorted(
-    (a, b) =>
-      getPlace(a).localeCompare(getPlace(b)) ||
-      a.name.localeCompare(b.name, "en"),
-  );
+  return people
+    .map((person) => ({
+      person,
+      place: getPlace(person),
+      said: `${person.name} ${person.does}`.toLowerCase(),
+    }))
+    .sort(
+      (a, b) =>
+        byName.compare(a.place, b.place) ||
+        byName.compare(a.person.name, b.person.name),
+    );
 }
 
 function People({ people }: { people?: Person[] }) {
   const { me, to, has } = useApp();
   // It stays in the page. In the address it would be a name.
   const [q, setQ] = useState("");
+  const [most, setMost] = useState(atOnce);
+  const inOrder = useMemo(() => getInOrder(people ?? []), [people]);
   const typed = q.trim().toLowerCase().split(/\s+/);
-  const rows = getInOrder(people ?? []).filter(({ name, does }) =>
-    typed.every((word) => `${name} ${does}`.toLowerCase().includes(word)),
+  const found = inOrder.filter(({ said }) =>
+    typed.every((word) => said.includes(word)),
   );
+  const rows = found.slice(0, most).map(({ person }) => person);
+  const more = Math.min(found.length - rows.length, atOnce);
   const columns: TableColumn<Person>[] = [
     {
       key: "name",
@@ -146,52 +162,69 @@ function People({ people }: { people?: Person[] }) {
         placeholder={words.searchHint}
         value={q}
         inert={!people}
-        onChange={(event) => setQ(event.target.value)}
+        onChange={(event) => {
+          setQ(event.target.value);
+          setMost(atOnce);
+        }}
         className="mb-4 w-full md:max-w-72"
       />
       <p role="status" className="sr-only">
-        {q.trim() && words.getCount(rows.length)}
+        {q.trim() && words.getCount(found.length)}
       </p>
-      <PhoneList
-        label={title}
-        loadingRows={people ? 0 : 5}
-        items={rows.map(({ id, name, does, phone, today }) => ({
-          id,
-          title: name,
-          href: has.getPerson ? to(`/people/${id}`) : undefined,
-          badge: today?.isOn && <Badge tone="success">{words.onNow}</Badge>,
-          detail: today
-            ? words.getHours(does, today.from, today.until, today.isOn)
-            : does,
-          // Nobody rings themselves.
-          end: phone && id !== me.id && (
-            <a
-              href={getPhoneHref(phone)}
-              className={getButtonClass({
-                variant: "outline",
-                className: "h-11 tabular-nums",
-              })}
-            >
-              <span className="sr-only">{words.getRing(name)}</span>
-              {phone}
-            </a>
-          ),
-        }))}
-      />
-      {people && rows.length === 0 && <div className="md:hidden">{nobody}</div>}
-      <Table
-        label={title}
-        density="compact"
-        columns={columns}
-        rows={rows}
-        getRowId={({ id }) => id}
-        getRowLabel={({ name }) => name}
-        state={people ? "ready" : "loading"}
-        loadingRows={5}
-        sortRows={false}
-        empty={nobody}
-        className="max-md:hidden"
-      />
+      <div className="@container">
+        <PhoneList
+          className="@min-[44rem]:hidden"
+          label={title}
+          loadingRows={people ? 0 : 5}
+          items={rows.map(({ id, name, does, phone, today }) => ({
+            id,
+            title: name,
+            href: has.getPerson ? to(`/people/${id}`) : undefined,
+            badge: today?.isOn && <Badge tone="success">{words.onNow}</Badge>,
+            detail: today
+              ? words.getHours(does, today.from, today.until, today.isOn)
+              : does,
+            // Nobody rings themselves.
+            end: phone && id !== me.id && (
+              <a
+                href={getPhoneHref(phone)}
+                className={getButtonClass({
+                  variant: "outline",
+                  className: "h-11 tabular-nums",
+                })}
+              >
+                <span className="sr-only">{words.getRing(name)}</span>
+                {phone}
+              </a>
+            ),
+          }))}
+        />
+        {people && rows.length === 0 && (
+          <div className="@min-[44rem]:hidden">{nobody}</div>
+        )}
+        <Table
+          label={title}
+          density="compact"
+          columns={columns}
+          rows={rows}
+          getRowId={({ id }) => id}
+          getRowLabel={({ name }) => name}
+          state={people ? "ready" : "loading"}
+          loadingRows={5}
+          sortRows={false}
+          empty={nobody}
+          className="@max-[44rem]:hidden"
+        />
+      </div>
+      {more > 0 && (
+        <Button
+          variant="outline"
+          className="mt-4 max-md:h-11"
+          onClick={() => setMost(most + atOnce)}
+        >
+          {words.getMore(more)}
+        </Button>
+      )}
     </div>
   );
 }
@@ -199,15 +232,22 @@ function People({ people }: { people?: Person[] }) {
 const roles = ["member", "lead"] as const;
 
 function Invite() {
-  const { actions } = useApp();
+  const { actions, whenOnline } = useApp();
   const [isOpen, setIsOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<string>("member");
   const [error, setError] = useState<string>();
   const [isSending, setIsSending] = useState(false);
+  /** Until there is a connection. Closing the window takes it back. */
+  const [waiting, setWaiting] = useState<AbortController>();
 
   async function send() {
-    if (isSending) return;
+    if (isSending || waiting) return;
+    const controller = new AbortController();
+    setWaiting(controller);
+    const mayGo = await whenOnline(controller.signal);
+    setWaiting(undefined);
+    if (!mayGo) return;
     setIsSending(true);
     const result = await actions.invite(email, role);
     setIsSending(false);
@@ -231,7 +271,10 @@ function Invite() {
   return (
     <Dialog
       open={isOpen}
-      onOpenChange={setIsOpen}
+      onOpenChange={(open) => {
+        if (!open) waiting?.abort();
+        setIsOpen(open);
+      }}
       dismissible={!isSending}
       size="sm"
       title={words.invite}
@@ -241,7 +284,11 @@ function Invite() {
           <Button variant="outline" data-close disabled={isSending}>
             {words.cancel}
           </Button>
-          <Button type="submit" form="invite" loading={isSending}>
+          <Button
+            type="submit"
+            form="invite"
+            loading={isSending || waiting !== undefined}
+          >
             {words.send}
           </Button>
         </>

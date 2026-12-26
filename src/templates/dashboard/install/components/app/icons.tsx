@@ -1,6 +1,7 @@
 import type { MenuItem } from "../../lib/app-type";
 
-const paths: Record<MenuItem["icon"], string> = {
+const paths: Record<MenuItem["icon"] | "write", string> = {
+  write: "M10 4.5v11M4.5 10h11",
   night: "M16.5 12A7 7 0 0 1 8 3.5a7 7 0 1 0 8.5 8.5Z",
   day: "M10 13.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM10 2v1.5M10 16.5V18M2 10h1.5M16.5 10H18M4.3 4.3l1.1 1.1M14.6 14.6l1.1 1.1M4.3 15.7l1.1-1.1M14.6 5.4l1.1-1.1",
   late: "M10 17.5a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15ZM10 6v4l2.5 2",
@@ -13,7 +14,7 @@ const paths: Record<MenuItem["icon"], string> = {
   help: "M10 17.5a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15ZM8 8a2 2 0 1 1 3 1.7c-.7.4-1 .8-1 1.8M10 14v.1",
 };
 
-export function Icon({ name }: { name: MenuItem["icon"] }) {
+export function Icon({ name }: { name: keyof typeof paths }) {
   return (
     <svg
       viewBox="0 0 20 20"

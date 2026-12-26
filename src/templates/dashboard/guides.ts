@@ -6,6 +6,7 @@ const fixed = `Only a list or a word, no code:
 - The kinds: \`kinds\` in the same file, with words of their own for a state if they need some. An empty list, and nothing asks for a kind.
 - Whom a row names, \`who\`: without \`by\` or \`for\` the column, the filter and the line on the page go.
 - What the data can't answer: \`leftOut\`.
+- What stands in the bar at the bottom of a phone: \`inBar\` on up to three lines of the menu. "Leave a note" and "More" are there by themselves.
 - What is said: \`lib/texts.ts\`.
 
 One file, a few lines: what a row shows (\`components/app/note-row.tsx\`), who may do what (\`lib/may.ts\`), what is on the first page (\`getToday\` in \`lib/data/own.ts\`).
@@ -14,13 +15,14 @@ Fixed, and code to change:
 
 - One kind of thing. Orders and customers with pages of their own are a second list, a second page and new functions in \`lib/data/api.ts\`.
 - A row goes one way. The button leads to the next state, and the select on its page to any. There are no branches, and nobody is asked why.
-- The first page is one list for now, one for what is left from before, and who works today.
+- The first page is what came in, what is still to do for whoever is signed in, what is left from before, and who works today. Without read marks what is to do comes first.
+- A row can have a day or a time it is due, \`due\`. The form for a new one doesn't ask for it.
 - The form for a new one asks for the words, the kind, for whom and whether it can wait. Another field goes through \`components/app/note-form.tsx\` and \`lib/changes.ts\`, which checks it.
 - The week counts nights and what broke twice (\`lib/data/week.ts\`). For other figures write that page again, or leave it out.
 - Three roles and one place at a time.
 - In the code it is called a note. Nobody who uses the app sees that, so it can stay.`;
 
-const worked = `An order that goes through four stages and is promised for a day. Six files, without the sentences and the data.
+const worked = `An order that goes through four stages and is promised for a day. Four files, without the sentences and the data.
 
 \`lib/app.ts\`:
 
@@ -42,16 +44,7 @@ kinds: [],
 who: { for: { label: "With", anyone: "Anybody", nobody: "Nobody yet" } },
 \`\`\`
 
-\`lib/data/types.ts\`, in \`Note\`, and \`lib/data/fields.ts\`, in \`noteFields\`:
-
-\`\`\`ts
-/** The day it is promised for, such as "2027-06-18". */
-due?: string;
-\`\`\`
-
-\`\`\`ts
-due: plain,
-\`\`\`
+The day itself is \`due\`, which every row can have. Give back a day, "2027-06-18", or a moment, "2027-06-14T07:30-07:00". The first page then says "By 18 Jun" or "By 07:30" where the time stood, and sorts by it. What is finished isn't due any more. Without it nothing changes.
 
 \`lib/query.ts\`, so that the list can be sorted by it. \`sort\` in \`NoteQuery\` needs the two names as well:
 
@@ -59,7 +52,7 @@ due: plain,
 const sorts = ["-written", "written", "title", "-title", "due", "-due"] as const;
 \`\`\`
 
-\`components/app/note-row.tsx\`, a column in \`getColumns\` and a line in \`getFacts\`. For the phone and the first page it goes into \`getListLine\` and \`getTodayLine\`:
+\`components/app/note-row.tsx\`, a column in \`getColumns\`, and "Promised" instead of "Due" in \`getFacts\`:
 
 \`\`\`tsx
 {
@@ -71,11 +64,7 @@ const sorts = ["-written", "written", "title", "-title", "due", "-due"] as const
 },
 \`\`\`
 
-\`\`\`tsx
-{ label: "Promised", value: note.due ? formatDay(note.due) : "No day" },
-\`\`\`
-
-\`lib/data/own.ts\`: \`getToday\` answers with what is promised for today in \`notes\` and with what is late in \`still\`. \`getCounts\` counts the same two, and \`getNotes\` sorts by \`due\`. What today is comes from \`getNow()\` and \`getLocalTime(app.timeZone, …)\`, never from the server's own clock.`;
+\`lib/data/own.ts\`: \`getToday\` answers with what is promised for today in \`notes\`, with what is late in \`still\` and with what this person has to do in \`yours\`. \`getCounts\` counts the same two, and \`getNotes\` sorts by \`due\`. What today is comes from \`getNow()\` and \`getLocalTime(app.timeZone, …)\`, never from the server's own clock.`;
 
 const proof = `Own data on an empty production app passes every search, because nobody is signed in and nothing is shown. So prove it on a build that shows something, in a copy of the folder that is deleted afterwards:
 

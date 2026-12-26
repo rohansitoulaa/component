@@ -48,6 +48,13 @@ export const texts = {
     getRing: (name: string) => `Ring ${name}`,
     everybody: "Everybody",
     you: "you",
+    more: "More",
+    /** Rows whose status isn't in lib/app.ts. The log has their ids. */
+    getUnshown: (count: number) =>
+      `${capitalize(inWords(count))} couldn’t be shown.`,
+    foundNotes: "Notes",
+    foundPeople: "People",
+    notFound: "The search didn’t get through.",
   },
 
   /** Why something wasn't saved. What is still so stands in front of it. */
@@ -78,29 +85,46 @@ export const texts = {
   /** The first page. */
   today: {
     /** `unread` is left out where nobody keeps who read what. */
-    getTitle: (count: number, unread?: number) =>
-      count === 0
-        ? "Nobody wrote anything last night."
-        : unread === undefined
-          ? `${capitalize(countWords(count, one, many))} from last night`
-          : unread === 0
-            ? "That’s all of it."
-            : `${capitalize(inWords(unread))} you haven’t read`,
+    getTitle: ({
+      count,
+      unread,
+      left = 0,
+      unshown = 0,
+    }: {
+      count: number;
+      unread?: number;
+      /** How many are still to do for whoever reads this. */
+      left?: number;
+      /** How many are missing below. Then it is never "all of it". */
+      unshown?: number;
+    }) => {
+      if (unread) return `${capitalize(inWords(unread))} you haven’t read`;
+      if (unread === undefined && left > 0)
+        return `${capitalize(inWords(left))} to do`;
+      if (count === 0)
+        return unshown > 0 ? "Last night" : "Nobody wrote anything last night.";
+      if (unread === undefined)
+        return `${capitalize(countWords(count, one, many))} from last night`;
+      if (left > 0)
+        return `All read. ${capitalize(inWords(left))} still to do.`;
+      return unshown > 0 ? "All read." : "That’s all of it.";
+    },
     getDetail: ({
       day,
       count,
-      unread,
+      isAllRead,
       urgent,
       lastReadAt,
     }: {
       day: string;
       count: number;
-      unread?: number;
+      /** And nothing is left to do or missing. */
+      isAllRead: boolean;
       /** The one that can't wait. */
       urgent?: string;
       lastReadAt?: string;
     }) =>
-      unread === 0
+      isAllRead && count > 0
         ? `${capitalize(countWords(count, one, many))}, and you’ve read ${count === 1 ? "it" : "every one"}.${lastReadAt ? ` The last at ${lastReadAt}.` : ""}`
         : `${formatDay(day)}, ${countWords(count, one, many)}.${urgent ? ` ${urgent} can’t wait.` : ""}`,
     getEmptyDetail: (person?: string) =>
@@ -109,6 +133,9 @@ export const texts = {
     list: "From the night",
     getMore: (count: number) =>
       `${countWords(count, "more", "more")} from last night`,
+    yours: "Yours to do",
+    keys: "Tab into the list. Then J and K go through it, Enter opens, and E is “Got it”.",
+    keysOnly: "Tab into the list. Then J and K go through it, and Enter opens.",
     still: "Still broken",
     getAllStill: (count: number) => `All ${all(count)}`,
     on: "On today",
@@ -118,6 +145,7 @@ export const texts = {
     read: "Read",
     notSaved: "Not saved.",
     tryAgain: "Not saved. Try again.",
+    unsure: "No answer came. It may have been saved.",
     stillUnread: "It’s still not read.",
     waitingTitle: "Four you haven’t read",
     waitingDetail: "Sunday 13 June, five notes. Something can’t wait.",
@@ -208,6 +236,9 @@ export const texts = {
     cancel: "Cancel",
     save: "Save",
     notSaved: "That didn’t get through. It’s all still here.",
+    changed: "Somebody has changed it since. Now it says:",
+    takeTheirs: "Use these words",
+    putMine: "Put mine there",
     readBy: "Read by",
     nobodyYet: "Nobody yet",
     before: "It was here before",
@@ -245,6 +276,7 @@ export const texts = {
     getCount: (count: number) => countWords(count, "person", "people"),
     getNobody: (words: string) => `Nobody called “${words}”.`,
     getAll: (count: number) => `Show all ${all(count)}`,
+    getMore: (count: number) => `Show ${all(count)} more`,
     name: "Name",
     today: "Today",
     does: "Does",
@@ -277,14 +309,34 @@ export const texts = {
 
   week: {
     empty: "Come back after the first night.",
-    getTitle: (place: string) => `Nights at ${place}`,
+    /** "Freezer two, three times since October." */
+    getFinding: ({
+      thing,
+      times,
+      since,
+      isThisMonth,
+    }: {
+      thing: string;
+      times: number;
+      since: string;
+      isThisMonth: boolean;
+    }) =>
+      `${thing}, ${countWords(times, "time")} ${isThisMonth ? "this month" : `since ${since}`}.`,
+    /** "The door seal, both times somebody looked." */
+    getOneCause: (cause: string, times: number) =>
+      `${cause}, ${times === 2 ? "both times" : `all ${countWords(times, "time")}`} somebody looked.`,
     getPeriod: (period: string, isRunning: boolean) =>
       `${period}.${isRunning ? " Until now." : ""}`,
-    waitingPeriod: "Monday to Sunday",
-    left: "Notes left at night",
-    getReadInTime: (time?: string) =>
-      time ? `Read before ${time}` : "Read the next day",
-    still: "Still broken",
+    /** Together they are one sentence. */
+    getLeft: (count: number) =>
+      `${countFigures(count, one, many)} left at night`,
+    getRead: (count: number, time?: string) =>
+      `${all(count)} read ${time ? `before ${time}` : "the next day"}`,
+    getStill: (count: number) => `${all(count)} still broken`,
+    waitingTitle: "Something, two times since June.",
+    waitingDetail: "The same thing, both times somebody looked.",
+    waitingFigures:
+      "Monday 7 to Sunday 13 June. 38 notes left at night, 31 read before 06:00.",
     weeks: "Weeks",
     before: "Week before",
     after: "Week after",
@@ -295,21 +347,24 @@ export const texts = {
     chartValue: "Notes",
     chartEmpty: "Nothing in these two weeks.",
     noCount: "The count didn’t come through.",
-    /** "38 notes this week, 32 the week before. Saturday 12 June had the most, eight." */
+    /** "32 the week before. Saturday 12 June had the most, eight." The figure
+        of the week itself stands at the top. */
     getSummary: ({
-      count,
       before,
-      isRunning,
       most,
     }: {
-      count: number;
       before: number | null;
-      isRunning: boolean;
       most?: { day: string; count: number };
     }) =>
-      `${countFigures(count, one, many)} ${isRunning ? "this" : "that"} week${before === null ? "" : `, ${all(before)} the week before`}.${most ? ` ${formatDay(most.day)} had the most, ${inWords(most.count)}.` : ""}`,
+      [
+        before !== null &&
+          `${countFigures(before, one, many)} the week before.`,
+        most && `${formatDay(most.day)} had the most, ${inWords(most.count)}.`,
+      ]
+        .filter(Boolean)
+        .join(" "),
     waitingSummary:
-      "38 notes this week, 32 the week before. Saturday 12 June had the most, eight.",
+      "32 notes the week before. Saturday 12 June had the most, eight.",
     comesBack: "What comes back",
     nothing: "Nothing broke twice.",
     thing: "Thing",

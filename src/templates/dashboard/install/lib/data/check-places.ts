@@ -1,6 +1,7 @@
 import { Socket, type NetConnectOpts } from "node:net";
 import { app } from "../app";
 import { thrownAway as away } from "../statuses";
+import { joinWords } from "../words";
 import type { Data } from "./api";
 import { answers } from "./fields";
 import { Refusal } from "./refuse";
@@ -67,6 +68,7 @@ function getTexts(value: unknown): string[] {
 }
 
 const all: NoteQuery = { sort: "-written", page: 1 };
+const getWords = ({ title = "", text = "" }) => ({ title, text });
 const isQuestion = (name: string) => name.startsWith("get");
 
 /**
@@ -102,8 +104,9 @@ export async function checkPlaces(data: Data, first: Me, second: Me) {
       id: string;
       title?: string;
       text?: string;
-      kind?: string;
+      kind?: string | null;
       status: string;
+      for?: { id: string } | null;
     }[];
   }
   /** What only the first place has. */
@@ -155,11 +158,20 @@ export async function checkPlaces(data: Data, first: Me, second: Me) {
     addNote: [[{ words: "Hello.", kind, urgent: false, for: person }]],
     addAnswer: [[note, "Hello."]],
     change: [
-      [note, { words: "Taken over." }],
-      ...(otherKind ? [[note, { kind: otherKind }]] : []),
-      [note, { status, from }],
-      [note, { for: null }],
-      ...(own ? [[own, { for: person }]] : []),
+      // As it is there, so that only the place can be what stops it.
+      [
+        note,
+        {
+          words: "Taken over.",
+          from: { words: joinWords(getWords(notes[0])) },
+        },
+      ],
+      ...(otherKind
+        ? [[note, { kind: otherKind, from: { kind: notes[0].kind ?? null } }]]
+        : []),
+      [note, { status, from: { status: from } }],
+      [note, { for: null, from: { for: notes[0].for?.id ?? null } }],
+      ...(own ? [[own, { for: person, from: { for: null } }]] : []),
     ],
     bringBack: [[[thrownAway]]],
     deleteThrownAway: [[count]],
@@ -174,6 +186,8 @@ export async function checkPlaces(data: Data, first: Me, second: Me) {
   for (const name of ["getCounts", "getToday", "getPeople", "getWeek"] as const)
     tries[name] = [[]];
   tries.getSettings = [[]];
+  // By the words of a note, which are only in the first place.
+  tries.getFound = [[notes[0].title]];
   /** Not known here, so it is tried with whatever it could take. */
   const guesses = [
     [],
@@ -191,11 +205,13 @@ export async function checkPlaces(data: Data, first: Me, second: Me) {
             ? [[[note]]]
             : name === "getPerson"
               ? [[person]]
-              : name === "getNotes"
-                ? [[all], [{ ...all, status: away }]]
-                : tries[name]
-                  ? [[]]
-                  : [[], [note], [person]];
+              : name === "getFound"
+                ? tries.getFound!
+                : name === "getNotes"
+                  ? [[all], [{ ...all, status: away }]]
+                  : tries[name]
+                    ? [[]]
+                    : [[], [note], [person]];
       const said = [];
       for (const one of given) said.push(await ask(me, name, one));
       seen.set(

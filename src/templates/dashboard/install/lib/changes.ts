@@ -1,5 +1,6 @@
 import type { Api } from "./data/api";
 import type {
+  Found,
   HistoryItem,
   Me,
   NewNote,
@@ -122,6 +123,20 @@ export function createChanges(
     }
   }
 
+  /**
+   * One that isn't there, or that belongs to another place. Whoever wrote
+   * `getNote` had to look at that, or no page would work. It costs a question
+   * for each, a few at a time, and `getWriters` asks for all of them in one.
+   */
+  async function findMissing(api: Questions, ids: string[]) {
+    for (let from = 0; from < ids.length; from += 10) {
+      const some = ids.slice(from, from + 10);
+      const answers = await Promise.all(some.map((id) => api.getNote(id)));
+      const missing = answers.find(({ ok }) => !ok);
+      if (missing && !missing.ok) return missing;
+    }
+  }
+
   /** What stops this person from doing it to one of these notes. */
   async function findObstacle(
     api: Questions,
@@ -130,7 +145,8 @@ export function createChanges(
     ids: string[],
   ) {
     // Then it could be anybody's, and only those may who may change them all.
-    if (!knowsWriters) return may(me, what) ? undefined : no("not-allowed");
+    if (!knowsWriters)
+      return may(me, what) ? findMissing(api, ids) : no("not-allowed");
     const writers = await api.getWriters(ids);
     if (!writers.ok) return writers;
     // One without a writer could be anybody's.
@@ -150,6 +166,13 @@ export function createChanges(
     /** A search whose words may not stand in the address. */
     findNotes: (sent: unknown) =>
       run<NotePage>("findNotes", async (api) => api.getNotes(readSent(sent))),
+
+    /** While somebody types in the search that opens with Ctrl K. */
+    find: (sent: unknown) =>
+      run<Found>("find", async (api) => {
+        const words = readLine(sent, 100);
+        return words ? api.getFound(words) : no("invalid");
+      }),
 
     markRead: (ids: unknown) =>
       run<void>("markRead", async (api) =>
@@ -187,7 +210,11 @@ export function createChanges(
       run<void>("change", async (api, me) => {
         if (!isId(id) || typeof sent !== "object" || sent === null)
           return no("invalid");
-        const change: NoteChange = {};
+        const { from } = sent;
+        // Without what the page showed, nobody could tell that it is old.
+        if (typeof from !== "object" || from === null) return no("invalid");
+        const shown = from as Unknown<NoteChange["from"]>;
+        const change: NoteChange = { from: {} };
         if (sent.words !== undefined) {
           const { words, error } = readWords(
             sent.words,
@@ -195,23 +222,28 @@ export function createChanges(
           );
           if (!words)
             return no("invalid", error ? { words: error } : undefined);
+          if (typeof shown.words !== "string") return no("invalid");
           change.words = words;
+          change.from.words = shown.words;
         }
         if (sent.kind !== undefined) {
           change.kind = readKind(sent.kind);
-          if (!change.kind) return no("invalid");
+          const kind = shown.kind === null ? null : readKind(shown.kind);
+          if (!change.kind || kind === undefined) return no("invalid");
+          change.from.kind = kind;
         }
         if (sent.for !== undefined) {
-          if (sent.for !== null && !isId(sent.for)) return no("invalid");
+          const isWho = (id: unknown) => id === null || isId(id);
+          if (!isWho(sent.for) || !isWho(shown.for)) return no("invalid");
           change.for = sent.for;
+          change.from.for = shown.for;
         }
         if (sent.status !== undefined) {
-          const [status, from] = [
-            findStatus(sent.status),
-            findStatus(sent.from),
-          ];
-          if (!status || !from) return no("invalid");
-          Object.assign(change, { status: status.id, from: from.id });
+          const status = findStatus(sent.status);
+          const before = findStatus(shown.status);
+          if (!status || !before) return no("invalid");
+          change.status = status.id;
+          change.from.status = before.id;
         }
         const { status } = change;
         // Bringing it on to another status is for everybody. The rest isn't.

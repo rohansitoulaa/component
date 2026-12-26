@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   SettingsForm,
   type SettingsField,
@@ -134,9 +134,11 @@ function Form({
   settings: Settings;
   isWaiting?: boolean;
 }) {
-  const { actions, go, has } = useApp();
+  const { actions, go, has, whenOnline } = useApp();
   const [isUnsaved, setIsUnsaved] = useState(false);
-  const guard = useLeaveGuard(isUnsaved, go);
+  /** Until there is a connection. Whoever leaves meanwhile takes it back. */
+  const waiting = useRef<AbortController>(null);
+  const guard = useLeaveGuard(isUnsaved, go, () => waiting.current?.abort());
   const thrownAway = (has.deleteThrownAway && settings.place?.thrownAway) || 0;
   return (
     <>
@@ -152,6 +154,9 @@ function Form({
         warnOnLeave={false}
         onUnsavedChange={setIsUnsaved}
         onSave={async (group, values) => {
+          waiting.current ??= new AbortController();
+          if (!(await whenOnline(waiting.current.signal)))
+            throw new Error("offline");
           const result = await actions.saveSettings(group, values);
           if (result.ok) return;
           if (result.fields) return result.fields;

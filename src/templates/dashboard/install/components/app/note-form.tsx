@@ -81,7 +81,10 @@ function NoteForm({
   }, []);
   const { problem, fields } = state;
   const id = useId();
-  const guard = useLeaveGuard(hasWords, go);
+  /** Until there is a connection. Whoever leaves meanwhile takes it back. */
+  const waiting = useRef<AbortController>(null);
+  const guard = useLeaveGuard(hasWords, go, () => waiting.current?.abort());
+  useEffect(() => () => waiting.current?.abort(), []);
   const known = people.some((person) => person.id === forWhom);
   const chosen = state.values ? state.values.for : known ? forWhom : undefined;
 
@@ -101,7 +104,8 @@ function NoteForm({
         form.set("key", sent.current.key);
         startSending(async () => {
           let next: NoteFormState;
-          await whenOnline();
+          waiting.current = new AbortController();
+          if (!(await whenOnline(waiting.current.signal))) return;
           try {
             next = await actions.sendNote({}, form);
           } catch (error) {

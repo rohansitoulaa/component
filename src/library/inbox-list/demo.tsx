@@ -14,7 +14,7 @@ const notes: InboxItem[] = [
     title: "Freezer two is acting up again.",
     text: "It’s at 26°F and climbing. Moved the dough to one. Reyes is coming at seven.",
     time: "23:40",
-    detail: "Odile, for Reyes. Two answers, the last at 02:15.",
+    detail: "Odile, for Reyes. Two answers.",
     isLead: true,
   },
   {
@@ -53,6 +53,7 @@ export default function Demo({
   lead,
   fails,
   loading,
+  follow,
   ...props
 }: DemoProps<typeof meta>) {
   const [readAt, setReadAt] = useState<Record<string, string>>({});
@@ -60,6 +61,7 @@ export default function Demo({
   return (
     <InboxList
       {...props}
+      keys
       key={String(fails)}
       label="From the night"
       state={loading ? "loading" : "ready"}
@@ -72,15 +74,23 @@ export default function Demo({
               href: `#${note.id}`,
               isLead: Boolean(lead) && note.isLead,
               detail: readAt[note.id] ?? note.detail,
+              follow:
+                follow && note.isLead
+                  ? {
+                      time: "02:15",
+                      dateTime: "2027-06-14T02:15",
+                      text: "Odile: 28°F now. The dough is fine in one.",
+                    }
+                  : undefined,
+              firstAction: lead && note.isLead && (
+                <Button size="sm" className={actionClass}>
+                  Ring Reyes
+                </Button>
+              ),
               actions: lead && note.isLead && (
-                <>
-                  <Button size="sm" variant="outline" className={actionClass}>
-                    Ring Reyes
-                  </Button>
-                  <Button size="sm" variant="ghost" className={actionClass}>
-                    Open
-                  </Button>
-                </>
+                <Button size="sm" variant="ghost" className={actionClass}>
+                  Open
+                </Button>
               ),
             }))
       }

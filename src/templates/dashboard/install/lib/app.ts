@@ -15,14 +15,16 @@ export const app: App = {
         label: "Last night",
         href: "/today",
         icon: "night",
+        inBar: true,
         count: { of: "today", label: "not read" },
       },
-      { label: "All notes", href: "/notes", icon: "list" },
+      { label: "All notes", href: "/notes", icon: "list", inBar: true },
       {
         // Not a page of its own. A view of the list is only an address.
         label: "To fix",
         href: "/notes?kind=broken&status=open",
         icon: "fix",
+        inBar: true,
         count: { of: "still", label: "open" },
       },
       { label: "Who’s on", href: "/people", icon: "people" },

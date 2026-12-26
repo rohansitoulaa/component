@@ -11,6 +11,7 @@ import { Button, getButtonClass } from "@/library/button/button";
 import { Dialog } from "@/library/dialog/dialog";
 import type { NoteFormState } from "../../lib/changes";
 import type {
+  Found,
   HistoryItem,
   Me,
   NoteChange,
@@ -29,6 +30,8 @@ import { useConnection } from "./use-connection";
 export type Actions = {
   /** Only asked with `searchInAddress: false`. */
   findNotes(query: NoteQuery): Promise<Result<NotePage>>;
+  /** For the search that opens with Ctrl K. */
+  find(words: string): Promise<Result<Found>>;
   markRead(ids: string[]): Promise<Result<void>>;
   addAnswer(
     id: string,
@@ -67,8 +70,8 @@ type AppValue = {
 };
 
 type Given = AppValue & {
-  /** Resolves at once, or when the connection is back. */
-  whenOnline: () => Promise<void>;
+  /** Yes at once, or when the connection is back. No once the signal is aborted. */
+  whenOnline: (signal?: AbortSignal) => Promise<boolean>;
   /** Opens the window that says so. */
   onSignedOut: () => void;
   /** Searched for in the bar, and kept out of the address. The list takes it. */
@@ -131,6 +134,8 @@ export function AppProvider({
       actions: {
         ...actions,
         findNotes: wrap(actions.findNotes, { isQuestion: true }),
+        // It says so in the search itself, which doesn't wait either.
+        find: wrap(actions.find, { isQuestion: true, canWait: false }),
         markRead: wrap(actions.markRead),
         addAnswer: wrap(actions.addAnswer),
         change: wrap(actions.change, { isSlowSaid: true }),

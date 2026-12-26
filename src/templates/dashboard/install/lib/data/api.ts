@@ -1,5 +1,6 @@
 import type {
   Counts,
+  Found,
   HistoryItem,
   Me,
   NewNote,
@@ -26,8 +27,15 @@ export type Api = {
   getNotes(query: NoteQuery): Promise<Result<NotePage>>;
   getNote(id: string): Promise<Result<NoteWithHistory>>;
   /**
+   * What fits these words, for the search that opens with Ctrl K. It is asked
+   * while somebody types, so take an index and stop at five of each. Left out,
+   * Ctrl K only knows the pages.
+   */
+  getFound(words: string): Promise<Result<Found>>;
+  /**
    * Who wrote each of these, in one question. "not-found" if one isn't there.
-   * Left out, only the owner and the lead change what others see.
+   * Left out, only the owner and the lead change what others see, and `getNote`
+   * is asked for each of them instead, to see whether it is there.
    */
   getWriters(ids: string[]): Promise<Result<PersonId[]>>;
   getPeople(): Promise<Result<Person[]>>;
@@ -54,9 +62,10 @@ export type Api = {
   /** For all of these: if one isn't there, "not-found" and nothing is done. */
   markRead(ids: string[]): Promise<Result<void>>;
   /**
-   * With `status` comes `from`, what the page showed. Is it in `status` already?
-   * Then this one arrived before, and all is well. Is it in neither? "moved".
-   * Ask and write in one step, such as UPDATE … WHERE status = from.
+   * With everything that is changed comes in `from` what the page showed. Is it
+   * so already? Then this one arrived before, and all is well: that is why a
+   * change needs no key. Is it neither? "moved". Ask and write in one step, such
+   * as UPDATE … WHERE status = from.
    */
   change(id: string, change: NoteChange): Promise<Result<void>>;
   /** Only hides them. The app says that they stay for 30 days, so a job on your server has to delete the older ones. */
@@ -65,8 +74,12 @@ export type Api = {
   bringBack(ids: string[]): Promise<Result<void>>;
   /** For good. Only if there are still as many as the person was told. */
   deleteThrownAway(count: number): Promise<Result<void>>;
+  /** Without a key too: the same values twice are the same values. */
   saveSettings(change: SettingsChange): Promise<Result<void>>;
-  /** Sends an email, so limit how often. Twice to the same address is once. */
+  /**
+   * Sends an email, so limit how often. It has no key, and somebody who got no
+   * answer sends it again: the same address within ten minutes is one email.
+   */
   invite(email: string, role: Exclude<Role, "owner">): Promise<Result<void>>;
 };
 

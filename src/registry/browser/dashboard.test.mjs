@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
 import { bundle } from "../bundle.mjs";
-import { click, expect, openPages, run, send, setSize, wait } from "./page.mjs";
+import {
+  click,
+  clickAt,
+  expect,
+  getMiddle,
+  openPages,
+  press,
+  run,
+  send,
+  setSize,
+  wait,
+} from "./page.mjs";
 
 /* The dashboard template: words aren't lost, and nothing is called saved that
    isn't. The answers of the server are the test's own. */
@@ -16,6 +27,7 @@ const code = bundle(
   import { followLinks } from "@/gallery/follow-links";
   import { createExample } from "@/templates/dashboard/install/lib/data/example";
   import { PeoplePage } from "@/templates/dashboard/install/components/app/people-page";
+  import { TodayPage } from "@/templates/dashboard/install/components/app/today-page";
   import { SettingsPage } from "@/templates/dashboard/install/components/app/settings-page";
   import { WeekPage } from "@/templates/dashboard/install/components/app/week-page";
   import { NotesPage } from "@/templates/dashboard/install/components/app/notes-page";
@@ -26,6 +38,7 @@ const code = bundle(
   import { toApi, toData } from "@/templates/dashboard/install/lib/data/example";
   window.app = app;
   const example = createExample({ meId: window.meId ?? "p2" });
+  window.example = example;
   const changes = createChanges(toApi(example));
   const answer = (name) => async (...given) => {
     (window.asked ??= []).push(name);
@@ -37,16 +50,23 @@ const code = bundle(
     return window.show === "new" ? {} : changes[name](...given);
   };
   const actions = Object.fromEntries(
-    ["findNotes", "markRead", "addAnswer", "change", "throwAway", "bringBack", "sendNote",
+    ["find", "findNotes", "markRead", "addAnswer", "change", "throwAway", "bringBack", "sendNote",
       "deleteThrownAway", "saveSettings", "invite"]
       .map((name) => [name, answer(name)]));
   function Page() {
     const [, setCount] = useState(0);
     window.redraw = () => setCount((count) => count + 1);
+    if (window.show === "today") return <TodayPage result={example.getToday()} />;
+    if (window.show === "many") return <PeoplePage result={window.many} />;
     if (window.show === "people") return <PeoplePage result={example.getPeople()} />;
     if (window.show === "settings") return <SettingsPage result={example.getSettings()} />;
     if (window.show === "week") return <WeekPage result={example.getWeek()} />;
-    if (window.show === "notes") return <NotesPage result={example.getNotes(readQuery({}))} />;
+    if (window.show === "notes") return <NotesPage result={example.getNotes(readQuery(window.search ?? {}))} />;
+    if (window.neverRead) {
+      const { data } = example.getNote("n318");
+      delete data.note.readAt;
+      return <NotePage result={{ ok: true, data }} />;
+    }
     return window.show === "new"
       ? <NewNotePage result={example.getPeople()} />
       : <NotePage result={example.getNote("n318")} />;
@@ -67,7 +87,8 @@ const code = bundle(
     const root = createRoot(document.body.firstChild);
     window.draw = () => root.render(
       <AppFrame me={example.getMe().data} counts={example.getCounts()}
-        actions={actions} has={getHas(toData(toApi(example)))} base={window.showBase}
+        // New ones each time, as they come from the server.
+        actions={{ ...actions }} has={getHas(toData(toApi(example)))} base={window.showBase}
         isOnline={window.isOffline ? false : undefined}
         go={(href) => { window.wentTo = href; }}>
         <Page />
@@ -96,10 +117,13 @@ const code = bundle(
 
 openPages(code, [
   "app-sidebar",
+  "bottom-bar",
   "button",
   "confirm-dialog",
   "dialog",
+  "drawer",
   "history",
+  "inbox-list",
   "text-area",
   "toast",
 ]);
@@ -116,6 +140,20 @@ const item = (text) =>
 const typed = "document.querySelector('textarea').value";
 const question = "document.querySelector('dialog:modal h2')?.textContent";
 const toast = "document.querySelector('[data-toast]')?.textContent ?? ''";
+
+/** Something turns as long as it waits, so it is never quite still. */
+const clickWhileBusy = async (element) =>
+  clickAt(...(await getMiddle(element)));
+async function pressWithControl(key) {
+  const event = {
+    key,
+    code: `Key${key.toUpperCase()}`,
+    windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0),
+    modifiers: 2,
+  };
+  await send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...event });
+  await send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+}
 
 async function write() {
   await run("start('new')");
@@ -418,8 +456,13 @@ test("on a phone a message is nowhere near the buttons", async () => {
 test("the search in the bar works without the address, too", async () => {
   await run("app.searchInAddress = false; start('notes')");
   await expect("Boolean(document.querySelector('main tbody tr'))", true, "it");
-  await run(`[...document.querySelectorAll("header button")].find((each) =>
-    /Search notes/.test(each.textContent + each.ariaLabel)).click()`);
+  // The page has a field of its own, so the bar has no second one.
+  assert.equal(
+    await run(`[...document.querySelectorAll("header button")].some((each) =>
+      /Search notes/.test(each.textContent + each.ariaLabel))`),
+    false,
+  );
+  await pressWithControl("k");
   await expect(
     "document.activeElement.getAttribute('role')",
     "combobox",
@@ -451,4 +494,332 @@ test("every field has a name or an id", async () => {
       show,
     );
   }
+});
+
+/* What a review of 2.0.0 found. */
+
+const asked = (name) =>
+  `(window.asked ?? []).filter((each) => each === "${name}").length`;
+
+test("a note that never says it was read is only marked once", async () => {
+  await run("window.neverRead = true; start('note')");
+  await expect(asked("markRead"), 1, "it is read");
+  for (let round = 0; round < 5; round++) {
+    await run("window.draw()");
+    await wait(60);
+  }
+  assert.equal(await run(asked("markRead")), 1);
+});
+
+test("what was found goes when the list is another one", async () => {
+  await run("app.searchInAddress = false; start('notes')");
+  const rows = "document.querySelector('main tbody')?.textContent ?? ''";
+  await click("document.querySelector('main input[type=search]')");
+  await type("mixer");
+  const found = `(${rows}).includes("mixer") && !(${rows}).includes("knives")`;
+  await expect(found, true, "what was found");
+  // The same list again, such as after a change: it is asked for again.
+  const before = await run(asked("findNotes"));
+  await run("window.draw()");
+  await expect(`${asked("findNotes")} > ${before}`, true, "asked again");
+  assert.equal(await run(found), true, "and it stays");
+  // On to the open ones, and back.
+  await run("window.search = { status: 'done' }; window.draw()");
+  await wait(150);
+  assert.equal(await run(`(${rows}).includes("Freezer two is")`), false);
+  assert.ok(await run(`!(${found})`), "the rows of the other list");
+  await run("window.search = {}; window.draw()");
+  await expect(`(${rows}).includes("knives")`, true, "all of them again");
+  assert.equal(
+    await run("document.querySelector('main input[type=search]').value"),
+    "",
+  );
+});
+
+const change = async () => {
+  await click("document.querySelector('[aria-label=More]')");
+  await click(item("Change the words"));
+  await expect(
+    "Boolean(document.querySelector('dialog:modal textarea'))",
+    true,
+  );
+};
+const inDialog = "document.querySelector('dialog:modal textarea')";
+const said318 = `(({ title, text }) => title + " " + text)(example.getNote("n318").data.note)`;
+
+test("a draft never writes over what a colleague has written since", async () => {
+  await run("start('note')");
+  await expect(asked("markRead"), 1, "it is read");
+  await change();
+  await click(inDialog);
+  await type("Mine. ");
+  await click(button("Cancel"));
+  await expect(
+    "Boolean(document.querySelector('dialog:modal'))",
+    false,
+    "it closes",
+  );
+  const theirs = `example.change("n318", { words: "Theirs.\\nIt is off.",
+    from: { words: (({ title, text }) => title + "\\n" + text)(example.getNote("n318").data.note) } })`;
+  assert.equal(await run(`${theirs}.ok`), true);
+  // The page doesn't know yet. The server does.
+  await run("window.asked = []");
+  await change();
+  assert.match(await run(`${inDialog}.value`), /Mine\. /);
+  await click(button("Save"));
+  await expect(asked("change"), 1, "it was sent");
+  await wait(80);
+  assert.equal(
+    await run(said318),
+    "Theirs. It is off.",
+    "nothing was written over",
+  );
+  // As the page does after "moved".
+  await run("window.draw()");
+  await expect(
+    "document.querySelector('dialog:modal').innerText.includes('It is off.')",
+    true,
+    "what is there now",
+  );
+  assert.match(await run(`${inDialog}.value`), /Mine\. /, "and the draft");
+  // Until then a press was meant for "Save".
+  await wait(650);
+  await click(button("Put mine there"));
+  await expect(
+    "Boolean(document.querySelector('dialog:modal'))",
+    false,
+    "saved",
+  );
+  assert.match(await run(said318), /Mine\./);
+});
+
+test("without a connection saving can be called off", async () => {
+  await run("start('note')");
+  await expect(asked("markRead"), 1, "it is read");
+  await change();
+  await click(inDialog);
+  await type("Mine. ");
+  await setOffline(true);
+  await click(button("Save"));
+  await wait(100);
+  await clickWhileBusy(button("Cancel"));
+  await expect(
+    "Boolean(document.querySelector('dialog:modal'))",
+    false,
+    "it closes",
+  );
+  await setOffline(false);
+  await wait(200);
+  assert.equal(await run(asked("change")), 0, "nothing is sent any more");
+  await change();
+  assert.match(await run(`${inDialog}.value`), /Mine\. /, "the draft is kept");
+});
+
+test("a note that was left behind isn't sent when the connection is back", async () => {
+  await write();
+  await setOffline(true);
+  await click(button("Leave it for the morning"));
+  await wait(100);
+  await clickWhileBusy(`document.querySelector("aside a[href='/today']")`);
+  await expect(question, "Leave without saving?", "it asks");
+  await wait(400);
+  await clickWhileBusy(button("Leave"));
+  await expect("window.wentTo", "/today", "it leads there");
+  await setOffline(false);
+  await wait(250);
+  assert.equal(await run(asked("sendNote")), 0);
+});
+
+test("a row never says more than is known about saving it", async () => {
+  await run("window.mode = 'breaks'; start('today')");
+  await click(button("Got it"));
+  const row = "document.querySelector('main section li')";
+  await expect(
+    `${row}.innerText.includes("No answer came. It may have been saved.")`,
+    true,
+    "it may have been",
+  );
+  assert.doesNotMatch(await run(`${row}.innerText`), /Not saved/);
+  await run("window.mode = 'fails'");
+  await click(button("Got it"));
+  await expect(
+    `${row}.innerText.includes("Not saved. Try again.")`,
+    true,
+    "it",
+  );
+});
+
+test("five thousand people don't make the search slow", async () => {
+  await run(`window.many = { ok: true, data: Array.from({ length: 5000 }, (_, index) => ({
+    id: "p" + index, name: "Person " + String(index).padStart(4, "0"), role: "member", does: "Nights" })) };
+    start('many')`);
+  const rows = "document.querySelectorAll('main tbody tr').length";
+  await expect(rows, 100, "the first of them");
+  await run(`${button("Show 100 more")}.scrollIntoView()`);
+  await click(button("Show 100 more"));
+  await run("scrollTo(0, 0)");
+  await expect(rows, 200, "more");
+  await click("document.querySelector('main input[type=search]')");
+  await type("4999");
+  await expect(rows, 1, "also one that wasn't there");
+});
+
+/* The first page says what to do, not only what to read. */
+
+const letter = async (key) => {
+  const event = {
+    key,
+    code: `Key${key.toUpperCase()}`,
+    windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0),
+  };
+  await send("Input.dispatchKeyEvent", {
+    type: "keyDown",
+    text: key,
+    ...event,
+  });
+  await send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+};
+const part = (title) =>
+  `[...document.querySelectorAll("main section")].find((each) =>
+    each.querySelector("h2")?.textContent === "${title}")`;
+const heading = "document.querySelector('main h1, h1').textContent";
+
+test("what is yours to do stays where it is when it is done, and Undo brings it back", async () => {
+  await run("window.meId = undefined; start('today')");
+  const yours = part("Yours to do");
+  await expect(`Boolean(${yours})`, true, "it is there");
+  const count = await run(`${yours}.querySelectorAll("li").length`);
+  assert.ok(count > 0);
+  const first = `${yours}.querySelector("li")`;
+  const title = await run(`${first}.querySelector("a").textContent`);
+  await run(`${yours}.scrollIntoView()`);
+  await click(`${first}.querySelector("button")`);
+  await expect(asked("change"), 1, "it is sent");
+  await expect(
+    `Boolean(${first}.querySelector("button"))`,
+    false,
+    "it is done",
+  );
+  await run("window.draw()");
+  await wait(50);
+  assert.equal(await run(`${yours}.querySelectorAll("li").length`), count);
+  assert.equal(await run(`${first}.querySelector("a").textContent`), title);
+  assert.equal(
+    await run(`${first} === document.activeElement`),
+    true,
+    "the focus stays on the row",
+  );
+  await click(button("Undo"));
+  await expect(asked("change"), 2, "back again");
+  await expect(`Boolean(${first}.querySelector("button"))`, true, "it is open");
+});
+
+test("what isn't saved goes back, and two quick taps are one step", async () => {
+  await run("window.mode = 'fails'; start('today')");
+  const first = `${part("Yours to do")}.querySelector("li")`;
+  await expect(
+    `Boolean(${first}?.querySelector("button"))`,
+    true,
+    "it is there",
+  );
+  await run(`${first}.scrollIntoView()`);
+  const label = await run(`${first}.querySelector("button").textContent`);
+  await click(`${first}.querySelector("button")`);
+  await expect(`(${toast}).includes("still")`, true, "it says so");
+  await expect(`${first}.querySelector("button")?.textContent`, label, "back");
+});
+
+test("the title counts what is read and what is still to do", async () => {
+  await run("start('today')");
+  await expect(`/you haven’t read/.test(${heading})`, true, "not read yet");
+  const left = await run(
+    `${part("Yours to do")}.querySelectorAll("li button").length`,
+  );
+  await run(`example.markRead(example.getToday().data.notes.map(({ id }) => id));
+    window.draw(); 0`);
+  const inWords = ["no", "One", "Two", "Three", "Four"][left];
+  await expect(heading, `All read. ${inWords} still to do.`, "all read");
+});
+
+test("J, K, E and Enter go through the night, and only from inside it", async () => {
+  await run("start('today')");
+  const rows = "[...document.querySelectorAll('main section ul > li')]";
+  await expect(`${rows}.length > 3`, true, "it is there");
+  const at = `${rows}.findIndex((row) => row.contains(document.activeElement))`;
+  await letter("e");
+  await letter("j");
+  await wait(60);
+  assert.equal(await run(asked("markRead")), 0, "nothing from outside");
+  assert.equal(await run(at), -1);
+
+  await run(`${rows}[0].querySelector("a").focus()`);
+  await letter("j");
+  await letter("j");
+  assert.equal(await run(at), 2);
+  await letter("k");
+  assert.equal(await run(at), 1);
+  await letter("e");
+  await expect(asked("markRead"), 1, "got it");
+  assert.equal(await run(at), 2, "and on to the next one");
+  assert.equal(await run("document.getAnimations().length"), 0, "at once");
+  await press("Enter");
+  await expect("/^\\/notes\\/n/.test(window.wentTo ?? '')", true, "it opens");
+});
+
+test("Ctrl K finds notes and people, and an old answer never wins", async () => {
+  await run("start('today')");
+  await expect(asked("markRead"), 0, "nothing yet");
+  await expect(
+    "Boolean(document.querySelector('main h1'))",
+    true,
+    "it is there",
+  );
+  await wait(100);
+  await pressWithControl("k");
+  await expect("document.activeElement.role", "combobox", "it opens");
+  const options =
+    "[...document.querySelectorAll('[role=option]')].map((each) => each.textContent).join('|')";
+  assert.match(await run(options), /^Leave a note/);
+  await type("free");
+  await expect(`/Freezer two/.test(${options})`, true, "notes");
+  assert.equal(await run(asked("find")), 1, "once, not for each letter");
+  // The first answer takes long, and the next one is there before it.
+  await run("window.mode = 'slow'");
+  await type("zer");
+  await wait(260);
+  await run("window.mode = ''; document.activeElement.select()");
+  await type("marchet");
+  await expect(`/Odile Marchetti/.test(${options})`, true, "people");
+  await wait(1400);
+  assert.doesNotMatch(await run(options), /Freezer/);
+  assert.equal(await run("location.href.includes('marchet')"), false);
+});
+
+test("on a phone the pages are at the bottom, and gone while somebody types", async () => {
+  await setSize(375, 700);
+  await run("start('new')");
+  const bar =
+    "[...document.querySelectorAll('nav')].find((each) => getComputedStyle(each).position === 'fixed')";
+  await expect(`Boolean(${bar})`, true, "it is there");
+  await expect("document.activeElement.name", "words", "the field waits");
+  await expect(
+    `${bar}.checkVisibility({ visibilityProperty: true })`,
+    false,
+    "gone",
+  );
+  await run("document.activeElement.blur()");
+  await expect(
+    `${bar}.checkVisibility({ visibilityProperty: true })`,
+    true,
+    "back",
+  );
+  const labels = await run(
+    `[...${bar}.querySelector("ul").children].map((each) => each.innerText.trim().split("\\n").at(-1))`,
+  );
+  assert.equal(labels.length, 5);
+  assert.ok(labels.includes("Leave a note"));
+  await click(`${bar}.querySelector("button")`);
+  const other = "document.querySelector(\"dialog:modal a[href='/people']\")";
+  await click(other);
+  await expect("window.wentTo", "/people", "one of the others");
 });

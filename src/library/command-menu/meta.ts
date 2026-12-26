@@ -23,7 +23,7 @@ export default defineComponent({
   ],
   whenNotToUse: [
     "A small site. A header does it.",
-    "Searching thousands of records on a server as somebody types. This searches the items it is given.",
+    "A page of results with filters. This shows a few, and getSearchHref leads to that page.",
     "The only way to reach something. Many people never press Ctrl K.",
   ],
   notes: [
@@ -31,9 +31,10 @@ export default defineComponent({
     "keywords find an item by words that aren't in its label, such as “logout” for “Sign out”.",
     "Opened with the keys it is there at once, because people do that all day.",
     "getSearchHref adds a last line that takes the words to a page that can search everything. onSearch gives it the words without an address, for names that shouldn’t stand in one.",
+    "findItems asks a server while somebody types. Give back a few of each kind, with a group, and pass the signal on to fetch. An old answer never takes the place of a newer one, and what was found isn’t kept among the last picks.",
     "Without recentKey the last picks are forgotten when the page is reloaded.",
   ],
-  version: "1.2.0",
+  version: "1.3.0",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

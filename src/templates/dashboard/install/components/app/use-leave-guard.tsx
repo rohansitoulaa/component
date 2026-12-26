@@ -9,7 +9,12 @@ import type { Go } from "./app-context";
  * Asks before somebody leaves with words that aren't saved: by a link, with
  * Back, or by closing the tab. Put what it gives back on the page.
  */
-export function useLeaveGuard(isDirty: boolean, go: Go) {
+export function useLeaveGuard(
+  isDirty: boolean,
+  go: Go,
+  /** Stops what still waits to be sent: they said that it may go. */
+  onLeave?: () => void,
+) {
   /** Where they wanted to go. */
   const [wanted, setWanted] = useState<string | "back">();
   /** There is an extra entry in the history, so that Back stays here first. */
@@ -82,6 +87,7 @@ export function useLeaveGuard(isDirty: boolean, go: Go) {
       cancelLabel={texts.leave.no}
       onConfirm={() => {
         isLeaving.current = true;
+        onLeave?.();
         if (wanted === "back") history.back();
         // In the place of the extra entry, so Back works as before.
         else if (wanted) go(wanted, { replace: hasEntry.current });

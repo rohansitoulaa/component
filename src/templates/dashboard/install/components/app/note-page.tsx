@@ -31,9 +31,8 @@ import { may } from "../../lib/may";
 import { getNotePath, getNotesPath } from "../../lib/query";
 import {
   findKind,
-  getBefore,
-  getNext,
   getStatus,
+  getStep,
   getStatusIn,
   hasStatus,
   isFinished,
@@ -47,13 +46,11 @@ import { getFacts, getStory } from "./note-row";
 import { getDay, getNightName, getTime } from "./note-words";
 import { PageProblem } from "./page-problem";
 import { RingLink } from "./ring-link";
-import { linkClass } from "./styles";
+import { headClass, linkClass } from "./styles";
+import { useDoubleTap, useStatus } from "./use-status";
 
 const { one: words, list: labels, pages } = texts;
 const unsure = `${texts.why.noAnswer} ${texts.why.unsure}`;
-
-/** A second tap within this time was meant for the button that was there. */
-const doubleTap = 600;
 
 export function NotePage({ result }: { result?: Result<NoteWithHistory> }) {
   if (!result) return <Waiting />;
@@ -81,36 +78,40 @@ const toEntry = ({
 
 function OneNote(data: NoteWithHistory) {
   const { history, before = [], people, now } = data;
-  const { me, actions, to, has } = useApp();
+  const { me, actions, to, has, whenOnline } = useApp();
   const [, startChange] = useTransition();
   /** What was chosen shows at once, and goes back if it didn't get through. */
   const [note, setNote] = useOptimistic(data.note);
   const isUnread = has.markRead && data.note.readAt === undefined;
+  const saveStatus = useStatus();
   /** The button says the next status at once, so a second tap would skip one. */
-  const lastPress = useRef(-doubleTap);
+  const isSecondTap = useDoubleTap();
+  const isSecondSave = useDoubleTap();
   const [readFailed, setReadFailed] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
-  /** Kept while the page is open, so closing the window loses nothing. */
-  const [draft, setDraft] = useState<string>();
+  /** Kept while the page is open, so closing the window loses nothing. `from`
+      is what it said when they began. */
+  const [draft, setDraft] = useState<{ words: string; from: string }>();
   const [error, setError] = useState<string>();
   const [isSaving, setIsSaving] = useState(false);
+  /** Until there is a connection. Closing the window takes it back. */
+  const [waiting, setWaiting] = useState<AbortController>();
   /** The last answer was sent, and nobody knows whether it arrived. */
   const [isUnsure, setIsUnsure] = useState(false);
   const more = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
 
-  // Opening it counts as reading it.
+  // Opening it counts as reading it. It is said once, also when the page comes
+  // again and the note still isn't marked.
   const { id } = note;
   const { markRead } = actions;
+  const isSaid = useRef(false);
   useEffect(() => {
-    if (!isUnread) return;
-    let isGone = false;
+    if (!isUnread || isSaid.current) return;
+    isSaid.current = true;
     markRead([id]).then((result) => {
-      if (!isGone && !result.ok && result.problem !== "read-only")
-        setReadFailed(true);
+      if (!result.ok && result.problem !== "read-only") setReadFailed(true);
     });
-    return () => {
-      isGone = true;
-    };
   }, [id, isUnread, markRead]);
 
   const entries = history.map(toEntry);
@@ -133,55 +134,41 @@ function OneNote(data: NoteWithHistory) {
   const isAway = note.thrownAwayAt !== undefined;
   const isOnItsWay = has.change && !isAway && hasStatus(note);
   const status = getStatus(note);
-  /** The next one, and from the last one back. */
-  const next = getNext(note);
-  const step = next
-    ? { to: next.id, label: next.button ?? next.label }
-    : status.back && { to: getBefore(note)?.id, label: status.back };
+  const step = getStep(note);
   const kind = findKind(note.kind);
   const nobody = app.who.for?.nobody ?? texts.frame.everybody;
-  const name = words.getName(note.title, note.thing);
 
-  function change(next: NoteChange, still: string, said?: () => void) {
+  function change(next: NoteChange, still: string) {
     startChange(async () => {
-      const { kind, status, for: forWhom } = next;
+      const { kind, for: forWhom } = next;
       setNote((before) => ({
         ...before,
-        ...(status && { status }),
         ...(kind && { kind, status: getStatusIn(kind, before) }),
         ...(forWhom !== undefined && {
           for: people.find((person) => person.id === forWhom),
         }),
       }));
       const result = await actions.change(id, next);
-      if (result.ok) said?.();
-      else sayProblem(result, still, () => change(next, still, said));
+      if (!result.ok) sayProblem(result, still, () => change(next, still));
     });
   }
 
   function goTo(to: string, from: string, isUndo = false) {
-    const { statuses } = app;
-    const isBack =
-      statuses.findIndex((each) => each.id === to) <
-      statuses.findIndex((each) => each.id === from);
-    const say = (status: string) => getStatus({ ...note, status }).is;
-    change(
-      // The server only does it if the note is still where this page shows it.
-      { status: to, from },
-      words.getStill(name, say(from)),
-      () => {
-        if (isBack || isUndo) return;
-        toast(words.getNow(name, say(to)), {
-          action: { label: labels.undo, onClick: () => goTo(from, to, true) },
-        });
-      },
-    );
+    startChange(async () => {
+      setNote((before) => ({ ...before, status: to }));
+      await saveStatus(
+        note,
+        { from, to },
+        {
+          onUndo: isUndo ? undefined : () => goTo(from, to, true),
+          onAgain: () => goTo(to, from, isUndo),
+        },
+      );
+    });
   }
 
   function press(to?: string) {
-    const now = performance.now();
-    const isSecond = now - lastPress.current < doubleTap;
-    lastPress.current = now;
+    const isSecond = isSecondTap();
     if (to && to !== note.status && !isSecond) goTo(to, note.status);
   }
 
@@ -205,11 +192,32 @@ function OneNote(data: NoteWithHistory) {
     });
   }
 
+  /** What it says now, and whether that isn't what the draft began with. */
+  const current = joinWords(data.note);
+  const isOld = draft !== undefined && draft.from !== current;
+
+  function closeWords() {
+    waiting?.abort();
+    setIsEditing(false);
+  }
+
   async function saveWords() {
-    const written = draft ?? joinWords(note);
+    if (isSaving || waiting) return;
+    if (!draft) return closeWords();
+    const controller = new AbortController();
+    setWaiting(controller);
+    const mayGo = await whenOnline(controller.signal);
+    setWaiting(undefined);
+    if (!mayGo) return;
     setIsSaving(true);
-    const result = await actions.change(id, { words: written });
+    const result = await actions.change(id, {
+      words: draft.words,
+      // Once the other words stand there, they mean to write over those.
+      from: { words: isOld ? current : draft.from },
+    });
     setIsSaving(false);
+    // The button may say something else now. A tap for the old one is too late.
+    isSecondSave();
     if (result.ok) {
       setDraft(undefined);
       setError(undefined);
@@ -222,7 +230,9 @@ function OneNote(data: NoteWithHistory) {
           ? texts.why["read-only"]
           : result.problem === "unsure"
             ? unsure
-            : words.notSaved),
+            : result.problem === "moved"
+              ? texts.why.moved
+              : words.notSaved),
     );
   }
 
@@ -240,6 +250,7 @@ function OneNote(data: NoteWithHistory) {
       <PageHeader
         title={note.title}
         detail={isAway ? words.thrownAway : getStory(data, me.id)}
+        headClassName={headClass}
         breadcrumbs={[
           { label: pages.list, href: to(getNotesPath()) },
           { label: note.title, href: to(getNotePath(id)) },
@@ -303,7 +314,10 @@ function OneNote(data: NoteWithHistory) {
                     value={note.for?.id ?? "all"}
                     onValueChange={(value) =>
                       change(
-                        { for: value === "all" ? null : value },
+                        {
+                          for: value === "all" ? null : value,
+                          from: { for: note.for?.id ?? null },
+                        },
                         words.getStillFor(
                           note.for ? getFirstName(note.for.name) : nobody,
                         ),
@@ -357,7 +371,10 @@ function OneNote(data: NoteWithHistory) {
                     onValueChange={(value) =>
                       value &&
                       value !== kind.id &&
-                      change({ kind: value }, words.getStillUnder(kind.label))
+                      change(
+                        { kind: value, from: { kind: kind.id } },
+                        words.getStillUnder(kind.label),
+                      )
                     }
                   />
                 ) : (
@@ -434,7 +451,7 @@ function OneNote(data: NoteWithHistory) {
       </Layout>
       <Dialog
         open={isEditing}
-        onOpenChange={setIsEditing}
+        onOpenChange={(open) => (open ? setIsEditing(true) : closeWords())}
         dismissible={!isSaving}
         finalFocus={more}
         title={words.change}
@@ -443,21 +460,59 @@ function OneNote(data: NoteWithHistory) {
             <Button variant="outline" data-close disabled={isSaving}>
               {words.cancel}
             </Button>
-            <Button loading={isSaving} onClick={saveWords}>
-              {words.save}
+            <Button
+              loading={isSaving || waiting !== undefined}
+              onClick={() => {
+                if (!isSecondSave()) saveWords();
+              }}
+            >
+              {isOld ? words.putMine : words.save}
             </Button>
           </>
         }
       >
+        <div role="status">
+          {isOld && (
+            <div className="mb-5">
+              <p>{words.changed}</p>
+              <p
+                // It scrolls, and not everybody has a wheel.
+                tabIndex={0}
+                className="mt-2 max-h-40 overflow-y-auto rounded-lg border border-border px-3 py-2 wrap-anywhere whitespace-pre-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {current}
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-2 max-md:h-11"
+                onClick={() => {
+                  setDraft(undefined);
+                  setError(undefined);
+                  field.current?.focus();
+                }}
+              >
+                {words.takeTheirs}
+              </Button>
+            </div>
+          )}
+        </div>
         <TextArea
+          ref={field}
           name="words"
           aria-label={words.words}
           hint={words.wordsHint}
-          error={error}
+          // The words over it say that already.
+          error={isOld && error === texts.why.moved ? undefined : error}
           minRows={4}
           maxLength={maxWords}
-          value={draft ?? joinWords(note)}
-          onChange={(event) => setDraft(event.target.value)}
+          value={draft?.words ?? current}
+          onChange={({ target: { value } }) => {
+            const from = draft?.from ?? current;
+            setDraft(
+              value === from && !isOld ? undefined : { words: value, from },
+            );
+          }}
         />
       </Dialog>
     </>
@@ -504,7 +559,7 @@ function Layout({
       <dl className="grid grid-cols-2 content-start gap-x-3 gap-y-2 px-4 max-xl:max-w-[46.5rem] md:px-8 xl:col-start-2 xl:row-start-1 xl:grid-cols-1 xl:px-0">
         {first}
       </dl>
-      <div className="min-w-0 xl:col-start-1 xl:row-span-3 xl:row-start-1">
+      <div className="min-w-0 max-xl:max-w-[46.5rem] xl:col-start-1 xl:row-span-3 xl:row-start-1">
         {children}
       </div>
       <dl className="grid content-start gap-2 px-4 max-xl:max-w-[46.5rem] md:px-8 xl:col-start-2 xl:-mt-4 xl:px-0">
@@ -525,6 +580,7 @@ function Waiting() {
       <PageHeader
         title={<Skeleton label={texts.loading}>{words.waitingTitle}</Skeleton>}
         detail={<Skeleton>{words.waitingDetail}</Skeleton>}
+        headClassName={headClass}
         actions={<Skeleton shape="block" className="h-11 md:h-10 md:w-56" />}
       />
       <Layout

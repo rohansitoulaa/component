@@ -3,10 +3,10 @@ import type { TableColumn } from "@/library/table/table";
 import { app } from "../../lib/app";
 import type { NoteRow, NoteWithHistory } from "../../lib/data/types";
 import { formatDate, formatDay, getMonthName } from "../../lib/dates";
-import { findKind, getStatus, hasStatus } from "../../lib/statuses";
+import { findKind, getStatus, hasStatus, isFinished } from "../../lib/statuses";
 import { texts } from "../../lib/texts";
 import { capitalize, countWords, getFirstName, inWords } from "../../lib/words";
-import { formatWritten, getDay, getTime } from "./note-words";
+import { formatWritten, getDay, getTime, isIn } from "./note-words";
 
 /* All that a row shows: in the table, on a phone, on the first page and on its
    own page. A new field in lib/data/types.ts is shown from here, and from
@@ -83,21 +83,63 @@ export const getListMark = ({ writtenAt }: NoteRow) => ({
 export const getListLine = (note: NoteRow, meId: string) =>
   [getKindAndStatus(note), getPeople(note, meId)].filter(Boolean).join(". ");
 
-/** What stands in front of the title on the first page. */
-export const getTodayMark = ({ writtenAt }: NoteRow) => ({
-  time: getTime(writtenAt),
-  dateTime: writtenAt,
-});
-/** The line under it. */
-export function getTodayLine(note: NoteRow, meId: string) {
-  const people = getPeople(note, meId);
-  if (note.readAt && note.by?.id !== meId)
-    return `${people}. You read it at ${getTime(note.readAt)}.`;
-  if (!note.answers || !note.lastAnswerAt) return people;
-  const answers = capitalize(countWords(note.answers, "answer"));
-  const last = getTime(note.lastAnswerAt);
-  return `${people}. ${answers}, ${note.answers === 1 ? "at" : "the last at"} ${last}.`;
+/** Only a day, such as "2027-06-18". */
+const isDay = (due: string) => due.length === 10;
+
+/** "By 07:30" on the day itself, and "By 18 Jun" on any other. `day` is the one
+    that the page is about. Nothing without a time, or when it is done. */
+export function getDue(note: NoteRow, day?: string) {
+  const { due } = note;
+  if (!due || isFinished(note)) return;
+  if (day && !isDay(due) && isIn(day, due)) return `By ${getTime(due)}`;
+  const date = isDay(due) ? due : getDay(due);
+  return `By ${formatDate(date, { short: true })}`;
 }
+
+/** What stands in front of the title on the first page. */
+export function getTodayMark(note: NoteRow, day: string) {
+  const due = getDue(note, day);
+  return due
+    ? { time: due, dateTime: note.due }
+    : { time: getTime(note.writtenAt), dateTime: note.writtenAt };
+}
+/** The line under it. The lead shows its newest answer itself. */
+export function getTodayLine(note: NoteRow, meId: string, isLead = false) {
+  const { readAt, answers, lastAnswer } = note;
+  const people = getPeople(note, meId);
+  if (readAt && note.by?.id !== meId)
+    return `${people}. You read it at ${getTime(readAt)}.`;
+  const said = [people];
+  if (getDue(note)) said.push(`Written at ${getTime(note.writtenAt)}`);
+  if (answers && lastAnswer) {
+    const count = capitalize(countWords(answers, "answer"));
+    const last = `${answers === 1 ? "at" : "the last at"} ${getTime(lastAnswer.at)}`;
+    said.push(isLead ? count : `${count}, ${last}`);
+  }
+  return said.length > 1 ? `${said.join(". ")}.` : people;
+}
+/** Under the text of the lead, which may be hours old: "02:15 Odile: 28°F." */
+export function getFollow({ lastAnswer }: NoteRow, meId: string) {
+  if (!lastAnswer) return;
+  const { at, by, text } = lastAnswer;
+  const { you } = texts.frame;
+  const who = by && capitalize(by.id === meId ? you : getFirstName(by.name));
+  return {
+    time: getTime(at),
+    dateTime: at,
+    text: who ? `${who}: ${text}` : text,
+  };
+}
+/** The line under what somebody has to do. A way of two is only open or done,
+    and the button says that already. */
+export const getYoursLine = (note: NoteRow, day: string) =>
+  [
+    getDue(note, day),
+    (app.statuses.length > 2 || isFinished(note)) && getStatus(note).label,
+    note.next,
+  ]
+    .filter(Boolean)
+    .join(". ");
 /** What isn't finished from before, beside the first page: its name and a line. */
 export const getStill = ({ title, thing, next }: NoteRow) => ({
   title: thing ?? title,
@@ -136,7 +178,18 @@ export function getStory(
 export function getFacts(note: NoteRow): { label: string; value: ReactNode }[] {
   const day = formatDay(getDay(note.writtenAt), { short: true });
   const by = note.by ? ` by ${getFirstName(note.by.name)}` : "";
+  const { due } = note;
   return [
+    ...(due
+      ? [
+          {
+            label: "Due",
+            value: isDay(due)
+              ? formatDay(due, { short: true })
+              : `${formatDay(getDay(due), { short: true })}, ${getTime(due)}`,
+          },
+        ]
+      : []),
     { label: "Written", value: `${day}, ${getTime(note.writtenAt)}${by}` },
   ];
 }

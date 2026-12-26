@@ -34,11 +34,15 @@ import type { Result } from "./types";
  *     change: async (me, id, { status, from }) => {
  *       const row = await getRow(me, id);
  *       if (status && row.stage !== status) {
- *         if (row.stage !== from) refuse("moved");
+ *         if (row.stage !== from.status) refuse("moved");
  *         await ask(`/orders/${encodeURIComponent(id)}`, { method: "PATCH", body: { stage: status } });
  *       }
  *       return { ok: true, data: undefined };
  *     },
+ *
+ * A change that was answered with yes is saved, even when nothing came back. An
+ * answer without the row you need is `refuse("unsure")` and never "failed". A
+ * column that is null counts as missing, so hand it over as it is.
  *
  * For a list that comes page by page there is `askAll`. `refuse` stops from
  * anywhere inside a function, and the door makes an answer of it.
@@ -66,6 +70,7 @@ export const own: Data = {
   getToday: notBuilt,
   getNotes: notBuilt,
   getNote: notBuilt,
+  getFound: notBuilt,
   getWriters: notBuilt,
   getPeople: notBuilt,
   getPerson: notBuilt,

@@ -11,7 +11,7 @@ import {
   isFinished,
   thrownAway,
 } from "../statuses";
-import { getFirstName, splitWords } from "../words";
+import { getFirstName, joinWords, splitWords } from "../words";
 import type { Api, Data } from "./api";
 import type {
   Me,
@@ -306,6 +306,7 @@ function makeLastNight(): Kept[] {
       kind: "to-do",
       by: "p5",
       for: "p2",
+      due: at(lastNight, "07:30"),
     }),
     make({
       id: "n315",
@@ -594,6 +595,7 @@ export function createExample({
 
   function toRow({ entries, readBy, ...note }: Kept): NoteRow {
     const answers = entries.filter(({ isSystem }) => !isSystem);
+    const last = answers.at(-1);
     return {
       ...note,
       by: toRef(note.by),
@@ -603,7 +605,11 @@ export function createExample({
           ? note.writtenAt
           : readBy.find(({ person }) => person === me.id)?.at,
       answers: answers.length,
-      lastAnswerAt: answers.at(-1)?.at,
+      lastAnswer: last && {
+        at: last.at,
+        by: last.by ? toRef(last.by) : undefined,
+        text: last.text,
+      },
     };
   }
 
@@ -649,6 +655,17 @@ export function createExample({
     !note.thrownAwayAt &&
     !isFinished(note) &&
     (note.kind === "broken" || !findKind("broken"));
+
+  /** What isn't done and is for whoever is signed in. What has a time comes first. */
+  function getYours() {
+    const mine = notes.filter(
+      (note) => note.for === me.id && !note.thrownAwayAt && !isFinished(note),
+    );
+    const time = ({ due }: Note) => (due ? Date.parse(due) : Infinity);
+    return mine.toSorted((a, b) =>
+      time(a) < time(b) ? -1 : time(a) > time(b) ? 1 : 0,
+    );
+  }
 
   /** With their hours today, seen from now. */
   function withToday(person: Person): Person {
@@ -786,6 +803,7 @@ export function createExample({
           day: night,
           notes: there.filter((note) => nightOf(note) === night).map(toRow),
           still: there.filter(isStill).map(toRow),
+          yours: getYours().map(toRow),
           on: shifts
             .filter(({ person }) => byId.has(person))
             .map(({ person, ...times }) => ({
@@ -821,6 +839,29 @@ export function createExample({
           perPage,
           counts,
           people: people.map(({ id }) => toRef(id)),
+        },
+      };
+    },
+
+    getFound: (words) => {
+      const { found } = search({ q: words });
+      const asked = words.toLowerCase().split(/\s+/);
+      return {
+        ok: true,
+        data: {
+          notes: found.slice(0, 5).map(({ id, title, writtenAt, by }) => ({
+            id,
+            title,
+            writtenAt,
+            by: toRef(by),
+          })),
+          people: people
+            .filter(({ name, does }) => {
+              const text = `${name} ${does}`.toLowerCase();
+              return asked.every((word) => text.includes(word));
+            })
+            .slice(0, 5)
+            .map(({ id, name, does }) => ({ id, name, does })),
         },
       };
     },
@@ -937,8 +978,16 @@ export function createExample({
         const note = find(id);
         if (!note) return no("not-found");
         if (forWhom && !byId.has(forWhom)) return no("invalid");
+        const next = words === undefined ? undefined : splitWords(words);
+        const isSaid = next?.title === note.title && next.text === note.text;
+        const isFor = (note.for ?? null) === (forWhom ?? null);
         // Somebody else was faster, or the same button was pressed twice.
-        if (status && status !== note.status && from && from !== note.status)
+        if (
+          (status && status !== note.status && from.status !== note.status) ||
+          (next && !isSaid && from.words !== joinWords(note)) ||
+          (kind && kind !== note.kind && from.kind !== (note.kind ?? null)) ||
+          (forWhom !== undefined && !isFor && from.for !== (note.for ?? null))
+        )
           return no("moved");
         const at = tick();
         const name = getFirstName(me.name);
@@ -950,8 +999,8 @@ export function createExample({
             isSystem: true,
             isClosing,
           });
-        if (words !== undefined) {
-          Object.assign(note, splitWords(words));
+        if (next && !isSaid) {
+          Object.assign(note, next);
           say("changed the words.");
         }
         if (kind && kind !== note.kind) {
@@ -959,7 +1008,7 @@ export function createExample({
           note.kind = kind;
           say(`put it under “${findKind(kind)?.label}”.`);
         }
-        if (forWhom !== undefined) {
+        if (forWhom !== undefined && !isFor) {
           note.for = forWhom ?? undefined;
           say(
             forWhom

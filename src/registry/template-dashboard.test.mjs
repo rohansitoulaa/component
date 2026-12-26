@@ -239,9 +239,13 @@ const text = (words) => {
 /** Something for each action. A new one without a line here fails the test. */
 const calls = {
   findNotes: [normal],
+  find: ["freezer"],
   markRead: [["n318"]],
   addAnswer: ["n318", "Seen it."],
-  change: ["n318", { words: "Freezer two is fine." }],
+  change: [
+    "n318",
+    { words: "Freezer two is fine.", from: { words: "Freezer two." } },
+  ],
   throwAway: [["n318"]],
   bringBack: [["n318"]],
   sendNote: [{}, text("Hello.")],
@@ -255,6 +259,7 @@ const getGiven = (name) =>
   ({
     getNotes: [normal],
     getNote: ["n318"],
+    getFound: ["freezer"],
     getPerson: ["p3"],
     getWriters: [["n318"]],
     addNote: [{ words: "Hello.", kind: "to-know", urgent: false }],
@@ -708,9 +713,9 @@ test("no action does anything for somebody without the right", async () => {
   const mixed = await actions.throwAway(["n314", "n318"]);
   assert.equal(mixed.problem, "not-allowed");
   for (const change of [
-    { kind: "to-do" },
-    { for: null },
-    { status: "done", from: "open", for: "p5" },
+    { kind: "to-do", from: { kind: "broken" } },
+    { for: null, from: { for: "p3" } },
+    { status: "done", for: "p5", from: { status: "open", for: "p3" } },
   ]) {
     const answer = await actions.change("n318", change);
     assert.equal(answer.problem, "not-allowed", JSON.stringify(change));
@@ -718,7 +723,12 @@ test("no action does anything for somebody without the right", async () => {
   assert.equal(JSON.stringify(his.getNote("n318").data.note), before);
   assert.ok((await actions.throwAway(["n314"])).ok, "his own");
   assert.ok(
-    (await actions.change("n318", { status: "done", from: "open" })).ok,
+    (
+      await actions.change("n318", {
+        status: "done",
+        from: { status: "open" },
+      })
+    ).ok,
   );
 
   // Somebody who isn't signed in at all.
@@ -769,7 +779,10 @@ test("what is sent is looked at before anything is done with it", async () => {
     changes.change("n318", null),
     changes.change("n318", {}),
     changes.change("n318", { by: "p2" }),
-    changes.change("n318", { status: "thrown-away", from: "open" }),
+    changes.change("n318", {
+      status: "thrown-away",
+      from: { status: "open" },
+    }),
     // Without what the page showed, two taps would be two steps.
     changes.change("n318", { status: "done" }),
     changes.deleteThrownAway(-1),
@@ -818,7 +831,7 @@ test("on a live address the example can only be read", async () => {
   const actions = loadActions(`{ data: "example", signIn: "none" }`);
   const before = JSON.stringify(await globalThis.door.getToday());
   for (const [name, act] of Object.entries(actions)) {
-    if (name === "findNotes") continue;
+    if (name.startsWith("find")) continue;
     // Marcus is signed in there, and these are for the owner.
     const isForOwner = ["deleteThrownAway", "saveSettings", "invite"].includes(
       name,
@@ -864,7 +877,7 @@ test("every figure of the example is counted from its notes", () => {
   const week = all.getWeek().data;
   assert.equal(week.still, 2);
   const shown = toText(drawPage("WeekPage", all.getWeek(), me));
-  assert.match(shown, /Still broken\s+2\s/);
+  assert.match(shown, /38 notes left at night, .* 2 still broken\./);
   assert.equal(week.left, 38);
   assert.equal(week.leftBefore, 32);
   assert.deepEqual(
@@ -872,11 +885,11 @@ test("every figure of the example is counted from its notes", () => {
     Object.entries(nights).sort().slice(2),
   );
   // One is fixed, and every place says so.
-  all.change("n318", { status: "done" });
+  all.change("n318", { status: "done", from: { status: "open" } });
   assert.equal(all.getCounts().data.still, 1);
   assert.equal(all.getToday().data.still.length, 1);
   assert.equal(all.getWeek().data.still, 1);
-  all.change("n318", { status: "open" });
+  all.change("n318", { status: "open", from: { status: "done" } });
   const unread = all.getToday().data.notes.filter(({ readAt }) => !readAt);
   assert.equal(all.getCounts().data.today, unread.length);
   // Every count beside a choice is what the choice shows.
@@ -927,8 +940,8 @@ test("the example keeps what was done, in the order it was done", () => {
     urgent: false,
     for: "p3",
   }).data;
-  board.change(id, { status: "done" });
-  board.change(id, { status: "open" });
+  board.change(id, { status: "done", from: { status: "open" } });
+  board.change(id, { status: "open", from: { status: "done" } });
   board.addAnswer(id, "Use the small one.");
   board.throwAway([id]);
   assert.equal(board.getNotes(normal).data.total, 72);
@@ -986,7 +999,8 @@ test("the week says which nights it is from, and never a zero for what isn't kno
     [null, null, null],
   );
   const shown = toText(drawPage("WeekPage", { ok: true, data: early }, me));
-  assert.match(shown, /No figure/);
+  assert.match(shown, /The count didn’t come through\./);
+  assert.doesNotMatch(shown, /\b0 (notes|read|still)/);
   // A week that hasn't begun is the one that is running.
   assert.equal(example.getWeek("2030-01-07").data.period.from, "2027-06-07");
   assert.deepEqual(
@@ -1354,7 +1368,10 @@ test("another way with four statuses and no kinds is only a change of the lists"
   let from = "ordered";
   for (const { id: status, button } of stages.slice(1)) {
     assert.match(draw(), new RegExp(button), from);
-    assert.ok((await changes.change(id, { status, from })).ok, status);
+    assert.ok(
+      (await changes.change(id, { status, from: { status: from } })).ok,
+      status,
+    );
     from = status;
   }
   assert.match(draw(), /They don’t have it/);
@@ -1367,15 +1384,18 @@ test("two taps on the same button are one step", async () => {
   const board = createExample();
   const { id } = board.getNotes(normal).data.notes[0];
   const changes = createChanges(toApi(board));
-  const step = { status: "cut", from: "ordered" };
+  const step = { status: "cut", from: { status: "ordered" } };
   assert.ok((await changes.change(id, step)).ok);
   assert.ok((await changes.change(id, step)).ok, "it is there already");
-  const late = await changes.change(id, { status: "ready", from: "ordered" });
+  const late = await changes.change(id, {
+    status: "ready",
+    from: { status: "ordered" },
+  });
   assert.equal(late.problem, "moved");
   assert.equal(board.getNote(id).data.note.status, "cut");
 });
 
-test("a status that isn't in the list stops the answer", async () => {
+test("a status that isn't in the list is never shown as another one", async () => {
   mock.method(console, "error", () => {});
   const { data } = createExample().getToday();
   const answer = (status) =>
@@ -1387,8 +1407,9 @@ test("a status that isn't in the list stops the answer", async () => {
         data: { ...data, notes: [{ ...data.notes[0], status }] },
       }),
     }).api.getToday();
-  assert.ok((await answer("done")).ok);
-  assert.equal((await answer("sent")).problem, "failed");
+  assert.equal((await answer("done")).data.unshown, undefined);
+  const { notes, unshown } = (await answer("sent")).data;
+  assert.deepEqual([notes, unshown], [[], 1]);
 });
 
 test("the two lists are looked at before anything is built", async () => {
@@ -1584,4 +1605,281 @@ test("the build finds the example's words, a stand-in and what nothing uses", as
     "components/app/week.tsx",
     "components/ui/bars.tsx",
   ]);
+});
+
+/* What a review of 2.0.0 found. */
+
+/** Somebody's own data that answers these, for an owner. */
+const openDoor = (data, who = { ...me, role: "owner" }) =>
+  createDoor({
+    ...own,
+    getMe: async () => ({ ok: true, data: who }),
+    ...data,
+  });
+
+test("null from a database is the same as nothing there", async () => {
+  // A row of SELECT has every column, and an empty one is null.
+  const empty = {
+    urgent: null,
+    thing: null,
+    next: null,
+    cause: null,
+    due: null,
+    by: null,
+    for: null,
+    readAt: null,
+    answers: null,
+    lastAnswer: null,
+    thrownAwayAt: null,
+  };
+  const row = {
+    ...empty,
+    id: "n1",
+    title: "The scale is off.",
+    text: "",
+    kind: "broken",
+    status: "open",
+    writtenAt: "2027-06-13T23:40-07:00",
+  };
+  const answer = async (data) => ({ ok: true, data });
+  const { api } = openDoor(
+    {
+      getNote: () =>
+        answer({
+          note: { ...row, readBy: null },
+          history: [
+            { id: "a", at: row.writtenAt, by: null, text: "x", isSystem: null },
+          ],
+          before: null,
+          people: [{ id: "p1", name: "Ada", phone: null }],
+          now: row.writtenAt,
+        }),
+      getToday: () =>
+        answer({
+          day: "2027-06-13",
+          notes: [row],
+          still: [],
+          yours: null,
+          on: null,
+          nightPerson: null,
+          start: null,
+        }),
+      getPeople: () =>
+        answer([{ ...me, phone: null, today: null, place: undefined }]),
+    },
+    { ...me, place: { ...me.place, nightEndsAt: null, owner: null } },
+  );
+  for (const name of ["getMe", "getNote", "getToday", "getPeople"]) {
+    const said = await api[name]("n1");
+    assert.ok(said.ok, name);
+    assert.doesNotMatch(JSON.stringify(said), /null/, name);
+  }
+  const page = toText(drawPage("NotePage", await api.getNote("n1"), me));
+  assert.doesNotMatch(page, /Thrown away|Bring it back/);
+  assert.match(page, /It’s fixed/);
+  const today = toText(drawPage("TodayPage", await api.getToday(), me));
+  assert.match(today, /One you haven’t read/);
+  // A figure that couldn't be had is null on purpose, and stays it.
+  const week = createExample().getWeek("2026-10-05");
+  const { data } = await openDoor({ getWeek: async () => week }).api.getWeek();
+  assert.equal(data.left, null);
+});
+
+/** An API that answers each address with what the test says. */
+async function withServer(answers, work) {
+  const asked = [];
+  const server = createServer((request, answer) => {
+    asked.push(`${request.method} ${request.url}`);
+    const [status = 404, body = ""] =
+      answers[new URL(request.url, "http://here").pathname] ?? [];
+    answer.writeHead(status).end(body);
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    await work(`http://127.0.0.1:${server.address().port}`, asked);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
+test("a change that was answered with yes is saved, whatever the answer holds", async () => {
+  const { createAsk } = await import(`${lib}/data/http.ts`);
+  const answers = {
+    "/empty": [200],
+    "/words": [201, "Created"],
+    "/none": [204],
+    "/row": [200, `{"id":7}`],
+    "/wrong": [422, "{}"],
+    "/busy": [503],
+    "/gateway": [504],
+    "/slow": [408],
+  };
+  await withServer(answers, async (url) => {
+    const ask = createAsk({ url, token: "made-up" });
+    const change = { method: "PATCH", body: {} };
+    for (const path of ["/empty", "/words", "/none"])
+      assert.equal(await ask(path, change), undefined, path);
+    assert.deepEqual(await ask("/row", change), { id: 7 });
+    const say = (path, sent) =>
+      ask(path, sent).then(
+        () => "ok",
+        ({ problem }) => problem,
+      );
+    // Whoever stood in between gave up, and the change may have got through.
+    for (const path of ["/busy", "/gateway", "/slow"]) {
+      assert.equal(await say(path, change), "unsure", path);
+      assert.equal(await say(path), "failed", `${path}, a question`);
+    }
+    assert.equal(await say("/wrong", change), "failed");
+    // A question needs what it asked for.
+    assert.equal(await say("/words"), "failed");
+  });
+});
+
+test("the token never goes anywhere but under the address of the API", async () => {
+  const { createAsk } = await import(`${lib}/data/http.ts`);
+  await withServer({ "/api/v1/orders": [200, "{}"] }, async (url, asked) => {
+    for (const base of [`${url}/api/v1`, `${url}/api/v1/`])
+      for (const path of ["/orders", "orders"])
+        await createAsk({ url: base, token: "made-up" })(path);
+    assert.deepEqual(asked, Array(4).fill("GET /api/v1/orders"));
+    const ask = createAsk({ url: `${url}/api/v1`, token: "made-up" });
+    for (const path of [`${url}/other`, "../../admin", "/../v2/orders"])
+      await assert.rejects(ask(path), { problem: "failed" }, path);
+    assert.equal(asked.length, 4);
+  });
+});
+
+test("a list that changes while it is read has each row once and none missing", async () => {
+  const { askAll } = await import(`${lib}/data/http.ts`);
+  const read = async (additions, getId) => {
+    let rows = ["e", "d", "c", "b", "a"].map((id) => ({ id }));
+    let left = additions;
+    const all = await askAll(async (page) => {
+      const items = rows.slice((page - 1) * 2, page * 2);
+      const answer = { items, total: rows.length };
+      if (page === 1 && left-- > 0) rows = [{ id: `new${left}` }, ...rows];
+      return answer;
+    }, getId);
+    return all.map(({ id }) => id);
+  };
+  assert.deepEqual(await read(0), ["e", "d", "c", "b", "a"]);
+  assert.deepEqual(await read(1), ["new0", "e", "d", "c", "b", "a"]);
+  // Again and again, it says that it can't, and never leaves one out.
+  await assert.rejects(read(9), { problem: "failed" });
+  await assert.rejects(read(0, { getId: () => undefined }), {
+    problem: "failed",
+  });
+});
+
+test("without getWriters a row that isn't there is still refused", async () => {
+  const hit = [];
+  const note = createExample().getNote("n318").data;
+  const { api, as } = openDoor({
+    getWriters: leftOut,
+    getNote: async (_, id) =>
+      id === "n318"
+        ? { ok: true, data: note }
+        : { ok: false, problem: "not-found" },
+    throwAway: async (_, ids) => (hit.push(ids), { ok: true }),
+    bringBack: async (_, ids) => (hit.push(ids), { ok: true }),
+    change: async (_, id) => (hit.push(id), { ok: true }),
+  });
+  const changes = createChanges(api, { as, knowsWriters: false });
+  for (const ids of [["foreign"], ["n318", "foreign"]])
+    for (const name of ["throwAway", "bringBack"])
+      assert.equal((await changes[name](ids)).problem, "not-found", name);
+  const words = { words: "Taken over.", from: { words: "Before." } };
+  assert.equal((await changes.change("foreign", words)).problem, "not-found");
+  assert.deepEqual(hit, []);
+  assert.ok((await changes.throwAway(["n318"])).ok);
+  assert.deepEqual(hit, [["n318"]]);
+});
+
+test("words, a kind and a person are only changed from what the page showed", async () => {
+  const board = createExample();
+  const changes = createChanges(toApi(board));
+  const get = () => board.getNote("n318").data.note;
+  const before = joinWords(get());
+  const first = { words: "It’s off now.", from: { words: before } };
+  assert.ok((await changes.change("n318", first)).ok);
+  // It arrived before, so sending it again is no problem.
+  assert.ok((await changes.change("n318", first)).ok);
+  const late = { words: "My half of it.", from: { words: before } };
+  assert.equal((await changes.change("n318", late)).problem, "moved");
+  assert.equal(get().title, "It’s off now.");
+
+  assert.ok(
+    (await changes.change("n318", { for: "p4", from: { for: "p3" } })).ok,
+  );
+  const other = { for: null, from: { for: "p3" } };
+  assert.equal((await changes.change("n318", other)).problem, "moved");
+  assert.equal(get().for.id, "p4");
+  assert.ok(
+    (await changes.change("n318", { for: null, from: { for: "p4" } })).ok,
+  );
+  assert.ok(
+    (await changes.change("n318", { for: "p3", from: { for: null } })).ok,
+  );
+
+  assert.ok(
+    (await changes.change("n318", { kind: "to-do", from: { kind: "broken" } }))
+      .ok,
+  );
+  const kind = { kind: "to-know", from: { kind: "broken" } };
+  assert.equal((await changes.change("n318", kind)).problem, "moved");
+  // Without what the page showed, nobody could tell.
+  for (const change of [{ words: "Hello." }, { kind: "to-do" }, { for: null }])
+    assert.equal((await changes.change("n318", change)).problem, "invalid");
+});
+
+test("one row in a state that nobody knows doesn't take the others with it", async () => {
+  const said = [];
+  mock.method(console, "error", (...words) => said.push(words.join(" ")));
+  const { data: today } = createExample().getToday();
+  const { data: list } = createExample().getNotes(normal);
+  const { data: person } = createExample().getPerson("p3");
+  const spoil = (rows) =>
+    rows.map((row, index) => (index === 0 ? { ...row, status: "sent" } : row));
+  const { api } = openDoor({
+    getToday: async () => ({
+      ok: true,
+      data: { ...today, notes: spoil(today.notes) },
+    }),
+    getNotes: async () => ({
+      ok: true,
+      data: { ...list, notes: spoil(list.notes) },
+    }),
+    getPerson: async () => ({
+      ok: true,
+      data: { ...person, open: spoil(person.open) },
+    }),
+  });
+  for (const [name, page, rows] of [
+    ["getToday", "TodayPage", "notes"],
+    ["getNotes", "NotesPage", "notes"],
+    ["getPerson", "PersonPage", "open"],
+  ]) {
+    said.length = 0;
+    const answer = await api[name](name === "getNotes" ? normal : "p3");
+    assert.ok(answer.ok, name);
+    assert.equal(answer.data.unshown, 1, name);
+    assert.ok(answer.data[rows].length > 0, name);
+    const html = toText(drawPage(page, answer, me));
+    assert.match(html, /One couldn’t be shown\./, name);
+    if (name === "getNotes") assert.match(html, /1 to 25 of 72/);
+    const logged = said.map((line) => JSON.parse(line));
+    assert.equal(logged.length, 1, name);
+    assert.match(logged[0].row, /^n\d+$/);
+  }
+  // On its own page there is nothing else to show.
+  const one = createExample().getNote("n318").data;
+  const { api: alone } = openDoor({
+    getNote: async () => ({
+      ok: true,
+      data: { ...one, note: { ...one.note, status: "sent" } },
+    }),
+  });
+  assert.equal((await alone.getNote("n318")).problem, "failed");
 });

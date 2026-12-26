@@ -78,6 +78,12 @@ export type Note = {
   next?: string;
   /** What it turned out to be, such as "the door seal". */
   cause?: string;
+  /**
+   * When it has to be done. A moment with its offset, such as
+   * "2027-06-14T07:30-07:00", or only a day, such as "2027-06-18". What has one
+   * stands first on the first page.
+   */
+  due?: string;
   by?: PersonId;
   for?: PersonId;
   /** With its offset, such as "2027-06-13T23:40-07:00". */
@@ -86,6 +92,12 @@ export type Note = {
   thrownAwayAt?: string;
 };
 
+/**
+ * How many rows are missing because their status or kind isn't in lib/app.ts.
+ * The door counts them, and the page says so. Never send it yourself.
+ */
+export type WithUnshown = { unshown?: number };
+
 /** A note in a list, for the one who asks. */
 export type NoteRow = Omit<Note, "by" | "for" | "readBy"> & {
   by?: PersonRef;
@@ -93,7 +105,8 @@ export type NoteRow = Omit<Note, "by" | "for" | "readBy"> & {
   /** When the one who asks read it. Your own note is read from the start. */
   readAt?: string;
   answers?: number;
-  lastAnswerAt?: string;
+  /** The newest thing that somebody said about it. */
+  lastAnswer?: { at: string; by?: PersonRef; text: string };
 };
 
 export type HistoryItem = {
@@ -120,13 +133,19 @@ export type NoteWithHistory = {
 
 /** The first page. What belongs on it is the one thing that every product says
     for itself: here it is last night, and at a workshop what is promised today. */
-export type Today = {
+export type Today = WithUnshown & {
   /** The day it is about, such as "2027-06-13". Here the one the night began on. */
   day: string;
   /** What to go through now, in the order it is shown. */
   notes: NoteRow[];
   /** What isn't finished from before. It stands beside the list. */
   still: NoteRow[];
+  /**
+   * What isn't finished and is for the one who asks, in the order it is shown.
+   * Read or not: what somebody has read isn't done yet. Without it there is no
+   * "Yours to do".
+   */
+  yours?: NoteRow[];
   /** Who works today. Without anybody it isn't shown. */
   on?: { person: PersonRef; from: string; until: string }[];
   /** Who was there in the night. Rung when nobody wrote anything. */
@@ -149,7 +168,7 @@ export type NoteQuery = {
   page: number;
 };
 
-export type NotePage = {
+export type NotePage = WithUnshown & {
   /** What was really asked: a page after the last one is the last one. */
   query: NoteQuery;
   notes: NoteRow[];
@@ -181,14 +200,23 @@ export type NoteChange = {
   words?: string;
   kind?: string;
   status?: string;
-  /** What the page showed, whenever `status` is there. If it is another one by
-      now, answer "moved": two quick taps must not go two steps. */
-  from?: string;
   /** Null takes it from everybody. */
   for?: PersonId | null;
+  /**
+   * What the page showed of everything that is changed. If one of them is
+   * something else by now, answer "moved": two quick taps must not go two
+   * steps, and nobody writes over what a colleague has just written.
+   */
+  from: {
+    /** The title and the text, as `joinWords` in lib/words.ts puts them. */
+    words?: string;
+    kind?: string | null;
+    status?: string;
+    for?: PersonId | null;
+  };
 };
 
-export type PersonPage = {
+export type PersonPage = WithUnshown & {
   person: Person;
   /** What is open and for them, the newest first. */
   open: NoteRow[];
@@ -201,6 +229,12 @@ export type PersonPage = {
     /** What they wrote, if it says more than the title. */
     words?: string;
   }[];
+};
+
+/** For the search that opens with Ctrl K. Five of each are shown at most. */
+export type Found = {
+  notes: (Pick<Note, "id" | "title" | "writtenAt"> & { by?: PersonRef })[];
+  people: Pick<Person, "id" | "name" | "does">[];
 };
 
 /** Null is one that couldn't be had. It is never shown as a zero. */

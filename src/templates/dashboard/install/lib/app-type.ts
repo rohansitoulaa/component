@@ -17,6 +17,9 @@ export type MenuItem = {
     | "help";
   /** Leaves it out for whoever may not. The door still checks. */
   right?: PlaceRight;
+  /** At the bottom of a phone, where the thumb is. Up to three, and all the
+      others are behind "More". */
+  inBar?: boolean;
   /** Shows how many there are, and what screen readers hear after it. */
   count?: { of: keyof Counts; label: string };
 };

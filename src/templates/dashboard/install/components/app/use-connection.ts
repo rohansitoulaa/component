@@ -12,7 +12,8 @@ function subscribe(onChange: () => void) {
 /**
  * Whether there is a connection, and a way to wait for one. Only what hasn't
  * been sent waits. What was sent and got no answer isn't sent again by itself,
- * because it may have arrived.
+ * because it may have arrived. `whenOnline` says no once its signal is aborted:
+ * what somebody has thrown away meanwhile must not be sent any more.
  */
 export function useConnection(
   /** Says it instead of the browser. */
@@ -42,10 +43,15 @@ export function useConnection(
   }, [isOnline]);
 
   const whenOnline = useCallback(
-    () =>
-      new Promise<void>((go) => {
-        if (online.current) go();
-        else waiting.current.push(go);
+    (signal?: AbortSignal) =>
+      new Promise<boolean>((resolve) => {
+        if (online.current) return resolve(true);
+        const go = () => resolve(true);
+        waiting.current.push(go);
+        signal?.addEventListener("abort", () => {
+          waiting.current = waiting.current.filter((each) => each !== go);
+          resolve(false);
+        });
       }),
     [],
   );

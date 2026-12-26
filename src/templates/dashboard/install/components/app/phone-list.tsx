@@ -14,13 +14,15 @@ export type PhoneListItem = {
   end?: ReactNode;
 };
 
-/** Takes the place of a table on a phone, where its last columns are out of sight. */
+/** Takes the place of a table where there is no room for all its columns.
+    `className` says from which width on the table is there. */
 export function PhoneList({
   label,
   items,
   loadingRows = 0,
   loadingLines = 1,
   isLate = false,
+  className,
 }: {
   label: string;
   items: PhoneListItem[];
@@ -30,12 +32,13 @@ export function PhoneList({
   loadingLines?: number;
   /** Dims what is there while something else comes. */
   isLate?: boolean;
+  className: string;
 }) {
   return (
     <ul
       aria-label={label}
       aria-busy={loadingRows > 0 || isLate || undefined}
-      className={`divide-y divide-border border-y border-border transition-opacity duration-150 md:hidden ${isLate ? "opacity-60 delay-150" : ""}`}
+      className={`divide-y divide-border border-y border-border transition-opacity duration-150 ${isLate ? "opacity-60 delay-150" : ""} ${className}`}
     >
       {Array.from({ length: loadingRows }, (_, index) => (
         <li key={index} className="py-3">

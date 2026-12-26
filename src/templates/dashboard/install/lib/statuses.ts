@@ -38,6 +38,15 @@ const step = (row: Row, by: 1 | -1) => {
 export const getNext = (row: Row) => step(row, 1);
 export const getBefore = (row: Row) => step(row, -1);
 
+/** The button of a row: on to the next one, and from the last one back. */
+export function getStep(row: Row) {
+  const next = getNext(row);
+  if (next) return { to: next.id, label: next.button ?? next.label };
+  const { back } = getStatus(row);
+  const before = getBefore(row);
+  return back && before ? { to: before.id, label: back } : undefined;
+}
+
 export const isFinished = (row: Row) =>
   !hasStatus(row) || getStatus(row).isFinished === true;
 
@@ -52,13 +61,16 @@ export const getFirst = (kind?: string) =>
 export const getStatusIn = (kind: string, row: Row) =>
   hasStatus({ kind }) === hasStatus(row) ? row.status : getFirst(kind);
 
-/** What can't work in the two lists. `npm run build` prints it. */
-export function findMistakes({ statuses, kinds }: App) {
+/** What can't work in the lists. `npm run build` prints it. */
+export function findMistakes({ statuses, kinds, menu }: App) {
   const ids = [...statuses, ...kinds].map(({ id }) => id);
   const isTwice = (list: { id: string }[]) =>
     new Set(list.map(({ id }) => id)).size < list.length;
   const known = new Set(statuses.map(({ id }) => id));
+  const inBar = [...menu.items, ...menu.endItems].filter((item) => item.inBar);
   return [
+    inBar.length > 3 &&
+      `${inBar.length} of the menu have \`inBar\`, and three fit on a phone`,
     (statuses.length < 2 || statuses.length > 8) &&
       `\`statuses\` has ${statuses.length}, and two to eight work`,
     statuses[0]?.isFinished && "the first of `statuses` is finished already",

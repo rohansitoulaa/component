@@ -33,6 +33,8 @@ export type CommandMenuItem = {
   icon?: ReactNode;
   /** Shown at the end, such as "G then O". It doesn't listen for the keys. */
   shortcut?: string;
+  /** Shown at the end of one that `findItems` found, such as who wrote it. */
+  detail?: ReactNode;
   /** Makes it a link. */
   href?: string;
   /** Called when it is picked, once the menu has closed. */
@@ -67,6 +69,22 @@ export interface CommandMenuProps extends Omit<
   getSearchLabel?: (query: string) => string;
   /** Shown when nothing matches. */
   getEmptyText?: (query: string) => ReactNode;
+  /**
+   * Looks for more on a server while somebody types, from two letters on. They
+   * stand under the others, by their `group`. An answer to words that have
+   * changed since is thrown away. What it finds is never kept among the last
+   * picks, because it can be a name.
+   */
+  findItems?: (
+    query: string,
+    signal: AbortSignal,
+  ) => Promise<readonly CommandMenuItem[]>;
+  /** How long it waits after the last letter, in milliseconds. */
+  findDelay?: number;
+  /** Shown until the first answer is there. */
+  findingText?: ReactNode;
+  /** Shown when `findItems` threw. */
+  findFailedText?: ReactNode;
   /** What screen readers hear as the list changes. */
   getCountText?: (count: number) => string;
   /** How long it takes to arrive after a click, in milliseconds. The keys open it at once. */
@@ -94,6 +112,10 @@ export function CommandMenu({
   onSearch,
   getSearchLabel = (query) => `Search for “${query}”`,
   getEmptyText = (query) => `Nothing called “${query}”.`,
+  findItems,
+  findDelay = 200,
+  findingText = "Looking",
+  findFailedText = "The search didn’t get through.",
   getCountText = (count) => `${count} ${count === 1 ? "result" : "results"}`,
   speed = 150,
   open: givenOpen,
@@ -110,14 +132,23 @@ export function CommandMenu({
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
+  /** The one the arrows or the mouse are on. Without one it is the first. By
+      its id, because more can come in above it. */
+  const [active, setActive] = useState<string>();
+  /** What `findItems` said last, and to which words. */
+  const [there, setThere] = useState<{
+    to: string;
+    items: readonly CommandMenuItem[];
+    hasFailed?: boolean;
+  }>();
   const [picked, setPicked] = useState<readonly string[]>([]);
   const { dialog, open, change, events } = useModal({
     open: givenOpen,
     onOpenChange,
     onShow() {
       setQuery("");
-      setActive(0);
+      setActive(undefined);
+      setThere(undefined);
       if (recentKey) setPicked(readPicked(recentKey));
       list.current?.scrollTo(0, 0);
       input.current?.focus({ preventScroll: true });
@@ -140,20 +171,56 @@ export function CommandMenu({
     return () => removeEventListener("keydown", listen);
   }, []);
 
-  const isSearch = query.trim() !== "";
+  const words = query.trim();
+  const isSearch = words !== "";
+  const isAsked = findItems !== undefined && words.length > 1;
+  const ask = useEffectEvent(
+    async (signal: AbortSignal) => (await findItems?.(words, signal)) ?? [],
+  );
+  useEffect(() => {
+    if (!open || !isAsked) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = setTimeout(async () => {
+      let answer;
+      try {
+        answer = { to: words, items: await ask(signal) };
+      } catch {
+        answer = { to: words, items: [], hasFailed: true };
+      }
+      // Other words are in the field by now.
+      if (!signal.aborted) setThere(answer);
+    }, findDelay);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [open, isAsked, words, findDelay]);
+  /** Those of before stay until the next ones are there, so nothing flickers. */
+  const foundThere = isAsked ? (there?.items ?? []) : [];
+  const isFinding = isAsked && there?.to !== words;
+  const hasFailed = isAsked && !isFinding && there?.hasFailed === true;
   const found = isSearch ? find(items, query) : [];
+  const count = found.length + foundThere.length;
   const searchAll = isSearch &&
     (getSearchHref || onSearch) && {
       id: `${ownId}-search`,
-      label: getSearchLabel(query.trim()),
-      href: getSearchHref?.(query.trim()),
-      onSelect: getSearchHref ? undefined : () => onSearch?.(query.trim()),
+      label: getSearchLabel(words),
+      href: getSearchHref?.(words),
+      onSelect: getSearchHref ? undefined : () => onSearch?.(words),
     };
   const groups: Group[] = isSearch
-    ? [{ items: found }, ...(searchAll ? [{ items: [searchAll] }] : [])]
+    ? [
+        { items: found },
+        ...getGroups(foundThere, [], ""),
+        ...(searchAll ? [{ items: [searchAll] }] : []),
+      ]
     : getGroups(items, picked.slice(0, recent), recentLabel);
   const shown = groups.flatMap((group) => group.items);
-  const current = Math.min(active, shown.length - 1);
+  const current = Math.max(
+    shown.findIndex(({ id }) => id === active),
+    0,
+  );
 
   function pick(item: CommandMenuItem) {
     if (item === searchAll) {
@@ -161,11 +228,13 @@ export function CommandMenu({
       searchAll.onSelect?.();
       return;
     }
-    const next = [item.id, ...picked.filter((each) => each !== item.id)];
-    // More than are shown, in case one of them is gone next time.
-    const kept = next.slice(0, 10);
-    setPicked(kept);
-    if (recentKey) savePicked(recentKey, kept);
+    if (items.includes(item)) {
+      const next = [item.id, ...picked.filter((each) => each !== item.id)];
+      // More than are shown, in case one of them is gone next time.
+      const kept = next.slice(0, 10);
+      setPicked(kept);
+      if (recentKey) savePicked(recentKey, kept);
+    }
     // Closed first, so that the action can move the focus or open something.
     flushSync(() => change(false));
     item.onSelect?.();
@@ -187,7 +256,7 @@ export function CommandMenu({
     if (!step || shown.length === 0) return;
     event.preventDefault();
     const next = (current + step + shown.length) % shown.length;
-    setActive(next);
+    setActive(shown[next].id);
     if (next === 0) list.current?.scrollTo(0, 0);
     else getOption(next)?.scrollIntoView({ block: "nearest" });
   }
@@ -268,7 +337,7 @@ export function CommandMenu({
               value={query}
               onChange={(event) => {
                 setQuery(event.target.value);
-                setActive(0);
+                setActive(undefined);
                 list.current?.scrollTo(0, 0);
               }}
               onKeyDown={onKeyDown}
@@ -315,7 +384,7 @@ export function CommandMenu({
                         onClick={() => pick(item)}
                         // Only when the mouse moves, not when the list does.
                         onPointerMove={() => {
-                          if (place !== current) setActive(place);
+                          if (place !== current) setActive(item.id);
                         }}
                         className="flex min-h-10 cursor-pointer touch-manipulation items-center gap-2.5 rounded-lg px-2.5 py-1.5 leading-6 outline-none select-none [-webkit-tap-highlight-color:transparent] aria-selected:bg-foreground/10 pointer-coarse:min-h-11 forced-colors:aria-selected:outline-2"
                       >
@@ -330,7 +399,12 @@ export function CommandMenu({
                         <span className="min-w-0 grow wrap-anywhere">
                           {item.label}
                         </span>
-                        {isSearch && item.group && (
+                        {item.detail && (
+                          <span className="max-w-2/5 shrink-0 truncate text-sm text-muted-foreground">
+                            {item.detail}
+                          </span>
+                        )}
+                        {isSearch && !group.name && item.group && (
                           <span className="shrink-0 text-sm whitespace-nowrap text-muted-foreground max-sm:hidden">
                             {item.group}
                           </span>
@@ -346,17 +420,25 @@ export function CommandMenu({
                 </div>
               ),
             )}
+            {(hasFailed || (isFinding && foundThere.length === 0)) && (
+              <p className="px-2.5 py-1.5 text-sm text-pretty text-muted-foreground">
+                {hasFailed ? findFailedText : findingText}
+              </p>
+            )}
           </div>
-          {shown.length === 0 && (
+          {shown.length === 0 && !isFinding && !hasFailed && (
             <p className="px-4 py-6 text-pretty wrap-anywhere text-muted-foreground">
-              {getEmptyText(query.trim())}
+              {getEmptyText(words)}
             </p>
           )}
           <span role="status" className="sr-only">
-            {open && found.length > 0 && getCountText(found.length)}
+            {open && hasFailed && findFailedText}
+            {open && !isFinding && count > 0 && getCountText(count)}
             {open &&
-              (isSearch ? found : shown).length === 0 &&
-              getEmptyText(query.trim())}
+              !isFinding &&
+              !hasFailed &&
+              (isSearch ? count : shown.length) === 0 &&
+              getEmptyText(words)}
           </span>
         </div>
       </dialog>

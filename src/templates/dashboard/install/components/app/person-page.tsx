@@ -17,6 +17,7 @@ import { useApp } from "./app-context";
 import { PageHeader } from "./app-frame";
 import { formatWritten, getDay } from "./note-words";
 import { PageProblem } from "./page-problem";
+import { Unshown } from "./unshown";
 
 export function PersonPage({ result }: { result?: Result<Answer> }) {
   if (!result) return <Waiting />;
@@ -33,7 +34,7 @@ export function PersonPage({ result }: { result?: Result<Answer> }) {
 
 const { person: words, people: labels, pages } = texts;
 
-function OnePerson({ person, open, lately }: Answer) {
+function OnePerson({ person, open, lately, unshown = 0 }: Answer) {
   const { me, to, has } = useApp();
   const { id, name, does, phone, role, today } = person;
   const lastDay = lately[0] && getDay(lately[0].at);
@@ -86,7 +87,7 @@ function OnePerson({ person, open, lately }: Answer) {
           state: getState(kind),
         }))}
         workTitle={isMe ? words.yours : words.getWork(getFirstName(name))}
-        workEmpty={words.noWork}
+        workEmpty={unshown > 0 ? texts.frame.getUnshown(unshown) : words.noWork}
         activity={lately.map(
           ({ note, at, did: what, words: quote }): ProfileMemberActivity => ({
             time: formatWritten(at, lastDay),
@@ -99,6 +100,9 @@ function OnePerson({ person, open, lately }: Answer) {
         linkComponent={SiteLink}
         className="max-w-[72rem] *:mx-0"
       />
+      {open.length > 0 && (
+        <Unshown count={unshown} className="px-4 pb-10 md:px-8" />
+      )}
     </>
   );
 }
