@@ -552,5 +552,35 @@
       "fine": { "phone": 354, "tablet": 354, "desktop": 354 },
       "coarse": { "phone": 354, "tablet": 354, "desktop": 354 }
     }
+  },
+  "road-list": {
+    "state": "17e043498f7f",
+    "light": "road-list-light-ac948d782853.webp",
+    "height": 750,
+    "dark": "road-list-dark-8a42bf898a88.webp",
+    "heights": {
+      "fine": { "phone": 1993, "tablet": 1096, "desktop": 1306 },
+      "coarse": { "phone": 1993, "tablet": 1096, "desktop": 1306 }
+    }
+  },
+  "stay-cost": {
+    "state": "88b376e59038",
+    "light": "stay-cost-light-033b63720e53.webp",
+    "height": 443,
+    "dark": "stay-cost-dark-8671d2d99502.webp",
+    "heights": {
+      "fine": { "phone": 483, "tablet": 531, "desktop": 531 },
+      "coarse": { "phone": 483, "tablet": 531, "desktop": 531 }
+    }
+  },
+  "stay-search": {
+    "state": "68eeb6422720",
+    "light": "stay-search-light-90d32b2612e0.webp",
+    "height": 750,
+    "dark": "stay-search-dark-08e1acf0726a.webp",
+    "heights": {
+      "fine": { "phone": 812, "tablet": 1024, "desktop": 900 },
+      "coarse": { "phone": 812, "tablet": 1024, "desktop": 900 }
+    }
   }
 }
