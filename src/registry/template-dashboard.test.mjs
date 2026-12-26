@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import test, { afterEach, mock } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -20,6 +21,10 @@ const { getNight } = await import(`${lib}/dates.ts`);
 const { may } = await import(`${lib}/may.ts`);
 const { app } = await import(`${lib}/app.ts`);
 const { readAddress, readSent } = await import(`${lib}/query.ts`);
+const { checkPlaces, refuseUnlessLocal, stayLocal } = await import(
+  `${lib}/data/check-places.ts`
+);
+await import(`${lib}/data/two-places.test.ts`);
 const { getLeftovers } = await import(`${lib}/leftovers.ts`);
 const { readLines } = await import(`${lib}/read-lines.ts`);
 
@@ -347,17 +352,97 @@ test("every function is told who is asking, and that is asked once", async () =>
   assert.equal(times, 1);
 });
 
+test("what own.ts throws stays inside, and only its kind is written down", async () => {
+  const said = [];
+  mock.method(console, "error", (...words) => said.push(words.join(" ")));
+  // As a database says it: the row and what was asked for are in it.
+  class DatabaseError extends Error {
+    name = "DatabaseError";
+    detail = "Key (email)=(ada@example.com) already exists.";
+    parameters = ["ada@example.com"];
+  }
+  const breaks = async () => {
+    throw new DatabaseError("duplicate key ada@example.com");
+  };
+  const breaksAtOnce = () => {
+    throw new DatabaseError();
+  };
+  const failed = { ok: false, problem: "failed" };
+  const names = Object.keys(own).filter((name) => name !== "getMe");
+  const broken = Object.fromEntries(names.map((name) => [name, breaks]));
+  const getMe = async () => ({ ok: true, data: { ...me, role: "owner" } });
+  const { api } = createDoor({ ...broken, getMe });
+  for (const name of names)
+    assert.deepEqual(await api[name](...getGiven(name)), failed, name);
+  assert.deepEqual(
+    said.map((line) => JSON.parse(line)),
+    names.map((event) => ({ level: "error", event, error: "DatabaseError" })),
+  );
+  for (const getMe of [breaks, breaksAtOnce]) {
+    said.length = 0;
+    const { api } = createDoor({ ...broken, getMe });
+    assert.deepEqual(await api.getToday(), failed);
+    assert.deepEqual(
+      said.map((line) => JSON.parse(line).event),
+      ["getMe"],
+    );
+  }
+});
+
+test("what Next.js throws itself goes on", async () => {
+  const log = mock.method(console, "error", () => {});
+  const signal = new Error("NEXT_REDIRECT");
+  const leadsOn = async () => {
+    throw signal;
+  };
+  const rethrow = (error) => {
+    if (error === signal) throw error;
+  };
+  const known = async () => ({ ok: true, data: me });
+  const ways = [
+    { ...own, getMe: leadsOn },
+    { ...own, getMe: known, getToday: leadsOn, markRead: leadsOn },
+  ];
+  for (const data of ways) {
+    const { api, as } = createDoor(data, { rethrow });
+    await assert.rejects(api.getToday(), signal);
+    const changes = createChanges(api, as, rethrow);
+    await assert.rejects(changes.markRead(["n318"]), signal);
+  }
+  assert.equal(log.mock.callCount(), 0);
+});
+
 test("a refusal brings nothing along that a page doesn't show", async () => {
-  const { api } = createDoor({
-    ...own,
-    getMe: async () => ({ ok: true, data: me }),
-    getToday: async () => ({
-      ok: false,
-      problem: "failed",
-      error: "db at 10.0.0.4",
-    }),
+  mock.method(console, "error", () => {});
+  const fields = { row: { passwordHash: "secret" }, words: "Too long." };
+  const say = async (answer) => {
+    const { api } = createDoor({
+      ...own,
+      getMe: async () => ({ ok: true, data: me }),
+      getToday: async () => answer,
+    });
+    return api.getToday();
+  };
+  const problem = "failed";
+  for (const answer of [
+    { ok: false, problem, error: "the row 10.0.0.4" },
+    { ok: false, problem, fields },
+    { ok: false, problem: "duplicate key ada@example.com" },
+    { ok: false, problem: "constructor" },
+    { ok: false },
+    "no",
+  ])
+    assert.deepEqual(await say(answer), { ok: false, problem });
+  assert.deepEqual(await say({ ok: false, problem: "not-allowed", fields }), {
+    ok: false,
+    problem: "not-allowed",
   });
-  assert.deepEqual(await api.getToday(), { ok: false, problem: "failed" });
+  // Only what is said about what somebody typed.
+  assert.deepEqual(await say({ ok: false, problem: "invalid", fields }), {
+    ok: false,
+    problem: "invalid",
+    fields: { words: "Too long." },
+  });
 });
 
 test("an id that isn't one never gets as far as own.ts", async () => {
@@ -410,6 +495,157 @@ test("only what a type names gets through the door", async () => {
         JSON.stringify(clean[name](...given)).length,
         name,
       );
+  }
+});
+
+test("a number only gets out under a name that is known", async () => {
+  const page = createExample().getNotes(normal).data;
+  const spoil = (counts) => ({ ...counts, revenue: 120000 });
+  const counts = {
+    kind: spoil(page.counts.kind),
+    status: spoil(page.counts.status),
+    by: { ...page.counts.by, "ada@example.com": 3, "Ada Brandt": 2 },
+  };
+  const { api } = createDoor({
+    ...own,
+    getMe: async () => ({ ok: true, data: me }),
+    getNotes: async () => ({ ok: true, data: { ...page, counts } }),
+  });
+  assert.deepEqual((await api.getNotes(normal)).data.counts, page.counts);
+});
+
+test("a time that a database gives as a Date arrives as text", async () => {
+  const time = "2027-06-14T06:40:00.000Z";
+  const { note, ...rest } = createExample().getNote("n318").data;
+  const answer = (writtenAt) =>
+    createDoor({
+      ...own,
+      getMe: async () => ({ ok: true, data: me }),
+      getNote: async () => ({
+        ok: true,
+        data: { ...rest, note: { ...note, writtenAt } },
+      }),
+    }).api.getNote("n318");
+  const { data } = await answer(new Date(time));
+  assert.equal(data.note.writtenAt, time);
+  assert.match(toText(drawPage("NotePage", { ok: true, data }, me)), /23:40/);
+  assert.equal((await answer(new Date("no"))).data.note.writtenAt, undefined);
+});
+
+/** Two kitchens. What is in `mixed` always asks the first one. */
+function getKitchens(mixed = []) {
+  const first = toApi(createExample({ meId: "p1" }));
+  const second = toApi(createExample({ fullness: "first", placeId: "k2" }));
+  const data = Object.fromEntries(
+    Object.keys(first).map((name) => [
+      name,
+      (who, ...given) =>
+        (who.place.id === "k1" || mixed.includes(name) ? first : second)[name](
+          ...given,
+        ),
+    ]),
+  );
+  const owner = (id) => ({ ...me, id: "p1", place: { ...me.place, id } });
+  return [data, owner("k1"), owner("k2")];
+}
+
+test("the test for two places sees each function that forgets the place", async () => {
+  assert.deepEqual(await checkPlaces(...getKitchens()), []);
+  for (const name of Object.keys(own)) {
+    // An invitation leaves nothing behind that anybody could see.
+    if (name === "getMe" || name === "invite") continue;
+    const wrong = await checkPlaces(...getKitchens([name]));
+    assert.ok(
+      wrong.some((line) => new RegExp(`\\b${name}\\b`).test(line)),
+      `${name}: ${wrong}`,
+    );
+  }
+});
+
+test("a function that nobody told that test about is tried too", async () => {
+  const { answers } = await import(`${lib}/data/fields.ts`);
+  const plans = {
+    // Looks at the whole table.
+    getPinned: async () => ({ ok: true, data: [{ id: "n318" }] }),
+    // Takes any id.
+    pin: async (_, id) =>
+      typeof id === "string"
+        ? { ok: true }
+        : { ok: false, problem: "not-found" },
+  };
+  const refuses = async (who) =>
+    who.place.id === "k1"
+      ? { ok: true, data: [] }
+      : { ok: false, problem: "not-found" };
+  for (const [name, forgets] of Object.entries(plans)) {
+    answers[name] = (value) => value;
+    try {
+      for (const [ask, isWrong] of [
+        [forgets, true],
+        [refuses, false],
+      ]) {
+        const [data, first, second] = getKitchens();
+        const wrong = await checkPlaces(
+          { ...data, [name]: ask },
+          first,
+          second,
+        );
+        const isNamed = wrong.some((line) => line.startsWith(`${name}:`));
+        assert.equal(isNamed, isWrong, `${name}: ${wrong}`);
+      }
+    } finally {
+      delete answers[name];
+    }
+  }
+});
+
+const elsewhere = [
+  undefined,
+  "",
+  "company.test:5432/notes",
+  "https://127.0.0.1.company.test/api",
+  "https://localhost@company.test/api",
+  "https://localhost/api?host=company.test",
+  "https://localhost,company.test/api",
+  "http://10.0.0.4/api",
+  "//server/share/notes.db",
+  "file://server/share/notes.db",
+];
+const here = [
+  "http://localhost:4000/api",
+  "http://127.0.0.1/api",
+  "http://[::1]:4000/api",
+  "file:./notes.db",
+  "file:///C:/copies/notes.db",
+  "./notes.db",
+  "C:/copies/notes.db",
+];
+
+test("the test for two places only runs on data on this computer", async () => {
+  for (const address of elsewhere)
+    assert.throws(
+      () => refuseUnlessLocal(address),
+      /This test writes/,
+      address,
+    );
+  for (const address of here) refuseUnlessLocal(address);
+  // Whatever the address says, nothing gets out.
+  const leave = stayLocal();
+  try {
+    const error = await fetch("http://192.0.2.1/").catch((error) => error);
+    assert.match(
+      String(error.cause ?? error),
+      /only connects to this computer/,
+    );
+    const server = createServer((_, answer) => answer.end("here"));
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address();
+    const answer = await fetch(`http://127.0.0.1:${port}`);
+    assert.equal(await answer.text(), "here");
+    server.closeAllConnections();
+    server.close();
+  } finally {
+    leave();
   }
 });
 
@@ -535,13 +771,14 @@ test("what is sent is looked at before anything is done with it", async () => {
 test("the log names the action and the problem, never what was sent", async () => {
   const said = [];
   mock.method(console, "error", (...words) => said.push(words.join(" ")));
-  const changes = createChanges({
-    ...toApi(createExample()),
-    addAnswer: async (_, words) => {
+  const { api, as } = createDoor({
+    ...toData(toApi(createExample())),
+    addAnswer: async (_me, _id, words) => {
       throw new TypeError(words);
     },
     throwAway: async () => ({ ok: false, problem: "failed" }),
   });
+  const changes = createChanges(api, as);
   await changes.addAnswer("n318", "Odile's number is new.");
   await changes.throwAway(["n318"]);
   assert.deepEqual(
@@ -854,7 +1091,17 @@ test("asking for a link never says whether somebody is known", async () => {
   };
   for (const problem of ["not-found", "not-allowed", "invalid", "signed-out"])
     assert.ok((await ask(async () => ({ ok: false, problem }))).ok, problem);
-  assert.equal((await ask(notBuilt)).problem, "failed");
+  // Nothing of what the login service says about it comes along.
+  const fields = { row: { email: "ada@example.com" } };
+  for (const answer of [
+    { ok: false, problem: "failed", fields, error: "ada@example.com" },
+    { ok: false, problem: "no such user" },
+    undefined,
+  ])
+    assert.deepEqual(await ask(async () => answer), {
+      ok: false,
+      problem: "failed",
+    });
 });
 
 test("without a login service nobody is sent a link or signed out", async () => {

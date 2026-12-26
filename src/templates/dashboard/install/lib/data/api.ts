@@ -44,6 +44,7 @@ export type Api = {
     text: string,
     key?: string,
   ): Promise<Result<HistoryItem>>;
+  /** For all of these: if one isn't there, "not-found" and nothing is done. */
   markRead(ids: string[]): Promise<Result<void>>;
   change(id: string, change: NoteChange): Promise<Result<void>>;
   /** Only hides them. The app says that they stay for 30 days, so a job on your server has to delete the older ones. */

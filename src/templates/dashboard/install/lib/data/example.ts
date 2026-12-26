@@ -490,12 +490,14 @@ export function createExample({
   isReadOnly = false,
   fullness = "normal",
   meId = fullness === "first" ? "p1" : "p2",
+  placeId = "k1",
 }: {
   /** On a live address nobody may write in it, because everybody sees it. */
   isReadOnly?: boolean;
   fullness?: Fullness;
   /** Who is signed in. */
   meId?: PersonId;
+  placeId?: string;
 } = {}): Example {
   // The newest first, which is how every list wants them.
   const notes = makeNotes(fullness).reverse();
@@ -511,7 +513,7 @@ export function createExample({
   };
   const me = findPerson(meId);
   const place: Omit<Place, "owner"> = {
-    id: "k1",
+    id: placeId,
     name: app.place,
     nightEndsAt: "06:00",
   };
@@ -542,6 +544,11 @@ export function createExample({
   };
 
   const find = (id: string) => notes.find((note) => note.id === id);
+  /** All of them, or none if one isn't there. */
+  function findAll(ids: string[]) {
+    const found = ids.flatMap((id) => find(id) ?? []);
+    return found.length === ids.length ? found : undefined;
+  }
   const nightOf = ({ writtenAt }: Pick<Note, "writtenAt">) =>
     getNight(getLocalTime(app.timeZone, writtenAt), app.dayStartsAt);
 
@@ -862,14 +869,13 @@ export function createExample({
 
     markRead: (ids) =>
       write(() => {
-        const unread = ids
-          .map(find)
-          .filter((note) => note && toRow(note).readAt === undefined);
+        const found = findAll(ids);
+        if (!found) return no("not-found");
+        const unread = found.filter((note) => toRow(note).readAt === undefined);
         if (unread.length === 0) return done;
         const at = tick();
-        for (const note of unread) {
-          if (note) note.readBy = [...note.readBy, { person: me.id, at }];
-        }
+        for (const note of unread)
+          note.readBy = [...note.readBy, { person: me.id, at }];
         return done;
       }),
 
@@ -916,17 +922,18 @@ export function createExample({
 
     throwAway: (ids) =>
       write(() => {
+        const found = findAll(ids);
+        if (!found) return no("not-found");
         const at = tick();
-        for (const id of ids) {
-          const note = find(id);
-          if (note) note.thrownAwayAt ??= at;
-        }
+        for (const note of found) note.thrownAwayAt ??= at;
         return done;
       }),
 
     bringBack: (ids) =>
       write(() => {
-        for (const id of ids) delete find(id)?.thrownAwayAt;
+        const found = findAll(ids);
+        if (!found) return no("not-found");
+        for (const note of found) delete note.thrownAwayAt;
         return done;
       }),
 

@@ -25,14 +25,19 @@ export async function notBuilt() {
  * Put `me.place.id` into the WHERE of every one that reads or changes rows,
  * `getWriters` too. An id from the address or from an action can be anybody's:
  * without it, one kitchen changes the notes of another. A row that belongs to
- * somebody else is "not-found". If you keep answers for later, keep them by
- * person, or the next one gets them.
+ * somebody else is "not-found". lib/data/two-places.test.ts tries all of them.
+ * If you keep answers for later, keep them by person, or the next one gets them.
+ *
+ * With Postgres, row-level security is a second lock for the WHERE that somebody
+ * forgets. The app signs in with a role that doesn't own the tables, and every
+ * transaction starts with set_config('app.place', me.place.id, true).
  *
  * Only the fields that lib/data/fields.ts names get to the browser. Still ask
- * for the columns you need, never for all of them. An error becomes `{ ok: false, problem: "failed" }`. Give
- * every call to a database or a service a time limit, ask for many rows in one
- * question, and hand over what somebody typed as a value, never inside the
- * text of a query.
+ * for the columns you need, never for all of them. What you throw becomes
+ * `{ ok: false, problem: "failed" }`, and the log gets the name of the function
+ * and the kind of error. Give every call to a database or a service a time
+ * limit, ask for many rows in one question, and hand over what somebody typed as
+ * a value, never inside the text of a query.
  */
 export const own: Data = {
   getMe: notBuilt,

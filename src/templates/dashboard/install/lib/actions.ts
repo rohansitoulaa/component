@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { createChanges, readNoteForm, type NoteFormState } from "./changes";
 import { api, as } from "./data/index";
 import type {
@@ -14,7 +14,7 @@ import type {
 /* What the pages can do. The checks are in lib/changes.ts. Each function here
    is an address that anybody can post to. */
 
-const changes = createChanges(api, as);
+const changes = createChanges(api, as, unstable_rethrow);
 
 /** The page asks again, so it shows what is there now. */
 function update<T>(result: Result<T>) {

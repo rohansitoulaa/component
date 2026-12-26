@@ -1,5 +1,7 @@
 "use server";
 
+import { unstable_rethrow } from "next/navigation";
+import { readAnswer } from "./data/door";
 import { login } from "./data/own";
 import type { Result } from "./data/types";
 import { logFailure } from "./log";
@@ -11,6 +13,8 @@ import { isEmail } from "./words";
 
 const refused = { ok: false, problem: "not-allowed" } as const;
 
+const failed = { ok: false, problem: "failed" } as const;
+
 const sent = { ok: true, data: undefined } as const;
 
 /** Never says whether the address is known. */
@@ -19,21 +23,30 @@ export async function sendLink(email: unknown): Promise<Result<void>> {
   if (typeof email !== "string" || !isEmail(email.trim()))
     return { ok: false, problem: "invalid" };
   try {
-    const result = await login.sendLink(email.trim());
+    const result = readAnswer(
+      () => undefined,
+      await login.sendLink(email.trim()),
+    );
     // Any other answer would say that nobody has this address.
-    return result.ok || result.problem !== "failed" ? sent : result;
+    if (result.ok || result.problem !== "failed") return sent;
+    logFailure("sendLink");
   } catch (error) {
+    // Some login services lead on by throwing.
+    unstable_rethrow(error);
     logFailure("sendLink", error);
-    return { ok: false, problem: "failed" };
   }
+  return failed;
 }
 
 export async function signOut(): Promise<Result<void>> {
   if (setup.signIn !== "own") return refused;
   try {
-    return await login.signOut();
+    const result = readAnswer(() => undefined, await login.signOut());
+    if (result.ok || result.problem !== "failed") return result;
+    logFailure("signOut");
   } catch (error) {
+    unstable_rethrow(error);
     logFailure("signOut", error);
-    return { ok: false, problem: "failed" };
   }
+  return failed;
 }

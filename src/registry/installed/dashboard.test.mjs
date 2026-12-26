@@ -8,7 +8,14 @@
    of today into it. */
 import assert from "node:assert/strict";
 import { execFileSync, execSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -118,6 +125,23 @@ const paths = [
   "/week?week=2027-06-07",
 ];
 
+/** Every page and route that is really in the folder, also one that isn't in the
+    list of the demo. The part in brackets gets an id that is there. */
+const getRoutes = () =>
+  readdirSync(path.join(root, "app"), { recursive: true })
+    .map((file) => file.replaceAll("\\", "/"))
+    .filter((file) => /(^|\/)(page|route)\.tsx?$/.test(file))
+    .map((file) => {
+      const parts = file.split("/").slice(0, -1);
+      const parent = parts.at(-2);
+      return `/${parts
+        .filter((part) => !/^\(.*\)$/.test(part))
+        .map((part) =>
+          part.startsWith("[") ? (parent === "people" ? "p3" : "n318") : part,
+        )
+        .join("/")}`;
+    });
+
 /** Every name, phone and piece of a note, as it would stand in any answer. */
 const example = createExample({ meId: "p1" });
 const secrets = (() => {
@@ -145,12 +169,62 @@ const findSecrets = (text) => secrets.filter((secret) => text.includes(secret));
 /** All of it: the page, and what the browser gets when somebody goes on to it. */
 async function read(address, page) {
   const answers = [];
-  for (const headers of [{}, { RSC: "1" }]) {
+  const rsc = { RSC: "1" };
+  const prefetch = { ...rsc, "Next-Router-Prefetch": "1" };
+  const segment = "Next-Router-Segment-Prefetch";
+  for (const headers of [
+    {},
+    rsc,
+    prefetch,
+    { ...prefetch, [segment]: "/_tree" },
+    { ...prefetch, [segment]: "/_index" },
+  ]) {
     const answer = await fetch(address + page, { headers });
     const head = [...answer.headers].flat().join(" ");
     answers.push(head + (await answer.text()));
   }
   return answers.join("\n");
+}
+
+/** Something that each action could take. One that isn't here gets all of them. */
+const bodies = [
+  [["n318"]],
+  ["n318", "Seen it."],
+  ["n318", { words: "Taken over." }],
+  [{ sort: "-written", page: 1 }],
+  [1],
+  ["place", { name: "Taken over", nightEndsAt: "05:00" }],
+  ["ada@example.com", "member"],
+  ["ada@example.com"],
+  [],
+].map((body) => JSON.stringify(body));
+
+/** Every action in the build, as anybody on the internet can call it. */
+async function callActions(address) {
+  const manifest = JSON.parse(
+    readFileSync(
+      path.join(root, ".next/server/server-reference-manifest.json"),
+      "utf8",
+    ),
+  );
+  const said = [];
+  for (const [id, { exportedName }] of Object.entries(manifest.node))
+    for (const page of ["/today", "/sign-in"])
+      for (const body of bodies) {
+        const answer = await fetch(address + page, {
+          method: "POST",
+          redirect: "manual",
+          headers: {
+            "Next-Action": id,
+            Origin: address,
+            "Content-Type": "text/plain;charset=UTF-8",
+          },
+          body,
+        });
+        said.push({ name: exportedName, text: await answer.text() });
+      }
+  assert.ok(new Set(said.map(({ name }) => name)).size >= 12, "all of them");
+  return said;
 }
 
 const hash = "notforthebrowser";
@@ -174,6 +248,10 @@ const spied = Object.entries(data).map(([name, ask]) => [
   name,
   async (...given: unknown[]) => {
     console.info("ASKED", name, JSON.stringify(given.slice(1)));
+    if (process.env.BREAKS === "throws")
+      throw Object.assign(new Error("${hash}"), { detail: "${hash}", parameters: ["${hash}"] });
+    if (process.env.BREAKS === "fields")
+      return { ok: false, problem: "failed", fields: { row: { passwordHash: "${hash}" }, words: "${hash}" } };
     const answer = await (
       ask as (...given: unknown[]) => Promise<Result<unknown>>
     )(...given);
@@ -184,6 +262,8 @@ export const own = {
   ...Object.fromEntries(spied),
   getMe: async () => {
     if (process.env.WHO === "odile") return data.getMe();
+    if (process.env.WHO === "throws")
+      throw Object.assign(new Error("${hash}"), { detail: "${hash}" });
     if (process.env.WHO === "not-built") return notBuilt();
     return { ok: false, problem: "signed-out" };
   },
@@ -191,7 +271,18 @@ export const own = {
 export const login: {
   sendLink(email: string): Promise<Result<void>>;
   signOut(): Promise<Result<void>>;
-} = { sendLink: notBuilt, signOut: notBuilt };
+} = {
+  sendLink: async (email) => {
+    console.info("LOGIN sendLink");
+    if (process.env.BREAKS === "throws") throw new Error("${hash} " + email);
+    return { ok: false, problem: "failed", fields: { row: "${hash}" } };
+  },
+  signOut: async () => {
+    console.info("LOGIN signOut");
+    if (process.env.BREAKS === "throws") throw new Error("${hash}");
+    return { ok: false, problem: "failed", fields: { row: "${hash}" } };
+  },
+};
 `;
 
 test("a fresh install says what is made up, on every page and in the build", async () => {
@@ -230,14 +321,27 @@ for (const signIn of ["none", "own", "elsewhere"]) {
 
     // With "none" even somebody whom own.ts knows is nobody.
     const strangers =
-      signIn === "none" ? ["nobody", "odile"] : ["nobody", "not-built"];
+      signIn === "none"
+        ? ["nobody", "odile"]
+        : ["nobody", "not-built", "throws"];
     for (const WHO of strangers) {
       const { address, getLog } = await start({ WHO });
-      for (const page of [...paths, "/notes/n1", "/people/p1", "/nothing"]) {
-        const found = findSecrets(await read(address, page));
-        assert.deepEqual(found, [], `${page}, ${WHO}`);
+      const others = [...getRoutes(), "/notes/n1", "/people/p1", "/nothing"];
+      for (const page of new Set([...paths, ...others])) {
+        const said = await read(address, page);
+        assert.deepEqual(findSecrets(said), [], `${page}, ${WHO}`);
+        assert.ok(!said.includes(hash), `${page}, ${WHO}`);
       }
-      assert.doesNotMatch(getLog(), /ASKED/, WHO);
+      for (const { name, text } of await callActions(address)) {
+        assert.deepEqual(findSecrets(text), [], `${name}, ${WHO}`);
+        assert.ok(!text.includes(hash), `${name}, ${WHO}`);
+        assert.doesNotMatch(text, /"ok":true/, `${name}, ${WHO}`);
+      }
+      const log = getLog();
+      assert.doesNotMatch(log, /ASKED/, WHO);
+      assert.ok(!log.includes(hash), `the log, ${WHO}`);
+      // Those two are for somebody who isn't signed in.
+      assert.equal(/LOGIN/.test(log), signIn === "own", WHO);
       await stop();
     }
     if (signIn === "none") return;
@@ -253,5 +357,44 @@ for (const signIn of ["none", "own", "elsewhere"]) {
     for (const page of [`/notes/${steering}`, `/people/${steering}`])
       await read(address, page);
     assert.doesNotMatch(getLog().slice(before), /ASKED (getNote|getPerson) /);
+    await stop();
+
+    // A database that breaks says nothing about the row, there or in the log.
+    for (const BREAKS of ["throws", "fields"]) {
+      const { address, getLog } = await start({ WHO: "odile", BREAKS });
+      for (const page of new Set([...paths, ...getRoutes()]))
+        assert.ok(
+          !(await read(address, page)).includes(hash),
+          `${page} ${BREAKS}`,
+        );
+      for (const { name, text } of await callActions(address))
+        assert.ok(!text.includes(hash), `${name} ${BREAKS}`);
+      assert.match(getLog(), /"level":"error","event":"getToday"/);
+      assert.ok(!getLog().includes(hash), `the log ${BREAKS}`);
+      await stop();
+    }
   });
 }
+
+test("the test for two places runs in a fresh install", () => {
+  putBack();
+  // With it Node leaves out a test that is started by a test.
+  const { NODE_TEST_CONTEXT, ...env } = process.env;
+  assert.ok(NODE_TEST_CONTEXT);
+  const run = () =>
+    execSync("npx --yes tsx --test lib/data/two-places.test.ts", {
+      cwd: root,
+      encoding: "utf8",
+      stdio: "pipe",
+      env,
+    });
+  assert.match(run(), /pass 1/);
+  // With own data and nothing filled in, it doesn't pass by doing nothing.
+  write(
+    "lib/setup.ts",
+    files
+      .get("lib/setup.ts")
+      .replace('data: "example", signIn', 'data: "own", signIn'),
+  );
+  assert.throws(run, (error) => /This test writes/.test(error.stdout));
+});

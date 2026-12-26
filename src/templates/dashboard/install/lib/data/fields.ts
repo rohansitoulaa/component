@@ -1,3 +1,4 @@
+import { isId } from "../query";
 import type { Api } from "./api";
 import type {
   Counts,
@@ -25,9 +26,16 @@ type Read = (value: unknown) => unknown;
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Text, a number, yes or no, or null. Never something with more inside. */
-const plain: Read = (value) =>
-  typeof value === "object" && value !== null ? undefined : value;
+/**
+ * Text, a number, yes or no, or null. Never something with more inside. A time
+ * from a database is often a Date, and the types say text. A column that is only
+ * a day has to come as "2027-06-13" already: a Date would add an hour to it.
+ */
+const plain: Read = (value) => {
+  if (value instanceof Date)
+    return Number.isNaN(value.getTime()) ? undefined : value.toISOString();
+  return typeof value === "object" && value !== null ? undefined : value;
+};
 
 const list =
   (read: Read): Read =>
@@ -44,11 +52,15 @@ const fields =
     return Object.fromEntries(kept);
   };
 
-/** Numbers by a key that isn't known before, such as the id of a person. */
-const numbers: Read = (value) =>
+const number: Read = (value) => (typeof value === "number" ? value : undefined);
+
+/** A number for each person, by their id. */
+const numberById: Read = (value) =>
   isObject(value)
     ? Object.fromEntries(
-        Object.entries(value).filter(([, one]) => typeof one === "number"),
+        Object.entries(value).filter(
+          ([id, one]) => isId(id) && typeof one === "number",
+        ),
       )
     : undefined;
 
@@ -139,9 +151,17 @@ export const answers: Record<Exclude<keyof Api, "getMe">, Read> = {
     pages: plain,
     perPage: plain,
     counts: fields<NotePage["counts"]>({
-      kind: numbers,
-      status: numbers,
-      by: numbers,
+      kind: fields<NotePage["counts"]["kind"]>({
+        broken: number,
+        "to-do": number,
+        "to-know": number,
+      }),
+      status: fields<NotePage["counts"]["status"]>({
+        open: number,
+        done: number,
+        "thrown-away": number,
+      }),
+      by: numberById,
     }),
     people: list(ref),
   }),

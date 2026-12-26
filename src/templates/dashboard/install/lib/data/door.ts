@@ -1,9 +1,10 @@
+import { logFailure } from "../log";
 import { may } from "../may";
 import { isId } from "../query";
 import type { Setup } from "../setup";
 import type { Api, Data } from "./api";
 import { answers, readMe } from "./fields";
-import type { Me, Result } from "./types";
+import type { Me, Problem, Result } from "./types";
 
 const no = (problem: "failed" | "not-allowed" | "not-found" | "signed-out") =>
   ({ ok: false, problem }) as const;
@@ -24,16 +25,34 @@ export function chooseData(
   return from.own;
 }
 
-/** Passes on what the types name, and an answer that isn't one has failed. */
-function readAnswer<T>(
+const problems: Record<Problem, true> = {
+  "not-found": true,
+  "not-allowed": true,
+  "signed-out": true,
+  "read-only": true,
+  invalid: true,
+  offline: true,
+  failed: true,
+};
+
+/**
+ * Passes on what the types name, and an answer that isn't one has failed. Of a
+ * refusal only the problem is left. What a database said about it can hold the
+ * row, so `fields` is only kept for what somebody typed, and only its texts.
+ */
+export function readAnswer<T>(
   read: (value: unknown) => unknown,
   answer?: Result<T>,
 ): Result<T> {
   if (answer?.ok === true) return { ok: true, data: read(answer.data) as T };
   if (answer?.ok !== false) return no("failed");
-  // Not what a database said about it, if that is in there too.
   const { problem, fields } = answer;
-  return { ok: false, problem, ...(fields && { fields }) };
+  if (!Object.hasOwn(problems, problem)) return no("failed");
+  if (problem !== "invalid" || !fields) return { ok: false, problem };
+  const said = Object.entries(fields).filter(
+    ([, text]) => typeof text === "string",
+  );
+  return { ok: false, problem, fields: Object.fromEntries(said) };
 }
 
 type Questions = Omit<Api, "getMe">;
@@ -48,13 +67,40 @@ const forEach = (make: (name: keyof Questions) => Ask) =>
 /**
  * Everything goes through here, so that no page and no function in own.ts can
  * forget it: nothing is asked for somebody who isn't known, every function is
- * told who it is, and only what the types name comes back.
- *
- * `remember` keeps the answer to "who is it" for as long as one visit takes.
+ * told who it is, and only what the types name comes back. What is thrown stays
+ * here too: Next.js would print it with the row and the values of the query.
  */
-export function createDoor(data: Data, remember = (ask: Api["getMe"]) => ask) {
+export function createDoor(
+  data: Data,
+  {
+    remember = (ask) => ask,
+    rethrow = () => {},
+  }: {
+    /** Keeps the answer to "who is it" for as long as one visit takes. */
+    remember?: (ask: Api["getMe"]) => Api["getMe"];
+    /** Throws on what Next.js throws itself, such as a redirect. */
+    rethrow?: (error: unknown) => void;
+  } = {},
+) {
+  async function getAnswer<T>(
+    name: string,
+    read: (value: unknown) => unknown,
+    ask: () => Promise<Result<T>>,
+  ): Promise<Result<T>> {
+    let error: unknown;
+    try {
+      const answer = readAnswer(read, await ask());
+      if (answer.ok || answer.problem !== "failed") return answer;
+    } catch (thrown) {
+      rethrow(thrown);
+      error = thrown;
+    }
+    logFailure(name, error);
+    return no("failed");
+  }
+
   const getMe = remember(async () => {
-    const me = readAnswer(readMe, await data.getMe());
+    const me = await getAnswer("getMe", readMe, () => data.getMe());
     return me.ok && !me.data?.id ? no("signed-out") : me;
   });
 
@@ -69,7 +115,9 @@ export function createDoor(data: Data, remember = (ask: Api["getMe"]) => ask) {
         me: Me,
         ...given: unknown[]
       ) => ReturnType<Ask>;
-      const answer = readAnswer(answers[name], await ask(me, ...given));
+      const answer = await getAnswer(name, answers[name], () =>
+        ask(me, ...given),
+      );
       if (name === "getSettings" && answer.ok && !may(me, "change-place"))
         delete (answer.data as { place?: unknown }).place;
       return answer;

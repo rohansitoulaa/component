@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
 import { setup } from "../setup";
@@ -31,13 +32,16 @@ const door = createDoor(
       ),
     own,
   }),
-  // Every page and the frame ask for this, and one answer does for all of them.
-  (ask) =>
-    cache(async () => {
-      // What belongs to a person is asked for each visit, never by the build.
-      await connection();
-      return ask();
-    }),
+  {
+    // Every page and the frame ask for this, and one answer does for all of them.
+    remember: (ask) =>
+      cache(async () => {
+        // What belongs to a person is asked for each visit, never by the build.
+        await connection();
+        return ask();
+      }),
+    rethrow: unstable_rethrow,
+  },
 );
 
 export const api: Api = {

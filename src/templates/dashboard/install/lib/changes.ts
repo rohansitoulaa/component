@@ -88,10 +88,14 @@ function readNight({
 
 type Questions = Omit<Api, "getMe">;
 
-/** `as` is the door for somebody who is known, so that nobody is asked for twice. */
+/**
+ * `as` is the door for somebody who is known, so that nobody is asked for twice.
+ * `rethrow` throws on what Next.js throws itself, such as a redirect.
+ */
 export function createChanges(
   door: Api,
   as: (me: Me) => Questions = () => door,
+  rethrow: (error: unknown) => void = () => {},
 ) {
   async function run<T>(
     name: string,
@@ -99,10 +103,10 @@ export function createChanges(
   ): Promise<Result<T>> {
     try {
       const me = await door.getMe();
-      const result = me.ok ? await work(as(me.data), me.data) : me;
-      if (!result.ok && result.problem === "failed") logFailure(name);
-      return result;
+      // The door has written it down already if this failed.
+      return me.ok ? await work(as(me.data), me.data) : me;
     } catch (error) {
+      rethrow(error);
       logFailure(name, error);
       return no("failed");
     }
