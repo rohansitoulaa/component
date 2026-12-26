@@ -14,6 +14,8 @@ import type {
   HistoryItem,
   Me,
   NoteChange,
+  NotePage,
+  NoteQuery,
   Result,
   SettingsValues,
 } from "../../lib/data/types";
@@ -23,8 +25,14 @@ import { useConnection } from "./use-connection";
 
 /** Everything the pages can do. The app puts the server's actions in here. */
 export type Actions = {
+  /** Only asked with `searchInAddress: false`. */
+  findNotes(query: NoteQuery): Promise<Result<NotePage>>;
   markRead(ids: string[]): Promise<Result<void>>;
-  addAnswer(id: string, text: string): Promise<Result<HistoryItem>>;
+  addAnswer(
+    id: string,
+    text: string,
+    key?: string,
+  ): Promise<Result<HistoryItem>>;
   change(id: string, change: NoteChange): Promise<Result<void>>;
   throwAway(ids: string[]): Promise<Result<void>>;
   bringBack(ids: string[]): Promise<Result<void>>;
@@ -113,6 +121,7 @@ export function AppProvider({
       onSignedOut: () => setIsSignedOut(true),
       actions: {
         ...actions,
+        findNotes: wrap(actions.findNotes),
         markRead: wrap(actions.markRead),
         addAnswer: wrap(actions.addAnswer),
         change: wrap(actions.change, { isSlowSaid: true }),

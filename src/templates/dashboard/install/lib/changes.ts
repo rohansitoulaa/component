@@ -4,12 +4,14 @@ import type {
   Me,
   NewNote,
   NoteChange,
+  NotePage,
   Problem,
   Result,
   SettingsChange,
 } from "./data/types";
+import { logFailure } from "./log";
 import { may, type NoteRight } from "./may";
-import { isId, readKind, readRole } from "./query";
+import { isId, readKind, readRole, readSent } from "./query";
 import { isEmail, maxWords } from "./words";
 
 /* Everything that can be done, checked in the same order each time: who is it,
@@ -24,11 +26,6 @@ const maxIds = 100;
 const no = (problem: Problem, fields?: Record<string, string>) =>
   ({ ok: false, problem, fields }) as const;
 
-/** Only the name of the action and the problem, never what was sent. */
-function log(name: string, problem: Problem) {
-  if (problem === "failed") console.error(`${name}: ${problem}`);
-}
-
 function readWords(words: unknown, empty: string) {
   if (typeof words !== "string" || words.trim() === "") return { error: empty };
   if (words.length > maxWords)
@@ -41,6 +38,8 @@ const readLine = (text: unknown, max: number) =>
   typeof text === "string" && text.trim().length <= max
     ? text.trim()
     : undefined;
+/** The same one comes again when something is sent again. */
+const readKey = (key: unknown) => (isId(key) ? key : undefined);
 const isTime = (text: unknown): text is string =>
   typeof text === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(text);
 
@@ -87,30 +86,42 @@ function readNight({
   return isTime(from) ? { value: { broken, questions, from } } : {};
 }
 
-export function createChanges(api: Api) {
+type Questions = Omit<Api, "getMe">;
+
+/** `as` is the door for somebody who is known, so that nobody is asked for twice. */
+export function createChanges(
+  door: Api,
+  as: (me: Me) => Questions = () => door,
+) {
   async function run<T>(
     name: string,
-    work: (me: Me) => Promise<Result<T>>,
+    work: (api: Questions, me: Me) => Promise<Result<T>>,
   ): Promise<Result<T>> {
-    let result: Result<T>;
     try {
-      const me = await api.getMe();
-      result = me.ok ? await work(me.data) : me;
-    } catch {
-      result = no("failed");
+      const me = await door.getMe();
+      const result = me.ok ? await work(as(me.data), me.data) : me;
+      if (!result.ok && result.problem === "failed") logFailure(name);
+      return result;
+    } catch (error) {
+      logFailure(name, error);
+      return no("failed");
     }
-    if (!result.ok) log(name, result.problem);
-    return result;
   }
 
   /** What stops this person from doing it to one of these notes. */
-  async function findObstacle(me: Me, what: NoteRight, ids: string[]) {
-    const notes = await Promise.all(ids.map((id) => api.getNote(id)));
-    for (const note of notes) {
-      if (!note.ok) return note;
-      if (!may(me, what, note.data.note.by.id)) return no("not-allowed");
-    }
-    return undefined;
+  async function findObstacle(
+    api: Questions,
+    me: Me,
+    what: NoteRight,
+    ids: string[],
+  ) {
+    const writers = await api.getWriters(ids);
+    if (!writers.ok) return writers;
+    // One without a writer could be anybody's.
+    const isAllowed =
+      writers.data.length === ids.length &&
+      writers.data.every((writer) => may(me, what, writer));
+    return isAllowed ? undefined : no("not-allowed");
   }
 
   const isIds = (ids: unknown): ids is string[] =>
@@ -120,13 +131,17 @@ export function createChanges(api: Api) {
     ids.every(isId);
 
   return {
+    /** A search whose words may not stand in the address. */
+    findNotes: (sent: unknown) =>
+      run<NotePage>("findNotes", async (api) => api.getNotes(readSent(sent))),
+
     markRead: (ids: unknown) =>
-      run<void>("markRead", async () =>
+      run<void>("markRead", async (api) =>
         isIds(ids) ? api.markRead(ids) : no("invalid"),
       ),
 
-    addNote: (sent: Unknown<NewNote>) =>
-      run<{ id: string }>("addNote", async () => {
+    addNote: (sent: Unknown<NewNote & { key: string }>) =>
+      run<{ id: string }>("addNote", async (api) => {
         const { words, error } = readWords(
           sent?.words,
           "Write what happened first.",
@@ -140,19 +155,22 @@ export function createChanges(api: Api) {
         if (!words || !kind) return no("invalid", fields);
         if (forWhom !== undefined && !isId(forWhom)) return no("invalid");
         const urgent = sent.urgent === true;
-        return api.addNote({ words, kind, for: forWhom, urgent });
+        return api.addNote(
+          { words, kind, for: forWhom, urgent },
+          readKey(sent.key),
+        );
       }),
 
-    addAnswer: (id: unknown, text: unknown) =>
-      run<HistoryItem>("addAnswer", async () => {
+    addAnswer: (id: unknown, text: unknown, key?: unknown) =>
+      run<HistoryItem>("addAnswer", async (api) => {
         const { words, error } = readWords(text, "Write something first.");
         if (!isId(id) || !words)
           return no("invalid", error ? { text: error } : undefined);
-        return api.addAnswer(id, words);
+        return api.addAnswer(id, words, readKey(key));
       }),
 
     change: (id: unknown, sent: Unknown<NoteChange>) =>
-      run<void>("change", async (me) => {
+      run<void>("change", async (api, me) => {
         if (!isId(id) || typeof sent !== "object" || sent === null)
           return no("invalid");
         const change: NoteChange = {};
@@ -181,30 +199,30 @@ export function createChanges(api: Api) {
         const { status, ...others } = change;
         // Marking as done is for everybody. The rest isn't.
         if (Object.keys(others).length > 0) {
-          const obstacle = await findObstacle(me, "change", [id]);
+          const obstacle = await findObstacle(api, me, "change", [id]);
           if (obstacle) return obstacle;
         } else if (status === undefined) return no("invalid");
         return api.change(id, change);
       }),
 
     throwAway: (ids: unknown) =>
-      run<void>("throwAway", async (me) => {
+      run<void>("throwAway", async (api, me) => {
         if (!isIds(ids)) return no("invalid");
         return (
-          (await findObstacle(me, "throw-away", ids)) ?? api.throwAway(ids)
+          (await findObstacle(api, me, "throw-away", ids)) ?? api.throwAway(ids)
         );
       }),
 
     bringBack: (ids: unknown) =>
-      run<void>("bringBack", async (me) => {
+      run<void>("bringBack", async (api, me) => {
         if (!isIds(ids)) return no("invalid");
         return (
-          (await findObstacle(me, "throw-away", ids)) ?? api.bringBack(ids)
+          (await findObstacle(api, me, "throw-away", ids)) ?? api.bringBack(ids)
         );
       }),
 
     deleteThrownAway: (count: unknown) =>
-      run<void>("deleteThrownAway", async (me) => {
+      run<void>("deleteThrownAway", async (api, me) => {
         if (!Number.isInteger(count) || Number(count) < 1) return no("invalid");
         if (!may(me, "change-place")) return no("not-allowed");
         return api.deleteThrownAway(Number(count));
@@ -212,7 +230,7 @@ export function createChanges(api: Api) {
 
     /** One group of the settings, such as "you". */
     saveSettings: (group: unknown, sent: unknown) =>
-      run<void>("saveSettings", async (me) => {
+      run<void>("saveSettings", async (api, me) => {
         if (typeof sent !== "object" || sent === null) return no("invalid");
         const values = sent as Record<string, unknown>;
         if (group === "place") {
@@ -236,7 +254,7 @@ export function createChanges(api: Api) {
       }),
 
     invite: (email: unknown, role: unknown) =>
-      run<void>("invite", async (me) => {
+      run<void>("invite", async (api, me) => {
         const address = readLine(email, 254);
         const as = readRole(role);
         if (!address || !isEmail(address))
@@ -264,10 +282,12 @@ export function readNoteForm(form: FormData) {
     return typeof value === "string" && value !== "" ? value : undefined;
   };
   const forWhom = get("for");
+  const key = get("key");
   return {
     words: get("words") ?? "",
     kind: get("kind"),
     for: forWhom === "all" ? undefined : forWhom,
     urgent: get("urgent") === "on",
+    ...(key && { key }),
   };
 }

@@ -71,5 +71,6 @@ export const app: App = {
     member: { label: "Team", choice: "Read, write and answer" },
   },
   statuses: { open: "Open", done: "Done", "thrown-away": "Thrown away" },
+  searchInAddress: true,
   perPage: 25,
 };

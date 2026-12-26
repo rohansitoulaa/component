@@ -33,7 +33,7 @@ export default defineComponent({
     "From 672 pixels of its own width the filters stand in a row. Below, they are in a drawer.",
     "The people and places are made up.",
   ],
-  version: "1.0.2",
+  version: "1.0.3",
   added: "2026-12-26",
   updated: "2026-12-26",
   preview: "page",

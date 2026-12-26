@@ -176,9 +176,9 @@ export function FilterBar({
   return (
     <form
       role="search"
+      method="get"
       {...props}
       ref={form}
-      method="get"
       action={action}
       onSubmit={(event) => {
         onSubmit?.(event);

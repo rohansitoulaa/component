@@ -74,7 +74,8 @@ export default function Preview({
     }
     return {
       markRead: (ids) => run(() => changes.markRead(ids)),
-      addAnswer: (id, text) => run(() => changes.addAnswer(id, text)),
+      addAnswer: (id, text, key) => run(() => changes.addAnswer(id, text, key)),
+      findNotes: (query) => run(() => changes.findNotes(query)),
       change: (id, change) => run(() => changes.change(id, change)),
       throwAway: (ids) => run(() => changes.throwAway(ids)),
       bringBack: (ids) => run(() => changes.bringBack(ids)),

@@ -386,8 +386,8 @@ function OneNote(data: NoteWithHistory) {
           className="py-0"
           entries={entries}
           closedText={isAway && "Bring it back to add something."}
-          onAdd={async (text) => {
-            const result = await actions.addAnswer(id, text);
+          onAdd={async (text, key) => {
+            const result = await actions.addAnswer(id, text, key);
             if (result.ok) return toEntry(result.data);
             // The entry says that it isn't saved. This says why.
             if (result.problem !== "failed") sayProblem(result, "Not added.");

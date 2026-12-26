@@ -277,10 +277,16 @@ export function Table<Row>({
             onBlur={() => {
               inBar.current = false;
             }}
-            className="flex h-11 items-center gap-1 overflow-x-auto border-b border-border bg-muted ps-12 pe-2 text-sm whitespace-nowrap [scrollbar-width:none]"
+            className="flex h-11 items-center overflow-x-auto border-b border-border bg-muted ps-12 pe-1 text-sm @sm:gap-1 @sm:pe-2 whitespace-nowrap [scrollbar-width:none]"
           >
             <span aria-hidden className="font-semibold tabular-nums">
-              {text.chosen(chosen.size)}
+              {/* Only the number where the buttons need the room. */}
+              <span className="@sm:hidden">
+                {chosen.size.toLocaleString(locale)}
+              </span>
+              <span className="hidden @sm:inline">
+                {text.chosen(chosen.size)}
+              </span>
             </span>
             {/* The only way to let go of one that has no row here any more. */}
             <button

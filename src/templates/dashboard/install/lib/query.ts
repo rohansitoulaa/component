@@ -1,3 +1,4 @@
+import { app } from "./app";
 import type { NoteQuery, Role } from "./data/types";
 import { addDays, getMonday } from "./dates";
 
@@ -50,10 +51,25 @@ export function readQuery(search: Search): NoteQuery {
   };
 }
 
+/** From the address. What was searched for is only in it where it may be. */
+export const readAddress = ({ q, ...search }: Search) =>
+  readQuery(app.searchInAddress ? { q, ...search } : search);
+
+/** From an action, which anybody can send anything to. */
+export function readSent(sent: unknown): NoteQuery {
+  if (typeof sent !== "object" || sent === null) return readQuery({});
+  const words = Object.entries(sent).flatMap(([name, value]) =>
+    typeof value === "string" || typeof value === "number"
+      ? [[name, String(value)]]
+      : [],
+  );
+  return readQuery(Object.fromEntries(words));
+}
+
 /** The path of the list, without what is normal anyway. */
 export function getNotesPath({ q, kind, status, by, sort, page }: NoteQuery) {
   const search = new URLSearchParams();
-  if (q) search.set("q", q);
+  if (q && app.searchInAddress) search.set("q", q);
   if (kind) search.set("kind", kind);
   if (status) search.set("status", status);
   if (by) search.set("by", by);

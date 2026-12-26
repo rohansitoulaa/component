@@ -135,6 +135,8 @@ function Form({
   return (
     <>
       <PageHeader />
+      {/* The form with the heading in it can't be used yet. */}
+      {isWaiting && <h1 className="sr-only">Settings</h1>}
       <SettingsForm
         title="Settings"
         inert={isWaiting}

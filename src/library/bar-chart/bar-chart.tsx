@@ -129,7 +129,7 @@ export function BarChart({
   const isCompared = compareFrom > 0 && compareFrom < items.length;
   const isWaiting = loading && items.length === 0;
   const highestAt = values.indexOf(highest);
-  const [small, medium, large] = [300, 520, 840].map((room) =>
+  const [small, medium, large] = [240, 520, 840].map((room) =>
     getEvery(items.length, room),
   );
 

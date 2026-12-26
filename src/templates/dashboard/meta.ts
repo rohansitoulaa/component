@@ -25,8 +25,15 @@ export default defineTemplate({
     "A page that is only charts. Here the figures come after the work.",
   ],
   notes: [
+    "Where things are: `app/` has short pages that ask and hand on, `components/app/` draws them, one file for each page, `lib/` has the words, the rules and the data. The words about one row are in `components/app/note-words.ts`, and what the filters know is in `lib/query.ts`.",
     "Pages and actions ask one door, `lib/data/index.ts`, and never know what is behind it. Your own data goes into `lib/data/own.ts`, one function after the other. A function that isn't written yet answers that it failed, never with zero and never with the example.",
-    'Nobody signs anybody in. With `data: "own"` and `signIn: "none"` every question answers "signed out" in a production build. `"elsewhere"` is only for an app that something else already protects.',
+    "The door asks `getMe` before anything else. For somebody it doesn't know, no other function in `own.ts` is called. Everybody else is handed to each function first: `getNote: async (me, id) => …`.",
+    "What it can't know is whose row it is. Put `me.place.id` into the WHERE of every function that reads or changes one, `getWriters` too, or an owner changes the notes of another place by their number.",
+    "Pages are drawn in the browser, so everything they are given can be read there. The door lets through only the fields that `lib/data/fields.ts` names. A new field in `lib/data/types.ts` has to be named there, and the compiler says so.",
+    'Nobody signs anybody in. With `data: "own"` and `signIn: "none"` every question answers "signed out" in a production build. While developing it answers, and `npm run dev` can be opened by everybody on the same network, so start it with `npm run dev -- -H 127.0.0.1`.',
+    '`signIn: "elsewhere"` is only for an app that something else already protects. Nobody may reach the app around it, and `getMe` checks the signature of the token it sends, never a plain header.',
+    "`npm run build` prints what is still made up, not built or not protected, with the file and the line: `lib/leftovers.ts`. Don't put real people in before its first list is gone.",
+    "An answer or a new note that is sent again brings the same `key`. Keep it in a unique column, and nothing is written twice.",
     "Everything that can go wrong comes back as a value, `{ ok: false, problem }`, because Next.js hides the message of an error from the server in production.",
     "`lib/may.ts` says who may do what. The pages leave a button out with it, and `lib/changes.ts` refuses with it. Change both by changing that one file.",
     "Ids stand in the address, never a name, an email or a phone number.",
@@ -39,7 +46,7 @@ export default defineTemplate({
     "The app rings nobody. The settings only keep what somebody wants, for whatever does it.",
     "The kitchen, its people and its notes are made up.",
   ],
-  version: "1.1.0",
+  version: "1.2.0",
   added: "2026-12-26",
   updated: "2026-12-26",
   demos: [
@@ -76,14 +83,14 @@ export default defineTemplate({
     "Which number has changed what somebody did? Without an answer there is no page with figures.",
   ],
   steps: [
-    "`lib/app.ts`: the name, the words, the menu and the time zone.",
-    "`lib/data/types.ts`: what one row is. `npm run build` then names every place that shows one.",
+    "`lib/app.ts`: the name, the words, the menu and the time zone. Is a page not needed? Take it out of the menu, delete its folder in `app/(app)/` and its file in `components/app/`, and the build names what still leads there. If the list holds people, `searchInAddress: false`.",
+    "`lib/data/types.ts`: what one row is. `npm run build` then names every place that shows one. For another address than `/notes`, rename the folder in `app/(app)/` and search for `/notes`.",
     "`lib/data/example.ts`: twenty rows of the new kind, still made up. Now the product can be looked at before there is a server.",
     "`lib/may.ts`: who may do what.",
-    '`lib/data/own.ts`: one function after the other. Then `data: "own"` in `lib/setup.ts`.',
+    '`lib/data/own.ts`: one function after the other, `getMe` first, each with a time limit. Then `data: "own"` in `lib/setup.ts`.',
     'The login service: `getMe` and `login` in `lib/data/own.ts`. Then `signIn: "own"`. Until then `/sign-in` says that nobody checks, and "Sign out" isn\'t in the menu.',
     "Look: the font in `lib/fonts.ts`, the colours in `app/globals.css`. For other colours and corners: `npx shadcn@latest add {magpie}/r/theme-<name>.json` with {themes}.",
-    "Delete `lib/data/example.ts` and what `lib/data/index.ts` says about it.",
+    "Delete `lib/data/example.ts` and what `lib/data/index.ts` says about it. Then `npm run build` once more, and read what it prints.",
     "If the install left `app/favicon.ico`, delete it. The app draws its own icon.",
   ],
   states: [
@@ -101,5 +108,5 @@ export default defineTemplate({
     { name: "signed-out", title: "Signed out meanwhile" },
   ],
   nextSteps:
-    "Run npm run dev and open /today. Then change lib/app.ts. Nothing checks who opens it yet: read lib/setup.ts before you put real data in. Delete app/favicon.ico.",
+    "Run npm run dev and open /today. Then change lib/app.ts. Nothing checks who opens it yet: read lib/setup.ts before you put real data in, and what npm run build prints. Delete app/favicon.ico.",
 });

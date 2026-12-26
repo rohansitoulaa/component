@@ -14,6 +14,7 @@ import { useApp } from "./app-context";
 import { PageHeader } from "./app-frame";
 import { formatWritten } from "./note-words";
 import { PageProblem } from "./page-problem";
+import { PhoneList } from "./phone-list";
 import { linkClass } from "./styles";
 
 export function WeekPage({ result }: { result?: Result<Week> }) {
@@ -63,6 +64,8 @@ function getSummary({ left, leftBefore, nights, period, isRunning }: Week) {
     .join("");
 }
 
+const nothing = "Nothing broke twice.";
+
 type Thing = Week["comesBack"][number];
 
 function Figures({ week }: { week?: Week }) {
@@ -92,7 +95,7 @@ function Figures({ week }: { week?: Week }) {
       key: "thing",
       header: "Thing",
       cell: ({ thing, last }) => (
-        <span className="block max-w-72 min-w-24 whitespace-normal">
+        <span className="block max-w-72 whitespace-normal">
           <SiteLink href={to(`/notes/${last.id}`)} className={linkClass}>
             {thing}
           </SiteLink>
@@ -196,6 +199,30 @@ function Figures({ week }: { week?: Week }) {
         <h2 className="mb-3 text-xl leading-7 font-semibold">
           What comes back
         </h2>
+        <PhoneList
+          label="What comes back"
+          loadingRows={week ? 0 : 3}
+          loadingLines={3}
+          isLate={isPending}
+          items={(week?.comesBack ?? []).map(
+            ({ thing, times, since, last, causes }) => ({
+              id: thing,
+              title: thing,
+              href: to(`/notes/${last.id}`),
+              detail: (
+                <>
+                  <p>{sayCauses(causes) || "Not found yet"}</p>
+                  <p>Last {formatWritten(last.writtenAt, lastDay)}</p>
+                  <p>First {formatWritten(since, lastDay)}</p>
+                </>
+              ),
+              end: capitalize(countWords(times, "time")),
+            }),
+          )}
+        />
+        {week?.comesBack.length === 0 && (
+          <p className="text-muted-foreground md:hidden">{nothing}</p>
+        )}
         <Table
           label="What comes back"
           density="compact"
@@ -206,7 +233,8 @@ function Figures({ week }: { week?: Week }) {
           state={!week || isPending ? "loading" : "ready"}
           loadingRows={3}
           sortRows={false}
-          empty="Nothing broke twice."
+          empty={nothing}
+          className="max-md:hidden"
         />
       </section>
     </div>

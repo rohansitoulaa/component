@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import test, { afterEach, mock } from "node:test";
+import { fileURLToPath } from "node:url";
 import { bundle } from "./bundle.mjs";
 import "./library.mjs";
 
@@ -9,14 +10,18 @@ import "./library.mjs";
 
 const install = "../templates/dashboard/install";
 const lib = `${install}/lib`;
-const { createExample, toApi } = await import(`${lib}/data/example.ts`);
-const { chooseApi } = await import(`${lib}/data/door.ts`);
+const { createExample, toApi, toData } = await import(`${lib}/data/example.ts`);
+const { chooseData, createDoor } = await import(`${lib}/data/door.ts`);
 const { notBuilt, own } = await import(`${lib}/data/own.ts`);
 const { createChanges, readNoteForm } = await import(`${lib}/changes.ts`);
 const { getNotesPath, readQuery, readWeek } = await import(`${lib}/query.ts`);
 const { joinWords, splitWords } = await import(`${lib}/words.ts`);
 const { getNight } = await import(`${lib}/dates.ts`);
 const { may } = await import(`${lib}/may.ts`);
+const { app } = await import(`${lib}/app.ts`);
+const { readAddress, readSent } = await import(`${lib}/query.ts`);
+const { getLeftovers } = await import(`${lib}/leftovers.ts`);
+const { readLines } = await import(`${lib}/read-lines.ts`);
 
 const { NODE_ENV } = process.env;
 afterEach(() => {
@@ -56,10 +61,12 @@ run(`
   import { PersonPage } from "@/templates/dashboard/install/components/app/person-page";
   import { WeekPage } from "@/templates/dashboard/install/components/app/week-page";
   import { SettingsPage } from "@/templates/dashboard/install/components/app/settings-page";
+  import { app } from "@/templates/dashboard/install/lib/app";
+  globalThis.drawnApp = app;
   const pages = { TodayPage, NotesPage, NotePage, NewNotePage, PeoplePage,
     PersonPage, WeekPage, SettingsPage };
   const nothing = async () => ({ ok: true });
-  const actions = { markRead: nothing, addAnswer: nothing, change: nothing,
+  const actions = { findNotes: nothing, markRead: nothing, addAnswer: nothing, change: nothing,
     throwAway: nothing, bringBack: nothing, deleteThrownAway: nothing,
     saveSettings: nothing, invite: nothing, sendNote: async () => ({}) };
   globalThis.drawPage = (name, result, me) => {
@@ -70,7 +77,7 @@ run(`
   };
   globalThis.drawFrame = () => renderToString(<AppFrame />);
 `);
-const { drawPage, drawFrame } = globalThis;
+const { drawPage, drawFrame, drawnApp } = globalThis;
 const toText = (html) =>
   html.replaceAll("<!-- -->", "").replaceAll(/<[^>]*>/g, "\n");
 
@@ -199,6 +206,7 @@ test("a form that nobody could have filled in gets an answer, not an error", asy
 
 /** The real actions behind the real door, with `testApi` as somebody's own data. */
 function loadActions(setup = `{ data: "own", signIn: "elsewhere" }`) {
+  globalThis.testData = globalThis.testApi && toData(globalThis.testApi);
   run(
     `import * as actions from "@/templates/dashboard/install/lib/actions";
      import { api } from "@/templates/dashboard/install/lib/data/index";
@@ -206,7 +214,7 @@ function loadActions(setup = `{ data: "own", signIn: "elsewhere" }`) {
      globalThis.door = api;`,
     {
       "../setup": `export const setup = ${setup};`,
-      "./own": `export const own = globalThis.testApi;
+      "./own": `export const own = globalThis.testData;
         export const notBuilt = () => {};`,
     },
   );
@@ -221,6 +229,7 @@ const text = (words) => {
 };
 /** Something for each action. A new one without a line here fails the test. */
 const calls = {
+  findNotes: [normal],
   markRead: [["n318"]],
   addAnswer: ["n318", "Seen it."],
   change: ["n318", { words: "Freezer two is fine." }],
@@ -232,19 +241,27 @@ const calls = {
   invite: ["ada@example.com", "member"],
 };
 
+/** What a function of the door can be asked with. */
+const getGiven = (name) =>
+  ({
+    getNotes: [normal],
+    getNote: ["n318"],
+    getPerson: ["p3"],
+    getWriters: [["n318"]],
+    addNote: [{ words: "Hello.", kind: "to-know", urgent: false }],
+    saveSettings: [{ place: { name: "Pier Nine", nightEndsAt: "05:00" } }],
+  })[name] ??
+  calls[name] ??
+  [];
+
 test("own data without a login answers nothing on a live address", async () => {
   mock.method(console, "warn", () => {});
   process.env.NODE_ENV = "production";
   globalThis.testApi = toApi(createExample());
   const setup = `{ data: "own", signIn: "none" }`;
   const actions = loadActions(setup);
-  const questions = {
-    getNotes: [normal],
-    getNote: ["n318"],
-    getPerson: ["p3"],
-  };
   for (const [name, ask] of Object.entries(globalThis.door)) {
-    const answer = await ask(...(questions[name] ?? calls[name] ?? []));
+    const answer = await ask(...getGiven(name));
     assert.deepEqual(answer, { ok: false, problem: "signed-out" }, name);
   }
   assert.deepEqual(Object.keys(actions).sort(), Object.keys(calls).sort());
@@ -257,14 +274,152 @@ test("own data without a login answers nothing on a live address", async () => {
   assert.ok((await globalThis.door.getNote("n318")).ok, "while developing");
 });
 
+/** Somebody's own data where no function looks at who is asking. */
+function forget(getMe) {
+  const asked = [];
+  const data = toData(toApi(createExample({ meId: "p1" })));
+  const own = Object.fromEntries(
+    Object.entries(data).map(([name, answer]) => [
+      name,
+      async (...given) => {
+        asked.push([name, ...given]);
+        return answer(...given);
+      },
+    ]),
+  );
+  return { asked, own: { ...own, getMe } };
+}
+
+test("the door is shut even if no function in own.ts asks who it is", async () => {
+  const refusals = {
+    "signed-out": async () => ({ ok: false, problem: "signed-out" }),
+    failed: notBuilt,
+  };
+  for (const [problem, getMe] of Object.entries(refusals))
+    for (const signIn of ["own", "elsewhere"])
+      for (const isLive of [true, false]) {
+        const { asked, own } = forget(getMe);
+        const data = chooseData({ data: "own", signIn }, isLive, { own });
+        const { api } = createDoor(data);
+        assert.deepEqual(Object.keys(api).sort(), Object.keys(own).sort());
+        for (const [name, ask] of Object.entries(api)) {
+          const answer = await ask("n318");
+          assert.deepEqual(answer, { ok: false, problem }, `${name} ${signIn}`);
+        }
+        assert.deepEqual(asked, []);
+      }
+});
+
+test("whoever isn't really known is nobody", async () => {
+  for (const said of [
+    undefined,
+    null,
+    {},
+    { ok: true },
+    { ok: true, data: {} },
+  ]) {
+    const { asked, own } = forget(async () => said);
+    const { api } = createDoor(own);
+    for (const [name, ask] of Object.entries(api))
+      assert.equal((await ask("n318")).ok, false, name);
+    assert.deepEqual(asked, []);
+  }
+});
+
+test("every function is told who is asking, and that is asked once", async () => {
+  let times = 0;
+  const { asked, own } = forget(async () => {
+    times += 1;
+    return { ok: true, data: me };
+  });
+  const { api, as } = createDoor(own);
+  for (const [name, ask] of Object.entries(api)) {
+    if (name === "getMe") continue;
+    await ask(...getGiven(name));
+    const [called, who] = asked.at(-1);
+    assert.equal(called, name);
+    assert.deepEqual(who, me, name);
+  }
+  // An action knows who it is already.
+  times = 0;
+  const changes = createChanges(api, as);
+  assert.ok((await changes.throwAway(["n318"])).ok);
+  assert.equal(times, 1);
+});
+
+test("a refusal brings nothing along that a page doesn't show", async () => {
+  const { api } = createDoor({
+    ...own,
+    getMe: async () => ({ ok: true, data: me }),
+    getToday: async () => ({
+      ok: false,
+      problem: "failed",
+      error: "db at 10.0.0.4",
+    }),
+  });
+  assert.deepEqual(await api.getToday(), { ok: false, problem: "failed" });
+});
+
+test("an id that isn't one never gets as far as own.ts", async () => {
+  const { asked, own } = forget(async () => ({ ok: true, data: me }));
+  const { api } = createDoor(own);
+  for (const id of ["a/../../admin?x=1", "..", "", "n 1", "%2e%2e", undefined])
+    for (const name of ["getNote", "getPerson"])
+      assert.deepEqual(await api[name](id), {
+        ok: false,
+        problem: "not-found",
+      });
+  assert.deepEqual(asked, []);
+});
+
+test("only what a type names gets through the door", async () => {
+  // As a row with every column would have it, at every depth.
+  const secret = "$2b$12$notforthebrowser";
+  const spoil = (value) => {
+    if (Array.isArray(value)) return value.map(spoil);
+    if (typeof value !== "object" || value === null) return value;
+    const inside = Object.entries(value).map(([key, one]) => [key, spoil(one)]);
+    return { ...Object.fromEntries(inside), passwordHash: secret };
+  };
+  const plain = toApi(createExample({ meId: "p1" }));
+  const spoilt = Object.fromEntries(
+    Object.entries(plain).map(([name, ask]) => [
+      name,
+      async (...given) => {
+        const answer = await ask(...given);
+        return answer.ok
+          ? { ...answer, data: spoil(answer.data) ?? { passwordHash: secret } }
+          : answer;
+      },
+    ]),
+  );
+  const { api } = createDoor(toData(spoilt));
+  const clean = createExample({ meId: "p1" });
+  // The questions first: a change makes the two differ.
+  const isQuestion = (name) => name.startsWith("get");
+  const names = Object.keys(api);
+  names.sort((a, b) => isQuestion(b) - isQuestion(a));
+  for (const name of names) {
+    const given = getGiven(name);
+    const said = JSON.stringify(await api[name](...given));
+    assert.ok(!said.includes(secret), name);
+    // And nothing that a page needs is lost on the way.
+    if (isQuestion(name))
+      assert.equal(
+        said.length,
+        JSON.stringify(clean[name](...given)).length,
+        name,
+      );
+  }
+});
+
 test("own data never falls back to the example", async () => {
   const made = () => assert.fail("the example was asked");
   for (const signIn of ["none", "own", "elsewhere"]) {
     for (const isLive of [true, false]) {
-      const api = chooseApi({ data: "own", signIn }, isLive, {
-        example: made,
-        own,
-      });
+      const { api } = createDoor(
+        chooseData({ data: "own", signIn }, isLive, { madeUp: made, own }),
+      );
       const answer = await api.getToday();
       const isClosed = signIn === "none" && isLive;
       assert.equal(answer.problem, isClosed ? "signed-out" : "failed");
@@ -383,11 +538,19 @@ test("the log names the action and the problem, never what was sent", async () =
   const changes = createChanges({
     ...toApi(createExample()),
     addAnswer: async (_, words) => {
-      throw new Error(words);
+      throw new TypeError(words);
     },
+    throwAway: async () => ({ ok: false, problem: "failed" }),
   });
   await changes.addAnswer("n318", "Odile's number is new.");
-  assert.deepEqual(said, ["addAnswer: failed"]);
+  await changes.throwAway(["n318"]);
+  assert.deepEqual(
+    said.map((line) => JSON.parse(line)),
+    [
+      { level: "error", event: "addAnswer", error: "TypeError" },
+      { level: "error", event: "throwAway" },
+    ],
+  );
 });
 
 test("on a live address the example can only be read", async () => {
@@ -395,6 +558,7 @@ test("on a live address the example can only be read", async () => {
   const actions = loadActions(`{ data: "example", signIn: "none" }`);
   const before = JSON.stringify(await globalThis.door.getToday());
   for (const [name, act] of Object.entries(actions)) {
+    if (name === "findNotes") continue;
     // Marcus is signed in there, and these are for the owner.
     const isForOwner = ["deleteThrownAway", "saveSettings", "invite"].includes(
       name,
@@ -539,7 +703,8 @@ test("made-up people are only in the example", () => {
   const words = /Odile|Marcus|Reyes|Priya|Tomas|555-01/;
   const folder = new URL(`${install}/`, import.meta.url);
   for (const file of readdirSync(folder, { recursive: true })) {
-    if (!/\.tsx?$/.test(file) || /example\.ts$/.test(file)) continue;
+    if (!/\.tsx?$/.test(file) || /(example|leftovers)\.ts$/.test(file))
+      continue;
     const code = readFileSync(
       new URL(file.replaceAll("\\", "/"), folder),
       "utf8",
@@ -581,12 +746,10 @@ test("the week says which nights it is from, and never a zero for what isn't kno
 
 test("the door itself keeps the week and the kitchen from whoever may not see them", async () => {
   const asked = (role) =>
-    chooseApi({ data: "own", signIn: "own" }, true, {
-      own: {
-        ...toApi(createExample({ meId: "p1" })),
-        getMe: async () => ({ ok: true, data: { ...me, role } }),
-      },
-    });
+    createDoor({
+      ...toData(toApi(createExample({ meId: "p1" }))),
+      getMe: async () => ({ ok: true, data: { ...me, role } }),
+    }).api;
   assert.equal((await asked("member").getWeek()).problem, "not-allowed");
   assert.ok((await asked("lead").getWeek()).ok);
   assert.equal((await asked("lead").getSettings()).data.place, undefined);
@@ -675,6 +838,25 @@ test("the page to sign in never looks as if it protected something", () => {
   for (const html of [example, real]) assert.doesNotMatch(html, /password/i);
 });
 
+test("asking for a link never says whether somebody is known", async () => {
+  mock.method(console, "error", () => {});
+  const ask = async (answer) => {
+    globalThis.sendLink = answer;
+    run(
+      `import { sendLink } from "@/templates/dashboard/install/lib/sign-in";
+       globalThis.loaded = sendLink;`,
+      {
+        "./setup": `export const setup = { data: "own", signIn: "own" };`,
+        "./data/own": `export const login = { sendLink: globalThis.sendLink };`,
+      },
+    );
+    return globalThis.loaded("ada@example.com");
+  };
+  for (const problem of ["not-found", "not-allowed", "invalid", "signed-out"])
+    assert.ok((await ask(async () => ({ ok: false, problem }))).ok, problem);
+  assert.equal((await ask(notBuilt)).problem, "failed");
+});
+
 test("without a login service nobody is sent a link or signed out", async () => {
   mock.method(console, "error", () => {});
   const load = (setup) => {
@@ -707,4 +889,133 @@ test("without a login service nobody is sent a link or signed out", async () => 
   assert.equal((await sendLink("x@y.zz")).problem, "failed");
   assert.ok((await sendLink(" ada@example.com ")).ok);
   assert.deepEqual(globalThis.told.at(-1), ["sendLink", "ada@example.com"]);
+});
+
+test("what somebody searched for stays out of the address where it has to", () => {
+  const query = readQuery({ q: "Odile", kind: "broken" });
+  assert.match(getNotesPath(query), /q=Odile/);
+  assert.equal(readAddress({ q: "Odile" }).q, "Odile");
+  mock.property(app, "searchInAddress", false);
+  mock.property(drawnApp, "searchInAddress", false);
+  assert.equal(getNotesPath(query), "/notes?kind=broken");
+  assert.equal(readAddress({ q: "Odile" }).q, undefined);
+  assert.equal(readSent(query).q, "Odile", "an action still gets it");
+  // The field in the header leads to an address, and without scripts a form
+  // with "get" writes one.
+  const html = drawPage("NotesPage", answers.NotesPage, me);
+  assert.doesNotMatch(html, /method="get"/i);
+  assert.match(html, /method="post"/i);
+});
+
+test("a search that nobody could have typed gets a list, not an error", async () => {
+  const changes = createChanges(toApi(createExample()));
+  for (const sent of [undefined, null, 7, "x", [], { q: { a: 1 }, page: -4 }]) {
+    const { ok, data } = await changes.findNotes(sent);
+    assert.ok(ok, JSON.stringify(sent));
+    assert.equal(data.query.page, 1);
+  }
+});
+
+test("sending the same thing again writes it once", async () => {
+  const example = createExample();
+  const changes = createChanges(toApi(example));
+  const count = () => example.getNotes(normal).data.total;
+  const before = count();
+  const note = { words: "Oven one is cold.", kind: "broken", urgent: false };
+  const first = await changes.addNote({ ...note, key: "abc1" });
+  const again = await changes.addNote({ ...note, key: "abc1" });
+  assert.ok(first.ok, first.problem);
+  assert.deepEqual(again, first);
+  assert.equal(count(), before + 1);
+  await changes.addNote({ ...note, key: "abc2" });
+  assert.equal(count(), before + 2);
+
+  const { length } = example.getNote("n318").data.history;
+  await changes.addAnswer("n318", "Seen it.", "def1");
+  await changes.addAnswer("n318", "Seen it.", "def1");
+  assert.equal(example.getNote("n318").data.history.length, length + 1);
+});
+
+test("many notes at once are one question, and nobody slips through", async () => {
+  let questions = 0;
+  const api = toApi(createExample());
+  const count =
+    (ask) =>
+    (...sent) => {
+      questions += 1;
+      return ask(...sent);
+    };
+  const ids = (await api.getNotes(normal)).data.notes.map(({ id }) => id);
+  const changes = createChanges({
+    ...api,
+    getNote: count(api.getNote),
+    getWriters: count(api.getWriters),
+  });
+  assert.ok((await changes.throwAway(ids)).ok);
+  assert.equal(questions, 1);
+  // An answer that leaves one out isn't a yes.
+  const short = createChanges({
+    ...api,
+    getWriters: async () => ({ ok: true, data: [] }),
+  });
+  assert.equal((await short.throwAway([ids[0]])).problem, "not-allowed");
+});
+
+const readInstall = () => {
+  mock.method(process, "cwd", () =>
+    fileURLToPath(new URL(install, import.meta.url)),
+  );
+  return readLines();
+};
+const sayLeftovers = (setup, options) => {
+  const list = getLeftovers(setup, options);
+  const say = (hides) =>
+    list.flatMap((one) => (one.hides === hides ? one.text : [])).join("\n");
+  return { has: say(true), look: say(false) };
+};
+
+test("a fresh install lists all that is made up, not built and not protected", () => {
+  const files = readInstall();
+  const { has, look } = sayLeftovers(
+    { data: "example", signIn: "none" },
+    { files },
+  );
+  for (const part of [
+    /The data is made up/,
+    /Nobody checks who opens it/,
+    /getToday/,
+    /"Leftnote" is still in lib\/app\.ts:\d+/,
+    /"Alder Street" is still in /,
+    /ends in \.example: lib\/app\.ts:\d+$/m,
+  ])
+    assert.match(has, part);
+  assert.match(look, /example\.ts is still there/);
+  assert.match(look, /bringBack/);
+  assert.doesNotMatch(has, /leftovers\.ts|example\.ts:/);
+});
+
+test("somebody's finished app has nothing left, and one name brings it back", () => {
+  const api = Object.fromEntries(
+    Object.keys(own).map((name) => [name, async () => ({ ok: true })]),
+  );
+  const setup = { data: "own", signIn: "elsewhere" };
+  const files = {
+    "lib/app.ts:3": 'name: "Frames",',
+    // What looks for them stays, and it isn't a trace.
+    "lib/leftovers.ts:14": 'const names = ["Leftnote"];',
+    "src/lib/find-leftovers.ts:57": "/** Ends in .example. */",
+  };
+  const done = sayLeftovers(setup, { files, api });
+  assert.equal(done.has, "");
+  assert.match(done.look, /^Something in front of this app[^\n]*$/);
+  const trace = { ...files, "components/app/x.tsx:8": "// Odile's list" };
+  assert.match(
+    sayLeftovers(setup, { files: trace, api }).has,
+    /"Odile" is still in components\/app\/x\.tsx:8/,
+  );
+  // A login of your own that isn't there yet counts, too.
+  assert.match(
+    sayLeftovers({ data: "own", signIn: "own" }, { files, api }).has,
+    /sendLink, signOut/,
+  );
 });

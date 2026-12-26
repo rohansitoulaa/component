@@ -331,6 +331,19 @@ test("the week before is a link, and the figures wait for it", async () => {
   await expect("window.wentTo", "/week?week=2027-05-31", "it leads there");
 });
 
+test("on a phone everybody but you can be rung from the list", async () => {
+  await run("start('people')");
+  const list = "[...document.querySelectorAll('main ul[aria-label] > li')]";
+  await expect(`${list}.length`, 5, "a row for each");
+  const rings = JSON.parse(
+    await run(
+      `JSON.stringify(${list}.flatMap((row) => [...row.querySelectorAll("a[href^='tel:']")].map((a) => a.textContent)))`,
+    ),
+  );
+  assert.equal(rings.length, 4);
+  for (const name of rings) assert.match(name, /^Ring .+, \(503\) 555-01\d\d$/);
+});
+
 test("a search for people stays out of the address", async () => {
   await run("start('people')");
   await click("document.querySelector('main input[type=search]')");

@@ -20,7 +20,7 @@ import { app } from "../../lib/app";
 import type { MenuItem } from "../../lib/app-type";
 import type { Counts, Me, Result } from "../../lib/data/types";
 import { may } from "../../lib/may";
-import { getNotesPath, readQuery } from "../../lib/query";
+import { getNotesPath, readAddress } from "../../lib/query";
 import {
   AppProvider,
   sayProblem,
@@ -70,7 +70,7 @@ export function AppFrame({
   const open =
     path === `${base}/notes`
       ? getNotesPath({
-          ...readQuery(Object.fromEntries(search)),
+          ...readAddress(Object.fromEntries(search)),
           sort: "-written",
           page: 1,
         })
@@ -162,7 +162,7 @@ export function PageHeader(
     <AppHeader
       {...props}
       start={<AppSidebarButton />}
-      searchLabel="Search notes"
+      searchLabel={app.searchInAddress ? "Search notes" : "Go to"}
       status={
         isOnline
           ? undefined
@@ -174,7 +174,11 @@ export function PageHeader(
         label,
         href: to(href),
       }))}
-      getSearchHref={(q) => to(getNotesPath({ q, sort: "-written", page: 1 }))}
+      getSearchHref={
+        app.searchInAddress
+          ? (q) => to(getNotesPath({ q, sort: "-written", page: 1 }))
+          : undefined
+      }
       getSearchLabel={(q) => `Search all notes for “${q}”`}
       account={{
         name: me.name,

@@ -39,6 +39,8 @@ export type Shift = { from: string; until: string };
 
 /** The kitchen, the shop or the team that all of it belongs to. */
 export type Place = {
+  /** What every row belongs to. */
+  id: string;
   name: string;
   /** Such as "06:00". What is read before it was read in time. */
   nightEndsAt: string;

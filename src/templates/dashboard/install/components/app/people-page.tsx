@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Avatar } from "@/library/avatar/avatar";
 import { Badge } from "@/library/badge/badge";
-import { Button } from "@/library/button/button";
+import { Button, getButtonClass } from "@/library/button/button";
 import { Dialog } from "@/library/dialog/dialog";
 import { EmptyState } from "@/library/empty-state/empty-state";
 import { SearchField } from "@/library/search-field/search-field";
@@ -22,6 +22,7 @@ import { useApp } from "./app-context";
 import { PageHeader } from "./app-frame";
 import { getPhoneHref } from "./note-words";
 import { PageProblem } from "./page-problem";
+import { PhoneList } from "./phone-list";
 import { linkClass } from "./styles";
 
 const title = "Who’s on";
@@ -67,7 +68,7 @@ function getInOrder(people: Person[]) {
 }
 
 function People({ people }: { people?: Person[] }) {
-  const { to } = useApp();
+  const { me, to } = useApp();
   // It stays in the page. In the address it would be a name.
   const [q, setQ] = useState("");
   const words = q.trim().toLowerCase().split(/\s+/);
@@ -77,11 +78,10 @@ function People({ people }: { people?: Person[] }) {
   const columns: TableColumn<Person>[] = [
     {
       key: "name",
-      // As wide while it loads as with the names in it.
-      header: <span className="block min-w-36">Name</span>,
+      header: "Name",
       cell: ({ id, name }) => (
-        <span className="flex max-w-80 min-w-36 items-center gap-3 whitespace-normal">
-          <Avatar aria-hidden size="sm" name={name} className="max-sm:hidden" />
+        <span className="flex max-w-80 items-center gap-3 whitespace-normal">
+          <Avatar aria-hidden size="sm" name={name} />
           <SiteLink href={to(`/people/${id}`)} className={linkClass}>
             {name}
           </SiteLink>
@@ -112,6 +112,22 @@ function People({ people }: { people?: Person[] }) {
         ),
     },
   ];
+  const nobody = (
+    <EmptyState
+      headingLevel={2}
+      size="sm"
+      title={`Nobody called “${q.trim()}”.`}
+      action={
+        <Button
+          variant="outline"
+          className="max-md:h-11"
+          onClick={() => setQ("")}
+        >
+          Show all {people?.length.toLocaleString("en")}
+        </Button>
+      }
+    />
+  );
   return (
     <div className="max-w-[62rem] px-4 pb-10 md:px-8 md:pb-16">
       <SearchField
@@ -126,6 +142,33 @@ function People({ people }: { people?: Person[] }) {
       <p role="status" className="sr-only">
         {q.trim() && countWords(rows.length, "person", "people")}
       </p>
+      <PhoneList
+        label={title}
+        loadingRows={people ? 0 : 5}
+        items={rows.map(({ id, name, does, phone, today }) => ({
+          id,
+          title: name,
+          href: to(`/people/${id}`),
+          badge: today?.isOn && <Badge tone="success">On now</Badge>,
+          detail: today
+            ? `${does}, ${today.isOn ? "until" : `${today.from} to`} ${today.until}`
+            : does,
+          // Nobody rings themselves.
+          end: phone && id !== me.id && (
+            <a
+              href={getPhoneHref(phone)}
+              className={getButtonClass({
+                variant: "outline",
+                className: "h-11 tabular-nums",
+              })}
+            >
+              <span className="sr-only">Ring {name}, </span>
+              {phone}
+            </a>
+          ),
+        }))}
+      />
+      {people && rows.length === 0 && <div className="md:hidden">{nobody}</div>}
       <Table
         label={title}
         density="compact"
@@ -136,22 +179,8 @@ function People({ people }: { people?: Person[] }) {
         state={people ? "ready" : "loading"}
         loadingRows={5}
         sortRows={false}
-        empty={
-          <EmptyState
-            headingLevel={2}
-            size="sm"
-            title={`Nobody called “${q.trim()}”.`}
-            action={
-              <Button
-                variant="outline"
-                className="max-md:h-11"
-                onClick={() => setQ("")}
-              >
-                Show all {people?.length.toLocaleString("en")}
-              </Button>
-            }
-          />
-        }
+        empty={nobody}
+        className="max-md:hidden"
       />
     </div>
   );

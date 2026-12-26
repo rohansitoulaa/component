@@ -119,7 +119,6 @@ export function AppHeader({
             trigger={
               <button
                 type="button"
-                aria-label={searchLabel}
                 className="flex size-11 shrink-0 cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-lg text-sm text-muted-foreground transition-[background-color,color] duration-(--duration) ease-(--ease) select-none [-webkit-tap-highlight-color:transparent] hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:duration-150 md:h-10 md:w-56 md:justify-start md:border md:border-input md:px-3 lg:w-64"
               >
                 <svg
@@ -133,10 +132,13 @@ export function AppHeader({
                 >
                   <path d="M9 14.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11ZM13 13l3.5 3.5" />
                 </svg>
-                <span className="hidden min-w-0 truncate md:block">
+                <span className="min-w-0 truncate max-md:sr-only">
                   {searchLabel}
                 </span>
-                <kbd className="ms-auto hidden min-w-12 text-end font-sans text-sm md:block">
+                <kbd
+                  aria-hidden
+                  className="ms-auto hidden min-w-12 text-end font-sans text-sm md:block"
+                >
                   {isMac ? "⌘ K" : "Ctrl K"}
                 </kbd>
               </button>
@@ -169,10 +171,12 @@ export function AppHeader({
             trigger={
               <button
                 type="button"
-                aria-label={`${accountLabel}, ${account.name}`}
                 className="-me-1 grid size-11 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-full transition-[scale] duration-(--duration) ease-(--ease) select-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-ring motion-safe:active:scale-[0.97] motion-reduce:transition-none md:me-0"
               >
                 <Avatar aria-hidden name={account.name} src={account.image} />
+                <span className="sr-only">
+                  {accountLabel}, {account.name}
+                </span>
               </button>
             }
           />

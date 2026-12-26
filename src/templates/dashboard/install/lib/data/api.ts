@@ -25,22 +25,45 @@ export type Api = {
   getToday(): Promise<Result<Today>>;
   getNotes(query: NoteQuery): Promise<Result<NotePage>>;
   getNote(id: string): Promise<Result<NoteWithHistory>>;
+  /** Who wrote each of these, in one question. "not-found" if one isn't there. */
+  getWriters(ids: string[]): Promise<Result<PersonId[]>>;
   getPeople(): Promise<Result<Person[]>>;
   getPerson(id: PersonId): Promise<Result<PersonPage>>;
   /** The week that begins on this Monday, or the one that is running. */
   getWeek(monday?: string): Promise<Result<Week>>;
   getSettings(): Promise<Result<Settings>>;
 
-  addNote(note: NewNote): Promise<Result<{ id: string }>>;
-  addAnswer(id: string, text: string): Promise<Result<HistoryItem>>;
+  /**
+   * The same `key` comes again when somebody sends it again because no answer
+   * came. Keep it with the person in a unique column, and answer the second
+   * time with what the first one made.
+   */
+  addNote(note: NewNote, key?: string): Promise<Result<{ id: string }>>;
+  addAnswer(
+    id: string,
+    text: string,
+    key?: string,
+  ): Promise<Result<HistoryItem>>;
   markRead(ids: string[]): Promise<Result<void>>;
   change(id: string, change: NoteChange): Promise<Result<void>>;
-  /** Only hides them. */
+  /** Only hides them. The app says that they stay for 30 days, so a job on your server has to delete the older ones. */
   throwAway(ids: string[]): Promise<Result<void>>;
   /** Until this is built, "Throw away" isn't on any page. */
   bringBack(ids: string[]): Promise<Result<void>>;
   /** For good. Only if there are still as many as the person was told. */
   deleteThrownAway(count: number): Promise<Result<void>>;
   saveSettings(change: SettingsChange): Promise<Result<void>>;
+  /** Sends an email, so limit how often. Twice to the same address is once. */
   invite(email: string, role: Exclude<Role, "owner">): Promise<Result<void>>;
+};
+
+/**
+ * The same for whatever has the data. Every function but `getMe` is told who is
+ * asking, and is only called when somebody is.
+ */
+export type Data = Pick<Api, "getMe"> & {
+  [Name in Exclude<keyof Api, "getMe">]: (
+    me: Me,
+    ...given: Parameters<Api[Name]>
+  ) => ReturnType<Api[Name]>;
 };

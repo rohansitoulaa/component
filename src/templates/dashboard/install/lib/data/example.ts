@@ -2,8 +2,9 @@ import { app } from "../app";
 import { addDays, getLocalTime, getMonday, getNight } from "../dates";
 import { may } from "../may";
 import { getFirstName, splitWords } from "../words";
-import type { Api } from "./api";
+import type { Api, Data } from "./api";
 import type {
+  Me,
   Note,
   NoteKind,
   NoteQuery,
@@ -510,6 +511,7 @@ export function createExample({
   };
   const me = findPerson(meId);
   const place: Omit<Place, "owner"> = {
+    id: "k1",
     name: app.place,
     nightEndsAt: "06:00",
   };
@@ -525,6 +527,8 @@ export function createExample({
   };
   let minutes = fullness === "done" ? 3 : 0;
   let count = 0;
+  /** What was made for each key, so that sending again makes nothing new. */
+  const sent = new Map<string | undefined, string>();
 
   /** The clock stands still while people read, and goes on a minute with each change. */
   const getNow = () => {
@@ -688,7 +692,8 @@ export function createExample({
         ...own,
         place: may(me, "change-place")
           ? {
-              ...place,
+              name: place.name,
+              nightEndsAt: place.nightEndsAt,
               thrownAway: notes.filter(({ thrownAwayAt }) => thrownAwayAt)
                 .length,
             }
@@ -760,6 +765,13 @@ export function createExample({
       };
     },
 
+    getWriters: (ids) => {
+      const writers = ids.map((id) => find(id)?.by);
+      return writers.every((writer) => writer !== undefined)
+        ? { ok: true, data: writers }
+        : no("not-found");
+    },
+
     getNote: (id) => {
       const note = find(id);
       if (!note) return no("not-found");
@@ -815,8 +827,10 @@ export function createExample({
       };
     },
 
-    addNote: ({ words, kind, urgent, for: forWhom }) =>
+    addNote: ({ words, kind, urgent, for: forWhom }, key) =>
       write(() => {
+        const made = key && sent.get(key);
+        if (made) return { ok: true, data: { id: made } };
         if (forWhom && !byId.has(forWhom)) return no("invalid");
         count += 1;
         const id = `n${318 + count}`;
@@ -832,14 +846,17 @@ export function createExample({
           readBy: [],
           entries: [],
         });
+        if (key) sent.set(key, id);
         return { ok: true, data: { id } };
       }),
 
-    addAnswer: (id, text) =>
+    addAnswer: (id, text, key) =>
       write(() => {
         const note = find(id);
         if (!note) return no("not-found");
-        const entry = addEntry(note, { at: tick(), by: me.id, text });
+        const made = note.entries.find((entry) => entry.id === sent.get(key));
+        const entry = made ?? addEntry(note, { at: tick(), by: me.id, text });
+        if (key) sent.set(key, entry.id);
         return { ok: true, data: { ...entry, by: toRef(me.id) } };
       }),
 
@@ -955,4 +972,14 @@ export function toApi(example: Example): Api {
         (answer as (...given: unknown[]) => unknown)(...given),
     ]),
   ) as unknown as Api;
+}
+
+/** The example knows by itself who is asking. */
+export function toData({ getMe, ...questions }: Api): Data {
+  const asked = Object.entries(questions).map(([name, answer]) => [
+    name,
+    (_: Me, ...given: unknown[]) =>
+      (answer as (...given: unknown[]) => unknown)(...given),
+  ]);
+  return { ...Object.fromEntries(asked), getMe };
 }

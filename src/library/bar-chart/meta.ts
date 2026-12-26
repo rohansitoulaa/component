@@ -31,7 +31,7 @@ export default defineComponent({
     "Give the two parts names when compareFrom is set, so nobody has to guess what the quieter bars are.",
     "The notes in the demo are made up.",
   ],
-  version: "1.0.0",
+  version: "1.0.1",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {

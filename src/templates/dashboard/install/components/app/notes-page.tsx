@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Button, getButtonClass } from "@/library/button/button";
 import { EmptyState } from "@/library/empty-state/empty-state";
 import { FilterBar } from "@/library/filter-bar/filter-bar";
@@ -44,6 +44,7 @@ export function NotesPage({
   isLate?: boolean;
 }) {
   const { me } = useApp();
+  const { found, isFinding, find, leave } = useSearch(result);
   if (result && !result.ok)
     return <PageProblem title="All notes" problem={result.problem} />;
   return (
@@ -59,9 +60,55 @@ export function NotesPage({
           )
         }
       />
-      {result ? <Notes page={result.data} isLate={isLate} /> : <Waiting />}
+      {result ? (
+        <Notes
+          page={found ?? result.data}
+          isLate={isLate || isFinding}
+          onFind={find}
+          onLeave={leave}
+        />
+      ) : (
+        <Waiting />
+      )}
     </>
   );
+}
+
+/**
+ * What was searched for and found stays in the page with `searchInAddress:
+ * false` in lib/app.ts. Otherwise there is never anything in here.
+ */
+function useSearch(result?: Result<NotePage>) {
+  const { actions } = useApp();
+  const [found, setFound] = useState<NotePage>();
+  const [isFinding, startFinding] = useTransition();
+  /** Goes up with each question. The answer to an earlier one is too late. */
+  const turn = useRef(0);
+
+  function find(query: NoteQuery) {
+    const mine = ++turn.current;
+    startFinding(async () => {
+      const answer = await actions.findNotes(query);
+      if (mine !== turn.current) return;
+      if (answer.ok) startFinding(() => setFound(answer.data));
+      else sayProblem(answer, "Nothing was searched.", () => find(query));
+    });
+  }
+
+  // Something was changed, so the page came again. What was found has to, too.
+  const seen = useRef(result);
+  useEffect(() => {
+    if (seen.current === result) return;
+    seen.current = result;
+    if (found) find(found.query);
+  });
+
+  function leave() {
+    turn.current += 1;
+    setFound(undefined);
+  }
+
+  return { found, isFinding, find, leave };
 }
 
 const columns: TableColumn<NoteRow>[] = [
@@ -87,7 +134,19 @@ const columns: TableColumn<NoteRow>[] = [
   },
 ];
 
-function Notes({ page, isLate }: { page: NotePage; isLate: boolean }) {
+function Notes({
+  page,
+  isLate,
+  onFind,
+  onLeave,
+}: {
+  page: NotePage;
+  isLate: boolean;
+  /** Asks without the address. */
+  onFind: (query: NoteQuery) => void;
+  /** Goes back to what the address says. */
+  onLeave: () => void;
+}) {
   const { query, notes, found, pages, perPage, counts, people } = page;
   const { me, actions, go, to, canThrowAway } = useApp();
   const [isPending, startTransition] = useTransition();
@@ -100,9 +159,15 @@ function Notes({ page, isLate }: { page: NotePage; isLate: boolean }) {
     how?: { replace?: boolean; scroll?: boolean },
   ) => {
     setChosen([]);
-    startTransition(() =>
-      go(to(getNotesPath({ ...query, page: 1, ...next })), how),
-    );
+    const wanted = { ...query, page: 1, ...next };
+    if (wanted.q && !app.searchInAddress) {
+      onFind(wanted);
+      return;
+    }
+    startTransition(() => {
+      onLeave();
+      go(to(getNotesPath(wanted)), how);
+    });
   };
 
   // Rows that went away with a filter aren't chosen any more.
@@ -161,6 +226,8 @@ function Notes({ page, isLate }: { page: NotePage; isLate: boolean }) {
     <div className="max-w-[79rem] pb-10 md:pb-16">
       <FilterBar
         action={to("/notes")}
+        // Before the scripts are there, the browser sends it by itself.
+        method={app.searchInAddress ? "get" : "post"}
         clearHref={to("/notes")}
         aria-label="Filter the notes"
         search={{ name: "q", label: "Search notes", value: query.q }}

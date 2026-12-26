@@ -72,6 +72,7 @@ function NoteForm({
   const [fromServer, send] = useActionState(actions.sendNote, {});
   const [answer, setAnswer] = useState<NoteFormState>();
   const state = answer ?? fromServer;
+  const sent = useRef({ what: "", key: "" });
   const [isSending, startSending] = useTransition();
   // The field keeps the words itself. What somebody typed before the scripts
   // had loaded would be gone if this did.
@@ -96,6 +97,11 @@ function NoteForm({
         event.preventDefault();
         if (isSending) return;
         const form = new FormData(event.currentTarget);
+        // No answer can also mean that it did arrive. The same note sent again
+        // has the same key, so it isn't written twice.
+        const what = JSON.stringify([...form]);
+        if (sent.current.what !== what) sent.current = { what, key: makeKey() };
+        form.set("key", sent.current.key);
         startSending(async () => {
           let next: NoteFormState;
           await whenOnline();
@@ -178,6 +184,12 @@ function NoteForm({
     </form>
   );
 }
+
+/** `crypto.randomUUID` isn't there on a phone that opens your computer's address. */
+const makeKey = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
 
 /** Everybody first, and then the others by name. */
 export const getChoices = (people: PersonRef[], meId: string) => [

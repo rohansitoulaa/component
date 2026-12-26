@@ -3,13 +3,18 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { createChanges, readNoteForm, type NoteFormState } from "./changes";
-import { api } from "./data/index";
-import type { NoteChange, Result, SettingsValues } from "./data/types";
+import { api, as } from "./data/index";
+import type {
+  NoteChange,
+  NoteQuery,
+  Result,
+  SettingsValues,
+} from "./data/types";
 
 /* What the pages can do. The checks are in lib/changes.ts. Each function here
    is an address that anybody can post to. */
 
-const changes = createChanges(api);
+const changes = createChanges(api, as);
 
 /** The page asks again, so it shows what is there now. */
 function update<T>(result: Result<T>) {
@@ -17,12 +22,17 @@ function update<T>(result: Result<T>) {
   return result;
 }
 
+/** Only for `searchInAddress: false`. It changes nothing. */
+export async function findNotes(query: NoteQuery) {
+  return changes.findNotes(query);
+}
+
 export async function markRead(ids: string[]) {
   return update(await changes.markRead(ids));
 }
 
-export async function addAnswer(id: string, text: string) {
-  return update(await changes.addAnswer(id, text));
+export async function addAnswer(id: string, text: string, key?: string) {
+  return update(await changes.addAnswer(id, text, key));
 }
 
 export async function change(id: string, to: NoteChange) {

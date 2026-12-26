@@ -31,6 +31,8 @@ export type HistoryEntry = {
 
 type Added = {
   key: number;
+  /** The same when it is sent again. */
+  id: string;
   text: string;
   state: "sending" | "failed" | "sent";
   /** What the server made of it. */
@@ -47,8 +49,11 @@ export interface HistoryProps extends Omit<
   headingLevel?: 2 | 3 | 4;
   /** What happened, the oldest first. */
   entries: readonly HistoryEntry[];
-  /** Called with what was typed. The entry stands there at once. Give back the saved entry, or put it into `entries` before the promise is done. If it fails, the words stay. */
-  onAdd?: (text: string) => Promise<HistoryEntry | void> | HistoryEntry | void;
+  /** Called with what was typed. The entry stands there at once. Give back the saved entry, or put it into `entries` before the promise is done. If it fails, the words stay, and sending them again gives the same `id`, so that nothing is written twice. */
+  onAdd?: (
+    text: string,
+    id: string,
+  ) => Promise<HistoryEntry | void> | HistoryEntry | void;
   /** Where the form is posted without scripts. */
   action?: string;
   /** The name of the field in that form. */
@@ -72,6 +77,12 @@ export interface HistoryProps extends Omit<
   failedText?: ReactNode;
   retryLabel?: string;
 }
+
+/** `crypto.randomUUID` is only there on secure pages. */
+const makeId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
 
 const subscribeToNothing = () => () => {};
 
@@ -143,9 +154,9 @@ export function History({
     );
   }
 
-  async function send(key: number, text: string) {
+  async function send({ key, id, text }: Pick<Added, "key" | "id" | "text">) {
     try {
-      const entry = await onAdd?.(text);
+      const entry = await onAdd?.(text, id);
       change(key, entry ? { state: "sent", entry } : null);
     } catch {
       change(key, { state: "failed" });
@@ -160,9 +171,10 @@ export function History({
     }
     lastKey.current += 1;
     const key = lastKey.current;
-    setAdded((all) => [...all, { key, text, state: "sending" }]);
+    const next = { key, id: makeId(), text };
+    setAdded((all) => [...all, { ...next, state: "sending" }]);
     setTyped("");
-    send(key, text);
+    send(next);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -218,7 +230,7 @@ export function History({
                 </Entry>
               );
             })}
-            {own.map(({ key, text, state, entry }, index) => {
+            {own.map(({ key, id, text, state, entry }, index) => {
               const before = own[index - 1]?.entry ?? entries.at(-1);
               if (entry) {
                 return (
@@ -258,7 +270,7 @@ export function History({
                             // This button goes, so the focus stays on the entry.
                             event.currentTarget.closest("li")?.focus();
                             change(key, { state: "sending" });
-                            send(key, text);
+                            send({ key, id, text });
                           }}
                           className="relative cursor-pointer touch-manipulation rounded-sm font-medium whitespace-nowrap text-foreground underline decoration-border underline-offset-4 transition-colors duration-(--duration) ease-(--ease) select-none [-webkit-tap-highlight-color:transparent] hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-reduce:duration-150 pointer-coarse:after:absolute pointer-coarse:after:-inset-x-2 pointer-coarse:after:-inset-y-2.5"
                         >

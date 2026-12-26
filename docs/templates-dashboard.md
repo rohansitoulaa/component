@@ -143,7 +143,8 @@ One `text-area`, "What happened?". The first line becomes the title. Then three 
 
 **Came for:** a phone number. **First:** who is there now.
 
-- **List:** `table` with `avatar` and name, what they do, "On now" or "From 07:00", phone. The columns are name, today, what they do, phone. Search over it works in the page and is never in the address. "Let somebody in" opens a `dialog` with an email field and what they may do. At 375 the first two columns fit, and the row leads to the person.
+- **Below 768** it is a list like the notes, `phone-list.tsx`: the name, "On now", when they work, and at the right the number to ring, 44 high. Nobody gets a button to ring themselves.
+- **From 768:** `table` with `avatar` and name, what they do, "On now" or "From 07:00", phone. The columns are name, today, what they do, phone. Search over it works in the page and is never in the address. "Let somebody in" opens a `dialog` with an email field and what they may do.
 - **One person:** `profile-member` as it is, with Reyes. "Leave a note" leads to `/notes/new?to=p3`.
 - People: Odile Marchetti, nights, owner. Marcus Bell, mornings, lead, signed in. Priya Raman, mornings. Reyes Okafor, repairs. Tomas Varga, evenings. The phones are 555-01 numbers.
 
@@ -158,7 +159,7 @@ One `text-area`, "What happened?". The first line becomes the title. Then three 
 | `table`, "What comes back" | Thing, times since October, last time, what it was. Freezer two, 3, last night, "Door seal, both times before". Sorted by times                                                                   |
 
 - `?week=2027-06-07` in the address, with "Week before" and "Week after". A week that isn't over says so: "Until now."
-- **375:** the same order. The chart keeps all fourteen bars.
+- **375:** the same order. The chart keeps all fourteen bars, and "What comes back" is a list like the one of the people.
 - **Every figure is counted from the notes** by one function, `countWeek` in `lib/data/week.ts`, which whoever has their own data can use too. None is typed in. So "Still broken" is 2 here and 2 in the menu. The demo of `stats-row` says 3 and has a fourth figure, calls to someone asleep. Neither can be counted from the notes, so both stay in the demo.
 - The numbers don't count up: `duration={0}`.
 - A night belongs to the day it started on. A note from 02:15 on Monday counts for Sunday, and the settings say when a night starts and ends.
@@ -213,12 +214,13 @@ One door. Pages and actions never know what is behind it.
 install/
   app/
     layout.tsx  page.tsx  icon.tsx  not-found.tsx
+    robots.ts             prints the leftovers, once for each build
     (app)/layout.tsx  error.tsx
     (app)/today/  notes/(list)/  notes/new/  notes/[id]/  people/  people/[id]/  week/  settings/
                           each with page.tsx and loading.tsx
     sign-in/page.tsx
   components/app/
-    app-frame.tsx  app-context.tsx  example-bar.tsx
+    app-frame.tsx  app-context.tsx  example-bar.tsx  phone-list.tsx
     page-problem.tsx  note-words.ts  icons.tsx  ring-link.tsx  use-leave-guard.tsx
     use-connection.ts  say-slow.ts  styles.ts
     today-page.tsx  notes-page.tsx  note-page.tsx  note-form.tsx  people-page.tsx
@@ -235,11 +237,12 @@ install/
     data/types.ts         what a note and a person are
     data/api.ts           every question and every change, as one type
     data/index.ts         the door. "server-only"
-    data/door.ts          which data is behind it, without "server-only" so tests can ask
+    data/door.ts          who is it, may they, what gets out. Without "server-only" so tests can ask
+    data/fields.ts        the fields that may leave the server
     data/example.ts       the only place with made-up data
     data/week.ts          counts the week from the notes
     data/own.ts           yours, with every function there and saying "not built yet"
-    leftovers.ts  fonts.ts  dates.ts  words.ts
+    leftovers.ts  read-lines.ts  log.ts  fonts.ts  dates.ts  words.ts
   next.config.ts
 ```
 
@@ -296,14 +299,21 @@ export type Api = {
   /** One page of them, how many there are, and how many each filter would show. */
   getNotes(query: NoteQuery): Promise<Result<NotePage>>;
   getNote(id: string): Promise<Result<NoteWithHistory>>;
+  /** Who wrote each of these, in one question. */
+  getWriters(ids: string[]): Promise<Result<PersonId[]>>;
   getPeople(): Promise<Result<Person[]>>;
   getPerson(id: PersonId): Promise<Result<PersonPage>>;
   /** The week that begins on this Monday, or the one that is running. */
   getWeek(monday?: string): Promise<Result<Week>>;
   getSettings(): Promise<Result<Settings>>;
 
-  addNote(note: NewNote): Promise<Result<{ id: string }>>;
-  addAnswer(id: string, text: string): Promise<Result<HistoryItem>>;
+  /** The same `key` comes again when something is sent again. */
+  addNote(note: NewNote, key?: string): Promise<Result<{ id: string }>>;
+  addAnswer(
+    id: string,
+    text: string,
+    key?: string,
+  ): Promise<Result<HistoryItem>>;
   markRead(ids: string[]): Promise<Result<void>>;
   change(id: string, change: NoteChange): Promise<Result<void>>;
   throwAway(ids: string[]): Promise<Result<void>>;
@@ -315,6 +325,11 @@ export type Api = {
   invite(email: string, role: Exclude<Role, "owner">): Promise<Result<void>>;
 };
 ```
+
+- **The door is safe when `own.ts` forgets.** `createDoor` in `data/door.ts` asks `getMe` before each question and each change. Whoever isn't known gets its refusal, and no other function of `own.ts` is called. A layout can't do that: Next.js runs the page inside it anyway, and its answer is in the HTML.
+- **Every function in `own.ts` gets `me` first**, with `me.place.id`. The door can't see whose row it is, so that belongs into every WHERE.
+- **Only named fields get out.** The pages are drawn in the browser, so a `SELECT *` would send a password with them. `data/fields.ts` names each field, and a new one in `types.ts` doesn't compile until it is there too.
+- **An id from the address is looked at first.** `a/../../admin` is `not-found` and never reaches `own.ts`.
 
 - **Why values and not errors:** in production Next.js replaces the message of an error from the server with a general one, so a page could never say "that's Odile's address". `error.tsx` is only for broken code. It and `not-found.tsx` only draw something from `components/app/`: a page on the server can't call `getButtonClass`, and the build stops if one does.
 - **Pages** in `app/` are short. They read the address, ask the door, and hand the result to a function in `components/app/`: `<NotesPage result={await api.getNotes(query)} query={query} />`. The same functions are drawn by Magpie's preview, in the browser, with the same example behind them.
@@ -345,18 +360,20 @@ The template has no login service, and it says so in the places where somebody c
 - **`/sign-in`** has one field, an email address, and "Send me a link". Above it an `alert`: "Nobody checks this yet." "Anybody with this address can open the example." The button answers with the same sentence. It never lets anybody in, and there is a plain link, "Open the example". No password field, because people would type a real one into it.
 - **The door decides, and it fails shut.** `data/index.ts` looks at `setup.ts`:
 
-| `data`    | `signIn`    | In development                        | On a live address                                                                    |
-| --------- | ----------- | ------------------------------------- | ------------------------------------------------------------------------------------ |
-| `example` | `none`      | Works, with the bar                   | Can be read, with the bar                                                            |
-| `own`     | `none`      | Works, with a warning in the terminal | **Every question answers `signed-out`.** The page says why, in words for the builder |
-| `own`     | `own`       | `getMe` asks the login service        | The same                                                                             |
-| `own`     | `elsewhere` | Works                                 | Works. For a company network or a proxy that lets only the right people through      |
+| `data`    | `signIn`    | In development                                   | On a live address                                                                    |
+| --------- | ----------- | ------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `example` | `none`      | Works, with the bar                              | Can be read, with the bar                                                            |
+| `own`     | `none`      | Works, with a warning in the terminal, see below | **Every question answers `signed-out`.** The page says why, in words for the builder |
+| `own`     | `own`       | `getMe` asks the login service                   | The same                                                                             |
+| `own`     | `elsewhere` | Works                                            | Works. For a company network or a proxy that lets only the right people through      |
 
-- `elsewhere` has to be written by hand, with a comment on what it means. Nothing sets it by itself. `getMe` still has to say who it is, from what the proxy sends.
+- **`npm run dev` listens on the whole network,** so with your own data and `none` everybody on the Wi-Fi could read and write. The app can't tell safely where a visit comes from: Next.js keeps an `x-forwarded-for` that the visitor has sent. So the warning, `setup.ts` and the page for agents say `npm run dev -- -H 127.0.0.1`.
+- `elsewhere` has to be written by hand, with a comment on what it means. Nothing sets it by itself. Nobody may reach the app around the proxy. `getMe` still has to say who it is, from the signed token that the proxy sends and never from a plain header.
+- **`sendLink` never says whether somebody is known.** Whatever `own.ts` answers comes out as sent, apart from `failed`.
 - **The bar** is on every page as long as `data` is `example`: "Example data. The people and the notes are made up." It can't be closed. It is quiet, 32 high, on `muted`.
 - "Sign out" in the account menu is there only with `signIn: "own"`.
 - All pages of the app say `noindex`, always. That keeps search engines out and nobody else, so it is never mentioned as protection.
-- `next.config.ts` sends `Referrer-Policy: same-origin`, so what somebody searched for doesn't travel to other sites.
+- `next.config.ts` sends `Referrer-Policy: same-origin`, so what somebody searched for doesn't travel to other sites, `frame-ancestors 'none'`, so no other site can lay its page over the buttons, and `nosniff`.
 
 ## 7. The look
 
@@ -502,10 +519,10 @@ What it turns into:
 
 ### What the build lists
 
-Printed at the end of `npm run build`, with this headline: "Don't put real people into this until the first group is gone."
+Printed by `npm run build`, with this headline: "Don't put real people into this until all of it is gone:" `app/robots.ts` prints it, because a build makes that file once. Each word comes with its file and line.
 
-- **First group:** `data` is still `example`. `signIn` is `none`. `signIn` is `elsewhere` (always listed, as a reminder of what it leans on). A function in `own.ts` that isn't built, by name. The words "Leftnote", "Alder Street", "Odile", "Reyes" anywhere in the files, with their place. Addresses in `.example`, phones with 555-01.
-- **Also look at:** `example.ts` is still there. Nothing clears what was thrown away after 30 days: that is a job on your server. `bringBack` isn't built, so "Throw away" is hidden. The icon is still the letter L. "Marcus", "Priya" and "Tomas", because they can be real.
+- **First group:** `data` is still `example`. `signIn` is `none`. A function in `own.ts` that isn't built, by name. The words "Leftnote", "Alder Street", "Odile", "Reyes" anywhere in the files, with their place. Addresses in `.example`, phones with 555-01.
+- **Also look at:** `signIn` is `elsewhere`. The app can never see whether that is so, and it stays on the list. `example.ts` is still there. `bringBack` isn't built, so "Throw away" is hidden. "Marcus", "Priya" and "Tomas", because they can be real.
 
 ### What an agent has to ask
 
@@ -528,17 +545,19 @@ What it doesn't know stays in the example's words, where the build finds it. It 
 
 Each has a test, or it isn't done.
 
-| Never                                                                 | How it is kept                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Made-up figures that look real**                                    | Made-up data is in one file. The bar shows as long as it is used, on every page and in every state, and no prop turns it off. A function that isn't built answers `failed`, never 0 and never example data. There is no mix: `own` never falls back to `example`                                                                                                                                                                           |
-| **A figure without its days**                                         | `period` is required in the type of the week. A figure that couldn't be had is an empty place with words, not a zero                                                                                                                                                                                                                                                                                                                       |
-| **A delete without a way back**                                       | "Throw away" only hides, for 30 days, with "Undo" in the toast and a place to find it. The button is there only if `bringBack` is built. What really can't be taken back is in Settings, behind `confirm-dialog` with the number and the name in its button                                                                                                                                                                                |
-| **Personal data in the address**                                      | People are `p3`, notes are `n318`. The app itself puts no name, email or phone in a path or after the "?". What somebody types into the search of notes can still be a name, and that is what question 6 is for. Search over people stays in the page. For a list of people `app.ts` has `searchInAddress: false`: the search is then sent as an action and isn't in history, logs or links. A test looks through every link of every page |
-| **Something that looks protected and isn't**                          | Section 6. A test builds with `own` and `none`, and no page may have a note in its HTML, nor may an action answer with one                                                                                                                                                                                                                                                                                                                 |
-| **A button that isn't allowed but there, or allowed but not checked** | `may` decides both. A test calls every action as somebody without the right and gets `not-allowed`                                                                                                                                                                                                                                                                                                                                         |
-| **Words lost**                                                        | A failed save keeps them in the field, and leaving asks. They are kept in the page only, not in the browser's storage: a kitchen has one tablet for everybody                                                                                                                                                                                                                                                                              |
-| **"Saved" when it wasn't**                                            | Only `ok: true` says so. In the example an invitation says "Nobody was written to. This is the example."                                                                                                                                                                                                                                                                                                                                   |
-| **Personal data in the log**                                          | Actions log the name of the action and the problem, never what was sent                                                                                                                                                                                                                                                                                                                                                                    |
+| Never                                                                 | How it is kept                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Made-up figures that look real**                                    | Made-up data is in one file. The bar shows as long as it is used, on every page and in every state, and no prop turns it off. A function that isn't built answers `failed`, never 0 and never example data. There is no mix: `own` never falls back to `example`                                                                                                                                                                                       |
+| **A figure without its days**                                         | `period` is required in the type of the week. A figure that couldn't be had is an empty place with words, not a zero                                                                                                                                                                                                                                                                                                                                   |
+| **A delete without a way back**                                       | "Throw away" only hides, for 30 days, with "Undo" in the toast and a place to find it. The button is there only if `bringBack` is built. What really can't be taken back is in Settings, behind `confirm-dialog` with the number and the name in its button                                                                                                                                                                                            |
+| **Personal data in the address**                                      | People are `p3`, notes are `n318`. The app itself puts no name, email or phone in a path or after the "?". What somebody types into the search of notes can still be a name, and that is what question 6 is for. Search over people stays in the page. For a list of people `app.ts` has `searchInAddress: false`: the search is then sent as an action and isn't in history, logs or links. A test looks through every link of every page             |
+| **Something that looks protected and isn't**                          | Sections 5 and 6. `src/registry/installed/dashboard.test.mjs` installs, builds and opens the app with an `own.ts` that forgets every check, for `none`, `own`, `elsewhere` and a `getMe` that isn't built. A stranger's whole answer may hold no name, no phone and no word of a note, and no function may have been asked. It takes minutes, so it isn't in `npm test`. There, a test does the same for every function of the door, found by its name |
+| **More in the browser than the page shows**                           | Only the fields in `data/fields.ts` get out. A test spoils every answer with a password at every depth                                                                                                                                                                                                                                                                                                                                                 |
+| **Something written twice**                                           | What is sent again after no answer has the same `key`. A test sends a note and an answer twice                                                                                                                                                                                                                                                                                                                                                         |
+| **A button that isn't allowed but there, or allowed but not checked** | `may` decides both. A test calls every action as somebody without the right and gets `not-allowed`                                                                                                                                                                                                                                                                                                                                                     |
+| **Words lost**                                                        | A failed save keeps them in the field, and leaving asks. They are kept in the page only, not in the browser's storage: a kitchen has one tablet for everybody                                                                                                                                                                                                                                                                                          |
+| **"Saved" when it wasn't**                                            | Only `ok: true` says so. In the example an invitation says "Nobody was written to. This is the example."                                                                                                                                                                                                                                                                                                                                               |
+| **Personal data in the log**                                          | One line of JSON with the name of the action and the kind of error. Never what was sent, and never the message: it can hold it                                                                                                                                                                                                                                                                                                                         |
 
 ## 12. Build order
 

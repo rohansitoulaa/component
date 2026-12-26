@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bundle } from "../bundle.mjs";
-import { click, expect, openPages, run, show, wait } from "./page.mjs";
+import { click, expect, openPages, run, setSize, show, wait } from "./page.mjs";
 
 const code = bundle(`
   import Link from "next/link";
@@ -12,6 +12,7 @@ const code = bundle(`
   import { renderToString } from "react-dom/server.browser";
   import { Accordion } from "@/library/accordion/accordion";
   import { FilterBar } from "@/library/filter-bar/filter-bar";
+  import { Button } from "@/library/button/button";
   import { History } from "@/library/history/history";
   import { InboxList } from "@/library/inbox-list/inbox-list";
   import { Pagination } from "@/library/pagination/pagination";
@@ -52,6 +53,17 @@ const code = bundle(`
         columns={[{ key: "name", header: "Name" }]} selected={chosen} onSelectedChange={setChosen}
         chosenActions={(ids) => <button onClick={() => told.push(ids)}>Write</button>} />;
     },
+    twoButtons: () => {
+      const [chosen, setChosen] = useState([]);
+      return <Table label="People" rows={people} getRowId={({ id }) => id}
+        columns={[{ key: "name", header: "Name" }]} selected={chosen} onSelectedChange={setChosen}
+        chosenActions={() => <><Button size="sm" variant="ghost">Print</Button>
+          <Button size="sm" variant="ghost">Collected</Button></>} />;
+    },
+    again: () => <History label="Notes" entries={[]} onAdd={async (text, id) => {
+      told.push([text, id]);
+      if (told.length === 1) throw new Error("no answer");
+    }} />,
     invoices: () => <Invoices invoices={use(invoices)} onRemind={(ids) => told.push(ids)} />,
     tabs: () => <Tabs label="Parts" tabs={use(["One", "Two and more", "Three"]).map((name) =>
       ({ value: name, label: name, content: name }))} defaultValue="One" />,
@@ -176,6 +188,43 @@ test("table: its usage writes only to invoices that are still there", async () =
   await expect(`${page}.includes("1 chosen")`, true, "one is left");
   await click(named("Send a reminder"));
   await expect(told, `[["Bo"]]`, "who gets one");
+});
+
+test("table: at 320 two buttons fit beside how many are chosen", async () => {
+  await setSize(320, 700);
+  await show("twoButtons");
+  await click(box(1));
+  await expect(`Boolean(${named("Collected")})`, true, "the bar shows");
+  const bar = `${named("Collected")}.parentElement`;
+  assert.ok(await run(`${bar}.scrollWidth <= ${bar}.clientWidth`));
+  // The whole words are still said.
+  await expect(
+    `${find("[role=status]")}.textContent.includes("1 chosen")`,
+    true,
+    "said",
+  );
+});
+
+test("history: words that are sent again bring the same id", async () => {
+  await show("again");
+  await click("document.querySelector('textarea')");
+  await type("Lamp is broken");
+  await click(named("Add"));
+  await expect(
+    `Boolean(${named("Try again")} ?? ${named("again")})`,
+    true,
+    "it failed",
+  );
+  await click(`${named("Try again")} ?? ${named("again")}`);
+  await expect("told.length", 2, "it is sent again");
+  const [first, second] = JSON.parse(await run(told));
+  assert.ok(first[1].length > 20);
+  assert.deepEqual(second, first);
+  await click("document.querySelector('textarea')");
+  await type("Lamp is broken");
+  await click(named("Add"));
+  await expect("told.length", 3, "the same words, meant twice");
+  assert.notEqual(JSON.parse(await run(told))[2][1], first[1]);
 });
 
 test("tabs: the marker follows its tab to another place", async () => {

@@ -39,6 +39,12 @@ export type App = {
   /** What somebody is here, and what the one who lets them in reads about it. */
   roles: Record<Role, { label: string; choice: string }>;
   statuses: Record<NonNullable<NoteQuery["status"]>, string>;
+  /**
+   * Whether what somebody searches for stands in the address, so that a search
+   * can be sent to somebody. Say false when the rows are people: a name would
+   * stay in the history of the browser and in the logs of the server.
+   */
+  searchInAddress: boolean;
   /** The rows of the list on one page. */
   perPage: number;
 };

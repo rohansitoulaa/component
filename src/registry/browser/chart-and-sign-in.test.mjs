@@ -40,12 +40,7 @@ const code = bundle(`
     createRoot(document.body.firstChild).render(<Case />);
   };
 `);
-openPages(code, [
-  "bar-chart",
-  "sign-in-form",
-  "button",
-  "text-field",
-]);
+openPages(code, ["bar-chart", "sign-in-form", "button", "text-field"]);
 
 const chart = "document.querySelector('[role=slider]')";
 const said = `${chart}.getAttribute('aria-valuetext')`;
