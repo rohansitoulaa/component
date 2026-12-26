@@ -1,7 +1,7 @@
 import type {
   Photo,
   Question,
-  Site,
+  ReachableSite,
   Step,
 } from "@/templates/shared/lib/site-type";
 
@@ -40,7 +40,7 @@ export type Service = {
   };
 };
 
-export type Business = Site & {
+export type Business = ReachableSite & {
   area: {
     /**
      * Where you set out from. The map is only there when this and every town

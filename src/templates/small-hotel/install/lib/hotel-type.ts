@@ -2,7 +2,7 @@ import type { Booking, BookingAddress } from "@/templates/shared/lib/hand-over";
 import type {
   Photo,
   Question,
-  Site,
+  ReachableSite,
   Step,
 } from "@/templates/shared/lib/site-type";
 
@@ -58,7 +58,7 @@ export type MealPrice = {
   amount?: number;
 };
 
-export type Hotel = Site & {
+export type Hotel = ReachableSite & {
   /** All of them, by the number on the door. */
   rooms: Room[];
   /** Shown big on the home page: the slugs of three with photos, the best one first. */
