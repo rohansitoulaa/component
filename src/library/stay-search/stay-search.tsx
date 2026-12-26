@@ -172,8 +172,10 @@ export function StaySearch({
     setMessage("");
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    const form = event.currentTarget;
+  async function submit(
+    event: FormEvent<HTMLFormElement>,
+    focusDay: (which: "arrive" | "leave") => void,
+  ) {
     const { arrive, leave, adults, children: young } = stay;
     const problem =
       !arrive && leave
@@ -186,11 +188,7 @@ export function StaySearch({
     if (waiting || problem || adults + young > maxPeople) {
       event.preventDefault();
       setError(problem);
-      if (problem) {
-        form
-          .querySelectorAll<HTMLElement>("[data-nights] [role=combobox]")
-          [arrive ? 1 : 0]?.focus();
-      }
+      if (problem) focusDay(arrive ? "leave" : "arrive");
       return;
     }
     // Nobody here takes it, so the browser opens the page with the answer.
@@ -296,7 +294,10 @@ function Fields({
 }: Omit<ComponentProps<"form">, "children"> & {
   stay: StaySearchValue;
   change: (changes: Partial<StaySearchValue>) => void;
-  submit: (event: FormEvent<HTMLFormElement>) => void;
+  submit: (
+    event: FormEvent<HTMLFormElement>,
+    focusDay: (which: "arrive" | "leave") => void,
+  ) => void;
   error: string;
   message: string;
   loading: boolean;
@@ -314,6 +315,8 @@ function Fields({
 }) {
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
+  const firstDay = useRef<HTMLInputElement>(null);
+  const lastDay = useRef<HTMLInputElement>(null);
   const { arrive, leave, adults, children, dogs } = stay;
   const people = adults + children;
   const tooMany = people > maxPeople ? text.tooMany(maxPeople) : "";
@@ -370,24 +373,31 @@ function Fields({
       {...props}
       ref={form}
       method="get"
-      onSubmit={submit}
+      onSubmit={(event) =>
+        submit(event, (which) =>
+          (which === "arrive" ? firstDay : lastDay).current?.focus(),
+        )
+      }
       className={cn(
         "grid grid-cols-2 items-start gap-x-3 gap-y-3",
+        // The number of dogs doesn't fit into half of the narrowest phone.
+        !stacked && "max-[22.5rem]:grid-cols-[minmax(0,1fr)_auto]",
         !stacked &&
           "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,0.75fr)_auto] lg:gap-x-4",
         className,
       )}
     >
       {extra}
-      <div
-        data-nights
-        className={cn("col-span-full min-w-0", !stacked && "lg:col-span-1")}
-      >
+      <div className={cn("col-span-full min-w-0", !stacked && "lg:col-span-1")}>
         <DatePicker
           range
           name="arrive"
           endName="leave"
-          label={text.nights}
+          ref={firstDay}
+          endRef={lastDay}
+          label={text.arrive}
+          endLabel={text.leave}
+          aria-label={text.nights}
           value={arrive ?? ""}
           endValue={leave ?? ""}
           onValueChange={(first, last) =>
@@ -395,10 +405,13 @@ function Fields({
           }
           min={minDate}
           max={maxDate}
+          minNights={1}
           today={minDate}
           locale={locale}
           error={error || undefined}
-          texts={{ start: text.arrive, end: text.leave }}
+          // On a phone it would lie on the people and the dogs.
+          messages={stacked ? "below" : "lg:over"}
+          texts={{ tooShort: () => text.sameDay }}
         />
       </div>
       {stacked ? (
@@ -415,7 +428,7 @@ function Fields({
             trigger={
               <button
                 aria-labelledby={`${id}-people ${id}-count`}
-                className="flex min-h-11 w-full cursor-pointer touch-manipulation items-center rounded-lg border border-input bg-card px-3 py-2 text-start text-base text-card-foreground select-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="flex min-h-11 w-full cursor-pointer touch-manipulation items-center rounded-lg border border-input bg-card px-3 py-2 max-[22.5rem]:px-2 text-start text-base text-card-foreground select-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <span id={`${id}-count`} className="min-w-0 wrap-anywhere">
                   <span className="noscript:hidden">

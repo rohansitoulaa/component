@@ -12,6 +12,7 @@ import {
   openPages,
   press,
   run,
+  send,
   setSize,
   show,
 } from "./page.mjs";
@@ -106,7 +107,10 @@ test("one can search without nights, but not with half of them", async () => {
     `document.body.innerText.includes("Pick the day you leave.")`,
     true,
   );
-  assert.equal(await run("document.activeElement.ariaLabel"), "Leave");
+  assert.equal(
+    await run("document.activeElement.labels[0].innerText"),
+    "Leave",
+  );
   assert.equal(await run("asked.length"), 1);
 });
 
@@ -216,4 +220,25 @@ test("the whole row is the link, its stop fills, and what is in it still works",
   await expect("location.hash", "#trough");
   await mouse("mouseMoved", 900, 690, 0);
   await expect(isFull, true, "with the focus");
+});
+
+test("the same day twice isn't a stay, and saying so moves nothing", async () => {
+  await setSize(1440, 700);
+  await show("empty");
+  const fields = `document.querySelectorAll("[role=combobox]")`;
+  const height = `document.querySelector("form").offsetHeight`;
+  const before = await run(height);
+  for (const at of [0, 1]) {
+    await run(`${fields}[${at}].focus()`);
+    await send("Input.insertText", { text: "11/6/2027" });
+  }
+  await click(submit);
+  await expect(
+    `document.querySelector("[aria-live]").innerText`,
+    "Leave a day later, or more.",
+  );
+  assert.equal(await run("asked.length"), 0);
+  assert.equal(await run(height), before);
+  // Without a line under it, the bar is one row: a label and a field.
+  assert.ok(before <= 106, `${before}px`);
 });

@@ -12,7 +12,11 @@ export default function Demo({ range, ...props }: DemoProps<typeof meta>) {
       // The two kinds start over, and don't share what was picked.
       key={String(range)}
       range={range}
-      label={range ? "Your stay" : "Arrival"}
+      label={range ? "Arrive" : "Arrival"}
+      endLabel="Leave"
+      aria-label={range ? "Your stay" : undefined}
+      minNights={2}
+      maxNights={14}
       hint="The hotel is closed on Mondays."
       today="2027-06-08"
       min="2027-06-08"

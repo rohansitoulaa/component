@@ -28,10 +28,12 @@ export default defineComponent({
     "Days go in and out as plain text, such as 2027-06-18, so no time zone can move them.",
     "18/6, 18.06.27, 18062027 and 18 June are all read. Day and month follow the visitor's language, unless you set one.",
     "In the calendar the arrow keys go by day and week, Page Up and Page Down by month, and with Shift by year.",
+    "With `minNights` or `maxNights`, days that can't end the stay are crossed out, and the reason stands over the calendar.",
+    'In a search bar, `messages="over"` lets what\'s wrong lie over the page, so the bar has the height of its fields.',
     "On a phone the calendar comes up from the bottom edge.",
     "Without scripts it is the browser's own date field. That one can't refuse closed days, so check them on the server too.",
   ],
-  version: "1.0.2",
+  version: "1.1.0",
   added: "2026-12-26",
   updated: "2026-12-26",
   options: {
@@ -41,6 +43,12 @@ export default defineComponent({
       label: "Size",
       values: ["sm", "md", "lg"],
       default: "md",
+    },
+    messages: {
+      type: "select",
+      label: "Messages",
+      values: ["below", "over"],
+      default: "below",
     },
   },
 });

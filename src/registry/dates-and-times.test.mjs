@@ -467,3 +467,19 @@ test("a name of a day that is a month too is read as what is missing", () => {
   assert.equal(read("mar 2/3/2027", "es-ES"), "2027-03-02");
   assert.equal(read("5 juny 2027", "ca"), "2027-06-05");
 });
+
+test("without scripts each of the two plain fields has its own label", () => {
+  const page = inputs.date({
+    range: true,
+    label: "Arrive",
+    endLabel: "Leave",
+    endName: "until",
+  });
+  const names = ["day", "until"].map((name) => {
+    const field = page.match(new RegExp(`<input[^>]*name="${name}"[^>]*>`))[0];
+    assert.doesNotMatch(field, /aria-label=/);
+    const id = field.match(/aria-labelledby="([^"]*)"/)[1];
+    return page.match(new RegExp(`<label id="${id}"[^>]*>([^<]*)`))[1];
+  });
+  assert.deepEqual(names, ["Arrive", "Leave"]);
+});

@@ -574,10 +574,10 @@
     }
   },
   "stay-search": {
-    "state": "68eeb6422720",
-    "light": "stay-search-light-90d32b2612e0.webp",
+    "state": "fdb56748d562",
+    "light": "stay-search-light-d2a60eb1ed90.webp",
     "height": 750,
-    "dark": "stay-search-dark-08e1acf0726a.webp",
+    "dark": "stay-search-dark-ebea68595a38.webp",
     "heights": {
       "fine": { "phone": 812, "tablet": 1024, "desktop": 900 },
       "coarse": { "phone": 812, "tablet": 1024, "desktop": 900 }

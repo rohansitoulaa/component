@@ -12,6 +12,7 @@ import {
   type ComponentProps,
   type KeyboardEvent,
   type ReactNode,
+  type Ref,
 } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,21 @@ const sizes = {
   sm: "h-9 text-sm pointer-coarse:text-base",
   md: "h-11 text-base",
   lg: "h-13 text-lg",
+};
+
+/** Where what is said about the days goes. */
+const lines = {
+  below: { line: "mt-1.5 min-h-5", said: "", calm: "" },
+  over: {
+    line: "pointer-events-none absolute inset-x-0 top-full z-10 mt-1.5 noscript:static",
+    said: "w-fit max-w-full rounded-lg border border-border bg-popover px-3 py-2 shadow-base",
+    calm: "not-group-has-[input:focus]/picker:sr-only",
+  },
+  "lg:over": {
+    line: "mt-1.5 min-h-5 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:top-full lg:z-10 lg:min-h-0 lg:noscript:static",
+    said: "lg:w-fit lg:max-w-full lg:rounded-lg lg:border lg:border-border lg:bg-popover lg:px-3 lg:py-2 lg:shadow-base",
+    calm: "lg:not-group-has-[input:focus]/picker:sr-only",
+  },
 };
 
 const words = {
@@ -46,6 +62,10 @@ const words = {
   tooLate: (max: string) => `The last day you can pick is ${max}.`,
   isClosed: (day: string) => `${day} is closed.`,
   backwards: "The last day is before the first.",
+  tooShort: (nights: number) =>
+    `${nights === 1 ? "One night" : `${nights} nights`} at least.`,
+  tooLong: (nights: number) =>
+    `${nights === 1 ? "One night" : `${nights} nights`} at most.`,
 };
 
 export type DatePickerTexts = typeof words;
@@ -64,6 +84,10 @@ export interface DatePickerProps extends Omit<
 > {
   /** What the day is for. Without one, pass `aria-label`. */
   label?: ReactNode;
+  /** The label of the last day of a range. `label` is then over the first day only, and `aria-label` names the two together. */
+  endLabel?: ReactNode;
+  /** The field of the last day, such as to focus it. `ref` is the first. */
+  endRef?: Ref<HTMLInputElement>;
   /** The day, such as "2027-06-18", when the parent keeps it. Empty means none. */
   value?: string;
   /** The day it starts with. */
@@ -82,6 +106,10 @@ export interface DatePickerProps extends Omit<
   min?: string;
   /** The last day people can pick. */
   max?: string;
+  /** The fewest nights in a range. With 1, both days can't be the same. */
+  minNights?: number;
+  /** The most nights in a range. */
+  maxNights?: number;
   /** Days nobody can pick, such as Sundays. A range may run over them. */
   isClosed?: (day: string) => boolean;
   /** The language, such as "en-GB". It decides the order of day and month. The visitor's own, if left out. */
@@ -94,6 +122,8 @@ export interface DatePickerProps extends Omit<
   hint?: ReactNode;
   /** What's wrong. A new one shakes the field once. */
   error?: string;
+  /** The line for the day in words, the hint and what's wrong. `below` always keeps its room. `over` takes none: it lies over what is below, and only errors stay when nobody is in the field. `lg:over` does that from 1024 pixels up. */
+  messages?: keyof typeof lines;
   /** Shows a star after the label when `required` is set. Turn it off where `required` comes and goes. */
   requiredMark?: boolean;
   /** How tall the field is. */
@@ -114,6 +144,8 @@ const subscribeToLanguage = (change: () => void) => {
 
 export function DatePicker({
   label,
+  endLabel,
+  endRef,
   value,
   defaultValue = "",
   range = false,
@@ -124,12 +156,15 @@ export function DatePicker({
   endName,
   min,
   max,
+  minNights = 0,
+  maxNights = Infinity,
   isClosed,
   locale: givenLocale,
   weekStart: givenWeekStart,
   today: givenToday,
   hint,
   error,
+  messages = "below",
   requiredMark = true,
   size = "md",
   texts,
@@ -150,8 +185,16 @@ export function DatePicker({
   const inputId = id ?? ownId;
   const messageId = `${ownId}-message`;
   const labelId = `${ownId}-label`;
+  const endLabelId = `${ownId}-end-label`;
   const popupId = `${ownId}-calendar`;
-  const text = { ...words, ...texts };
+  const hasTwoLabels = range && !!endLabel;
+  const text = {
+    ...words,
+    // The calendar calls the two days what the fields call them.
+    ...(hasTwoLabels && typeof label === "string" && { start: label }),
+    ...(hasTwoLabels && typeof endLabel === "string" && { end: endLabel }),
+    ...texts,
+  };
 
   /** False in the server's HTML, and until the scripts have taken over. */
   const ready = useSyncExternalStore(
@@ -172,6 +215,11 @@ export function DatePicker({
   const last = useRef<HTMLInputElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => first.current as HTMLInputElement, []);
+  useImperativeHandle(
+    endRef,
+    () => (range ? last.current : null) as HTMLInputElement,
+    [range],
+  );
 
   const [own, setOwn] = useState<Pair>([defaultValue, defaultEndValue]);
   const days: Pair = [value ?? own[0], range ? (endValue ?? own[1]) : ""];
@@ -185,11 +233,21 @@ export function DatePicker({
   const writeOut = (day: string, style: "medium" | "long" = "medium") =>
     formatDay(day, locale, style);
 
-  function getProblem(day: string) {
+  // The first day has to leave room for the nights after it.
+  const lastStart = range && max ? addDays(max, -minNights) : max;
+
+  function getProblem(day: string, latest = max) {
     if (min && day < min) return text.tooEarly(writeOut(min));
-    if (max && day > max) return text.tooLate(writeOut(max));
+    if (latest && day > latest) return text.tooLate(writeOut(latest));
     if (isClosed?.(day)) return text.isClosed(writeOut(day));
     return "";
+  }
+
+  /** Why nobody can stay from one day to the other. */
+  function getNightProblem(from: string, until: string) {
+    const nights = countNights(from, until);
+    if (nights < minNights) return text.tooShort(minNights);
+    return nights > maxNights ? text.tooLong(maxNights) : "";
   }
 
   /** The days that these words mean, and what is wrong with them. */
@@ -199,12 +257,17 @@ export function DatePicker({
       if (!each.trim() || (at === 1 && !range)) return "";
       const day = parseDay(each, locale, { today, min, max });
       const say = day === "" ? text.twoDays : text.unclear;
-      problems[at] = day ? getProblem(day) : say(write(today));
+      problems[at] = day
+        ? getProblem(day, at === 0 ? lastStart : max)
+        : say(write(today));
       return day && !problems[at] ? day : "";
     });
-    if (found[0] && found[1] && found[1] < found[0]) {
-      problems[1] = text.backwards;
-      found[1] = "";
+    if (found[0] && found[1]) {
+      problems[1] =
+        found[1] < found[0]
+          ? text.backwards
+          : getNightProblem(found[0], found[1]);
+      if (problems[1]) found[1] = "";
     }
     return { found, problems };
   }
@@ -370,6 +433,13 @@ export function DatePicker({
         ? writeOut(days[0] || days[1])
         : "";
 
+  /** What a field is called where no label of its own says it. */
+  const getName = (at: 0 | 1) => {
+    if (!range) return ariaLabel;
+    if (hasTwoLabels && (at === 1 || label)) return;
+    return at === 0 ? text.start : text.end;
+  };
+
   const field = (at: 0 | 1) => (
     <input
       autoComplete="off"
@@ -404,7 +474,7 @@ export function DatePicker({
       aria-haspopup="dialog"
       aria-expanded={open}
       aria-controls={popupId}
-      aria-label={range ? (at === 0 ? text.start : text.end) : ariaLabel}
+      aria-label={getName(at)}
       aria-invalid={message ? true : undefined}
       aria-describedby={joinIds(describedBy, messageId)}
       className="h-full min-w-0 flex-1 basis-0 bg-transparent tabular-nums placeholder:text-muted-foreground focus:outline-hidden disabled:cursor-not-allowed"
@@ -412,19 +482,50 @@ export function DatePicker({
   );
 
   const Group = range ? "fieldset" : "div";
+  const star = required && requiredMark && <span aria-hidden> *</span>;
   const labelText = (
     <>
       {label}
-      {required && requiredMark && <span aria-hidden> *</span>}
+      {star}
     </>
   );
+  const { line, said, calm } = lines[messages];
 
   return (
     <Group
-      className={cn("w-full min-w-0 text-start", className)}
-      aria-label={range && !label ? ariaLabel : undefined}
+      className={cn(
+        "group/picker relative w-full min-w-0 text-start",
+        className,
+      )}
+      aria-label={range && (!label || hasTwoLabels) ? ariaLabel : undefined}
     >
+      {hasTwoLabels && (
+        // Built like the fields below, so each label stands over its own.
+        <div className="mb-1.5 flex items-end gap-1.5 border-x border-transparent ps-3 text-sm font-medium max-[22.5rem]:gap-0.5 max-[22.5rem]:ps-2 noscript:gap-2 noscript:border-0 noscript:ps-0">
+          <label
+            id={labelId}
+            htmlFor={inputId}
+            className="relative -inset-s-3 min-w-0 max-[22.5rem]:-inset-s-2 flex-1 basis-0 wrap-anywhere noscript:inset-s-0"
+          >
+            {label}
+            {label && star}
+          </label>
+          <span aria-hidden className="invisible font-normal noscript:hidden">
+            {text.to}
+          </span>
+          <label
+            id={endLabelId}
+            htmlFor={`${ownId}-end`}
+            className="min-w-0 flex-1 basis-0 wrap-anywhere"
+          >
+            {endLabel}
+            {star}
+          </label>
+          <span aria-hidden className="w-11 shrink-0 noscript:hidden" />
+        </div>
+      )}
       {label &&
+        !hasTwoLabels &&
         (range ? (
           <legend className="mb-1.5 text-sm font-medium wrap-anywhere">
             {labelText}
@@ -453,10 +554,16 @@ export function DatePicker({
               required={required}
               disabled={disabled}
               defaultValue={days[at]}
-              aria-label={
-                range ? (at === 0 ? text.start : text.end) : ariaLabel
+              aria-label={getName(at)}
+              aria-labelledby={
+                at === 1
+                  ? hasTwoLabels
+                    ? endLabelId
+                    : undefined
+                  : label && (!range || hasTwoLabels)
+                    ? labelId
+                    : undefined
               }
-              aria-labelledby={!range && label ? labelId : undefined}
               className="h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-base text-card-foreground focus:border-foreground focus:outline-hidden"
             />
           ))}
@@ -484,6 +591,8 @@ export function DatePicker({
         ref={box}
         className={cn(
           "flex items-center gap-1.5 rounded-lg border border-input bg-card ps-3 text-card-foreground transition-colors duration-(--duration) ease-(--ease) has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-50 has-[input:focus]:border-foreground motion-reduce:duration-150 noscript:hidden",
+          // Two whole dates have to fit on the narrowest phone.
+          range && "max-[22.5rem]:gap-0.5 max-[22.5rem]:ps-2",
           message && "not-has-[input:focus]:border-destructive",
           sizes[size],
         )}
@@ -551,6 +660,18 @@ export function DatePicker({
             locale={locale}
             weekStart={givenWeekStart ?? getWeekStart(locale)}
             isClosed={isClosed}
+            lastStart={lastStart}
+            getNightProblem={getNightProblem}
+            nightRules={
+              range
+                ? [
+                    minNights > 0 && text.tooShort(minNights),
+                    maxNights < Infinity && text.tooLong(maxNights),
+                  ]
+                    .filter(Boolean)
+                    .join(" ")
+                : ""
+            }
             cursor={cursor}
             onCursor={setCursor}
             canClear={!required}
@@ -566,17 +687,24 @@ export function DatePicker({
       <div
         id={messageId}
         aria-live="polite"
-        // Its line is kept free, so nothing below moves when the day is there.
-        className="mt-1.5 min-h-5 text-sm text-pretty wrap-anywhere"
+        // Its line is kept free or lies over the page, so nothing below moves.
+        className={cn("text-sm text-pretty wrap-anywhere", line)}
       >
         {message ? (
-          <p className="text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150 starting:-translate-y-1 starting:opacity-0">
+          <p
+            className={cn(
+              "text-destructive transition-[opacity,translate] duration-(--duration) ease-(--ease) motion-reduce:transition-opacity motion-reduce:duration-150 starting:-translate-y-1 starting:opacity-0",
+              said,
+            )}
+          >
             {message}
           </p>
         ) : written && ready ? (
-          <p className="noscript:hidden">{written}</p>
+          <p className={cn("noscript:hidden", said, calm)}>{written}</p>
         ) : (
-          hint && <p className="text-muted-foreground">{hint}</p>
+          hint && (
+            <p className={cn("text-muted-foreground", said, calm)}>{hint}</p>
+          )
         )}
       </div>
     </Group>
@@ -592,6 +720,9 @@ function Calendar({
   locale,
   weekStart,
   isClosed,
+  lastStart,
+  getNightProblem,
+  nightRules,
   cursor,
   onCursor,
   canClear,
@@ -607,6 +738,12 @@ function Calendar({
   locale: string;
   weekStart: number;
   isClosed?: (day: string) => boolean;
+  /** The last day a range can start on. */
+  lastStart?: string;
+  /** Why a range can't end on a day, or "". */
+  getNightProblem: (from: string, until: string) => string;
+  /** How few and how many nights there can be, in words. */
+  nightRules: string;
   cursor: string;
   onCursor: (day: string) => void;
   canClear: boolean;
@@ -628,8 +765,17 @@ function Calendar({
   const end = until || (isHalf && pointed > from ? pointed : "");
   const format = (day: string, options: Intl.DateTimeFormatOptions) =>
     getFormat(locale, options).format(toDate(day));
+  /** Why these can't be the nights, for a day that would otherwise do. */
+  const getReason = (day: string) => {
+    if (!range || (min && day < min) || (max && day > max)) return "";
+    if (isHalf && day >= from) return getNightProblem(from, day);
+    return lastStart && day > lastStart ? getNightProblem(day, max ?? day) : "";
+  };
   const isOff = (day: string) =>
-    (!!min && day < min) || (!!max && day > max) || !!isClosed?.(day);
+    (!!min && day < min) ||
+    (!!max && day > max) ||
+    !!isClosed?.(day) ||
+    !!getReason(day);
 
   const [year, monthNumber] = month.split("-").map(Number);
   // The year that is shown is always there, also outside the usual ones.
@@ -765,11 +911,14 @@ function Calendar({
         </div>
       </div>
       {range && (
-        <p role="status" className="px-1 text-sm text-muted-foreground">
-          {isHalf
-            ? text.pickEnd(formatDay(from, locale, "medium"))
-            : text.pickStart}
-        </p>
+        <div role="status" className="px-1 text-sm text-muted-foreground">
+          <p>
+            {isHalf
+              ? text.pickEnd(formatDay(from, locale, "medium"))
+              : text.pickStart}
+          </p>
+          {nightRules && <p>{nightRules}</p>}
+        </div>
       )}
       {/* Room for six weeks, so nothing moves with the month. */}
       <div className="h-[19.75rem] sm:pointer-fine:h-[17.25rem]">
@@ -838,6 +987,7 @@ function Calendar({
                             range && day === from && text.start,
                             range && day === until && text.end,
                             isClosed?.(day) && text.closed,
+                            getReason(day).replace(/\.$/, ""),
                           ]
                             .filter(Boolean)
                             .join(", ")}
@@ -884,7 +1034,8 @@ function Calendar({
           {text.today}
         </button>
         <div className="-me-1 flex gap-1">
-          {canClear && (from || until) && (
+          {/* The nights can rule out every other day but the first one. */}
+          {(canClear || (isHalf && nightRules)) && (from || until) && (
             <button
               type="button"
               onClick={(event) => onPick(["", ""], true, event.detail === 0)}
@@ -955,6 +1106,9 @@ export function addDays(day: string, count: number) {
     .toISOString()
     .slice(0, 10);
 }
+
+const countNights = (from: string, until: string) =>
+  Math.round((toDate(until).getTime() - toDate(from).getTime()) / dayLength);
 
 /** The same day of another month, or its last one where that is shorter. */
 export function addMonths(day: string, count: number) {

@@ -15,7 +15,7 @@ import {
 } from "./page.mjs";
 
 const code = bundle(`
-  import { useState } from "react";
+  import { useRef, useState } from "react";
   import { createRoot, hydrateRoot } from "react-dom/client";
   import { renderToString } from "react-dom/server.browser";
   import { Combobox } from "@/library/combobox/combobox";
@@ -52,6 +52,18 @@ const code = bundle(`
     },
     early: () => <DatePicker label="Day" name="day" today="2027-06-08" />,
     "early rating": () => <Rating label="Stay" name="stars" onValueChange={tell} />,
+    // Room for three to five nights, until the 30th.
+    nights: () => {
+      const second = useRef(null);
+      window.second = second;
+      return <><DatePicker range label="Arrive" endLabel="Leave" aria-label="Your stay"
+        endRef={second} name="from" endName="until" locale="en-GB" today="2027-06-08"
+        min="2027-06-08" max="2027-06-30" minNights={3} maxNights={5} required
+        onValueChange={tell} /><p id="below">Below</p></>;
+    },
+    over: () => <><DatePicker range label="Arrive" endLabel="Leave" name="from"
+      endName="until" locale="en-GB" today="2027-06-08" minNights={1} messages="over"
+      hint="Any night" /><p id="below">Below</p></>,
     "kept range": () => {
       const [days, setDays] = useState(["2027-06-18", "2027-06-22"]);
       window.set = setDays;
@@ -616,4 +628,130 @@ test("date: two days in one field hold the form back", async () => {
     true,
     "and it says why",
   );
+});
+
+const fieldAt = (at) => `document.querySelectorAll("[role=combobox]")[${at}]`;
+const seen = `[...document.querySelectorAll("[role=combobox]")].map((each) => each.value).join()`;
+
+test("range: each field has its own label, and a ref reaches the second", async () => {
+  await show("nights");
+  const names = `[...document.querySelectorAll("[role=combobox]")].map((each) => each.labels[0].innerText + (each.ariaLabel ?? "")).join()`;
+  await expect(names, "Arrive *,Leave *");
+  assert.equal(
+    await run(`document.querySelector("fieldset").ariaLabel`),
+    "Your stay",
+  );
+  await run("second.current.focus()");
+  assert.equal(await run(`document.activeElement === ${fieldAt(1)}`), true);
+  // The second label stands over the second field, in both directions.
+  for (const dir of ["ltr", "rtl"]) {
+    await run(`document.documentElement.dir = "${dir}"`);
+    const off = await run(`(() => {
+      const side = "${dir}" === "ltr" ? "left" : "right";
+      const input = ${fieldAt(1)};
+      return Math.abs(input.getBoundingClientRect()[side] - input.labels[0].getBoundingClientRect()[side]);
+    })()`);
+    await run(`document.documentElement.dir = "ltr"`);
+    assert.ok(off < 1, `${dir}: ${off}px apart`);
+  }
+});
+
+test("range: too few or too many typed nights are said, kept and not sent", async () => {
+  await show("nights");
+  await run(`${fieldAt(0)}.focus()`);
+  await type("10/6/2027");
+  for (const [typed, said] of [
+    ["10/6/2027", "3 nights at least."],
+    ["12/6/2027", "3 nights at least."],
+    ["16/6/2027", "5 nights at most."],
+  ]) {
+    await run(`${fieldAt(1)}.focus(); ${fieldAt(1)}.select()`);
+    await type(typed);
+    await press("Tab");
+    await expect(message, said, typed);
+    assert.equal(await run("data()"), `[["from","2027-06-10"],["until",""]]`);
+    assert.equal(await run(seen), `10/06/2027,${typed}`, "still there");
+    await run(`document.getElementById("send").click()`);
+    assert.equal(await run("window.sent"), undefined, "held back");
+  }
+  await run(`${fieldAt(1)}.focus(); ${fieldAt(1)}.select()`);
+  await type("13/6/2027");
+  await expect("data()", `[["from","2027-06-10"],["until","2027-06-13"]]`);
+  // Another first day can make them too few again.
+  await run(`${fieldAt(0)}.focus(); ${fieldAt(0)}.select()`);
+  await type("11/6/2027");
+  await press("Tab");
+  await expect("data()", `[["from","2027-06-11"],["until",""]]`);
+  assert.equal(await run(seen), "11/06/2027,13/06/2027");
+  // The 28th leaves no room for three nights.
+  await run(`${fieldAt(0)}.focus(); ${fieldAt(0)}.select()`);
+  await type("28/6/2027");
+  await press("Tab");
+  await expect(message, "The last day you can pick is Sun 27 June 2027.");
+});
+
+test("range: the calendar marks the days that can't be the last, and says why", async () => {
+  await show("nights");
+  await click(button("Open the calendar"));
+  const state = (value) =>
+    `${day(value)}.ariaDisabled + " " + ${day(value)}.ariaLabel`;
+  await expect(
+    state("2027-06-28"),
+    "true Monday 28 June 2027, 3 nights at least",
+  );
+  assert.match(await run(state("2027-06-27")), /^null/);
+  const height = `document.querySelector(":popover-open").offsetHeight`;
+  await settle(day("2027-06-10"));
+  const before = await run(height);
+  await click(day("2027-06-10"));
+  await expect(
+    state("2027-06-10"),
+    "true Thursday 10 June 2027, Arrive, 3 nights at least",
+    "the first day itself",
+  );
+  await expect(
+    `[...document.querySelectorAll(":popover-open [role=status] p")].map((line) => line.innerText).join(" ")`,
+    "Thu 10 June 2027. Now the last day. 3 nights at least. 5 nights at most.",
+    "the rules in words",
+  );
+  assert.equal(await run(height), before, "nothing moves");
+  assert.match(await run(state("2027-06-12")), /^true .*3 nights at least$/);
+  assert.match(await run(state("2027-06-13")), /^null/);
+  assert.match(await run(state("2027-06-15")), /^null/);
+  assert.match(await run(state("2027-06-16")), /^true .*5 nights at most$/);
+  // An earlier one starts over.
+  assert.match(await run(state("2027-06-09")), /^null/);
+  for (const off of ["2027-06-10", "2027-06-12", "2027-06-16"]) {
+    await click(day(off));
+    assert.equal(await run("data()"), `[["from","2027-06-10"],["until",""]]`);
+  }
+  // With keys a marked day can be reached and heard, and not chosen.
+  await run(`${day("2027-06-10")}.focus()`);
+  await press("ArrowRight", "Enter");
+  assert.equal(await run(focused), "2027-06-11");
+  assert.equal(await run("data()"), `[["from","2027-06-10"],["until",""]]`);
+  // Though it is required, a wrong first day can be taken back.
+  await run(
+    `[...document.querySelectorAll(":popover-open button")].find((each) => each.innerText === "Clear").click()`,
+  );
+  await expect("data()", `[["from",""],["until",""]]`);
+});
+
+test("messages over the page take no room, and nothing moves", async () => {
+  await show("over");
+  const top = `document.getElementById("below").getBoundingClientRect().top`;
+  const box = `${field}.parentElement.getBoundingClientRect().bottom`;
+  const line = `document.querySelector("[aria-live] p").getBoundingClientRect()`;
+  const start = await run(top);
+  assert.ok(start - (await run(box)) < 1, "no room is kept");
+  await expect(`${line}.width <= 1`, true, "the hint waits for the focus");
+  await run(`${field}.focus()`);
+  await expect(`${line}.width > 40`, true, "and is there with it");
+  await type("10/6/2027");
+  await press("Tab");
+  await type("10/6/2027");
+  await press("Tab");
+  await expect(message, "One night at least.");
+  await expect(`${line}.width > 40 && ${line}.top > ${box}`, true, "is seen");
+  assert.equal(await run(top), start);
 });

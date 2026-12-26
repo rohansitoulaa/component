@@ -6,7 +6,10 @@ export function StayDates() {
       range
       name="arrival"
       endName="departure"
-      label="Your stay"
+      label="Arrive"
+      endLabel="Leave"
+      aria-label="Your stay"
+      minNights={2}
       min="2027-06-08"
       required
     />
